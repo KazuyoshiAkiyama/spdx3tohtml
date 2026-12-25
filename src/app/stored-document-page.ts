@@ -1,5 +1,5 @@
 import { primaryType } from '../model/classify.ts';
-import { elementId, renderUntilHeld, type ReadElement, type StoredDocument } from '../model/document.ts';
+import { elementId, renderWithPinnedParts, type ReadElement, type StoredDocument } from '../model/document.ts';
 import { positionsOf, relationshipRowCount, typeCounts } from '../model/element-columns.ts';
 import { hasLinks, type NodeLookup } from '../model/index.ts';
 import { inspect, type Inspected } from '../model/inspect.ts';
@@ -61,19 +61,19 @@ interface Range {
 
 const sameRange = (range: Range | null, start: number, end: number): boolean => range?.start === start && range.end === end;
 
-interface HeldRows extends PagedRows {
+interface PinnedRows extends PagedRows {
   release(): void;
 }
 
-function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string[]): HeldRows {
+function pinnedPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string[]): PinnedRows {
   const { columns } = doc;
   const order = tab === 'other' ? otherOrder(columns.tabRows.other, (position) => columns.typeNames[columns.type[position] ?? 0] ?? '') : columns.tabRows[tab];
-  let held: (Range & { rows: readonly Row[]; hold: { release(): void } }) | null = null;
+  let shownRows: (Range & { rows: readonly Row[]; pin: { release(): void } }) | null = null;
   let asked: Range | null = null;
   let failed: Range | null = null;
   const release = (): void => {
-    held?.hold.release();
-    held = null;
+    shownRows?.pin.release();
+    shownRows = null;
   };
   return {
     length: tab === 'relationships' ? relationshipRowCount(columns) : order.length,
@@ -82,13 +82,13 @@ function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string
       if (sameRange(asked, start, end)) return 'reading';
       asked = null;
       failed = null;
-      if (held !== null && sameRange(held, start, end)) return held.rows;
+      if (shownRows !== null && sameRange(shownRows, start, end)) return shownRows.rows;
       const range = { start, end };
       asked = range;
-      renderUntilHeld(doc, (read) => rowsBetween(doc, tab, order, keys, start, end, read)).then(({ value, hold }) => {
-        if (asked !== range) return hold.release();
+      renderWithPinnedParts(doc, (read) => rowsBetween(doc, tab, order, keys, start, end, read)).then(({ value, pin }) => {
+        if (asked !== range) return pin.release();
         release();
-        held = { ...range, rows: value, hold };
+        shownRows = { ...range, rows: value, pin };
         asked = null;
         changed();
       }, (error: unknown) => {
@@ -111,8 +111,8 @@ function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string
 
 async function storedDocumentSections(doc: StoredDocument): Promise<readonly DocumentSection[]> {
   const at = doc.columns.tabRows.document[0];
-  const { value, hold } = await renderUntilHeld(doc, (read) => documentSections({ root: doc.root, document: at === undefined ? undefined : read(at), lookup: storedLookup(doc, read), typeCounts: typeCounts(doc.columns) }));
-  hold.release();
+  const { value, pin } = await renderWithPinnedParts(doc, (read) => documentSections({ root: doc.root, document: at === undefined ? undefined : read(at), lookup: storedLookup(doc, read), typeCounts: typeCounts(doc.columns) }));
+  pin.release();
   return value;
 }
 
@@ -127,7 +127,7 @@ const NO_DETAILS: Details = { shown: null, related: NO_RELATED };
 const DETAILS_PARTS = 64;
 
 async function storedDetails(doc: StoredDocument, index: number, licenseTexts: LicenseTexts | null, signal: AbortSignal): Promise<Details> {
-  const { value, hold } = await renderUntilHeld(doc, (read, whole) => {
+  const { value, pin } = await renderWithPinnedParts(doc, (read, whole) => {
     signal.throwIfAborted();
     const source = { ...storedLookup(doc, read), links: whole ? doc.columns.links : null };
     return {
@@ -135,7 +135,7 @@ async function storedDetails(doc: StoredDocument, index: number, licenseTexts: L
       related: hasLinks(source) ? { referencedBy: relatedOf(source, index, 'referencedBy'), references: relatedOf(source, index, 'references') } : NO_RELATED,
     };
   }, DETAILS_PARTS);
-  hold.release();
+  pin.release();
   return value;
 }
 
@@ -147,12 +147,12 @@ const NO_ROWS: RowList = [];
 const NO_FILTERS = {};
 const NO_GRAPH_FILTER = { query: '', type: '' };
 
-export async function mountLarge(root: HTMLElement, doc: StoredDocument, options: { lang: Lang; diff: boolean; layout: TableLayout; licenseTexts?: LicenseTexts; grid: GridMount }): Promise<void> {
+export async function mountStoredDocument(root: HTMLElement, doc: StoredDocument, options: { lang: Lang; diff: boolean; layout: TableLayout; licenseTexts?: LicenseTexts; grid: GridMount }): Promise<void> {
   const { lang } = options;
   const owner = root.ownerDocument;
   const layout = Object.fromEntries<TableSpec>(GRID_TABS.map((tab) => [tab, { ...options.layout[tab], columns: options.layout[tab].columns.filter((column) => !needsWholeDocument(tab, column.id)) }])) as TableLayout;
   const keys = layoutPropertyKeys(layout);
-  // shortcut: no VEX past the heap guard, so no Vulnerabilities tab, until U8.
+  // shortcut: no VEX for a StoredDocument, so no Vulnerabilities tab, until VEX reads a StoredDocument.
   const counts: TabCounts = { ...(Object.fromEntries(TAB_IDS.map((id) => [id, doc.columns.tabRows[id].length])) as Record<TabId, number>), relationships: relationshipRowCount(doc.columns), vulnerabilities: null };
   const panel = await storedDocumentSections(doc).catch((error: unknown) => {
     console.error(error);
@@ -194,12 +194,12 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   let selected: number | null = null;
   let reading = new AbortController();
   let lastRead: Promise<unknown> = Promise.resolve();
-  const lists = new Map<TabId, HeldRows>();
+  const lists = new Map<TabId, PinnedRows>();
   const rowListOf = (id: TabId): RowList => {
     if (id === 'document' || id === 'vulnerabilities') return NO_ROWS;
     const known = lists.get(id);
     if (known) return known;
-    const made = heldPageRows(doc, id, keys[id]);
+    const made = pinnedPageRows(doc, id, keys[id]);
     lists.set(id, made);
     return made;
   };

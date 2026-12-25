@@ -1,4 +1,4 @@
-import type { Hold, PartStore } from '../parts/index.ts';
+import type { Pin, PartStore } from '../parts/index.ts';
 import type { ElementColumns } from './element-columns.ts';
 import { bareObject, isNode, parseJsonText, type Json, type JsonObject, type ParseOptions } from './json.ts';
 
@@ -155,7 +155,7 @@ export interface StoredDocument {
   columns: ElementColumns;
 }
 
-function heldElementAt(doc: StoredDocument, position: number): JsonObject | undefined {
+function cachedElementAt(doc: StoredDocument, position: number): JsonObject | undefined {
   const parsed = doc.store.parsed(doc.columns.partOf[position] ?? -1);
   if (parsed === undefined) return undefined;
   let low = 0;
@@ -170,23 +170,23 @@ function heldElementAt(doc: StoredDocument, position: number): JsonObject | unde
   return found;
 }
 
-const RESOLVED_ROUNDS = 32;
+const MAX_READ_ROUNDS = 32;
 
 export type ReadElement = (position: number) => JsonObject | undefined;
 
 // whole is true until a pass of render asks for elements of more than mostParts parts. The passes after it get false and leave out what needs so many.
-export async function renderUntilHeld<T>(doc: StoredDocument, render: (read: ReadElement, whole: boolean) => T, mostParts = Infinity): Promise<{ value: T; hold: Hold }> {
-  const holds: Hold[] = [];
-  const hold: Hold = { release: () => holds.splice(0).forEach((held) => held.release()) };
+export async function renderWithPinnedParts<T>(doc: StoredDocument, render: (read: ReadElement, whole: boolean) => T, mostParts = Infinity): Promise<{ value: T; pin: Pin }> {
+  const holds: Pin[] = [];
+  const pin: Pin = { release: () => holds.splice(0).forEach((held) => held.release()) };
   let whole = true;
   try {
-    for (let round = 0; round < RESOLVED_ROUNDS; round += 1) {
+    for (let round = 0; round < MAX_READ_ROUNDS; round += 1) {
       const asked = new Set<number>();
       const missed = new Set<number>();
       const value = render((position) => {
         const part = doc.columns.partOf[position] ?? -1;
         asked.add(part);
-        const found = heldElementAt(doc, position);
+        const found = cachedElementAt(doc, position);
         if (found === undefined) missed.add(part);
         return found;
       }, whole);
@@ -194,12 +194,12 @@ export async function renderUntilHeld<T>(doc: StoredDocument, render: (read: Rea
         whole = false;
         continue;
       }
-      if (missed.size === 0) return { value, hold };
-      holds.push(await doc.store.hold(missed));
+      if (missed.size === 0) return { value, pin };
+      holds.push(await doc.store.pin(missed));
     }
-    throw new Error(`A view needs more than ${RESOLVED_ROUNDS} rounds of reads`);
+    throw new Error(`A view needs more than ${MAX_READ_ROUNDS} rounds of reads`);
   } catch (error) {
-    hold.release();
+    pin.release();
     throw error;
   }
 }

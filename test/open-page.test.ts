@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
-import { openDocument, readLegacy } from '../src/app/open.ts';
+import { openDocument, readWholeDocument } from '../src/app/open.ts';
 import { documentExtras, renderDetails } from '../src/app/details-panel.ts';
-import { mountLarge } from '../src/app/large.ts';
+import { mountStoredDocument } from '../src/app/stored-document-page.ts';
 import { NO_NODE_ACTIONS, relatedFor } from '../src/app/node-actions.ts';
 import { panelView } from '../src/app/table-page.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
@@ -59,15 +59,15 @@ async function tableIn(root: HTMLElement, tab: string, columns: readonly string[
   return shownCellTexts(root, columns);
 }
 
-function heldPartsOnlyStore(store: PartStore) {
+function pinnedPartsOnlyStore(store: PartStore) {
   const held = new Map<number, number>();
   let asked = 0;
   const holding: PartStore = {
     parsed: (part) => (held.has(part) ? store.parsed(part) : undefined),
-    async hold(parts) {
+    async pin(parts) {
       asked += 1;
       const taken = [...parts];
-      const inner = await store.hold(taken);
+      const inner = await store.pin(taken);
       for (const part of taken) held.set(part, (held.get(part) ?? 0) + 1);
       let released = false;
       return {
@@ -111,11 +111,11 @@ async function shownWhen(done: () => boolean): Promise<void> {
   }
 }
 
-async function openLarge(doc: SpdxDocument, options: { partCharacters?: number; store?: (store: PartStore) => PartStore; links?: null; licenseTexts?: LicenseTexts } = {}): Promise<HTMLElement> {
+async function openStored(doc: SpdxDocument, options: { partCharacters?: number; store?: (store: PartStore) => PartStore; links?: null; licenseTexts?: LicenseTexts } = {}): Promise<HTMLElement> {
   const opened = await openDocument(partsOf(await pageOf(doc, options.partCharacters ?? 20_000)), CACHE, () => {});
   const root = freshRoot();
   const columns = options.links === null ? { ...opened.columns, links: null } : opened.columns;
-  await mountLarge(root, { ...opened, columns, store: options.store?.(opened.store) ?? opened.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid, ...(options.licenseTexts ? { licenseTexts: options.licenseTexts } : {}) });
+  await mountStoredDocument(root, { ...opened, columns, store: options.store?.(opened.store) ?? opened.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid, ...(options.licenseTexts ? { licenseTexts: options.licenseTexts } : {}) });
   return root;
 }
 
@@ -147,10 +147,10 @@ const panelText = (doc: SpdxDocument): string | null => panelView(freshRoot().ow
 
 describe('a page that opens its parts in workers', () => {
   it('reads the elements that the page holds, and counts the rows of each tab as the table does', async () => {
-    assert.deepEqual(graphOf(await readLegacy(partsOf(html), () => {})), graphOf(RICH));
+    assert.deepEqual(graphOf(await readWholeDocument(partsOf(html), () => {})), graphOf(RICH));
     const counts = tabCounts(RICH, null);
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const shown = Object.fromEntries([...root.querySelectorAll('[role="tab"]')].map((tab) => [tab.getAttribute('data-tab'), tab.querySelector('.tab-count')?.textContent]));
     assert.deepEqual(shown, Object.fromEntries(TAB_IDS.map((id) => [id, id === 'vulnerabilities' ? '' : String(counts[id])])));
     assert.equal(root.querySelector('[data-role="document-tab"]')?.textContent, panelText(RICH));
@@ -159,7 +159,7 @@ describe('a page that opens its parts in workers', () => {
   it('shows the cells of each table as the whole model does, without the columns of whole-document relationships, and says what is not available', async () => {
     const source = fixture('rich-sample.spdx.json');
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(RICH, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, await openDocument(partsOf(await pageOf(RICH, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const large: Record<string, string[][]> = {};
     for (const tab of SHOWN_TABS) large[tab] = await tableIn(root, tab, ownColumns(tab));
     await tableIn(root, 'packages', []);
@@ -186,7 +186,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('cuts the pages of a relationship with many ends between its rows', async () => {
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 200_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 200_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const firstPage = await tableIn(root, 'relationships', ['to']);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
     const secondPage = await tableIn(root, 'relationships', ['to']);
@@ -228,9 +228,9 @@ describe('a page that opens its parts in workers', () => {
 
   it('keeps the parts of the shown page alone, after a quick turn there and back and after a turn to another tab', async () => {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
-    const holding = heldPartsOnlyStore(opened.store);
+    const holding = pinnedPartsOnlyStore(opened.store);
     const root = freshRoot();
-    await mountLarge(root, { ...opened, store: holding.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, { ...opened, store: holding.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const firstPage = await tableIn(root, 'relationships', ['id']);
     const firstParts = holding.held();
     assert.ok(firstParts.length > 0);
@@ -249,7 +249,7 @@ describe('a page that opens its parts in workers', () => {
     let asked = 0;
     const failing: PartStore = {
       parsed: () => undefined,
-      hold: () => {
+      pin: () => {
         asked += 1;
         return new Promise((_, reject) => setTimeout(() => reject(new Error('lost')), 0));
       },
@@ -258,7 +258,7 @@ describe('a page that opens its parts in workers', () => {
     const logged = console.error;
     console.error = () => {};
     try {
-      await mountLarge(root, { ...opened, store: failing }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+      await mountStoredDocument(root, { ...opened, store: failing }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
       const before = asked;
       root.querySelector<HTMLButtonElement>('[data-tab="packages"]')?.click();
       await settled();
@@ -273,12 +273,12 @@ describe('a page that opens its parts in workers', () => {
   it('takes the notice that a page cannot be read away at the turn to another page', async () => {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 200_000)), CACHE, () => {});
     let failures = 1;
-    const failingOnce: PartStore = { ...opened.store, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : opened.store.hold(parts)) };
+    const failingOnce: PartStore = { ...opened.store, pin: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : opened.store.pin(parts)) };
     const root = freshRoot();
     const logged = console.error;
     console.error = () => {};
     try {
-      await mountLarge(root, { ...opened, store: failingOnce }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+      await mountStoredDocument(root, { ...opened, store: failingOnce }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
       await tableIn(root, 'relationships', []);
       assert.notEqual(root.querySelector('[data-role="table-failed"]'), null);
       root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
@@ -290,7 +290,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('moves the focus onto the edge row of the page that an arrow key turns to, once its rows are read', async () => {
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'relationships', []);
     const keys = (): string[] => [...root.querySelectorAll<HTMLElement>(ROW)].map((row) => row.dataset['key'] ?? '');
     const lastOfFirst = keys().at(-1);
@@ -313,10 +313,10 @@ describe('a page that opens its parts in workers', () => {
   async function turnBackFromSecondPage(failTurn: boolean): Promise<{ root: HTMLElement; focused: () => Element; restore: () => void }> {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
     let failures = 0;
-    const holding = heldPartsOnlyStore(opened.store).store;
-    const store: PartStore = { ...holding, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : holding.hold(parts)) };
+    const holding = pinnedPartsOnlyStore(opened.store).store;
+    const store: PartStore = { ...holding, pin: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : holding.pin(parts)) };
     const root = freshRoot();
-    await mountLarge(root, { ...opened, store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, { ...opened, store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'relationships', []);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
     await tableIn(root, 'relationships', []);
@@ -356,7 +356,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('keeps the column picker open that the user opened while a page reads', async () => {
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'relationships', []);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
     root.querySelector<HTMLButtonElement>('button[data-role="columns-open"]')?.click();
@@ -367,7 +367,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('gives its tabs the keys and the one tab stop of the table page', async () => {
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const tabs = [...root.querySelectorAll<HTMLElement>('[data-role="tabs"] [role="tab"]')];
     assert.deepEqual(tabs.map((tab) => tab.getAttribute('tabindex')), TAB_IDS.map((id) => (id === 'document' ? '0' : '-1')));
   });
@@ -375,16 +375,16 @@ describe('a page that opens its parts in workers', () => {
   it('shows the details of each element as the whole model does, marks its row, and keeps no part of them', async () => {
     const licenseTexts = { version: '3.28.0', texts: { MIT: 'the MIT text', 'Apache-2.0': 'the Apache text' } };
     let holds = 0;
-    const root = await openLarge(RICH, { licenseTexts, store: (store) => ({ ...store, async hold(parts) {
-      const hold = await store.hold(parts);
+    const root = await openStored(RICH, { licenseTexts, store: (store) => ({ ...store, async pin(parts) {
+      const pin = await store.pin(parts);
       holds += 1;
-      return { release() { hold.release(); holds -= 1; } };
+      return { release() { pin.release(); holds -= 1; } };
     } }) });
     const detailsPanel = finder(root)('#details-panel');
     const seen: string[] = [];
     for (const tab of SHOWN_TABS) {
       await tableIn(root, tab, []);
-      const holdsOfPage = holds;
+      const pinsOfPage = holds;
       for (const { key, index } of new Map(tabRows(RICH, tab, null).map((row) => [row.index, row])).values()) {
         assert.ok(index !== null);
         detailsPanel.replaceChildren();
@@ -395,7 +395,7 @@ describe('a page that opens its parts in workers', () => {
         assert.equal(row.getAttribute('aria-selected'), 'true', key);
         seen.push(detailsPanel.innerHTML);
       }
-      assert.equal(holds, holdsOfPage, tab);
+      assert.equal(holds, pinsOfPage, tab);
     }
     await tableIn(root, 'document', []);
     detailsPanel.replaceChildren();
@@ -407,9 +407,9 @@ describe('a page that opens its parts in workers', () => {
 
   it('shows the element of the last click once the read of an earlier one ends, and says that it reads', async () => {
     let gate: Promise<void> | null = null;
-    const root = await openLarge(sampleWith([rel('urn:r5', 'urn:tool', 'contains', ['urn:stray'])]), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, async hold(parts) {
+    const root = await openStored(sampleWith([rel('urn:r5', 'urn:tool', 'contains', ['urn:stray'])]), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, async pin(parts) {
       await gate;
-      return store.hold(parts);
+      return store.pin(parts);
     } }) });
     await tableIn(root, 'packages', []);
     const [firmware, library, tool] = [...root.querySelectorAll<HTMLElement>(ROW)].map((row) => row.dataset['key']);
@@ -443,14 +443,14 @@ describe('a page that opens its parts in workers', () => {
     let most = 0;
     let gate: Promise<void> | null = null;
     let pass = (): void => {};
-    const root = await openLarge(parseDocument(docOf(elements)), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, async hold(parts) {
+    const root = await openStored(parseDocument(docOf(elements)), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, async pin(parts) {
       const taken = [...parts];
       read += taken.length;
       held += taken.length;
       most = Math.max(most, held);
       await gate;
-      const hold = await store.hold(taken);
-      return { release() { hold.release(); held -= taken.length; } };
+      const pin = await store.pin(taken);
+      return { release() { pin.release(); held -= taken.length; } };
     } }) });
     await tableIn(root, 'packages', []);
     const ofPage = held;
@@ -469,7 +469,7 @@ describe('a page that opens its parts in workers', () => {
   });
 
   it('shows a relative that the user picks in the details', async () => {
-    const root = await openLarge(parseDocument(SAMPLE), { partCharacters: 1 });
+    const root = await openStored(parseDocument(SAMPLE), { partCharacters: 1 });
     await tableIn(root, 'licenses', []);
     fire(finder(root)(ROW), 'click');
     await shownWhen(() => typeShown(root) !== '');
@@ -480,7 +480,7 @@ describe('a page that opens its parts in workers', () => {
   });
 
   it('says that the relations are not available when the page has no links, and shows the rest', async () => {
-    const root = await openLarge(parseDocument(SAMPLE), { links: null });
+    const root = await openStored(parseDocument(SAMPLE), { links: null });
     await tableIn(root, 'packages', []);
     fire(finder(root)(ROW), 'click');
     await shownWhen(() => typeShown(root) !== '');
@@ -503,10 +503,10 @@ describe('a page that opens its parts in workers', () => {
     const seen: Record<string, { read: number; unavailable: boolean }> = {};
     for (const [name, { elements, row = 0 }] of Object.entries(cases)) {
       const wanted = new Set<number>();
-      const root = await openLarge(parseDocument(docOf(elements)), { partCharacters: 1, store: (store) => ({ ...store, hold(asked) {
+      const root = await openStored(parseDocument(docOf(elements)), { partCharacters: 1, store: (store) => ({ ...store, pin(asked) {
         const taken = [...asked];
         for (const part of taken) wanted.add(part);
-        return store.hold(taken);
+        return store.pin(taken);
       } }) });
       await tableIn(root, 'packages', []);
       wanted.clear();
@@ -525,7 +525,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('keeps the focus in the panel after a jump to a relative, also when its details cannot be read', async () => {
     let failures = 0;
-    const root = await openLarge(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : store.hold(parts)) }) });
+    const root = await openStored(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, pin: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : store.pin(parts)) }) });
     await tableIn(root, 'licenses', []);
     const find = finder(root);
     const status = find('[data-role="details-note"]');
@@ -563,7 +563,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('says once that the details cannot be read, and reads them again at the next click', async () => {
     let failures = 0;
-    const root = await openLarge(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : store.hold(parts)) }) });
+    const root = await openStored(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, pin: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : store.pin(parts)) }) });
     await tableIn(root, 'packages', []);
     const logged = console.error;
     const errors: unknown[] = [];
@@ -583,7 +583,7 @@ describe('a page that opens its parts in workers', () => {
   });
 
   it('folds the details and unfolds them for a double click on a cell', async () => {
-    const root = await openLarge(parseDocument(SAMPLE));
+    const root = await openStored(parseDocument(SAMPLE));
     await tableIn(root, 'packages', []);
     const shell = finder(root)('.shell');
     fire(finder(root)('[data-role="details-panel-collapse"]'), 'click');
@@ -595,9 +595,9 @@ describe('a page that opens its parts in workers', () => {
 
   it('focuses the field of a double click once the details are read, unless the user moved the focus on', async () => {
     let gate: Promise<void> | null = null;
-    const root = await openLarge(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, async hold(parts) {
+    const root = await openStored(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, async pin(parts) {
       await gate;
-      return store.hold(parts);
+      return store.pin(parts);
     } }) });
     await tableIn(root, 'packages', []);
     const find = finder(root);
@@ -626,7 +626,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('says that a view is not available yet when the user sorts, filters, or searches', async () => {
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const find = finder(root);
     const acts: Record<string, () => void> = {
       'a click on a heading': () => fire(find('.tabulator-header button[data-column="name"]'), 'click'),
@@ -652,7 +652,7 @@ describe('a page that opens its parts in workers', () => {
   it('copies a cell from the row menu, which offers no paste, no new row and no delete, and says whether the browser allowed the copy', async () => {
     const root = freshRoot();
     const owner = root.ownerDocument;
-    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'files', []);
     const cell = finder(root)(`.tabulator-tableholder ${cellSelector('id')}`);
     fire(cell, 'contextmenu');
@@ -685,7 +685,7 @@ describe('a page that opens its parts in workers', () => {
     document['rootElement'] = packages.map((obj) => obj.spdxId);
     const doc = withGraph(RICH, [...graph, ...packages]);
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(doc, 1)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await mountStoredDocument(root, await openDocument(partsOf(await pageOf(doc, 1)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     assert.equal(root.querySelector('[data-role="document-tab"]')?.textContent, panelText(doc));
   });
 
@@ -696,7 +696,7 @@ describe('a page that opens its parts in workers', () => {
     const logged = console.error;
     console.error = (error: unknown) => void errors.push(error);
     try {
-      await mountLarge(root, { ...opened, store: { parsed: () => undefined, hold: () => Promise.reject(new Error('lost')) } }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+      await mountStoredDocument(root, { ...opened, store: { parsed: () => undefined, pin: () => Promise.reject(new Error('lost')) } }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     } finally {
       console.error = logged;
     }

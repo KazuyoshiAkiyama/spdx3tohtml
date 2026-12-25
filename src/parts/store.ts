@@ -12,13 +12,13 @@ interface ParsedPart {
   elements: readonly JsonObject[];
 }
 
-export interface Hold {
+export interface Pin {
   release(): void;
 }
 
 export interface PartStore {
   parsed(part: number): ParsedPart | undefined;
-  hold(parts: Iterable<number>): Promise<Hold>;
+  pin(parts: Iterable<number>): Promise<Pin>;
 }
 
 interface StoreOptions<Task, Result> {
@@ -81,7 +81,7 @@ function partStore<Task, Result>(parts: readonly PartInfo[], pool: PartPool<Task
     cache.set(part, parsed);
   }
 
-  function evictUnheldPastCharacters(): void {
+  function evictUnpinned(): void {
     for (const part of cache.keys()) {
       if (characters <= cacheCharacters) return;
       if (pins.has(part)) continue;
@@ -110,7 +110,7 @@ function partStore<Task, Result>(parts: readonly PartInfo[], pool: PartPool<Task
       if (left > 0) pins.set(part, left);
       else pins.delete(part);
     }
-    evictUnheldPastCharacters();
+    evictUnpinned();
   }
 
   function parsed(part: number): ParsedPart | undefined {
@@ -121,7 +121,7 @@ function partStore<Task, Result>(parts: readonly PartInfo[], pool: PartPool<Task
 
   return {
     parsed,
-    async hold(wanted) {
+    async pin(wanted) {
       const held = [...new Set(wanted)];
       for (const part of held) pins.set(part, (pins.get(part) ?? 0) + 1);
       try {
@@ -131,7 +131,7 @@ function partStore<Task, Result>(parts: readonly PartInfo[], pool: PartPool<Task
         throw error;
       }
       for (const part of held) parsed(part);
-      evictUnheldPastCharacters();
+      evictUnpinned();
       let released = false;
       return {
         release() {

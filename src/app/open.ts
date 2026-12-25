@@ -5,8 +5,7 @@ import type { PartIndex } from '../model/part-index.ts';
 import { elementColumnsBuilder, unlinkedBuffers, type IdLookupAndLinks, type UnresolvedEdges } from '../model/element-columns.ts';
 import type { IndexTask } from './worker-entry.ts';
 
-// The whole model, read on the main thread.
-export async function readLegacy(found: FoundParts, onPart: () => void): Promise<SpdxDocument> {
+export async function readWholeDocument(found: FoundParts, onPart: () => void): Promise<SpdxDocument> {
   const { root, elements } = await readParts(found, rehydrateObject, onPart);
   return withGraph(parseDocument(root), elements);
 }

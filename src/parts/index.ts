@@ -4,4 +4,4 @@ export { documentWriter, partsInHtml, withoutParts, type DocumentWriter } from '
 export { checkedElementCount, takePartsFromDocument, type PartsInDocument } from './dom.ts';
 export { partPool, WorkerError, type PartPool } from './pool.ts';
 export { servePartWorker } from './worker.ts';
-export { openStore, type Hold, type PartStore } from './store.ts';
+export { openStore, type Pin, type PartStore } from './store.ts';

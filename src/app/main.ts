@@ -8,9 +8,9 @@ import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
 import { GRAPH_SCRIPT } from '../html/page.ts';
 import type { GraphAttach } from './graph-binding.ts';
 import { mount } from './mount.ts';
-import { mountLarge } from './large.ts';
+import { mountStoredDocument } from './stored-document-page.ts';
 import { mountTabulator } from './table.ts';
-import { openDocument, readLegacy } from './open.ts';
+import { openDocument, readWholeDocument } from './open.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
 
@@ -60,9 +60,9 @@ async function start(root: HTMLElement): Promise<void> {
   try {
     const main = takeParts('main');
     const base = takeParts('base');
-    const large = !fitsHeap(main.jsonCharacters + base.jsonCharacters);
+    const stored = !fitsHeap(main.jsonCharacters + base.jsonCharacters);
     const layout = columns ? resolveLayout(JSON.parse(columns) as ColumnConfig) : undefined;
-    const baseParts = large ? 0 : base.partCount;
+    const baseParts = stored ? 0 : base.partCount;
     const total = main.partCount + baseParts;
     const status = root.querySelector('[role="status"]');
     let done = 0;
@@ -70,12 +70,12 @@ async function start(root: HTMLElement): Promise<void> {
       done += 1;
       if (status) status.textContent = text(lang, 'readingPart', { done, total });
     };
-    if (large) {
-      await mountLarge(root, await openDocument(main, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null, layout: layout ?? DEFAULT_LAYOUT, ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}), grid: mountTabulator });
+    if (stored) {
+      await mountStoredDocument(root, await openDocument(main, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null, layout: layout ?? DEFAULT_LAYOUT, ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}), grid: mountTabulator });
       return;
     }
-    const data = await readLegacy(main, onPart);
-    const diff = base.root === null ? undefined : { name: base.root.attributes['data-name'] ?? '', doc: await readLegacy(base, onPart) };
+    const data = await readWholeDocument(main, onPart);
+    const diff = base.root === null ? undefined : { name: base.root.attributes['data-name'] ?? '', doc: await readWholeDocument(base, onPart) };
     mount({
       root,
       document: data,

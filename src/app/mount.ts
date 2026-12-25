@@ -581,11 +581,11 @@ export function mount(options: MountOptions): Mounted {
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
-      const held = busy();
+      const dialogOpen = busy();
       if (command && key === 's') {
         if (base) return;
         event.preventDefault();
-        if (held) return;
+        if (dialogOpen) return;
         const active = doc.activeElement;
         if (active instanceof HTMLElement && isTextTarget(active)) {
           const find = trackStop(active);
@@ -595,7 +595,7 @@ export function mount(options: MountOptions): Mounted {
         void exporting.exportAs();
         return;
       }
-      if (held) return;
+      if (dialogOpen) return;
       const typing = isTextTarget(event.target);
       if (command && !typing && state.screen.mode.kind !== 'viewOnly' && (key === 'z' || key === 'y')) {
         event.preventDefault();

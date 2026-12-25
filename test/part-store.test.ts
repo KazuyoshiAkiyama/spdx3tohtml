@@ -35,12 +35,12 @@ describe('the store of the parts', () => {
     after(() => pool.close());
     const { store } = await stored(page, Math.floor(PART_JSON() * 2.5), pool);
     const resident = (): number[] => ELEMENTS.flatMap((_, part) => (store.parsed(part) ? [part] : []));
-    const first = await store.hold([0, 1, 2, 3]);
+    const first = await store.pin([0, 1, 2, 3]);
     assert.deepEqual(resident(), [0, 1, 2, 3]);
     first.release();
     assert.deepEqual(resident(), [2, 3]);
     store.parsed(2);
-    (await store.hold([4])).release();
+    (await store.pin([4])).release();
     assert.deepEqual(resident(), [2, 4]);
   });
 
