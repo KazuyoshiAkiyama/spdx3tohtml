@@ -529,6 +529,43 @@ async function labels(page, name, shotPrefix) {
   await settle(page);
 }
 
+// The distance of the first two nodes on the screen, which grows and shrinks with the zoom.
+function nodeSpread(page) {
+  return page.evaluate(() => {
+    const graph = document.querySelector('#graph');
+    const [a, b] = graph.nodePlaces().filter((node) => node.index >= 0).slice(0, 2).map((node) => graph.nodeAt(node.index));
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  });
+}
+
+async function zoomButtons(page, name, fail) {
+  const fitted = await nodeSpread(page);
+  if (fitted === 0) return fail('the first two nodes of the graph are at one place, so no zoom can be measured');
+  const zoomed = [];
+  for (const role of ['zoom-in', 'zoom-out', 'zoom-out']) {
+    await page.click(`[data-role="${role}"]`);
+    await settle(page);
+    zoomed.push((await nodeSpread(page)) / fitted);
+  }
+  console.log(name, 'zoom buttons, the distance of two nodes against the fit:', JSON.stringify(zoomed));
+  if (!(zoomed[0] > 1.2)) fail(`Zoom in changed the distance of two nodes on the screen by the factor ${zoomed[0]}`);
+  if (Math.abs(zoomed[1] - 1) > 0.01) fail(`Zoom out after Zoom in left the distance of two nodes at ${zoomed[1]} of the fit`);
+  if (!(zoomed[2] < 0.85)) fail(`Zoom out changed the distance of two nodes on the screen by the factor ${zoomed[2]}`);
+  await page.click('[data-role="zoom-fit"]');
+  await settle(page);
+}
+
+// The gestures of the graph that no other check makes.
+async function graphGestures(page, name) {
+  const fail = (message) => problems.push(`[${name}] graphGestures: ${message}`);
+  await freshStart(page);
+  await page.click('[data-role="page-graph"]');
+  await page.waitForSelector('canvas');
+  await page.click('[data-role="zoom-fit"]');
+  await settle(page);
+  await zoomButtons(page, name, fail);
+}
+
 // The nodes that a press can hit, the one with the most room around it first.
 function nodesByRoom(page) {
   return page.evaluate(() => {
@@ -3240,6 +3277,9 @@ for (const view of [
   if (view.name === 'desktop' && (await page.locator('[data-role="mode-edit"]').count()) > 0) {
     await freshStart(page);
     await focusReturn(page, view.name);
+  }
+  if (mode === '' && view.name === 'desktop') {
+    await graphGestures(page, view.name);
   }
   if (mode === 'interact' && view.name === 'desktop') {
     await freshStart(page);
