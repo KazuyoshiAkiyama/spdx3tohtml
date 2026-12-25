@@ -1,6 +1,6 @@
 # Table view: tabs, columns derived from relationships, headings, scope, column filters, table search, and cell editing
 
-The page opens on a table. Seven tabs split the document so that every object is in exactly one of them, and a Packages row also shows what relationships attach to the package. A column is headed by the SPDX name of what it shows, and the heading is tinted by how much the column is expected to be filled. A user sorts by a heading, filters a column from its funnel, searches inside the shown table, hides columns, scopes the Files and Relationships tabs to one package, opens the graph from the name of a package, a file, or a license to its graph, and in Edit mode changes a cell by a double click.
+The page opens on a table. Seven tabs split the document so that every object is in exactly one of them, and a Packages row also shows what relationships attach to the package. A column is headed by the SPDX name of what it shows, and the heading is tinted by how much the column is expected to be filled. A user sorts by a heading, filters a column from its funnel, searches inside the shown table, hides columns, scopes the Vulnerabilities, Files, and Relationships tabs to one package, opens the graph from the name of a package, a file, or a license to its graph, and in Edit mode changes a cell by a double click.
 
 ## Sub-features
 

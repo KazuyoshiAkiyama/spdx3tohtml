@@ -249,7 +249,7 @@ The project uses these words with one meaning each, in the page, the code, and t
 | Term | Meaning |
 | --- | --- |
 | Built-in column | A column that [docs/config-reference.yaml](docs/config-reference.yaml) lists. Its code gives it a label, a kind of cell, and a default width. |
-| Chip | A small rounded label in a cell or in the status line. It names an element, a vulnerability finding, or the scope, or it counts the items that do not fit. A click selects the element, shows the finding or the items, or clears the scope. A chip for an identifier that the document does not define has no click. |
+| Chip | A small rounded label. It names an element, a license relationship, a vulnerability finding, or the scope, or it counts the findings that do not fit. A click selects the element or the relationship, shows the findings, or clears the scope. A chip whose target is not in the document has no click. |
 | Claim | The status that one OpenVEX statement or one assessment in the document gives for one vulnerability in one product. The last claim is the one that counts. |
 | Column strip | The thin button in the place of a hidden column. A click on it shows the column again. |
 | Depth | The number of steps from the SpdxDocument to a node of the graph. Without an SpdxDocument, the steps start at the nodes that no edge points to. |

@@ -124,7 +124,7 @@ The page, the command, and the documents use one plain word for each thing, in E
 - The columns **Files** and **Dependencies** of Packages are wider by default, 120 and 164 pixels in place of 72 and 110, so that their headings fit. A configuration file that sets a width keeps it.
 - A configuration that lists `comment` now gets the built-in column in every table. Its cell shows the first line of the comment.
 - The icons of **Undo** and **Redo** are drawn anew, because their paths nearly matched those of another icon set.
-- Edits on the full graph, validation of a document with many issues, and the start of the page are faster. Each row compares a change with the code just before it, so **Before** is not always the time of 0.13.0. The rows of the graph are medians of 5 runs in Chromium, and the others were measured in Node.js.
+- Edits on the full graph, validation of a document with many issues, and the start of the page are faster. Each row compares one or two changes with the code just before them, so **Before** is not always the time of 0.13.0. The rows of the graph are medians of 5 runs in Chromium, and the others were measured in Node.js.
 
   | Step | Before | After |
   | --- | --- | --- |
@@ -136,7 +136,7 @@ The page, the command, and the documents use one plain word for each thing, in E
   | The index of the AGL image SBOM when the page opens | 553 ms | 413 ms |
   | The first list of suggestions for a name in a cell editor | 37 ms | 57 ms |
 
-  The last step is slower, because the page now builds a list when you open it and not before. The computation of three rare sequences of steps that switch between the full graph, the simplified graph, and other scopes is 0.09 to 0.21 s slower on that document.
+  The last step is slower, because the page now builds a list when you open it and not before. The computation of three rare sequences of steps that switch between the full graph, the simplified graph, and other scopes is 0.09 to 0.21 s slower on the AGL image SBOM.
 - [REUSE.toml](REUSE.toml) gives the copyright holder and the license of each file, and the npm package contains the texts in `LICENSES/`. The dialog **Licenses** of the page and [THIRD-PARTY.md](THIRD-PARTY.md) now credit spdx3-spreadsheet under CC-BY-4.0, the cardinality rules of the SPDX 3.0.1 model, and the OpenVEX schema. The front page of the examples states the licenses of the pages.
 
 ### Fixed
