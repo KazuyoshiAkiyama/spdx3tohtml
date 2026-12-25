@@ -1,5 +1,5 @@
 // Compares the page speed of this checkout with a base checkout, such as main, on small and real documents.
-// Usage: node scripts/speed-gate.mjs --base <checkout> [--runs <n>] [--samples <file.jsonl>] [document.json]...
+// Usage: node scripts/compare-speed.mjs --base <checkout> [--runs <n>] [--samples <file.jsonl>] [document.json]...
 // Both checkouts must be built. --samples keeps the runs in a file, which the gate empties first.
 // A metric fails when the median of this checkout is above the median of the base by more than 5 %
 // and by more than the larger interquartile range of the two. The exit code is 1 when one fails.
@@ -14,7 +14,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { base: { type: 'string' }, runs: { type: 'string', default: '9' }, samples: { type: 'string' } } });
 const runs = Number(values.runs);
 if (values.base === undefined || !(Number.isInteger(runs) && runs >= 1)) {
-  console.error('usage: node scripts/speed-gate.mjs --base <checkout> [--runs <n>] [--samples <file.jsonl>] [document.json]...');
+  console.error('usage: node scripts/compare-speed.mjs --base <checkout> [--runs <n>] [--samples <file.jsonl>] [document.json]...');
   process.exit(2);
 }
 

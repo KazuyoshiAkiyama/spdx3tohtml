@@ -1,5 +1,5 @@
 // Writes a document of <copies> copies of the @graph of <input.json> to standard output, for pages larger than any real sample.
-// Usage: node scripts/gen-agl-scale.mjs <input.json> <copies> | node dist/cli.js -o <page.html>
+// Usage: node scripts/gen-repeated-document.mjs <input.json> <copies> | node dist/cli.js -o <page.html>
 // Copy 0 is the input. Copy k > 0 appends -copy<k> to every spdxId and @id and to every string equal to one of them.
 // Each CreationInfo and the agents and tools that it names stay single and shared, as one producer writes them.
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 const [input, count] = process.argv.slice(2);
 const copies = Number(count);
 if (input === undefined || !(Number.isInteger(copies) && copies >= 1)) {
-  console.error('usage: node scripts/gen-agl-scale.mjs <input.json> <copies>');
+  console.error('usage: node scripts/gen-repeated-document.mjs <input.json> <copies>');
   process.exit(2);
 }
 

@@ -168,11 +168,11 @@ describe('scripts/compare-pages.mjs', () => {
   });
 });
 
-describe('scripts/gen-agl-scale.mjs', () => {
+describe('scripts/gen-repeated-document.mjs', () => {
   it('writes copies with new ids and one shared CreationInfo, its agent and its tool, and copy 0 is the input', () => {
     const input = repoPath('fixtures/rich-sample.spdx.json');
     const source = JSON.parse(readFileSync(input, 'utf8'));
-    const generate = (copies: string) => JSON.parse(spawnSync(process.execPath, [repoPath('scripts/gen-agl-scale.mjs'), input, copies], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout);
+    const generate = (copies: string) => JSON.parse(spawnSync(process.execPath, [repoPath('scripts/gen-repeated-document.mjs'), input, copies], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout);
     assert.deepEqual(generate('1'), source);
     const graph: { type: string; spdxId?: string; '@id'?: string; createdBy?: string[]; createdUsing?: string[] }[] = generate('3')['@graph'];
     const infos = graph.filter((obj) => obj.type === 'CreationInfo');
