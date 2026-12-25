@@ -12,7 +12,7 @@ import { partsInHtml } from '../src/parts/index.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
-import { stampEdited } from '../src/model/stamp.ts';
+import { withNewCreationInfo } from '../src/model/edited-export.ts';
 import { loadAssets } from '../src/assets.ts';
 import { embeddedJson, fixture, repoPath, indented } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
@@ -258,9 +258,9 @@ describe('Export JSON-LD', () => {
     let doc = setProperty(initial, 1, 'name', 'renamed \u2028 </script>');
     doc = createElement(doc, { type: 'software_Package', name: 'new' });
     doc = removeElementCascade(doc, 2, true).document;
-    const stamp = stampEdited(initial, doc, { now: new Date(0), version: '0.0.0', renames: new Map() });
-    assert.ok(stamp);
-    for (const each of [doc, stamp.document]) assert.equal(indented(each) === wholeText(each), true);
+    const editedExport = withNewCreationInfo(initial, doc, { now: new Date(0), version: '0.0.0', renames: new Map() });
+    assert.ok(editedExport);
+    for (const each of [doc, editedExport.document]) assert.equal(indented(each) === wholeText(each), true);
   });
 
   it('never meets an element of @graph that is not an object, which no page holds', () => {

@@ -14,13 +14,13 @@ type PageId = string;
 type FileId = string;
 export type Renames = ReadonlyMap<PageId, FileId>;
 
-interface StampInput {
+interface EditedExportInput {
   now: Date;
   version: string;
   renames: Renames;
 }
 
-export interface Stamp {
+export interface EditedExport {
   document: SpdxDocument;
   newInfo: 'document' | 'created' | 'none';
   documentId: string | null;
@@ -68,7 +68,7 @@ function referencesTo(doc: SpdxDocument, ids: Iterable<string>): number {
   return count;
 }
 
-export function stampEdited(initial: SpdxDocument, current: SpdxDocument, input: StampInput): Stamp | null {
+export function withNewCreationInfo(initial: SpdxDocument, current: SpdxDocument, input: EditedExportInput): EditedExport | null {
   if (sameDocument(initial, current)) return null;
   const graph = graphOf(current);
   const documentAt = graph.findIndex((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
@@ -106,7 +106,7 @@ export function stampEdited(initial: SpdxDocument, current: SpdxDocument, input:
   const agentId = addedId(`${base}-${TOOL_NAME}-agent`, taken);
   const toolId = addedId(`${base}-${TOOL_NAME}-tool`, taken);
 
-  const stampedGraph = graphOf(followIds(withGraph(current, graph.map((obj, at) => {
+  const graphWithNewCreationInfo = graphOf(followIds(withGraph(current, graph.map((obj, at) => {
     const id = elementId(obj);
     const name = id === undefined ? undefined : names.get(id);
     let copy = takesInfo(obj, at) ? withKey(obj, 'creationInfo', infoId) : obj;
@@ -135,9 +135,9 @@ export function stampEdited(initial: SpdxDocument, current: SpdxDocument, input:
   tool['creationInfo'] = infoId;
   tool['name'] = `${TOOL_NAME} ${input.version}`;
 
-  const stamped = stampedGraph[documentAt];
-  const listed = stamped?.['element'];
-  if (stamped && Array.isArray(listed)) stampedGraph[documentAt] = withKey(stamped, 'element', [...listed, agentId, toolId]);
+  const documentObject = graphWithNewCreationInfo[documentAt];
+  const listed = documentObject?.['element'];
+  if (documentObject && Array.isArray(listed)) graphWithNewCreationInfo[documentAt] = withKey(documentObject, 'element', [...listed, agentId, toolId]);
 
-  return { document: withGraph(current, [...stampedGraph, info, agent, tool]), newInfo: holder ? 'document' : 'created', documentId, verified, references };
+  return { document: withGraph(current, [...graphWithNewCreationInfo, info, agent, tool]), newInfo: holder ? 'document' : 'created', documentId, verified, references };
 }

@@ -1,6 +1,6 @@
 import { indentedPieces, type SpdxDocument } from '../model/document.ts';
 import { htmlStem, locationFileName, editedStem } from '../model/export-name.ts';
-import { sameDocument, stampEdited, TOOL_NAME, type Renames, type Stamp } from '../model/stamp.ts';
+import { sameDocument, withNewCreationInfo, TOOL_NAME, type Renames, type EditedExport } from '../model/edited-export.ts';
 import { TOOL_VERSION } from '../model/version.ts';
 import { exportedPage, type Lang, type PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
@@ -113,14 +113,14 @@ interface ExportCommands {
 export function exportCommands({ owner, original, pageParts, now, host, state, validated, render }: ExportContext): ExportCommands {
   const dialog = buildQuestionDialog(owner, () => state.lang, { dialog: 'exported-dialog', text: 'exported-text', no: 'exported-decline', yes: 'exported-open' }, exportedQuestion('other', '', () => {}));
   let exportedDocument = state.doc;
-  let stamped: Omit<Stamp, 'document'> | null = null;
+  let lastExport: Omit<EditedExport, 'document'> | null = null;
   let exportedUnvalidated = false;
   let unconfirmed: string | null = null;
   let noticeDocument = state.doc;
 
-  function written(): { exported: SpdxDocument; stamp: Stamp | null } {
-    const stamp = stampEdited(original, state.doc, { now: now(), version: TOOL_VERSION, renames: state.renames });
-    return { exported: stamp?.document ?? state.doc, stamp };
+  function written(): { exported: SpdxDocument; editedExport: EditedExport | null } {
+    const editedExport = withNewCreationInfo(original, state.doc, { now: now(), version: TOOL_VERSION, renames: state.renames });
+    return { exported: editedExport?.document ?? state.doc, editedExport };
   }
 
   function pageBlob(exported: SpdxDocument): Promise<Blob> {
@@ -129,31 +129,31 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
   }
 
   function forget(): void {
-    stamped = null;
+    lastExport = null;
     exportedUnvalidated = false;
     unconfirmed = null;
   }
 
-  function noteExported(exported: SpdxDocument, stamp: Omit<Stamp, 'document'> | null, unsure: string | null = null): void {
+  function noteExported(exported: SpdxDocument, editedExport: Omit<EditedExport, 'document'> | null, unsure: string | null = null): void {
     if (unsure === null) exportedDocument = exported;
     noticeDocument = exported;
     unconfirmed = unsure;
     exportedUnvalidated = !validated();
-    stamped = stamp ? { newInfo: stamp.newInfo, documentId: stamp.documentId, verified: stamp.verified, references: stamp.references } : null;
+    lastExport = editedExport ? { newInfo: editedExport.newInfo, documentId: editedExport.documentId, verified: editedExport.verified, references: editedExport.references } : null;
     render();
   }
 
   // A frame cannot see whether its embedding page blocked the download, so there an edited document stays not exported.
-  function delivered(name: string, content: Blob, held: SpdxDocument, stamp: Stamp | null): boolean {
+  function delivered(name: string, content: Blob, held: SpdxDocument, editedExport: EditedExport | null): boolean {
     download(owner, name, content);
     const counted = !host.framed || held === exportedDocument;
-    noteExported(held, stamp, counted ? null : name);
+    noteExported(held, editedExport, counted ? null : name);
     return counted;
   }
 
   async function exportAs(): Promise<void> {
     const held = state.doc;
-    const { exported, stamp } = written();
+    const { exported, editedExport } = written();
     // The picker opens before the compression ends, while the click still counts as a user activation.
     const page = pageBlob(exported);
     const current = locationFileName(host.location.pathname);
@@ -169,8 +169,8 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
         picked = true;
       } catch {}
     }
-    if (picked) noteExported(held, stamp);
-    else if (!delivered(name, await page, held, stamp)) return;
+    if (picked) noteExported(held, editedExport);
+    else if (!delivered(name, await page, held, editedExport)) return;
     const html = await page;
     const same = picked && chosen === current;
     dialog.ask(exportedQuestion(same ? 'same' : 'other', chosen, () => {
@@ -185,22 +185,22 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     notice() {
       if (state.doc !== noticeDocument) return { text: '', unconfirmed: false };
       const parts = unconfirmed === null ? [] : [text(state.lang, 'exportUnconfirmed', { name: unconfirmed, button: text(state.lang, 'exportReceived') })];
-      if (stamped) {
-        if (stamped.newInfo === 'none') parts.push(text(state.lang, 'exportedUnstamped'));
+      if (lastExport) {
+        if (lastExport.newInfo === 'none') parts.push(text(state.lang, 'exportedWithoutNewCreationInfo'));
         else {
-          parts.push(text(state.lang, 'exportedStamped', { tool: TOOL_NAME }));
-          if (stamped.newInfo === 'created') parts.push(text(state.lang, 'exportedNoDocument'));
-          else if (stamped.documentId === null) parts.push(text(state.lang, 'exportedNoIdentifier'));
-          else parts.push(text(state.lang, 'exportedIdentifier', { id: stamped.documentId }));
+          parts.push(text(state.lang, 'exportedWithNewCreationInfo', { tool: TOOL_NAME }));
+          if (lastExport.newInfo === 'created') parts.push(text(state.lang, 'exportedNoDocument'));
+          else if (lastExport.documentId === null) parts.push(text(state.lang, 'exportedNoIdentifier'));
+          else parts.push(text(state.lang, 'exportedIdentifier', { id: lastExport.documentId }));
         }
-        if (stamped.references > 0) parts.push(text(state.lang, 'exportedMoved', { count: stamped.references }));
-        if (stamped.verified) parts.push(text(state.lang, 'exportedVerification'));
+        if (lastExport.references > 0) parts.push(text(state.lang, 'exportedMoved', { count: lastExport.references }));
+        if (lastExport.verified) parts.push(text(state.lang, 'exportedVerification'));
       }
       if (exportedUnvalidated && !validated()) parts.push(text(state.lang, 'exportedUnvalidated'));
       return { text: parts.join(' '), unconfirmed: unconfirmed !== null };
     },
     // The person says that the download arrived, which the frame cannot see.
-    received: () => noteExported(noticeDocument, stamped),
+    received: () => noteExported(noticeDocument, lastExport),
     dismiss() {
       forget();
       render();
@@ -208,14 +208,14 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     forget,
     exportAs,
     exportJson() {
-      const { exported, stamp } = written();
-      delivered(`${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(exported), 'application/ld+json'), state.doc, stamp);
+      const { exported, editedExport } = written();
+      delivered(`${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(exported), 'application/ld+json'), state.doc, editedExport);
     },
     exportHtml() {
       const held = state.doc;
-      const { exported, stamp } = written();
+      const { exported, editedExport } = written();
       const name = `${fileStem(pageParts.title)}.html`;
-      void pageBlob(exported).then((page) => delivered(name, page, held, stamp));
+      void pageBlob(exported).then((page) => delivered(name, page, held, editedExport));
     },
   };
 }

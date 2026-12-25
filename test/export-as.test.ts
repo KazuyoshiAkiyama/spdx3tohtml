@@ -3,7 +3,7 @@ import { constants } from 'node:buffer';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { renameElement, setProperty } from '../src/model/edit.ts';
-import { stampEdited } from '../src/model/stamp.ts';
+import { withNewCreationInfo } from '../src/model/edited-export.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, compressionsSettled } from './fixture.ts';
@@ -133,9 +133,9 @@ describe('exporting an edited document', () => {
     const deep = `${'['.repeat(DEPTH)}${Array(ZEROS).fill(0).join(',')}${']'.repeat(DEPTH)}`;
     const text = `{"@graph":[{"type":"software_Package","spdxId":"urn:deep","name":"a","deep":${deep}}]}`;
     const initial = parseDocument(text);
-    const stamp = { now: new Date(0), version: '0.0.0', renames: new Map() };
-    assert.equal(stampEdited(initial, parseDocument(text), stamp), null);
-    assert.notEqual(stampEdited(initial, setProperty(initial, 0, 'name', 'b'), stamp), null);
+    const input = { now: new Date(0), version: '0.0.0', renames: new Map() };
+    assert.equal(withNewCreationInfo(initial, parseDocument(text), input), null);
+    assert.notEqual(withNewCreationInfo(initial, setProperty(initial, 0, 'name', 'b'), input), null);
   });
 
   it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', async () => {
@@ -463,7 +463,7 @@ describe('exporting an edited document', () => {
   it('points every element at a CreationInfo whose @id changed', () => {
     const read = parseDocument(SOURCE);
     const { document, renames } = renameElement(read, graphOf(read).findIndex((obj) => obj['@id'] === '_:info'), '@id', '_:mine', new Map());
-    const graph = graphOf(stampEdited(read, document, { now: new Date('2027-01-02T03:04:05Z'), version: '1.0.0', renames })?.document ?? document);
+    const graph = graphOf(withNewCreationInfo(read, document, { now: new Date('2027-01-02T03:04:05Z'), version: '1.0.0', renames })?.document ?? document);
     assert.deepEqual(['urn:ann', 'urn:p'].map((id) => byId(graph, id)?.['creationInfo']), ['_:mine', '_:mine']);
   });
 
@@ -767,7 +767,7 @@ describe('exporting from a page in a frame', () => {
   const framed = (choose?: (proposed: string) => string | null) => open('/sbom.html', 'http:', choose, 'sbom', SOURCE, true);
   const notice = (find: ReturnType<typeof open>['find']): string | null => (find('[data-role="export-notice"]').hidden ? null : find('[data-role="export-notice-text"]').textContent);
 
-  const STAMPED = 'The file is an edited document with a new CreationInfo, which spdx3tohtml created during the export. The document identifier is now urn:doc.edited. The hashes and each PackageVerificationCode are written as they were read, and may no longer match the edited content. The command spdx3tohtml rehash computes each PackageVerificationCode again.';
+  const EXPORTED = 'The file is an edited document with a new CreationInfo, which spdx3tohtml created during the export. The document identifier is now urn:doc.edited. The hashes and each PackageVerificationCode are written as they were read, and may no longer match the edited content. The command spdx3tohtml rehash computes each PackageVerificationCode again.';
 
   it('keeps the Not exported mark after a download, says that the embedding page can block it, and says what the export changed', async () => {
     const { click, edit, find, settle, unload, dialog } = framed();
@@ -782,7 +782,7 @@ describe('exporting from a page in a frame', () => {
         await settle();
         assert.equal(seen.names.at(-1), name);
         assert.equal(find('[data-role="not-exported"]').hidden, false, role);
-        assert.equal(notice(find), `The browser was asked to download ${name}, but this page is embedded in another page, which can block downloads without a message. Check that the file arrived. This page cannot tell whether it did, so the Not exported mark stays until you click I have the file. ${STAMPED}`);
+        assert.equal(notice(find), `The browser was asked to download ${name}, but this page is embedded in another page, which can block downloads without a message. Check that the file arrived. This page cannot tell whether it did, so the Not exported mark stays until you click I have the file. ${EXPORTED}`);
         assert.equal(dialog.hasAttribute('open'), false, role);
         assert.equal(unload().defaultPrevented, true, role);
       }
@@ -836,13 +836,13 @@ describe('exporting from a page in a frame', () => {
       click('button[data-role="export-notice-received"]');
       assert.equal(find('[data-role="not-exported"]').hidden, true);
       assert.equal(unload().defaultPrevented, false);
-      assert.equal(notice(find), STAMPED);
+      assert.equal(notice(find), EXPORTED);
       assert.equal(received.hidden, true);
       click('button[data-role="undo"]');
       assert.equal(find('[data-role="not-exported"]').hidden, false);
       click('button[data-role="redo"]');
       assert.equal(find('[data-role="not-exported"]').hidden, true);
-      assert.equal(notice(find), STAMPED);
+      assert.equal(notice(find), EXPORTED);
       edit('3.0');
       assert.equal(find('[data-role="not-exported"]').hidden, false);
     } finally {
@@ -902,7 +902,7 @@ describe('exporting from a page in a frame', () => {
       top.edit('2.0');
       top.click('header button[data-role="export-json"]');
       await top.settle();
-      assert.equal(notice(top.find), STAMPED);
+      assert.equal(notice(top.find), EXPORTED);
       assert.equal(top.find('button[data-role="export-notice-received"]').hidden, true);
     } finally {
       topSeen.restore();

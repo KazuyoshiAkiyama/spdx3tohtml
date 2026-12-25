@@ -5,7 +5,7 @@ import { documentIndex } from './index.ts';
 import { declareProfiles, followIds, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isNode, type Json, type JsonObject } from './json.ts';
 import { eachReferrer, relationshipsOf } from './links.ts';
-import type { Renames } from './stamp.ts';
+import type { Renames } from './edited-export.ts';
 import { nodeLabel } from './tabs.ts';
 
 type EditFailure = 'shown-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
@@ -228,7 +228,7 @@ interface ElementInput {
 export function createElement(
   doc: SpdxDocument,
   input: ElementInput,
-  newId: () => string = () => mintSpdxId(doc),
+  newId: () => string = () => newSpdxId(doc),
 ): SpdxDocument {
   const type = input.type.trim();
   if (type === '') throw new EditError('empty-type');
@@ -265,7 +265,7 @@ interface RelationshipInput {
 export function createRelationship(
   doc: SpdxDocument,
   input: RelationshipInput,
-  newId: () => string = () => mintSpdxId(doc),
+  newId: () => string = () => newSpdxId(doc),
 ): SpdxDocument {
   const obj = relationshipObject(input, creationInfoValue(doc), newId);
   return created(withGraph(doc, [...graphOf(doc), obj]), [obj]);
@@ -317,7 +317,7 @@ export interface AssignmentResult {
 export function assignRelationships(
   doc: SpdxDocument,
   request: AssignmentRequest,
-  newId: () => string = () => mintSpdxId(doc),
+  newId: () => string = () => newSpdxId(doc),
 ): AssignmentResult {
   const relationshipType = request.relationshipType.trim();
   if (relationshipType === '') throw new EditError('empty-relationship-type');
@@ -386,7 +386,7 @@ export function creationInfoValue(doc: SpdxDocument): Json | undefined {
   return inline;
 }
 
-export function mintSpdxId(doc: SpdxDocument): string {
+export function newSpdxId(doc: SpdxDocument): string {
   const namespace = documentNamespace(doc);
   return namespace === null ? `urn:spdx:spdx3tohtml:${randomUuid()}` : `${namespace}spdx3tohtml-${randomUuid()}`;
 }

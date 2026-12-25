@@ -5,7 +5,7 @@ import { isKindOf, primaryType } from '../../src/model/classify.ts';
 import { elementId, graphOf, parseDocument, refIds, rootJson, withGraph, type SpdxDocument } from '../../src/model/document.ts';
 import type { Json, JsonObject } from '../../src/model/json.ts';
 import { REFERENCE_KEYS } from '../../src/model/schema-facts.generated.ts';
-import { stampEdited } from '../../src/model/stamp.ts';
+import { withNewCreationInfo } from '../../src/model/edited-export.ts';
 import { isFetched, isValid, SAMPLES, sampleText, type Sample } from '../corpus.ts';
 import { countOf, makeRandom, nextEdit, type Applied } from '../random-edits.ts';
 import { indented } from '../fixture.ts';
@@ -16,7 +16,7 @@ export const EXPORTED_AT = new Date('2026-02-03T04:05:06Z');
 
 const INDIVIDUALS = new Set(['NoAssertionElement', 'NoneElement', 'SpdxOrganization', 'expandedlicensing_NoAssertionLicense', 'expandedlicensing_NoneLicense']);
 const SPECIFICATION_TERM = /^https?:\/\/spdx\.org\/rdf\/[^/]+\/terms\//;
-const STAMPED = /spdx3tohtml(?:CreationInfo|-agent|-tool)/;
+const EXPORTED = /spdx3tohtml(?:CreationInfo|-agent|-tool)/;
 const EDITED = /\.edited(?:-\d+)?$/;
 const LISTS = ['element', 'rootElement', 'from', 'to'];
 const GROWING = ['import', 'profileConformance'];
@@ -92,7 +92,7 @@ export function problems({ base, intended, after, touched, by }: Check): string[
   const was = byIdentifier(intended, same);
   const now = byIdentifier(after, norm);
 
-  for (const id of now.keys()) if (!was.has(id) && !(by === 'export' ? STAMPED.test(id) : touched.has(id))) out.push(`appeared: ${id}`);
+  for (const id of now.keys()) if (!was.has(id) && !(by === 'export' ? EXPORTED.test(id) : touched.has(id))) out.push(`appeared: ${id}`);
 
   const vanished = [...was.keys()].filter((id) => !now.has(id));
   const lostWithTheDeleted = by === 'delete' ? [...touched].filter((id) => !was.has(id)) : [];
@@ -121,8 +121,8 @@ export function problems({ base, intended, after, touched, by }: Check): string[
       const current = next[at];
       if (!current) return;
       const isDocument = isKindOf(primaryType(old), 'SpdxDocument');
-      const restamped = by === 'export' && (isDocument || !inBase.has(id));
-      const skip = [...LISTS, ...(isDocument ? GROWING : []), ...(restamped ? ['creationInfo'] : [])];
+      const exportedAgain = by === 'export' && (isDocument || !inBase.has(id));
+      const skip = [...LISTS, ...(isDocument ? GROWING : []), ...(exportedAgain ? ['creationInfo'] : [])];
       const rest = (obj: JsonObject): JsonObject => Object.fromEntries(Object.entries(obj).filter(([key]) => !skip.includes(key)));
       if (old !== current && canonical(rest(old), same) !== canonical(rest(current), norm)) out.push(`changed: ${id}`);
       for (const key of LISTS) {
@@ -178,8 +178,8 @@ export function runCase(sample: Sample, seed: number): { log: string[]; names: s
     found.push(...problems({ base, intended: intendedOf(doc, edit.applied), after: document, touched: new Set(touched), by: edit.name === 'delete' ? 'delete' : 'edit' }));
     doc = document;
   }
-  const stamp = stampEdited(base, doc, { now: EXPORTED_AT, version: '1.0.0', renames: new Map() });
-  const text = indented(stamp?.document ?? doc);
+  const editedExport = withNewCreationInfo(base, doc, { now: EXPORTED_AT, version: '1.0.0', renames: new Map() });
+  const text = indented(editedExport?.document ?? doc);
   if (found.length === 0) found.push(...problems({ base, intended: doc, after: parseDocument(text), touched: new Set(), by: 'export' }).map((line) => `after export: ${line}`));
   return { log, names, text, found };
 }

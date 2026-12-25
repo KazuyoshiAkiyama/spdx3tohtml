@@ -1,7 +1,7 @@
 import { elementId, endpoints, graphOf, isRelatable, isRelationship, withGraph, type SpdxDocument } from './document.ts';
 import { isKindOf, isShownOnly, primaryType } from './classify.ts';
 import { countOf, requiredCount } from './conformance.ts';
-import { created, creationInfoValue, mintSpdxId, randomUuid } from './edit.ts';
+import { created, creationInfoValue, newSpdxId, randomUuid } from './edit.ts';
 import { documentIndex } from './index.ts';
 import { ELEMENT_REFERENCE_KEYS, NODE_REFERENCE_KEYS, needsNoMap, withKey } from './integrity.ts';
 import { bareObject, cloneJson, isNode, parseJsonText, type Json, type JsonObject } from './json.ts';
@@ -92,7 +92,7 @@ interface Pasted {
   added: number[];
 }
 
-export function pasteFragment(doc: SpdxDocument, source: string, newId: () => string = () => mintSpdxId(doc)): Pasted | PasteRefusal {
+export function pasteFragment(doc: SpdxDocument, source: string, newId: () => string = () => newSpdxId(doc)): Pasted | PasteRefusal {
   const inexact = new Map<object, string>();
   let root: Json;
   try {
@@ -115,12 +115,12 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   }
   if (elements.length === 0) return { refused: skipped > 0 ? 'readonly' : 'empty' };
 
-  const minted = new Map<string, string>();
+  const newIds = new Map<string, string>();
   const collect = (value: Json): void => {
     if (Array.isArray(value)) value.forEach(collect);
     else if (isNode(value)) {
       const id = value['spdxId'];
-      if (typeof id === 'string' && id !== '' && !minted.has(id)) minted.set(id, newId());
+      if (typeof id === 'string' && id !== '' && !newIds.has(id)) newIds.set(id, newId());
       for (const key of Object.keys(value)) collect(value[key] ?? null);
     }
   };
@@ -132,7 +132,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   let dropped = 0;
   const leftOut = new Set<string>();
   const reference = (value: string): string | undefined => {
-    const known = minted.get(value) ?? renamed.get(value);
+    const known = newIds.get(value) ?? renamed.get(value);
     if (known !== undefined && !leftOut.has(value)) return known;
     if (known === undefined && !value.startsWith('_:') && (needsNoMap(value) || defined.has(value))) return value;
     dropped += 1;
@@ -140,7 +140,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   };
   const rewrite = (value: Json, key: string): Json | undefined => {
     if (typeof value === 'string') {
-      if (key === 'spdxId' || key === '@id') return minted.get(value) ?? renamed.get(value) ?? value;
+      if (key === 'spdxId' || key === '@id') return newIds.get(value) ?? renamed.get(value) ?? value;
       if (!NODE_REFERENCE_KEYS.has(key)) return value;
       return renamed.get(value) ?? (ELEMENT_REFERENCE_KEYS.has(key) ? reference(value) : value);
     }

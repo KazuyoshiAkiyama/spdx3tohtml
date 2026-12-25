@@ -183,19 +183,19 @@ export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: 
   return {
     start() {
       if (host === null) return false;
-      const stamp = (hash: string, position: number): void => {
+      const made = (hash: string, position: number): void => {
         shownIndex = lastPageIndex = position;
         host.replace(hash, position);
       };
       last = host.hash();
       const position = host.position();
-      if (position === null) stamp(last, 0);
+      if (position === null) made(last, 0);
       else shownIndex = lastPageIndex = position;
       unlisten = host.listen((hash) => {
         const from = shownIndex;
         const shown = last;
         const to = host.position();
-        if (to === null) stamp(hash, from + 1);
+        if (to === null) made(hash, from + 1);
         else {
           shownIndex = to;
           lastPageIndex = Math.max(lastPageIndex, to);

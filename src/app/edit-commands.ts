@@ -7,7 +7,7 @@ import type { Json } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../model/relationship-rules.ts';
 import { nodeLabel, type GridTab } from '../model/tabs.ts';
 import { ADD_ROW } from '../model/tables.ts';
-import type { Renames } from '../model/stamp.ts';
+import type { Renames } from '../model/edited-export.ts';
 import type { CellSource } from '../model/cell.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';

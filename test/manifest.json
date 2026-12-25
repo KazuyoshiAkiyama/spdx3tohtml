@@ -23,7 +23,7 @@
     { "match": "src/model/{openvex,validate-openvex.generated}.*", "categories": ["vex", "cli"] },
     { "match": "src/model/validate*", "categories": ["validate", "model", "page"] },
     { "match": "src/model/{edit,integrity}.ts", "categories": ["edit", "model", "page"] },
-    { "match": "src/model/{cell-edit,stamp,fragment,relationship-rules,suggest}.ts", "categories": ["edit", "page"] },
+    { "match": "src/model/{cell-edit,edited-export,fragment,relationship-rules,suggest}.ts", "categories": ["edit", "page"] },
     { "match": "src/model/diff-rows.ts", "categories": ["diff", "page"] },
     { "match": "src/model/diff*.ts", "categories": ["diff", "model", "page", "cli"] },
     { "match": "src/model/vex.ts", "categories": ["vex", "model", "page", "cli"] },
