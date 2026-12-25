@@ -396,7 +396,7 @@ describe('a page that opens its parts in workers', () => {
     for (const role of ['listed-text', 'inspector-licenses', 'inspector-relations', 'inspector-jump']) assert.ok(seen.some((panel) => panel.includes(`data-role="${role}"`)), role);
   });
 
-  it('shows the element of the last click, also when an earlier one is read after it, and says that it reads', async () => {
+  it('shows the element of the last click once the read of an earlier one ends, and says that it reads', async () => {
     let gate: Promise<void> | null = null;
     const root = await openLarge(sampleWith([rel('urn:r5', 'urn:tool', 'contains', ['urn:stray'])]), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, async hold(parts) {
       await gate;
@@ -408,12 +408,12 @@ describe('a page that opens its parts in workers', () => {
     let pass = (): void => {};
     gate = new Promise((resolve) => { pass = resolve; });
     click(firmware);
-    gate = null;
     click(library);
-    await shownWhen(() => typeShown(root) !== '');
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    assert.equal(nameShown(root), 'library');
+    await settled();
+    assert.equal(typeShown(root), '');
     pass();
+    await shownWhen(() => typeShown(root) !== '');
+    assert.equal(nameShown(root), 'library');
     await settled();
     assert.equal(nameShown(root), 'library');
     assert.deepEqual([...root.querySelectorAll<HTMLElement>(`${ROW}[aria-selected="true"]`)].map((row) => row.dataset['key']), [library]);
@@ -424,6 +424,39 @@ describe('a page that opens its parts in workers', () => {
     assert.equal(root.querySelector('[data-role="details-note"]')?.textContent, 'Reading the details of this element…');
     pass();
     await shownWhen(() => nameShown(root) === 'tool');
+  });
+
+  it('reads the first and the last of ten quick clicks, one after the other', async () => {
+    const packages = Array.from({ length: 10 }, (_, at) => `urn:p${at}`);
+    const elements = [...packages.map((id) => ({ type: 'software_Package', spdxId: id, name: id })), { type: 'software_File', spdxId: 'urn:f', name: 'f' }, ...packages.flatMap((id, at) => Array.from({ length: 5 }, (_, use) => rel(`urn:r${at}-${use}`, id, 'contains', ['urn:f'])))];
+    let read = 0;
+    let held = 0;
+    let most = 0;
+    let gate: Promise<void> | null = null;
+    let pass = (): void => {};
+    const root = await openLarge(parseDocument(docOf(elements)), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, async hold(parts) {
+      const taken = [...parts];
+      read += taken.length;
+      held += taken.length;
+      most = Math.max(most, held);
+      await gate;
+      const hold = await store.hold(taken);
+      return { release() { hold.release(); held -= taken.length; } };
+    } }) });
+    await tableIn(root, 'packages', []);
+    const ofPage = held;
+    read = 0;
+    most = 0;
+    gate = new Promise((resolve) => { pass = resolve; });
+    for (const row of root.querySelectorAll(ROW)) {
+      fire(row, 'click');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    pass();
+    await shownWhen(() => nameShown(root) === 'urn:p9');
+    await settled();
+    // A read takes the 5 relationships of a package and then the file.
+    assert.deepEqual({ read, most: most - ofPage, left: held - ofPage }, { read: 5 + 6, most: 6, left: 0 });
   });
 
   it('shows a relative that the user picks in the details', async () => {

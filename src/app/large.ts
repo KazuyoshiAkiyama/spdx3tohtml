@@ -188,6 +188,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   let current: TabId = 'document';
   let selected: number | null = null;
   let reading = new AbortController();
+  let lastRead: Promise<unknown> = Promise.resolve();
   const lists = new Map<TabId, HeldRows>();
   const rowListOf = (id: TabId): RowList => {
     if (id === 'document' || id === 'vulnerabilities') return NO_ROWS;
@@ -233,8 +234,11 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     const late = setTimeout(() => {
       if (!signal.aborted) showNote('readingDetails');
     }, READING_SHOWN_AFTER);
+    // One read at a time, so that quick clicks do not hold the parts of every row that they pass.
+    const read = lastRead.catch(() => {}).then(() => storedDetails(doc, index, options.licenseTexts ?? null, signal));
+    lastRead = read;
     try {
-      show(await storedDetails(doc, index, options.licenseTexts ?? null, signal));
+      show(await read);
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
