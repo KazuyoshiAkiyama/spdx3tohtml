@@ -1,7 +1,7 @@
 import { profileFields } from './catalog.ts';
 import { primaryType, typeFamily, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, firstById, referenceOf, valueNode, type DocumentIndex } from './index.ts';
+import { documentIndex, firstById, referenceOf, valueNode, type DocumentIndex, type ElementSource } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
 import { eachReferrer, relationshipsOf } from './links.ts';
 import { individualLabel } from './presentation.ts';
@@ -14,7 +14,7 @@ export interface PopupLine {
   title: string;
 }
 
-interface PopupRelation {
+export interface PopupRelation {
   direction: 'in' | 'out';
   type: string;
   count: number;
@@ -310,14 +310,14 @@ function creationLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   return lines;
 }
 
-function relationLines(graph: DocumentIndex, obj: JsonObject): PopupRelation[] {
+export function relationLines(source: ElementSource, obj: JsonObject): PopupRelation[] {
   const id = elementId(obj);
   if (!id) return [];
   const outgoing = new Map<string, number>();
   const incoming = new Map<string, number>();
   const outgoingOrder: string[] = [];
   const incomingOrder: string[] = [];
-  for (const { type, from, to } of relationsOf(graph, id)) {
+  for (const { type, from, to } of relationsOf(source, id)) {
     if (from.includes(id)) addCount(outgoing, outgoingOrder, type, to.length);
     if (to.includes(id)) addCount(incoming, incomingOrder, type, from.length);
   }
@@ -333,45 +333,61 @@ function relationLines(graph: DocumentIndex, obj: JsonObject): PopupRelation[] {
   return relations;
 }
 
-function relationsOf(graph: DocumentIndex, id: string): { type: string; from: string[]; to: string[] }[] {
-  return relationshipsOf(graph, id).flatMap((position) => {
-    const item = graph.graph[position];
+function relationsOf(source: ElementSource, id: string): { type: string; from: string[]; to: string[] }[] {
+  return relationshipsOf(source, id).flatMap((position) => {
+    const item = source.at(position);
     const type = item?.['relationshipType'];
     return item && typeof type === 'string' && type !== '' ? [{ type, ...endpoints(item) }] : [];
   });
 }
 
-export interface Relative {
+const RELATIVE_LIST_CAP = 50;
+
+interface Relative {
   index: number;
   type: string;
+  name: string;
+}
+
+export interface RelativeList {
+  listed: readonly Relative[];
+  total: number;
 }
 
 export type Kin = 'parent' | 'child';
 
-export function relativesOf(doc: SpdxDocument, position: number, kin: Kin): Relative[] {
-  const graph = documentIndex(doc);
-  const obj = graph.graph[position];
+export function relativesOf(source: ElementSource, position: number, kin: Kin): RelativeList {
+  const listed: Relative[] = [];
+  let total = 0;
+  const obj = source.at(position);
   const id = obj ? elementId(obj) : undefined;
-  if (!obj || id === undefined) return [];
+  if (!obj || id === undefined) return { listed, total };
   const seen = new Set<string>();
-  const take = (index: number | undefined, type: string): Relative[] => {
-    const relative = index === undefined ? undefined : graph.graph[index];
-    const key = `${index} ${type}`;
-    if (index === undefined || !relative || index === position || isRelationship(relative) || seen.has(key)) return [];
-    seen.add(key);
-    return [{ index, type }];
+  const take = (index: number, type: string): void => {
+    const relative = source.at(index);
+    if (!relative || index === position || isRelationship(relative) || seen.has(`${index} ${type}`)) return;
+    total += 1;
+    if (listed.length < RELATIVE_LIST_CAP) listed.push({ index, type, name: nodeLabel(relative) });
   };
-  const takeId = (ref: string, type: string): Relative[] => take(graph.byId.get(ref)?.[0], type);
-  if (kin === 'parent') {
-    const related = relationsOf(graph, id).flatMap((link) => (link.to.includes(id) ? link.from.flatMap((from) => takeId(from, link.type)) : []));
-    eachReferrer(graph, id, (source, key) => {
-      if (HUMAN_LINK_KEYS.some((human) => human === key) && refIds(graph.graph[source]?.[key]).includes(id)) related.push(...take(source, key));
-    });
-    return related;
+  const takeId = (ref: string, type: string): void => {
+    const index = source.first(ref);
+    if (index === undefined) return;
+    take(index, type);
+    seen.add(`${index} ${type}`);
+  };
+  const [near, far] = kin === 'parent' ? (['to', 'from'] as const) : (['from', 'to'] as const);
+  for (const relation of relationsOf(source, id)) {
+    if (relation[near].includes(id)) for (const end of relation[far]) takeId(end, relation.type);
   }
-  const related = relationsOf(graph, id).flatMap((link) => (link.from.includes(id) ? link.to.flatMap((to) => takeId(to, link.type)) : []));
-  const linked = HUMAN_LINK_KEYS.flatMap((key) => refIds(obj[key]).flatMap((ref) => takeId(ref, key)));
-  return [...related, ...linked];
+  if (kin === 'child') {
+    for (const key of HUMAN_LINK_KEYS) for (const ref of refIds(obj[key])) takeId(ref, key);
+    return { listed, total };
+  }
+  // Each referrer comes once for a key, so seen does not grow with them: every element of a document may refer to one id.
+  eachReferrer(source, id, (at, key) => {
+    if (HUMAN_LINK_KEYS.some((human) => human === key) && refIds(source.at(at)?.[key]).includes(id)) take(at, key);
+  });
+  return { listed, total };
 }
 
 function addCount(counts: Map<string, number>, order: string[], type: string, amount: number): void {

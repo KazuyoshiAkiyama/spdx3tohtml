@@ -1,20 +1,13 @@
 import { EXPANSION_CAP, type CollapsedLink, type ExpansionLink } from '../model/depth.ts';
-import { graphOf, type SpdxDocument } from '../model/document.ts';
+import type { SpdxDocument } from '../model/document.ts';
+import { documentIndex } from '../model/index.ts';
 import type { JsonObject } from '../model/json.ts';
-import { relativesOf, type Kin, type Relative } from '../model/popup.ts';
-import { nodeLabel } from '../model/tabs.ts';
+import { relativesOf, type Kin, type RelativeList } from '../model/popup.ts';
 import type { Lang } from '../html/page.ts';
 import { button, el } from './dom.ts';
 import { text } from './i18n.ts';
 import { iconButton } from './icons.ts';
 import type { Screen } from './screen.ts';
-
-const RELATIVE_LIST_CAP = 50;
-
-interface RelativeList {
-  listed: readonly (Relative & { name: string })[];
-  total: number;
-}
 
 export type Relatives = Readonly<Record<Kin, RelativeList>>;
 
@@ -63,19 +56,11 @@ export function relativesFor(doc: SpdxDocument, index: number | null): Relatives
   if (index === null) return NO_RELATIVES;
   const cache = relativesByRoot.get(doc.root) ?? new Map<string, RelativeList>();
   relativesByRoot.set(doc.root, cache);
-  const graph = graphOf(doc);
   const list = (kin: Kin): RelativeList => {
     const key = `${kin} ${index}`;
     const cached = cache.get(key);
     if (cached) return cached;
-    const found = relativesOf(doc, index, kin);
-    const made = {
-      listed: found.slice(0, RELATIVE_LIST_CAP).map((relative) => {
-        const obj = graph[relative.index];
-        return { ...relative, name: obj ? nodeLabel(obj) : '' };
-      }),
-      total: found.length,
-    };
+    const made = relativesOf(documentIndex(doc), index, kin);
     cache.set(key, made);
     return made;
   };
