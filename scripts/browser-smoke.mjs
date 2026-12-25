@@ -2376,6 +2376,9 @@ async function keyboard(page, name, shotPrefix) {
         await expectOn(grid, `after the dialog of ${how} closes`);
       };
       if (!(await marked())) fail('an edited cell does not mark the document as not exported');
+      await press('F2'); await page.keyboard.type('zzz'); await press('Control+s');
+      await expectOn(grid, 'after Ctrl+S in the cell editor and a cancelled save picker');
+      if (!(await marked())) fail('a cancelled save picker cleared the not-exported mark');
       await pickFile(false);
       await typeInCell('smoke-typed-then-saved');
       await page.keyboard.press('Control+s');
