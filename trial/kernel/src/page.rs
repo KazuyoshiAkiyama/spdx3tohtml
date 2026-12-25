@@ -205,7 +205,7 @@ impl Reader {
         store.groups = small(sizes[1], false);
         store.keys.start = small(sizes[7], true);
         store.wide = small(sizes[16], true);
-        small(sizes[17], true);
+        store.escapes_ids = small(sizes[17], true).into_iter().any(|word| kind(word) == ID);
         store.keys.bytes = streams.take(HEADS, sizes[8]).to_vec();
         store.root = streams.take(HEADS, sizes[18]).to_vec();
         store.kinds = streams.take(HEADS, sizes[19]).to_vec();

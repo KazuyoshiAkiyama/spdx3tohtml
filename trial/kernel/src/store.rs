@@ -125,6 +125,8 @@ pub struct Store {
     pub tails: Texts,
     pub prefixes: Texts,
     pub wide: Vec<u32>,
+    /// An id has a character that JSON escapes.
+    pub escapes_ids: bool,
     pub root: Vec<u8>,
     pub kinds: Vec<u8>,
 }

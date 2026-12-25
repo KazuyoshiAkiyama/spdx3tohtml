@@ -70,6 +70,7 @@ pub struct Program {
 #[derive(Default)]
 pub struct Index {
     pub programs: Vec<Program>,
+    /// Cells of the pattern as `Store::place` gives them.
     places: Vec<u32>,
     codes: Vec<u8>,
     pub document: u32,
@@ -191,6 +192,7 @@ impl Document {
             return found.collect();
         }
         let found: Vec<(u32, u8)> = found.collect();
+        // From the top: 29 bits of the id, 8 of the code, 27 of the place.
         let mut sorted: Vec<u64> = found.iter().enumerate().map(|(at, &(id, code))| pair(id << 3 | code as u32 >> 5, (code as u32) << 27 | at as u32)).collect();
         sorted.sort_unstable();
         sorted.dedup_by_key(|pair| *pair >> 27);

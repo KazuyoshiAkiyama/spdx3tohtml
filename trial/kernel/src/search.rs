@@ -82,10 +82,14 @@ fn scan(strings: &Texts, needle: &[u8], mut hit: impl FnMut(usize)) {
         let (next, found) = find(&strings.bytes, needle, at);
         at = next;
         if found {
-            string = strings.start.place_of(at as u32, string, strings.count);
+            let mut end = strings.start.get(string + 1) as usize;
+            if end <= at {
+                string = strings.start.place_of(at as u32, string + 1, strings.count);
+                end = strings.start.get(string + 1) as usize;
+            }
             hit(string);
             string += 1;
-            at = strings.start.get(string) as usize;
+            at = end;
         }
     }
 }

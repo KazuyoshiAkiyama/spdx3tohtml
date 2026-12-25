@@ -69,7 +69,8 @@ impl Store {
     fn write_string(&self, out: &mut Vec<u8>, word: u32) {
         let at = payload(word);
         match kind(word) {
-            ID => self.id_parts(at).iter().for_each(|part| escape(out, part)),
+            ID if self.escapes_ids => self.id_parts(at).iter().for_each(|part| escape(out, part)),
+            ID => self.push_text(out, word),
             LITERAL => out.extend_from_slice(self.texts.get(at)),
             _ => escape(out, self.texts.get(at)),
         }
