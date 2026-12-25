@@ -2248,6 +2248,24 @@ async function keyboard(page, name, shotPrefix) {
       if (next.lost || !(await on('#inspector *')) || (await on('[data-key="name"]:is(textarea)'))) fail(`Tab out of a changed field goes to ${next.what}`);
       const saved = await page.inputValue('#inspector textarea[data-key="name"]');
       if (!saved.endsWith('-kb')) fail('Tab out of a changed field does not keep the change');
+
+      const field = '#inspector textarea[data-key="name"]';
+      await press('Shift+Tab');
+      await expectOn(field, 'after Shift+Tab back to the changed field');
+      await page.keyboard.press('End');
+      await page.keyboard.type('-typed-then-saved');
+      await pickFile(false);
+      await page.keyboard.press('Control+s');
+      await asked.waitFor();
+      const typed = await page.inputValue(field);
+      if (typed !== `${saved}-typed-then-saved`) fail(`Ctrl+S in a field leaves "${typed}" in it, not "${saved}-typed-then-saved"`);
+      const pages = await page.evaluate(() => window.smoke.saved);
+      if (pages.length !== 1) fail(`Ctrl+S in a field wrote and closed the picked file ${pages.length} times, not once`);
+      else if (!(await documentInFile(pages[0]))['@graph'].some((element) => element.name === `${saved}-typed-then-saved`)) fail(`the page that Ctrl+S in a field writes does not hold "${saved}-typed-then-saved", which was typed in the field and not yet committed`);
+      steps.push(['the export by Ctrl+S in a field of the details', { name: typed, characters: pages[0]?.length }]);
+      await goTo('[data-role="exported-decline"]');
+      await press('Enter');
+      await expectOn(field, 'after the dialog of Ctrl+S in a field closes');
     }
   }
 
