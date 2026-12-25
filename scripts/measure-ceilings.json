@@ -1,6 +1,0 @@
-[
-  { "document": "large-10000.json", "metric": "command", "unit": "ms", "baseline": 370, "measured": "2026-12-14T23:38:40Z", "ceiling": 740 },
-  { "document": "large-10000.json", "metric": "usable", "unit": "ms", "baseline": 970, "measured": "2026-12-14T23:38:40Z", "ceiling": 1940 },
-  { "document": "large-10000.json --diff large-10000-old.json", "metric": "command", "unit": "ms", "baseline": 510, "measured": "2026-12-14T23:39:19Z", "ceiling": 1020 },
-  { "document": "large-10000.json --diff large-10000-old.json", "metric": "usable", "unit": "ms", "baseline": 1401, "measured": "2026-12-14T23:39:19Z", "ceiling": 2802 }
-]

@@ -101,7 +101,7 @@ jobs:
           node scripts/measure.mjs --runs 9 --record "$RUNNER_TEMP/measurements.tsv" --diff "$RUNNER_TEMP/large-10000-old.json" "$RUNNER_TEMP/large-10000.json"
           { echo '```text'; cat "$RUNNER_TEMP/measurements.tsv"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Judge the measurements against the ceilings
-        run: node scripts/check-ceilings.mjs "$RUNNER_TEMP/measurements.tsv"
+        run: node scripts/check-measure-limits.mjs "$RUNNER_TEMP/measurements.tsv"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

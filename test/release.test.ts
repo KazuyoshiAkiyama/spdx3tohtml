@@ -7,7 +7,7 @@ import { repoPath } from './fixture.ts';
 import { documentWriter, gzipBase64Pack, type JsonObject, type Pack } from '../src/parts/index.ts';
 import { gzipBase64PackLevel9 } from '../src/parts/node.ts';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
-import type { Ceiling } from '../scripts/check-ceilings.mjs';
+import type { MeasureLimit } from '../scripts/check-measure-limits.mjs';
 import { tempDir } from './support/temp.ts';
 
 const folders: string[] = [];
@@ -116,21 +116,21 @@ describe('scripts/draft-changelog.mjs', () => {
   });
 });
 
-describe('scripts/check-ceilings.mjs', () => {
-  const ceilings: Ceiling[] = JSON.parse(readFileSync(repoPath('scripts/measure-ceilings.json'), 'utf8'));
-  const [first] = ceilings;
-  const check = (median: (ceiling: Ceiling) => number | undefined) => {
-    const rows = ceilings.flatMap((c) => (median(c) === undefined ? [] : [`${c.document}\t${c.metric}\t${median(c)}`]));
+describe('scripts/check-measure-limits.mjs', () => {
+  const limits: MeasureLimit[] = JSON.parse(readFileSync(repoPath('scripts/measure-limits.json'), 'utf8'));
+  const [first] = limits;
+  const check = (median: (limit: MeasureLimit) => number | undefined) => {
+    const rows = limits.flatMap((c) => (median(c) === undefined ? [] : [`${c.document}\t${c.metric}\t${median(c)}`]));
     const folder = folderWith({ 'measurements.tsv': ['document\tmetric\tmedian', ...rows, ''].join('\n') });
-    return script('check-ceilings.mjs', folder, join(folder, 'measurements.tsv'));
+    return script('check-measure-limits.mjs', folder, join(folder, 'measurements.tsv'));
   };
 
   it('passes a median at its ceiling, and fails a median above it and a ceiling without a measurement', () => {
-    assert.equal(check((c) => c.ceiling).status, 0);
-    const over = check((c) => (c === first ? c.ceiling + 1 : c.ceiling));
+    assert.equal(check((c) => c.limit).status, 0);
+    const over = check((c) => (c === first ? c.limit + 1 : c.limit));
     assert.equal(over.status, 1);
-    assert.match(over.stderr, new RegExp(`over the ceiling of ${first?.ceiling} `));
-    const unmeasured = check((c) => (c === first ? undefined : c.ceiling));
+    assert.match(over.stderr, new RegExp(`over the ceiling of ${first?.limit} `));
+    const unmeasured = check((c) => (c === first ? undefined : c.limit));
     assert.equal(unmeasured.status, 1);
     assert.match(unmeasured.stderr, /not measured/);
   });

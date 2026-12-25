@@ -1,11 +1,11 @@
 export type Row = Record<string, string>;
-export interface Ceiling {
+export interface MeasureLimit {
   document: string;
   metric: string;
   unit: string;
   baseline: number;
   measured: string;
-  ceiling: number;
+  limit: number;
 }
 
 export function readRows(text: string): Row[];

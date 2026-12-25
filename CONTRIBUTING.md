@@ -144,7 +144,7 @@ node scripts/gen-examples.mjs
 
 3. Write the new version and the commit in `docs/cli.md` and `docs/sample-sources.md`.
 
-**Proof.** `npm test` passes. `test/license-texts.test.ts` compares the version of the file with `LICENSE_LIST`, and `test/size-budget.test.ts` checks that the page tail with every text fits in one string. [Size limits](docs/size-limits.md) derives each limit of that test and says how to measure its costs again.
+**Proof.** `npm test` passes. `test/license-texts.test.ts` compares the version of the file with `LICENSE_LIST`, and `test/size-limit.test.ts` checks that the page tail with every text fits in one string. [Size limits](docs/size-limits.md) derives each limit of that test and says how to measure its costs again.
 
 ## Measure large documents
 
@@ -188,7 +188,7 @@ curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/actions/runs/<
 curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/check-runs/<id>/annotations
 ```
 
-The job `measure` fails when the median of a measurement passes its ceiling in [scripts/measure-ceilings.json](scripts/measure-ceilings.json). Each ceiling is twice a baseline that `docs/measurements.tsv` records. Make the code faster, or ask the owner to raise the ceiling (open question 36 of [docs/roadmap-v1.md](docs/roadmap-v1.md)).
+The job `measure` fails when the median of a measurement passes its ceiling in [scripts/measure-limits.json](scripts/measure-limits.json). Each ceiling is twice a baseline that `docs/measurements.tsv` records. Make the code faster, or ask the owner to raise the ceiling (open question 36 of [docs/roadmap-v1.md](docs/roadmap-v1.md)).
 
 The AGL server keeps an image for about a week. After that, the fetch fails. Use the file of an earlier fetch, or pin a newer image in `scripts/measure-samples.json` and measure both versions of the command on it.
 

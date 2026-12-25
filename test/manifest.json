@@ -14,7 +14,7 @@
     "page": "The built page and the mounted app: the HTML, the screens, notices, themes, and languages.",
     "export-and-shell": "Exporting as JSON-LD and HTML, Export as, file names, and the history and navigation of the page shell.",
     "docs": "The documents and the examples: README.md, CONTRIBUTING.md, docs/, and examples/.",
-    "release": "The build output, the licences, the size budget, the measurements, the release scripts, the workflows, and this manifest.",
+    "release": "The build output, the licences, the size limit, the measurements, the release scripts, the workflows, and this manifest.",
     "corpus": "The corpus of real documents: fixtures/corpus, the fetched samples of fixtures/external, and their helpers."
   },
   "sources": [
@@ -174,7 +174,7 @@
     "test/drawn-graph-page.test.ts": { "categories": ["graph", "model", "page"] },
     "test/screen.test.ts": { "categories": ["page"] },
     "test/read-only.test.ts": { "categories": ["table", "page"] },
-    "test/size-budget.test.ts": { "categories": ["release", "page"] },
+    "test/size-limit.test.ts": { "categories": ["release", "page"] },
     "test/stream-input.heavy.test.ts": { "categories": ["stream", "cli", "corpus", "page", "vex"], "reads": ["fixtures/**"] },
     "test/stream-input.test.ts": { "categories": ["stream", "cli", "page", "vex"], "reads": [] },
     "test/suggest.test.ts": { "categories": ["edit", "page"] },

@@ -6,7 +6,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { inspect, types } from 'node:util';
 
 // A render stops at this many characters: rendering 2 million integers up to it takes about 0.2 s and 80 MB.
-const BUDGET = 4_000_000;
+const CHARACTER_LIMIT = 4_000_000;
 // node:assert diffs two one-line renders char by char when colors are on: two strings of 1000 characters take about 25 MB.
 const NODE_MESSAGE_CHARS = 2000;
 // inspect cuts a string at its default maxStringLength, and so does this render.
@@ -94,7 +94,7 @@ function isPlainShape(value) {
   return plainProto && !Object.hasOwn(value, Symbol.toStringTag) && !Object.hasOwn(value, 'constructor');
 }
 
-// Renders a value one entry a line with the keys node:assert compares, getters run once, and stops at BUDGET characters and DEPTH levels.
+// Renders a value one entry a line with the keys node:assert compares, getters run once, and stops at CHARACTER_LIMIT characters and DEPTH levels.
 // complete: nothing was cut. plain: only primitives and plain Objects and Arrays without accessors or proxies, whose walk is inspect's.
 function walk(root) {
   const lines = [];
@@ -126,14 +126,14 @@ function walk(root) {
     strings.sort();
     const keys = [...strings, ...Object.getOwnPropertySymbols(value).filter((key) => Object.prototype.propertyIsEnumerable.call(value, key))];
     for (const [i, key] of keys.entries()) {
-      if (size >= BUDGET) return cut(depth, keys.length - i, 'keys');
+      if (size >= CHARACTER_LIMIT) return cut(depth, keys.length - i, 'keys');
       property(depth, value, key, `${keyName(key, omitted)}: `);
     }
   }
   function entries(value, depth) {
     if (Array.isArray(value)) {
       for (let i = 0; i < value.length; i += 1) {
-        if (size >= BUDGET) return cut(depth, value.length - i, 'items');
+        if (size >= CHARACTER_LIMIT) return cut(depth, value.length - i, 'items');
         if (Object.hasOwn(value, i)) property(depth, value, i, '');
         else emit(depth, '<empty item>');
       }
@@ -143,7 +143,7 @@ function walk(root) {
       const isMap = types.isMap(value);
       let i = 0;
       for (const [key, item] of value.entries()) {
-        if (size >= BUDGET) return cut(depth, value.size - i, 'entries');
+        if (size >= CHARACTER_LIMIT) return cut(depth, value.size - i, 'entries');
         if (isMap) guardedEntry(depth, '', () => key);
         guardedEntry(depth, isMap ? '=> ' : '', () => item);
         i += 1;
@@ -170,7 +170,7 @@ function walk(root) {
     if (depth > DEPTH) return emit(depth, `${prefix}${omitted(`... more than ${DEPTH} levels deep`)}`);
     if (types.isProxy(value) || !isPlainShape(value)) plain = false;
     let head = heading(value, omitted);
-    const room = Math.max(0, BUDGET - size);
+    const room = Math.max(0, CHARACTER_LIMIT - size);
     if (head.length > room) head = omitted(`${head.slice(0, room)}... ${head.length - room} more characters`);
     const [open, close] = Array.isArray(value) ? ['[', ']'] : ['{', '}'];
     const at = lines.length;
