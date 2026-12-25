@@ -532,6 +532,40 @@ async function labels(page, name, shotPrefix) {
   await settle(page);
 }
 
+const LABELS = {
+  en: { toolbar: 'Graph', tab: 'Packages', dialog: 'Licenses and notices' },
+  ja: { toolbar: 'グラフ', tab: 'パッケージ', dialog: 'ライセンスと著作権表示' },
+};
+
+async function language(page, name) {
+  const fail = (message) => problems.push(`[${name}] language: ${message}`);
+  await freshStart(page);
+  const written = await page.evaluate(() => document.documentElement.lang);
+  const other = written === 'en' ? 'ja' : 'en';
+  for (const lang of [written, other, written]) {
+    await page.click('[data-role="menu"]');
+    await page.click(`[data-role="lang"] button[data-lang="${lang}"]`);
+    await page.click('[data-role="menu-licenses"]');
+    await settle(page);
+    const seen = await page.evaluate(() => ({
+      html: document.documentElement.lang,
+      pressed: document.querySelector('[data-role="lang"] [aria-pressed="true"]')?.dataset.lang,
+      toolbar: document.querySelector('[data-role="page-graph"]').getAttribute('aria-label'),
+      tab: document.querySelector('[data-role="tab"][data-tab="packages"]')?.firstChild?.textContent,
+      dialog: document.querySelector('dialog[open] h2')?.textContent,
+    }));
+    await page.keyboard.press('Escape');
+    await settle(page);
+    const wanted = { html: lang, pressed: lang, ...LABELS[lang] };
+    if (JSON.stringify(seen) !== JSON.stringify(wanted)) fail(`after the choice of ${lang} in Menu the page shows ${JSON.stringify(seen)}, not ${JSON.stringify(wanted)}`);
+    if (lang !== other) continue;
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-role="export-html"]')]);
+    const opens = /<html lang="([^"]*)"/.exec(readFileSync(await download.path(), 'utf8').slice(0, 400))?.[1];
+    if (opens !== other) fail(`the page that Export HTML writes after the choice of ${other} opens in ${opens}`);
+  }
+  console.log(name, 'language:', JSON.stringify({ written, other }));
+}
+
 // The distance of the first two nodes on the screen, which grows and shrinks with the zoom.
 function nodeSpread(page) {
   return page.evaluate(() => {
@@ -3391,6 +3425,7 @@ for (const view of [
     await focusReturn(page, view.name);
   }
   if (mode === '' && view.name === 'desktop') {
+    await language(page, view.name);
     await graphGestures(page, view.name);
   }
   if (mode === 'interact' && view.name === 'desktop') {
