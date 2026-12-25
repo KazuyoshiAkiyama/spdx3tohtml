@@ -1,195 +1,289 @@
-//! The tabs of the page over one document: which elements are in which tab, and what the cells and the owners of files are read from.
+//! One state of the document: which nodes are in which tab, how relationships join them, and which packages hold which files. Nodes are numbers of `NodeId`, which ascend in the order of the document.
 
-use crate::security::is_security;
-use core::ops::Deref;
-use spdx3_rs::class::is_kind_of;
-use spdx3_rs::column::{Bits, Column};
-use spdx3_rs::image::*;
-use spdx3_rs::index::Document;
-use spdx3_rs::store::Store;
+use crate::packages::{Contents, nodes_of};
+use spdx3_rs::schema::is_subclass;
+use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Relationship, Target, Text, TextId, Value};
+use std::collections::HashMap;
 
-// The order of TAB_IDS in src/model/tabs.ts.
+// The places in TAB_IDS of src/model/tabs.ts.
 pub const PACKAGES: u8 = 0;
+const VULNERABILITIES: u8 = 1;
 pub const FILES: u8 = 2;
-const DOCUMENT_TAB: usize = 5;
+const LICENSES: u8 = 3;
+const RELATIONSHIPS: u8 = 4;
+const DOCUMENT: u8 = 5;
+const OTHER: u8 = 6;
+pub const TAB_COUNT: usize = 7;
 
-/// The properties that the tabs read. A constant below is the place of a name here.
-const NAMES: [&str; 23] = [
-    "name",
-    "simplelicensing_licenseExpression",
-    "software_snippetFromFile",
-    "verifiedUsing",
-    "element",
-    "rootElement",
-    "software_fileKind",
-    "algorithm",
-    "hashValue",
-    "software_packageVersion",
-    "suppliedBy",
-    "originatedBy",
-    "software_downloadLocation",
-    "software_homePage",
-    "software_copyrightText",
-    "software_attributionText",
-    "software_packageUrl",
-    "externalIdentifier",
-    "externalIdentifierType",
-    "identifier",
-    "comment",
-    "software_primaryPurpose",
-    "contentType",
-];
-pub const NAME: usize = 0;
-pub const EXPRESSION: usize = 1;
-pub const SNIPPET_FROM: usize = 2;
-pub const HASHES: usize = 3;
-pub const ELEMENT: usize = 4;
-pub const ROOT_ELEMENT: usize = 5;
-pub const FILE_KIND: usize = 6;
-pub const ALGORITHM: usize = 7;
-pub const HASH_VALUE: usize = 8;
-pub const VERSION: usize = 9;
-pub const SUPPLIER: usize = 10;
-pub const ORIGINATOR: usize = 11;
-pub const DOWNLOAD: usize = 12;
-pub const HOME_PAGE: usize = 13;
-pub const COPYRIGHT: usize = 14;
-pub const ATTRIBUTION: usize = 15;
-pub const PACKAGE_URL: usize = 16;
-pub const IDENTIFIERS: usize = 17;
-pub const IDENTIFIER_TYPE: usize = 18;
-pub const IDENTIFIER: usize = 19;
-pub const COMMENT: usize = 20;
-pub const PURPOSE: usize = 21;
-pub const CONTENT_TYPE: usize = 22;
-
-/// Slots of the values of the properties, or NONE.
-pub type Fields = [u32; NAMES.len()];
-
-/// Facts that all elements of a group share.
-pub struct Plan {
-    pub tab: u8,
-    pub fields: Fields,
-    pub is_snippet: bool,
-    /// A collection that is not the SpdxDocument.
-    pub is_collection: bool,
-    /// Its class is no Element.
-    pub is_value: bool,
-    pub is_security: bool,
+macro_rules! properties {
+    ($($property:ident $name:literal)*) => {
+        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+        pub enum Property { $($property),* }
+        const NAMES: &[&str] = &[$($name),*];
+        impl Property {
+            pub fn name(self) -> &'static str {
+                NAMES[self as usize]
+            }
+        }
+    };
+}
+properties! {
+    Type "type"
+    Name "name"
+    SpdxId "spdxId"
+    AtId "@id"
+    Expression "simplelicensing_licenseExpression"
+    SnippetFrom "software_snippetFromFile"
+    Hashes "verifiedUsing"
+    From "from"
+    To "to"
+    Element "element"
+    RootElement "rootElement"
+    FileKind "software_fileKind"
+    Algorithm "algorithm"
+    HashValue "hashValue"
+    Version "software_packageVersion"
+    Supplier "suppliedBy"
+    Originator "originatedBy"
+    Download "software_downloadLocation"
+    HomePage "software_homePage"
+    Copyright "software_copyrightText"
+    Attribution "software_attributionText"
+    PackageUrl "software_packageUrl"
+    Identifiers "externalIdentifier"
+    IdentifierType "externalIdentifierType"
+    Identifier "identifier"
+    Comment "comment"
+    Purpose "software_primaryPurpose"
+    ContentType "contentType"
 }
 
+/// The relationship types that cells and the contents of packages are made of.
+#[derive(Clone, Copy)]
+pub enum Fact {
+    Contains,
+    DependsOn,
+    DeclaredLicense,
+    ConcludedLicense,
+}
+const FACTS: [&str; 4] = ["contains", "dependsOn", "hasDeclaredLicense", "hasConcludedLicense"];
+
+/// The relationships of one type: what they join.
 #[derive(Default)]
+struct Joined {
+    /// Pairs of a node that `from` names and the place of the relationship in `starts`, sorted.
+    from: Vec<(u32, u32)>,
+    starts: Vec<u32>,
+    to: Vec<End>,
+}
+
+/// What a reference names: a node, or an id that no node has.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum End {
+    Node(u32),
+    Unknown(TextId),
+}
+
+impl From<Target<'_>> for End {
+    fn from(target: Target) -> End {
+        match target {
+            Target::Node(node) => End::Node(node.at().into()),
+            Target::Unknown(id) => End::Unknown(id.id()),
+            _ => unreachable!("a reference names a node or an id"),
+        }
+    }
+}
+
+/// What all nodes of a class share.
+pub struct Kind {
+    class: String,
+    pub class_text: Option<TextId>,
+    pub is_relationship: bool,
+    pub is_element: bool,
+    pub is_snippet: bool,
+    pub tab: u8,
+}
+
+impl Kind {
+    pub fn is(&self, class: &str) -> bool {
+        is_subclass(&self.class, class)
+    }
+}
+
+/// The kind of a node that was removed.
+const REMOVED: u32 = u32::MAX;
+
 pub struct Tabs {
     pub document: Document,
-    /// Key -> place in NAMES, or NAMES.len().
-    name_of: Vec<u8>,
-    /// One for each group.
-    pub plans: Vec<Plan>,
-    /// The first SpdxDocument, or NONE.
-    pub first_document: u32,
-    pub counts: [u32; 7],
-    /// Elements of the Files tab.
-    pub files: Bits,
-    /// Elements that contain others.
-    pub holders: Bits,
-    /// Element -> the first owner of the file + 1, or 0.
-    pub first_owner: Column,
-    /// Pairs of a file and a further owner, sorted.
-    pub more_owners: Vec<u64>,
-    /// Snippets in the contents of the packages of their files, as pairs of package and snippet, sorted.
-    pub extra_contents: Vec<u64>,
+    keys: Vec<Option<Key>>,
+    kinds: Vec<Kind>,
+    /// Node -> its place in `kinds`.
+    kind_of: Vec<u32>,
+    joined: [Joined; FACTS.len()],
+    /// The first SpdxDocument.
+    pub first_document: Option<u32>,
+    pub counts: [u32; TAB_COUNT],
+    /// Values such as a hash can stand in nodes of their own.
+    pub has_values_apart: bool,
+    pub contents: Contents,
 }
 
-impl Deref for Tabs {
-    type Target = Document;
-    fn deref(&self) -> &Document {
-        &self.document
+/// tabOfClass of src/model/tabs.ts.
+fn tab_of(class: &str, is_relationship: bool) -> u8 {
+    let is = |of| is_subclass(class, of);
+    let has_profile = |profile| class.starts_with(profile) && is("Element");
+    if is_relationship {
+        RELATIONSHIPS
+    } else if is("software_Package") {
+        if is("dataset_DatasetPackage") { OTHER } else { PACKAGES }
+    } else if is("software_File") || is("software_Snippet") {
+        FILES
+    } else if is("security_Vulnerability") {
+        VULNERABILITIES
+    } else if has_profile("simplelicensing_") || has_profile("expandedlicensing_") {
+        LICENSES
+    } else {
+        OTHER
     }
+}
+
+/// Adds what the relationship joins, and gives the number of its rows.
+fn read_relationship(relationship: Relationship, joined: &mut [Joined; FACTS.len()]) -> u32 {
+    let fact = relationship.kind().and_then(|kind| FACTS.iter().position(|fact| kind == *fact));
+    let Some(fact) = fact else {
+        return (relationship.from().count().max(1) * relationship.to().count().max(1)) as u32;
+    };
+    let Joined { from, starts, to } = &mut joined[fact];
+    let (place, start) = (starts.len() as u32, to.len());
+    starts.push(start as u32);
+    to.extend(relationship.to().map(End::from));
+    let mut sources = 0;
+    for end in relationship.from().map(End::from) {
+        sources += 1;
+        from.extend(nodes_of([end]).map(|node| (node, place)));
+    }
+    (sources.max(1) * (to.len() - start).max(1)) as u32
 }
 
 impl Tabs {
-    /// `tab_of_kind` gives the tab of each kind of the document.
-    pub async fn new(store: Store, tab_of_kind: Vec<u8>) -> Tabs {
-        let document = Document::new(store).await;
-        let keys = &document.store.keys;
-        let name_of = (0..keys.len()).map(|key| NAMES.iter().position(|name| name.as_bytes() == keys.get(key)).unwrap_or(NAMES.len()) as u8).collect();
-        let mut tabs = Tabs { document, name_of, first_document: NONE, ..Default::default() };
-        tabs.plans = tabs.index.groups.iter().enumerate().map(|(at, group)| {
-            let kind = &tabs.index.kinds[group.kind as usize];
-            let class = &kind.class;
-            Plan {
-                tab: tab_of_kind[group.kind as usize],
-                fields: tabs.fields(tabs.store.groups[at * 2] as usize),
-                is_snippet: is_kind_of(class, "software_Snippet"),
-                is_collection: is_kind_of(class, "ElementCollection") && !is_kind_of(class, "SpdxDocument"),
-                is_value: !is_kind_of(class, "Element"),
-                is_security: is_security(class, &kind.relationship_type),
+    pub fn new(document: Document) -> Tabs {
+        let keys: Vec<Option<Key>> = NAMES.iter().map(|name| document.key(name)).collect();
+        let mut kinds: Vec<Kind> = Vec::new();
+        let mut kind_of = Vec::with_capacity(document.len());
+        let mut joined: [Joined; FACTS.len()] = Default::default();
+        let mut first_document = None;
+        let mut counts = [0; TAB_COUNT];
+        // The kinds by the string of the type. A list of types is looked up in `kinds`.
+        let mut known: HashMap<TextId, u32> = HashMap::new();
+        for node in document.nodes() {
+            let one = keys[Property::Type as usize].and_then(|key| node.object().value(key)?.as_text()).map(Text::id);
+            let kind_at = one.and_then(|id| known.get(&id).copied()).unwrap_or_else(|| {
+                let (class, is_relationship) = (node.class(), node.relationship().is_some());
+                let name = class.map_or_else(String::new, |class| class.to_string());
+                let at = kinds.iter().position(|kind| kind.class == name && kind.is_relationship == is_relationship).unwrap_or(kinds.len());
+                if at == kinds.len() {
+                    kinds.push(Kind { tab: tab_of(&name, is_relationship), is_element: is_subclass(&name, "Element"), is_snippet: is_subclass(&name, "software_Snippet"), class: name, class_text: class.map(Text::id), is_relationship });
+                }
+                one.map(|id| known.insert(id, at as u32));
+                at as u32
+            });
+            let number: u32 = node.at().into();
+            kind_of.resize(number as usize, REMOVED);
+            kind_of.push(kind_at);
+            let kind = &kinds[kind_at as usize];
+            counts[kind.tab as usize] += if kind.is_relationship { read_relationship(node.relationship().expect("its kind says so"), &mut joined) } else { 1 };
+            if first_document.is_none() && !kind.is_relationship && kind.is("SpdxDocument") {
+                first_document = Some(number);
+                counts[DOCUMENT as usize] += 1;
+                counts[kind.tab as usize] -= 1;
             }
-        }).collect();
-        tabs.count();
-        tabs.place_files().await;
+        }
+        for Joined { from, starts, to } in &mut joined {
+            from.sort_unstable();
+            starts.push(to.len() as u32);
+        }
+        let has_values_apart = kinds.iter().any(|kind| !kind.is_element && kind.class != "CreationInfo");
+        let mut tabs = Tabs { has_values_apart, document, keys, kinds, kind_of, joined, first_document, counts, contents: Contents::default() };
+        tabs.contents = Contents::new(&tabs);
         tabs
     }
 
-    pub fn plan(&self, element: u32) -> &Plan {
-        &self.plans[self.store.places.group(element)]
+    pub fn node(&self, node: u32) -> Node<'_> {
+        self.document.node(NodeId::from(node)).expect("a row is of a node that is there")
     }
-    pub fn fields_of(&self, element: u32) -> &Fields {
-        &self.plan(element).fields
+    pub fn kind(&self, node: u32) -> &Kind {
+        &self.kinds[self.kind_of[node as usize] as usize]
     }
-    /// The properties of the object at `slot`.
-    pub fn fields(&self, slot: usize) -> Fields {
-        let mut found = [NONE; NAMES.len()];
-        let mut at = slot + 1;
-        for &key in self.store.shape(self.store.pattern[slot]) {
-            if let Some(field) = found.get_mut(self.name_of[key as usize] as usize) {
-                *field = at as u32;
-            }
-            at = self.store.skip(at);
+    /// One more than the highest number of a node.
+    pub fn node_end(&self) -> usize {
+        self.kind_of.len()
+    }
+    pub fn nodes_where(&self, test: impl Fn(&Kind) -> bool) -> impl Iterator<Item = u32> {
+        let passes: Vec<bool> = self.kinds.iter().map(test).collect();
+        (0..).zip(&self.kind_of).filter(move |&(_, &kind)| kind != REMOVED && passes[kind as usize]).map(|(node, _)| node)
+    }
+
+    /// Does any object of the document have the property?
+    pub fn has(&self, property: Property) -> bool {
+        self.keys[property as usize].is_some()
+    }
+    pub fn value<'a>(&self, object: Object<'a>, property: Property) -> Option<Value<'a>> {
+        object.value(self.keys[property as usize]?)
+    }
+    /// The value of a property that is a string and not empty.
+    pub fn text<'a>(&self, object: Object<'a>, property: Property) -> Option<Text<'a>> {
+        self.string(object, property).filter(|text| *text != "")
+    }
+    pub fn string<'a>(&self, object: Object<'a>, property: Property) -> Option<Text<'a>> {
+        self.value(object, property)?.as_text()
+    }
+    /// The items of a value that can be a list, or the value.
+    pub fn items<'a>(&self, object: Object<'a>, property: Property) -> impl Iterator<Item = Value<'a>> + use<'a> {
+        let (one, list) = match self.value(object, property) {
+            Some(Value::Array(list)) => (None, Some(list.iter())),
+            one => (one, None),
+        };
+        one.into_iter().chain(list.into_iter().flatten())
+    }
+
+    /// The first node with an id.
+    pub fn owner(&self, id: Text) -> Option<Node<'_>> {
+        self.document.get(&id.to_string_lossy())
+    }
+    /// What the values of a property for references name, in their order.
+    pub fn references(&self, node: Node, property: Property) -> Vec<End> {
+        match self.keys[property as usize] {
+            Some(key) => node.links().filter(|link| link.key == LinkKey::Property(key)).map(|link| link.to.into()).collect(),
+            None => Vec::new(),
         }
-        found
     }
-    pub fn tab(&self, element: u32) -> u8 {
-        self.plan(element).tab
+    /// What the relationships of one type join to the node, with repeats.
+    pub fn joined(&self, node: u32, fact: Fact) -> impl Iterator<Item = End> {
+        let Joined { from, starts, to } = &self.joined[fact as usize];
+        seconds(from, node).flat_map(|place| &to[starts[place as usize] as usize..starts[place as usize + 1] as usize]).copied()
     }
-    pub fn elements_where(&self, test: impl Fn(&Plan) -> bool) -> Vec<u32> {
-        let mut found = Vec::new();
-        for (group, _) in self.plans.iter().enumerate().filter(|(_, plan)| test(plan)) {
-            found.extend(self.store.places.rows(group));
-        }
+
+    /// The string of displayName of src/model/tabs.ts.
+    pub fn label(&self, node: u32) -> Option<Text<'_>> {
+        let object = self.node(node).object();
+        let text = |property| self.text(object, property);
+        text(Property::Expression).or_else(|| text(Property::Name)).or_else(|| self.node(node).id()).or_else(|| self.document.text(self.kind(node).class_text?))
+    }
+}
+
+/// The items without repeats, in the order of their first places.
+pub fn distinct<T: Copy + Ord>(items: impl Iterator<Item = T>) -> Vec<T> {
+    let mut found: Vec<(T, usize)> = items.enumerate().map(|(at, item)| (item, at)).collect();
+    if found.len() > 1 {
         found.sort_unstable();
-        found
+        found.dedup_by_key(|&mut (item, _)| item);
+        found.sort_unstable_by_key(|&(_, at)| at);
     }
+    found.into_iter().map(|(item, _)| item).collect()
+}
 
-    /// The string of displayName of the source.
-    pub fn label(&self, element: u32) -> u32 {
-        let fields = self.fields_of(element);
-        for slot in [fields[EXPRESSION], fields[NAME]] {
-            if self.has_text(slot, element) {
-                return self.at(slot, element);
-            }
-        }
-        match self.own_id(element) {
-            NONE => self.kind(element).class_cell,
-            id => cell(ID, id),
-        }
-    }
-
-    fn count(&mut self) {
-        let (mut counts, mut first) = ([0; 7], NONE);
-        for (at, (group, plan)) in self.index.groups.iter().zip(&self.plans).enumerate() {
-            let kind = &self.index.kinds[group.kind as usize];
-            let range = self.store.places.range(at);
-            let shown = if kind.is_relationship { group.from.max(1) * (group.ends - group.from).max(1) } else { 1 };
-            counts[plan.tab as usize] += range.len() as u32 * shown;
-            if !kind.is_relationship && is_kind_of(&kind.class, "SpdxDocument") {
-                first = first.min(self.store.places.members.get(range.start));
-            }
-        }
-        if first != NONE {
-            counts[DOCUMENT_TAB] += 1;
-            counts[self.tab(first) as usize] -= 1;
-        }
-        (self.counts, self.first_document) = (counts, first);
-    }
+/// The second numbers of the pairs with a first one. The pairs are sorted.
+pub fn seconds(pairs: &[(u32, u32)], first: u32) -> impl Iterator<Item = u32> + Clone {
+    let start = pairs.partition_point(|&(other, _)| other < first);
+    pairs[start..].iter().take_while(move |&&(other, _)| other == first).map(|&(_, second)| second)
 }

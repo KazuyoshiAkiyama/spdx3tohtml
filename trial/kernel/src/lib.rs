@@ -1,27 +1,46 @@
-//! The kernel of the trial: one document in linear memory. JS writes an argument into `input(length)`, calls, and reads the words of `result()`.
+//! The kernel: one document in linear memory, with the states that its edits lead to. JS writes an argument into `input(length)`, calls, and reads the words of `result()`.
 
 mod base64;
 mod cells;
 mod collate;
-mod neighbors;
+mod columns;
+mod edits;
 mod packages;
+mod passage;
 mod security;
 mod tabs;
 mod view;
 
-use core::cell::RefCell;
-use core::pin::Pin;
-use core::task::{Context, Poll, Waker};
-use spdx3_rs::column::Bits;
-use spdx3_rs::encode::Encoder;
-use spdx3_rs::export::Export;
-use spdx3_rs::image::Image;
-use spdx3_rs::index::{FROM, TO};
-use spdx3_rs::page::Reader;
-use spdx3_rs::search::Lowered;
-use spdx3_rs::store::Store;
+use cells::Given;
+use collate::Weights;
+use passage::Argument;
+use spdx3_rs::{Change, Document, JsonForm, JsonPieces, Reader, Undo, WriteOptions};
+use std::cell::RefCell;
+use std::rc::Rc;
 use tabs::Tabs;
 use view::View;
+
+/// The states that can be taken back, as HISTORY_LIMIT of src/app/page-commands.ts.
+const HISTORY: usize = 100;
+
+/// The nodes of all the versions on each side of the shown one that keep what was made of them.
+const NODES_MADE: usize = 1_000_000;
+
+/// A state of the document.
+struct Version {
+    /// No other version has it.
+    number: u32,
+    given: Rc<Given>,
+    made: Option<Made>,
+}
+
+/// What is made of a version when it is shown.
+struct Made {
+    /// The place of this one among all that were made.
+    number: u32,
+    tabs: Tabs,
+    view: View,
+}
 
 #[derive(Default)]
 struct State {
@@ -29,17 +48,17 @@ struct State {
     words: Vec<u32>,
     bytes: Vec<u8>,
     result: [u32; 4],
-    reader: Reader,
-    /// The store of the page until `build_index` takes it.
-    store: Store,
-    opening: Option<Pin<Box<dyn Future<Output = Tabs>>>>,
-    document: Tabs,
-    view: View,
-    lowered: Lowered,
-    export: Export,
-    encoder: Option<Encoder>,
-    /// What the encoder made.
-    image: Image,
+    /// The version that is shown, without an index, which only the copies in `Made` have.
+    document: Document,
+    versions: Vec<Version>,
+    /// The place of the version that is shown.
+    now: usize,
+    /// The ways between each version and the next one.
+    ways: Vec<Undo>,
+    version_count: u32,
+    made_count: u32,
+    pieces: Option<JsonPieces>,
+    reader: Option<Reader>,
 }
 
 thread_local! {
@@ -52,13 +71,55 @@ fn with<T>(work: impl FnOnce(&mut State) -> T) -> T {
 }
 
 fn words_of(bytes: &[u8]) -> Vec<u32> {
-    bytes.chunks_exact(4).map(|word| u32::from_le_bytes(word.try_into().unwrap())).collect()
+    bytes.chunks_exact(4).map(|word| Argument(word).word()).collect()
 }
 
 impl State {
-    fn answer(&mut self, words: Vec<u32>) {
-        self.words = words;
+    fn answer(&mut self, words: Vec<u32>, bytes: impl Into<Vec<u8>>) {
+        (self.words, self.bytes) = (words, bytes.into());
         self.result = [self.words.as_ptr() as u32, self.words.len() as u32, self.bytes.as_ptr() as u32, self.bytes.len() as u32];
+    }
+    /// Puts a version behind the one that is shown, in place of those that were taken back.
+    fn apply(&mut self, change: Change) -> u32 {
+        match self.document.apply(change) {
+            Ok(undo) => {
+                self.answer(undo.changed().iter().map(|&node| node.into()).collect(), []);
+                self.ways.truncate(self.now);
+                self.ways.push(undo);
+                let given = self.versions[self.now].given.clone();
+                self.versions.truncate(self.now + 1);
+                self.add_version(given);
+                0
+            }
+            Err(error) => {
+                self.answer(Vec::new(), error.to_string());
+                1
+            }
+        }
+    }
+    fn add_version(&mut self, given: Rc<Given>) {
+        self.version_count += 1;
+        self.versions.push(Version { number: self.version_count, given, made: None });
+        let oldest = self.versions.len().saturating_sub(HISTORY + 1);
+        self.versions.drain(..oldest);
+        self.ways.drain(..oldest);
+        self.show(self.versions.len() - 1);
+    }
+    /// Makes what the version needs, and forgets that of the versions far away.
+    fn show(&mut self, now: usize) {
+        self.now = now;
+        let near = NODES_MADE / self.document.len().max(1) + 1;
+        for (at, version) in self.versions.iter_mut().enumerate() {
+            version.made.take_if(|_| at.abs_diff(now) > near);
+        }
+        let Version { given, made, .. } = &mut self.versions[now];
+        made.get_or_insert_with(|| {
+            self.made_count += 1;
+            Made { number: self.made_count, tabs: Tabs::new(self.document.clone()), view: View::new(given.clone()) }
+        });
+    }
+    fn made(&mut self) -> &mut Made {
+        self.versions[self.now].made.as_mut().expect("`show` made it")
     }
 }
 
@@ -82,126 +143,39 @@ extern "C" fn result() -> *const u32 {
 extern "C" fn decode_base64() {
     with(|state| {
         base64::decode(&mut state.input);
-        state.result = [0, 0, state.input.as_ptr() as u32, state.input.len() as u32];
+        let bytes = std::mem::take(&mut state.input);
+        state.answer(Vec::new(), bytes);
     })
 }
 
-/// The answer is the room for the next bytes of the page. The next call reads them. The store is ready when the room is empty.
+/// The input is an image of the library. 1 if it cannot be read.
 #[unsafe(no_mangle)]
-extern "C" fn read_page() {
+extern "C" fn open_image() -> u32 {
     with(|state| {
-        let room = state.reader.next();
-        state.result = [room.as_mut_ptr() as u32, room.len() as u32, 0, 0];
-        if room.is_empty() {
-            state.store = core::mem::take(&mut state.reader).store;
-        }
+        let read = Document::from_image(&std::mem::take(&mut state.input));
+        read.map(|document| state.document = document).is_err() as u32
     })
 }
 
-/// The input is the tab of each kind. The work comes in steps: 0 asks for the next call, which reads no input.
-/// The answer of the last one is the number of elements, the number of ids, the element of the document or NONE, and the rows of each tab.
+/// Makes the tabs of the document. The answer is JSON: the names of the columns of each tab.
 #[unsafe(no_mangle)]
-extern "C" fn build_index() -> u32 {
+extern "C" fn open_tabs() {
     with(|state| {
-        let State { opening, store, input, .. } = state;
-        let opening = opening.get_or_insert_with(|| Box::pin(Tabs::new(core::mem::take(store), core::mem::take(input))));
-        let Poll::Ready(document) = opening.as_mut().poll(&mut Context::from_waker(Waker::noop())) else { return 0 };
-        state.opening = None;
-        state.view = View::default();
-        let mut facts = vec![document.len() as u32, document.store.tails.count as u32, document.first_document];
-        facts.extend(document.counts);
-        state.document = document;
-        state.answer(facts);
-        1
+        state.add_version(Rc::default());
+        let names = columns::TABS.map(|columns| columns.iter().map(|(name, _)| *name).collect::<Vec<_>>());
+        state.answer(Vec::new(), format!("{names:?}"));
     })
 }
 
-/// The answer is a section of the image that the encoder made, as bytes, by its number in SECTIONS.
+/// The answer is the rows of each tab, the node of the document or NONE, the number of the version, how many versions are before and behind it, and the number of what was made of it.
 #[unsafe(no_mangle)]
-extern "C" fn section(number: u32) {
+extern "C" fn facts() {
     with(|state| {
-        let image = &state.image;
-        let words = |words: &[u32]| [0, 0, words.as_ptr() as u32, words.len() as u32 * 4];
-        let bytes = |bytes: &[u8]| [0, 0, bytes.as_ptr() as u32, bytes.len() as u32];
-        state.result = match number {
-            0 => words(&image.group_of),
-            1 => words(&image.groups),
-            2 => words(&image.pattern),
-            3 => words(&image.column_at),
-            4 => words(&image.values),
-            5 => words(&image.shape_start),
-            6 => words(&image.shape_keys),
-            7 => words(&image.keys.start),
-            8 => bytes(&image.keys.bytes),
-            9 => words(&image.texts.start),
-            10 => bytes(&image.texts.bytes),
-            11 => words(&image.prefix_of),
-            12 => words(&image.tails.start),
-            13 => bytes(&image.tails.bytes),
-            14 => words(&image.prefixes.start),
-            15 => bytes(&image.prefixes.bytes),
-            16 => words(&image.wide),
-            17 => words(&image.special),
-            18 => bytes(&image.root),
-            _ => bytes(&image.kinds),
-        };
-    })
-}
-
-/// The answer is the JSON of the kinds, before `build_index`.
-#[unsafe(no_mangle)]
-extern "C" fn kinds() {
-    with(|state| {
-        state.result = [0, 0, state.store.kinds.as_ptr() as u32, state.store.kinds.len() as u32];
-    })
-}
-
-#[unsafe(no_mangle)]
-extern "C" fn root() {
-    with(|state| {
-        state.result = [0, 0, state.document.store.root.as_ptr() as u32, state.document.store.root.len() as u32];
-    })
-}
-
-/// The input is cells. The answer is the start of the text of each and the end of the last, and the texts.
-#[unsafe(no_mangle)]
-extern "C" fn texts() {
-    with(|state| {
-        state.bytes.clear();
-        let mut start = vec![0];
-        for word in words_of(&state.input) {
-            state.document.store.push_text(&mut state.bytes, word);
-            start.push(state.bytes.len() as u32);
-        }
-        state.answer(start);
-    })
-}
-
-/// The answer is all strings whose lower case the kernel does not know, each with a byte 0 behind it.
-#[unsafe(no_mangle)]
-extern "C" fn foreign() {
-    with(|state| {
-        (state.lowered, state.bytes) = Lowered::ask(&state.document.store);
-        state.answer(Vec::new());
-    })
-}
-
-/// The input is the answer of `foreign` in lower case.
-#[unsafe(no_mangle)]
-extern "C" fn set_lowered() {
-    with(|state| {
-        state.lowered.set(&state.document.store, &state.input);
-        state.document.document.store.wide = Vec::new();
-        state.bytes = Vec::new();
-    })
-}
-
-/// The input is the needle in lower case.
-#[unsafe(no_mangle)]
-extern "C" fn search() {
-    with(|state| {
-        let found = state.document.search(&state.lowered, &state.input);
-        state.answer(found);
+        let (before, behind) = (state.now as u32, (state.versions.len() - 1 - state.now) as u32);
+        let version = state.versions[state.now].number;
+        let Made { number, tabs, .. } = state.made();
+        let words = tabs.counts.into_iter().chain([tabs.first_document.unwrap_or(u32::MAX), version, before, behind, *number]).collect();
+        state.answer(words, []);
     })
 }
 
@@ -209,25 +183,28 @@ extern "C" fn search() {
 #[unsafe(no_mangle)]
 extern "C" fn view() {
     with(|state| {
-        let counts = state.view.ask(&state.document, &state.lowered, &state.input);
-        state.answer(counts.map(|count| count as u32).to_vec());
+        let question = std::mem::take(&mut state.input);
+        let Made { tabs, view, .. } = state.made();
+        let counts = view.ask(tabs, Argument(&question));
+        state.answer(counts.to_vec(), []);
     })
 }
 
-/// The elements of the shown rows.
+/// The nodes of the shown rows.
 #[unsafe(no_mangle)]
 extern "C" fn shown() {
     with(|state| {
-        state.answer(state.view.elements());
+        let nodes = state.made().view.nodes();
+        state.answer(nodes, []);
     })
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn rows(from: usize, count: usize) {
     with(|state| {
-        let (words, bytes) = state.view.rows(&state.document, from, count);
-        state.bytes = bytes;
-        state.answer(words);
+        let Made { tabs, view, .. } = state.made();
+        let (words, texts) = view.rows(tabs, from, count);
+        state.answer(words, texts);
     })
 }
 
@@ -235,146 +212,168 @@ extern "C" fn rows(from: usize, count: usize) {
 #[unsafe(no_mangle)]
 extern "C" fn rank(tab: u8, column: usize) {
     with(|state| {
-        let weights = state.input[..].try_into().unwrap();
-        let ends = state.view.rank(&state.document, tab, column, weights, &mut state.bytes);
-        state.answer(ends);
+        let weights: Weights = state.input[..].try_into().expect("a weight for each ASCII character");
+        let Made { tabs, view, .. } = state.made();
+        let mut texts = String::new();
+        let ends = view.rank(tabs, tab, column, &weights, &mut texts);
+        state.answer(ends, texts);
     })
 }
 
+/// The input is the rank of each text of `rank`.
 #[unsafe(no_mangle)]
 extern "C" fn set_ranks(tab: u8, column: usize) {
     with(|state| {
-        state.view.set_ranks(&state.document, tab, column, &words_of(&state.input));
+        let ranks = words_of(&state.input);
+        state.made().view.set_ranks(tab, column, &ranks);
     })
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn facets(column: usize) {
     with(|state| {
-        let values = state.view.facets(&state.document, column, &mut state.bytes);
-        state.answer(values);
+        let Made { tabs, view, .. } = state.made();
+        let mut texts = String::new();
+        let values = view.facets(tabs, column, &mut texts);
+        state.answer(values, texts);
     })
 }
 
-/// The input is `words` words and then bytes, as `Cells::give` reads them.
+/// The input is tab, column, node, shown text and counted text of each text, ascending by the first three. They take the place of the ones before.
 #[unsafe(no_mangle)]
-extern "C" fn give(words: usize) {
+extern "C" fn give() {
     with(|state| {
-        let (words, bytes) = state.input.split_at(words * 4);
-        state.view.give(&words_of(words), bytes);
+        let mut given = Given::default();
+        let mut argument = Argument(&state.input);
+        while !argument.is_empty() {
+            given.add([argument.word(), argument.word(), argument.word()], argument.text(), argument.text());
+        }
+        let given = Rc::new(given);
+        state.versions[state.now].given = given.clone();
+        state.made().view = View::new(given);
     })
 }
 
-/// The answer is the elements that the findings about vulnerabilities come from, and the JSON of what the findings need of each, with a comma between them.
+/// The answer is that of `Tabs::security`.
 #[unsafe(no_mangle)]
 extern "C" fn security() {
     with(|state| {
-        let elements = state.document.security();
-        state.bytes = state.document.write_security(&elements);
-        state.answer(elements);
+        let (nodes, json) = state.made().tabs.security();
+        state.answer(nodes, json);
     })
 }
 
+/// The input is nodes. The answer is the JSON of a list of them.
 #[unsafe(no_mangle)]
-extern "C" fn package_counts() {
+extern "C" fn elements() {
     with(|state| {
-        state.answer(state.document.package_counts());
+        let nodes = words_of(&state.input);
+        let tabs = &state.made().tabs;
+        let objects: Vec<String> = nodes.into_iter().map(|node| tabs.node(node).object().to_string()).collect();
+        state.answer(Vec::new(), format!("[{}]", objects.join(",")));
     })
 }
 
-/// The input is keys. The answer is the start of the list of each and the end of the last, then the lists.
-/// Lists of elements: 0 dependencies, 1 contents, 2 owners. Lists of (id or element, code): 3 links out of an element, 4 links into an id.
+/// The answer is that of `Tabs::frame`.
 #[unsafe(no_mangle)]
-extern "C" fn lists(which: u32) {
+extern "C" fn frame() {
     with(|state| {
-        let document = &state.document;
-        let keys = words_of(&state.input);
-        let mut seen = Bits::new(document.len());
-        let mut words = vec![0; keys.len() + 1];
-        for (at, &key) in keys.iter().enumerate() {
-            match which {
-                0 => words.extend(document.dependencies(key)),
-                1 => {
-                    let from = words.len();
-                    words.extend(document.contents(key, &mut seen));
-                    words[from..].sort_unstable();
-                }
-                2 => words.extend(document.owners(key)),
-                3 => {
-                    words.extend(document.sources(key).flat_map(|id| [id, FROM as u32]));
-                    words.extend(document.targets(key).flat_map(|id| [id, TO as u32]));
-                    words.extend(document.references(key).into_iter().flat_map(|(id, code)| [id, code as u32]));
-                }
-                _ => words.extend(document.index.ends_into.get(key as usize).chain(document.index.references_into.get(key as usize)).flat_map(|(element, code)| [element, code as u32])),
-            }
-            words[at + 1] = (words.len() - keys.len() - 1) as u32;
+        let nodes = state.made().tabs.frame();
+        state.answer(nodes, []);
+    })
+}
+
+/// The input is an id. 1 if it is defined as `Tabs::is_defined` says. The answer is the nodes that have it.
+#[unsafe(no_mangle)]
+extern "C" fn defined() -> u32 {
+    with(|state| {
+        let id = String::from_utf8_lossy(&std::mem::take(&mut state.input)).into_owned();
+        let tabs = &state.made().tabs;
+        let (nodes, is_defined) = (tabs.document.all(&id).map(|node| node.at().into()).collect(), tabs.is_defined(&id));
+        state.answer(nodes, []);
+        is_defined as u32
+    })
+}
+
+/// The input is the operations of `edits::change_of`. The answer is the nodes that they were for, or with 1 the reason why they are refused.
+#[unsafe(no_mangle)]
+extern "C" fn edit() -> u32 {
+    with(|state| {
+        let change = edits::change_of(Argument(&state.input));
+        state.apply(change)
+    })
+}
+
+/// Removes a node as `Tabs::removal` says. The same answer as `edit`.
+#[unsafe(no_mangle)]
+extern "C" fn remove(node: u32) -> u32 {
+    with(|state| {
+        let change = state.made().tabs.removal(node);
+        state.apply(change)
+    })
+}
+
+/// Shows the version before with 0, or the one behind with 1, if it is there.
+#[unsafe(no_mangle)]
+extern "C" fn step(forward: u32) {
+    with(|state| {
+        // The way behind the shown version, or the one before it.
+        let way = if forward == 1 { Some(state.now) } else { state.now.checked_sub(1) };
+        if let Some(way) = way
+            && let Some(undo) = state.ways.get_mut(way)
+        {
+            state.document.revert(undo).expect("the ways are taken in their order");
+            state.show(if forward == 1 { way + 1 } else { way });
         }
-        state.answer(words);
     })
 }
 
-/// The first element with the id, or NONE.
+/// Starts to write the document that is shown. Edits after that do not change what is written.
 #[unsafe(no_mangle)]
-extern "C" fn owner(id: u32) -> u32 {
-    with(|state| state.document.owner(id))
-}
-
-#[unsafe(no_mangle)]
-extern "C" fn scope(element: u32) {
+extern "C" fn export() {
     with(|state| {
-        state.answer(state.document.scope(element));
+        let options = WriteOptions::default().form(JsonForm::JavaScript).indent(2);
+        state.pieces = Some(state.document.clone().into_json_pieces(&options));
     })
 }
 
+/// The answer is the next piece of about `size` bytes, a line end as the last one, and then nothing.
 #[unsafe(no_mangle)]
-extern "C" fn neighbors(element: u32) {
+extern "C" fn export_next(size: usize) {
     with(|state| {
-        state.answer(state.document.neighbors(element));
+        let mut piece = Vec::with_capacity(size + size / 8);
+        if let Some(pieces) = &mut state.pieces
+            && !pieces.next(&mut piece, size)
+        {
+            piece.push(b'\n');
+            state.pieces = None;
+        }
+        state.answer(Vec::new(), piece);
     })
 }
 
+/// The input is the next bytes of a document. 1 if it is refused, and the answer is the reason.
 #[unsafe(no_mangle)]
-extern "C" fn license_users(element: u32) -> u32 {
-    with(|state| state.document.license_users(element))
-}
-
-/// Gives the element to go on with. The answer is the JSON.
-#[unsafe(no_mangle)]
-extern "C" fn export(from: u32, size: usize) -> u32 {
+extern "C" fn read() -> u32 {
     with(|state| {
-        let next = state.document.export(&mut state.export, &mut state.bytes, from, size);
-        state.answer(Vec::new());
-        next
+        let result = state.reader.get_or_insert_default().push(&state.input);
+        let error = result.err().map(|error| error.to_string());
+        state.answer(Vec::new(), error.clone().unwrap_or_default());
+        error.is_some() as u32
     })
 }
 
+/// The answer is the image of the document of `read`, or with 1 the reason why it is refused.
 #[unsafe(no_mangle)]
-extern "C" fn encode_start() {
-    with(|state| {
-        state.encoder = Some(Encoder::new());
-    })
-}
-
-/// The input is a chunk of the document. 0, or the number of a reason in Refused.
-#[unsafe(no_mangle)]
-extern "C" fn encode_chunk() -> u32 {
-    with(|state| {
-        let chunk = core::mem::take(&mut state.input);
-        state.encoder.as_mut().map_or(1, |encoder| encoder.chunk(&chunk).map_or_else(|refused| refused as u32, |()| 0))
-    })
-}
-
-/// Makes the image of the chunks. The same answers as encode_chunk.
-#[unsafe(no_mangle)]
-extern "C" fn encode_end() -> u32 {
-    with(|state| {
-        let Some(encoder) = state.encoder.take() else { return 1 };
-        match encoder.finish() {
-            Ok(image) => {
-                state.image = image;
-                0
-            }
-            Err(refused) => refused as u32,
+extern "C" fn image() -> u32 {
+    with(|state| match state.reader.take().unwrap_or_default().finish() {
+        Ok(document) => {
+            state.answer(Vec::new(), document.to_image());
+            0
+        }
+        Err(error) => {
+            state.answer(Vec::new(), error.to_string());
+            1
         }
     })
 }

@@ -3,13 +3,12 @@ import type { Cell, CellKind } from '../src/model/cell.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { Cells } from '../src/model/table-cells.ts';
-import { TAB_CELL_KINDS, type ColumnId, type KnownColumnId, type Row } from '../src/model/tables.ts';
-import { vexFindings } from '../src/model/vex.ts';
+import { TAB_CELL_KINDS, type KnownColumnId, type Row } from '../src/model/tables.ts';
+import { vexFindings, type VexFindings } from '../src/model/vex.ts';
 import { webAddress } from '../src/model/web-address.ts';
-import { decodeLone, NONE } from './format.mjs';
-import { turn, word, type GivenCell, type Kernel, type RowBatch } from './kernel.ts';
+import { NONE, turn, word, type GivenCell, type Kernel, type RowBatch } from './kernel.ts';
 
-type KernelTab = 'packages' | 'files';
+export type KernelTab = 'packages' | 'files';
 
 interface Part {
   text: string;
@@ -20,18 +19,17 @@ interface Part {
 // The cells of the two columns that TypeScript computes, by element.
 export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>>;
 
-// The order of COLUMNS in trial/kernel/src/cells.rs, each with the property that it shows.
+const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
+
+// The columns of kernel/src/columns.rs, each with the property that it shows.
 const PROPERTY = {
   name: '', id: '', type: '', version: 'software_packageVersion', supplier: 'suppliedBy', originator: 'originatedBy', download: 'software_downloadLocation', hashes: 'verifiedUsing',
   homePage: 'software_homePage', concluded: '', declared: '', copyright: 'software_copyrightText', purl: '', cpe: '', notice: '', comment: 'comment', purpose: 'software_primaryPurpose',
   files: '', dependencyCount: '', dependencies: '', vex: '', vulnerabilities: '', kind: '', package: '', fromFile: 'software_snippetFromFile', contentType: 'contentType',
 } satisfies Partial<Record<KnownColumnId, string>>;
 type KernelColumn = keyof typeof PROPERTY;
-const KERNEL_COLUMNS = Object.keys(PROPERTY) as KernelColumn[];
-export const COLUMNS: readonly ColumnId[] = KERNEL_COLUMNS;
 const HASH_SHOWN = 12;
 
-const columnsOf = (tab: KernelTab): KernelColumn[] => KERNEL_COLUMNS.filter((id) => TAB_CELL_KINDS[tab][id] !== undefined);
 const firstLine = (text: string): string => text.split(/\r?\n/, 1)[0] ?? '';
 
 function cellOf(id: KernelColumn, kind: CellKind, index: number, parts: readonly Part[]): Cell {
@@ -48,14 +46,15 @@ function cellOf(id: KernelColumn, kind: CellKind, index: number, parts: readonly
   return { kind: 'text', text, ...source };
 }
 
-export function rowsOf(tab: KernelTab, { words, bytes }: RowBatch, count: number, given: Given): Row[] {
-  const ids = columnsOf(tab), kinds = TAB_CELL_KINDS[tab], ends = words.subarray(count, count + count * ids.length), parts = words.subarray(count + ends.length);
+export function rowsOf(side: Kernel, tab: KernelTab, from: number, count: number, given: Given): Row[] {
+  const { words, bytes }: RowBatch = side.rows(from, count), kinds = TAB_CELL_KINDS[tab];
+  const ids = side.columnsOf(tab) as readonly KernelColumn[], ends = words.subarray(count * 3, count * (3 + ids.length)), parts = words.subarray(count * (3 + ids.length));
   const partAt = (at: number): Part => {
     const start = at === 0 ? 0 : word(parts, at * 3 - 2), text = word(parts, at * 3), second = word(parts, at * 3 + 1), number = word(parts, at * 3 + 2);
-    return { text: decodeLone(bytes.subarray(start, text)), second: decodeLone(bytes.subarray(text, second)), number };
+    return { text: utf8.decode(bytes.subarray(start, text)), second: utf8.decode(bytes.subarray(text, second)), number };
   };
   return Array.from({ length: count }, (_, row) => {
-    const index = word(words, row);
+    const index = word(words, row * 3);
     let made: Cells | undefined;
     const make = (): Cells => Object.fromEntries(ids.map((id, column) => {
       if (id === 'vex' || id === 'vulnerabilities') return [id, given[id](index)];
@@ -66,9 +65,31 @@ export function rowsOf(tab: KernelTab, { words, bytes }: RowBatch, count: number
   });
 }
 
+// What the kernel gives of the document for vexFindings, and the cells that come from it.
+export interface Findings {
+  nodes: Uint32Array;
+  graph: string;
+  cells: GivenCell[];
+  given: Given;
+}
+
+function findingsOf(nodes: Uint32Array, graph: string, found: VexFindings): Findings {
+  const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
+  const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
+  const labels = (index: number) => (byProduct.get(index) ?? []).map(({ key, vulnerability, claims }) => {
+    const status = claims.at(-1)?.status;
+    return { key, label: vulnerability, ...(status === undefined ? {} : { status }) };
+  });
+  const cells: GivenCell[] = [
+    ...Array.from(badges, ([element, statuses]) => ({ tab: 'packages' as const, column: 'vex', element, items: statuses.map(({ status, count }) => ({ value: status, shown: `${status} ${count}` })) })),
+    ...Array.from(byProduct.keys(), (element) => ({ tab: 'packages' as const, column: 'vulnerabilities', element, items: labels(element).map(({ label, status }) => ({ value: label, shown: status === undefined ? label : `${label} ${status}` })) })),
+  ];
+  return { nodes, graph, cells, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }) } };
+}
+
 // The rule of today runs on the part of the document that it reads. A turn stands between its steps, which vexFindings alone cannot have inside.
-export async function givenCells(side: Kernel): Promise<{ cells: GivenCell[]; given: Given }> {
-  const { positions, graph } = side.security();
+export async function readFindings(side: Kernel): Promise<Findings> {
+  const { nodes, graph } = side.security();
   await turn();
   const document = parseDocument(`{"@graph":${graph}}`);
   await turn();
@@ -76,15 +97,16 @@ export async function givenCells(side: Kernel): Promise<{ cells: GivenCell[]; gi
   await turn();
   const found = vexFindings(document);
   await turn();
-  const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(positions, at), value]));
-  const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
-  const labels = (index: number) => (byProduct.get(index) ?? []).map(({ key, vulnerability, claims }) => {
-    const status = claims.at(-1)?.status;
-    return { key, label: vulnerability, ...(status === undefined ? {} : { status }) };
-  });
-  const cells = [
-    ...Array.from(badges, ([element, statuses]) => ({ column: COLUMNS.indexOf('vex'), element, items: statuses.map(({ status, count }) => ({ value: status, shown: `${status} ${count}` })) })),
-    ...Array.from(byProduct.keys(), (element) => ({ column: COLUMNS.indexOf('vulnerabilities'), element, items: labels(element).map(({ label, status }) => ({ value: label, shown: status === undefined ? label : `${label} ${status}` })) })),
-  ];
-  return { cells, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }) } };
+  const findings = findingsOf(nodes, graph, found);
+  side.give(findings.cells);
+  return findings;
+}
+
+// The findings after an edit. Most edits leave them as they were.
+export function findingsAfter(side: Kernel, before: Findings): Findings {
+  const { nodes, graph } = side.security();
+  if (graph === before.graph && nodes.join() === before.nodes.join()) return before;
+  const findings = findingsOf(nodes, graph, vexFindings(parseDocument(`{"@graph":${graph}}`)));
+  side.give(findings.cells);
+  return findings;
 }

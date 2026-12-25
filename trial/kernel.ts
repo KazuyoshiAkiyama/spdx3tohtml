@@ -1,23 +1,19 @@
 // The glue of the kernel. It counts the calls and the bytes that cross, without the calls of result().
-import { TAB_IDS, gridTabFor } from '../src/model/tabs.ts';
-import type { Json } from '../src/model/json.ts';
+import { TAB_IDS, type TabId } from '../src/model/tabs.ts';
 import type { Facet } from '../src/model/tables.ts';
-import { decodeLone, encodeText, kindOf, NONE, OBJECT, PAYLOAD, SECTIONS } from './format.mjs';
-import { LINK_KEYS } from './tables.mjs';
-import { finishNeighbors } from './twin.mjs';
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
-type Exported = 'input' | 'result' | 'read_page' | 'decode_base64' | 'build_index' | 'section' | 'kinds' | 'root' | 'texts' | 'foreign' | 'set_lowered' | 'search' | 'view' | 'shown' | 'rows' | 'rank' | 'set_ranks' | 'facets' | 'give'
-  | 'security' | 'package_counts' | 'lists' | 'owner' | 'scope' | 'neighbors' | 'license_users' | 'export' | 'encode_start' | 'encode_chunk' | 'encode_end';
+type Exported = 'input' | 'result' | 'decode_base64' | 'open_image' | 'open_tabs' | 'facts' | 'view' | 'shown' | 'rows' | 'rank' | 'set_ranks' | 'facets' | 'give' | 'security'
+  | 'elements' | 'frame' | 'defined' | 'edit' | 'remove' | 'step' | 'export' | 'export_next' | 'read' | 'image';
 
-// Columns are numbers in COLUMNS of rows.ts, and needles are in lower case.
+// Needles are trimmed and in lower case.
 export interface ViewAsk {
-  tab: number;
-  sort?: { column: number; descending: boolean } | null;
+  tab: TabId;
+  sort?: { column: string; descending: boolean } | null;
   query?: string;
   within?: string;
-  filters?: readonly { column: number; contains: string; values: readonly string[] | null }[];
+  filters?: readonly { column: string; contains: string; values: readonly string[] | null }[];
 }
 
 // Words and bytes of a page of rows, as rows.ts reads them.
@@ -28,9 +24,30 @@ export interface RowBatch {
 
 // Cells that only JS can compute. An item has a value that begins the shown text.
 export interface GivenCell {
-  column: number;
+  tab: TabId;
+  column: string;
   element: number;
   items: readonly { shown: string; value: string }[];
+}
+
+export interface Facts {
+  counts: Readonly<Record<TabId, number>>;
+  document: number | null;
+  // Changes with each edit, and comes back with undo and redo.
+  version: number;
+  canUndo: boolean;
+  canRedo: boolean;
+  // Another number means that the kernel forgot the last question to the version.
+  made: number;
+}
+
+// The names have the order of `change_of` in kernel/src/edits.rs. `text` is JSON, or the id of a rename.
+const OPERATIONS = ['append', 'set', 'unset', 'rename'] as const;
+export interface Operation {
+  do: typeof OPERATIONS[number];
+  node?: number;
+  key?: string;
+  text?: string;
 }
 
 interface OpenOptions {
@@ -41,11 +58,9 @@ interface OpenOptions {
 
 export type Kernel = Awaited<ReturnType<typeof open>>;
 
-const LISTS = ['dependencies', 'contents', 'owners', 'linksOut', 'linksInto'] as const;
-const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
-export const REFUSED = ['', 'The input is not JSON', 'A value in the input is nested more than 2000 levels deep', 'The root must be an object', '@graph must be an array', 'Each item of @graph must be an object'];
+export const NONE = 0xffffffff;
+const utf8 = new TextDecoder('utf-8', { ignoreBOM: true }), encoder = new TextEncoder();
 
-const FILES = TAB_IDS.indexOf('files');
 const ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 let known: Uint8Array | undefined;
 // The place of each ASCII character in the order, and 0 for one that the collator skips.
@@ -71,11 +86,11 @@ function joined(pieces: readonly Uint8Array[]): Bytes {
 }
 
 // Words, and texts with their length before them.
-const bytesOf = (number: number): Bytes => new Uint8Array(Uint32Array.of(number).buffer);
+const wordsAsBytes = (list: Iterable<number>): Bytes => new Uint8Array(new Uint32Array(list).buffer);
 const argument = (values: readonly (number | string)[]): Bytes => joined(values.flatMap((value) => {
-  if (typeof value === 'number') return [bytesOf(value)];
-  const text = encodeText(value);
-  return [bytesOf(text.length), text];
+  if (typeof value === 'number') return [wordsAsBytes([value])];
+  const text = encoder.encode(value);
+  return [wordsAsBytes([text.length]), text];
 }));
 
 function caller(instance: WebAssembly.Instance, onTrap: (error: unknown) => void = () => {}) {
@@ -91,15 +106,14 @@ function caller(instance: WebAssembly.Instance, onTrap: (error: unknown) => void
     }
   };
   const view = (at: number, length: number): Bytes => new Uint8Array(exports.memory.buffer as ArrayBuffer, at, length);
-  const put = (bytes: Uint8Array): void => {
-    const at = call('input', bytes.byteLength);
-    crossed.bytesIn += bytes.byteLength;
-    view(at, bytes.byteLength).set(bytes);
-  };
-  const answer = (): [number, number, number, number] => { const found = new Uint32Array(exports.memory.buffer, exports.result(), 4); return [word(found, 0), word(found, 1), word(found, 2), word(found, 3)]; };
-  const words = (): Uint32Array<ArrayBuffer> => { const [at, length] = answer(); crossed.bytesOut += length * 4; return new Uint32Array(exports.memory.buffer, at, length).slice(); };
-  const bytes = (): Bytes => { const [, , at, length] = answer(); crossed.bytesOut += length; return view(at, length); };
-  return { crossed, call, put, words, bytes, answer, view };
+  // A view of `length` new bytes of the kernel, which dies at the next call.
+  const room = (length: number): Bytes => { crossed.bytesIn += length; return view(call('input', length) >>> 0, length); };
+  const put = (bytes: Uint8Array): void => room(bytes.length).set(bytes);
+  const answer = (): Uint32Array => new Uint32Array(exports.memory.buffer, exports.result(), 4);
+  const words = (): Uint32Array<ArrayBuffer> => { const found = answer(), length = word(found, 1); crossed.bytesOut += length * 4; return new Uint32Array(exports.memory.buffer, word(found, 0), length).slice(); };
+  const bytes = (): Bytes => { const found = answer(), length = word(found, 3); crossed.bytesOut += length; return view(word(found, 2), length); };
+  const text = (): string => utf8.decode(bytes());
+  return { crossed, call, room, put, words, bytes, text };
 }
 
 // Ends the task, so that the browser can draw and answer. A timer would wait 4 ms from the fifth time on.
@@ -116,76 +130,51 @@ export function fromBase64(instance: WebAssembly.Instance, text: string, { onTra
   return new ReadableStream({
     pull(controller) {
       if (at >= text.length) return controller.close();
-      put(encodeText(text.slice(at, at += PIECE)));
+      put(encoder.encode(text.slice(at, at += PIECE)));
       call('decode_base64');
       controller.enqueue(bytes().slice());
     },
   });
 }
 
-async function readPage(reader: ReadableStreamDefaultReader<Uint8Array>, { call, answer, crossed, view }: ReturnType<typeof caller>): Promise<void> {
-  let chunk: Uint8Array = new Uint8Array(0);
+async function chunksOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array[]> {
+  const chunks: Uint8Array[] = [], reader = stream.getReader();
   for (;;) {
-    call('read_page');
-    const [at, length] = answer();
-    if (length === 0) return;
-    await turn();
-    for (let filled = 0; filled < length;) {
-      if (chunk.length === 0) {
-        const { done, value } = await reader.read();
-        if (done) throw new Error('The data of the page ends too early');
-        chunk = value;
-      }
-      const part = chunk.subarray(0, length - filled);
-      // Not one view for the room: the stream can call the kernel, and a view dies when the memory grows.
-      view(at + filled, part.length).set(part);
-      filled += part.length;
-      chunk = chunk.subarray(part.length);
-    }
-    crossed.bytesIn += length;
+    const { done, value } = await reader.read();
+    if (done) return chunks;
+    chunks.push(value);
   }
 }
 
-// Works in steps with a turn between them. The side keeps no view of the memory over a call.
+// Works in steps with a turn between them. `stream` has an image of the library.
 export async function open(instance: WebAssembly.Instance, stream: ReadableStream<Uint8Array>, { onTrap, lap = () => {} }: OpenOptions = {}) {
-  const passage = caller(instance, onTrap), { crossed, call, put, words, bytes } = passage;
-  await readPage(stream.getReader(), passage);
+  const { crossed, call, room, put, words, bytes, text } = caller(instance, onTrap);
+  {
+    const chunks = await chunksOf(stream), image = room(chunks.reduce((sum, { length }) => sum + length, 0));
+    chunks.reduce((at, chunk) => { image.set(chunk, at); return at + chunk.length; }, 0);
+  }
+  await turn();
   lap('read');
-  call('kinds');
-  const kinds = JSON.parse(utf8.decode(bytes())) as [type: Json, relationshipType: string][];
-  put(Uint8Array.from(kinds, ([type]) => TAB_IDS.indexOf(gridTabFor({ type }))));
-  while (call('build_index') === 0) await turn();
-  lap('index');
-  const facts = words(), n = word(facts, 0), idCount = word(facts, 1), document = word(facts, 2), counts = [...facts.subarray(3)];
-  call('root');
-  const root = utf8.decode(bytes());
+  if (call('open_image') !== 0) throw new Error('The data of the page cannot be read');
+  await turn();
+  lap('image');
+  call('open_tabs');
+  const columns: readonly string[][] = JSON.parse(text());
+  await turn();
+  lap('tabs');
 
-  const putWords = (list: Iterable<number>): void => put(new Uint8Array(new Uint32Array(list).buffer));
-  const textsOf = (cells: ArrayLike<number> & Iterable<number>): string[] => {
-    putWords(cells);
-    call('texts');
-    const start = words(), texts = bytes();
-    return Array.from(cells, (_, i) => decodeLone(texts.subarray(start[i], start[i + 1])));
+  const place = (tab: TabId): number => TAB_IDS.indexOf(tab);
+  const columnsOf = (tab: TabId): readonly string[] => columns[place(tab)] ?? [];
+  const columnAt = (tab: TabId, column: string): number => {
+    const at = columnsOf(tab).indexOf(column);
+    if (at < 0) throw new Error(`The kernel has no column ${column} in ${tab}`);
+    return at;
   };
-  const lists = (which: typeof LISTS[number], keys: ArrayLike<number> & Iterable<number>): Uint32Array[] => {
-    putWords(keys);
-    call('lists', LISTS.indexOf(which));
-    const found = words(), items = found.subarray(keys.length + 1);
-    return Array.from(keys, (_, i) => items.subarray(found[i], found[i + 1]));
-  };
-  let isLowered = false;
-  const lower = (): void => {
-    if (isLowered) return;
-    call('foreign');
-    put(encodeText(decodeLone(bytes()).toLowerCase()));
-    call('set_lowered');
-    isLowered = true;
-  };
-  const search = (needle: string): Uint32Array => { lower(); put(encodeText(needle)); call('search'); return words(); };
-  // The texts of an answer whose words hold the end of each: one word, or `step` words a text.
+  let shownTab: TabId = 'packages';
+  // The texts of an answer, `step` words a text, of which the first is its end.
   const textsAt = (ends: Uint32Array, step = 1): string[] => {
     const from = bytes(), texts: string[] = [];
-    for (let i = 0; i < ends.length; i += step) texts.push(decodeLone(from.subarray(i === 0 ? 0 : ends[i - step], ends[i])));
+    for (let i = 0; i < ends.length; i += step) texts.push(utf8.decode(from.subarray(i === 0 ? 0 : ends[i - step], ends[i])));
     return texts;
   };
   const makeRanks = (tab: number, column: number): void => {
@@ -195,96 +184,78 @@ export async function open(instance: WebAssembly.Instance, stream: ReadableStrea
     if (ends.length === 0) return;
     const texts = textsAt(ends).map((text, at) => ({ text, at })).sort((a, b) => ORDER.compare(a.text, b.text)), ranks = new Uint32Array(texts.length);
     texts.forEach(({ text, at }, i) => { const before = texts[i - 1]; ranks[at] = before && ORDER.compare(before.text, text) === 0 ? word(ranks, before.at) : i; });
-    putWords(ranks);
+    put(wordsAsBytes(ranks));
     call('set_ranks', tab, column);
   };
-  const view = ({ tab, sort = null, query = '', within = '', filters = [] }: ViewAsk): { searched: number; shown: number } => {
-    if (sort) makeRanks(tab, sort.column);
-    if (query !== '' || within !== '' || filters.some(({ contains }) => contains !== '')) lower();
-    put(argument([tab, sort?.column ?? NONE, sort?.descending ? 1 : 0, query, within,
-      ...filters.flatMap(({ column, contains, values }) => [column, contains, values?.length ?? NONE, ...values ?? []])]));
-    call('view');
-    const found = words();
-    return { searched: word(found, 0), shown: word(found, 1) };
-  };
-  const ask = (name: Exported) => (element: number): Uint32Array => { call(name, element); return words(); };
+  const accepted = (refused: number): void => { if (refused !== 0) throw new Error(text()); };
   return {
-    n, counts, document: document === NONE ? null : document, root, textsOf, lists, crossed, instance,
-    // The links as the arrays of the other sides, for check.mjs.
-    index() {
-      const elements = Uint32Array.from({ length: n }, (_, p) => p), ids = Uint32Array.from({ length: idCount }, (_, id) => id);
-      const flat = (which: typeof LISTS[number], keys: Uint32Array, step: number): { start: Uint32Array; items: Uint32Array } => {
-        const found = lists(which, keys), start = new Uint32Array(keys.length + 1);
-        found.forEach((list, i) => { start[i + 1] = word(start, i) + list.length / step; });
-        return { start, items: Uint32Array.from(found.flatMap((list) => Array.from(list))) };
-      };
-      const pairs = ({ start, items }: { start: Uint32Array; items: Uint32Array }): [Uint32Array, Uint32Array, Uint8Array] => [start, items.filter((_, i) => i % 2 === 0), Uint8Array.from(items.filter((_, i) => i % 2 === 1))];
-      const [start, target, code] = pairs(flat('linksOut', elements, 2)), [intoStart, into, intoCode] = pairs(flat('linksInto', ids, 2));
-      const contents = flat('contents', elements, 1), owners = flat('owners', elements, 1);
-      const owner = Uint32Array.from(ids, (id) => (call('owner', id) >>> 0));
-      return { owner, start, target, code, intoStart, into, intoCode, contentStart: contents.start, contentItems: contents.items, ownerStart: owners.start, ownerItems: owners.items };
+    crossed, instance, columnsOf,
+    facts(): Facts {
+      call('facts');
+      const found = words(), fact = (at: number): number => word(found, TAB_IDS.length + at);
+      return { counts: Object.fromEntries(TAB_IDS.map((tab, i) => [tab, word(found, i)])) as Record<TabId, number>, document: fact(0) === NONE ? null : fact(0), version: fact(1), canUndo: fact(2) > 0, canRedo: fact(3) > 0, made: fact(4) };
     },
-    search, view,
-    searchFiles(needle: string) { view({ tab: FILES, query: needle }); call('shown'); return words(); },
+    view({ tab, sort = null, query = '', within = '', filters = [] }: ViewAsk): { searched: number; shown: number } {
+      const order = sort ? columnAt(tab, sort.column) : NONE;
+      if (sort) makeRanks(place(tab), order);
+      put(argument([place(tab), order, sort?.descending ? 1 : 0, query, within,
+        ...filters.flatMap(({ column, contains, values }) => [columnAt(tab, column), contains, values?.length ?? NONE, ...values ?? []])]));
+      call('view');
+      shownTab = tab;
+      const found = words();
+      return { searched: word(found, 0), shown: word(found, 1) };
+    },
     shown: () => { call('shown'); return words(); },
     rows(from: number, count: number): RowBatch { call('rows', from, count); return { words: words(), bytes: bytes().slice() }; },
-    facets(column: number): Facet[] {
-      call('facets', column);
+    facets(column: string): Facet[] {
+      call('facets', columnAt(shownTab, column));
       const found = words(), at = (i: number, fact: number): number => word(found, i * 5 + fact);
       // Values that the collator holds equal keep the order of the rows.
       return textsAt(found, 5).map((value, i) => ({ value, count: at(i, 1), isIdentifier: at(i, 2) === 1, row: at(i, 3), place: at(i, 4) }))
         .sort((a, b) => Number(a.value === '') - Number(b.value === '') || ORDER.compare(a.value, b.value) || a.row - b.row || a.place - b.place)
         .map(({ value, count, isIdentifier }) => (isIdentifier ? { value, count, identifier: true } : { value, count }));
     },
-    // The cells take the place of the ones before.
-    give(cells: Iterable<GivenCell>): void {
-      const texts: Uint8Array[] = [], ends: number[] = [], places: number[] = [];
-      let end = 0, count = 0;
-      for (const { column, element, items } of cells) {
-        for (const { shown, value } of items) {
-          const [text, lowered] = [encodeText(shown), encodeText(shown.toLowerCase())];
-          texts.push(text, lowered);
-          ends.push(end + text.length, end + encodeText(value).length, end += text.length + lowered.length);
-        }
-        places.push(column, element, count += items.length);
-      }
-      const list = Uint32Array.from([count, ...ends, ...places]);
-      put(joined([new Uint8Array(list.buffer), ...texts]));
-      call('give', list.length);
+    // The cells take the place of the ones before, in the state that is shown.
+    give(cells: readonly GivenCell[]): void {
+      const places = cells.map((cell) => ({ ...cell, tab: place(cell.tab), column: columnAt(cell.tab, cell.column) }));
+      places.sort((a, b) => a.tab - b.tab || a.column - b.column || a.element - b.element);
+      put(argument(places.flatMap(({ tab, column, element, items }) => items.flatMap(({ shown, value }) => [tab, column, element, shown, value]))));
+      call('give');
     },
-    // The elements that the findings about vulnerabilities come from, as positions and as the JSON of a graph.
-    security() { call('security'); return { positions: words(), graph: `[${utf8.decode(bytes())}]` }; },
-    packageCounts: ask('package_counts'), dependencies: (elements: Uint32Array) => lists('dependencies', elements), scope: ask('scope'),
-    licenseUsers: (element: number) => call('license_users', element),
-    neighbors(center: number) {
-      const found = ask('neighbors')(center), nodeCount = word(found, 2), nodeAt = 3, edgeAt = nodeAt + nodeCount * 2;
-      const edgeCount = (found.length - edgeAt) / 4, labels = Array.from({ length: edgeCount }, (_, i) => word(found, edgeAt + i * 4 + 3));
-      const cells = [...new Set(labels)].filter((label) => kindOf(label) !== OBJECT), texts = textsOf(cells);
-      const nodes = Array.from({ length: nodeCount }, (_, i) => ({ index: word(found, nodeAt + i * 2), side: ['', 'in', 'out', 'center'][word(found, nodeAt + i * 2 + 1)] }));
-      const edges = labels.map((label, i) => {
-        const [index, source, target] = [0, 1, 2].map((part) => word(found, edgeAt + i * 4 + part));
-        return { index: index === NONE ? undefined : index, source, target, label: kindOf(label) === OBJECT ? LINK_KEYS[label & PAYLOAD] : texts[cells.indexOf(label)] };
-      });
-      return finishNeighbors(center, nodes, edges, { in: word(found, 0), out: word(found, 1) });
+    // The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph.
+    security() { call('security'); return { nodes: words(), graph: text() }; },
+    // The JSON of a list of elements.
+    elements(nodes: Iterable<number>): string { put(wordsAsBytes(nodes)); call('elements'); return text(); },
+    frame(): number[] { call('frame'); return [...words()]; },
+    // The nodes that have the id, and whether those or an object inside a node have it.
+    defined(id: string): { nodes: Uint32Array; isDefined: boolean } { put(encoder.encode(id)); return { isDefined: call('defined') === 1, nodes: words() }; },
+    // Gives the nodes that the operations were for.
+    edit(operations: readonly Operation[]): Uint32Array {
+      put(argument(operations.flatMap(({ do: name, node = 0, key = '', text = '' }) => [OPERATIONS.indexOf(name), node, key, text])));
+      accepted(call('edit'));
+      return words();
     },
+    remove(node: number): void { accepted(call('remove', node)); },
+    step(forward: boolean): void { call('step', Number(forward)); },
     // Each piece is a copy: a stream reads a chunk after the next call has changed the memory.
     *exportPieces(size = 4 << 20): Generator<Bytes> {
-      for (let from = 0; from < n;) { from = call('export', from, size); yield bytes().slice(); }
+      call('export');
+      for (;;) {
+        call('export_next', size);
+        const piece = bytes().slice();
+        if (piece.length === 0) return;
+        yield piece;
+      }
     },
   };
 }
 
-// Takes the bytes of a document in chunks. end() gives the sections of its image; root is the JSON of the root as JSON.stringify writes it.
+// Takes the bytes of a document in chunks. end() gives the image of the library.
 export function encoding(instance: WebAssembly.Instance) {
-  const { call, put, bytes } = caller(instance);
-  const checked = (reason: number): void => { if (reason > 0) throw new Error(REFUSED[reason]); };
-  call('encode_start');
+  const { call, put, bytes, text } = caller(instance);
+  const accepted = (refused: number): void => { if (refused !== 0) throw new Error(text()); };
   return {
-    add(chunk: Uint8Array): void { put(chunk); checked(call('encode_chunk')); },
-    end() {
-      checked(call('encode_end'));
-      const sections = Object.fromEntries(SECTIONS.map(([name, size], i) => { call('section', i); const { buffer, byteOffset, byteLength } = bytes(); return [name, size === 1 ? new Uint8Array(buffer, byteOffset, byteLength) : new Uint32Array(buffer, byteOffset, byteLength / 4)]; })) as Record<string, Uint8Array | Uint32Array>;
-      return { ...sections, root: encodeText(JSON.stringify(JSON.parse(utf8.decode(sections.root)))) };
-    },
+    add(chunk: Uint8Array): void { put(chunk); accepted(call('read')); },
+    end(): Bytes { accepted(call('image')); return bytes().slice(); },
   };
 }

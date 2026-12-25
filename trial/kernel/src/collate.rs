@@ -1,15 +1,16 @@
 //! The order of `Intl.Collator('en', { sensitivity: 'base', numeric: true })` for texts in ASCII, without a call for each comparison.
 //! The collator itself gives the weight of each character. A run of digits counts as one number.
 
-use core::ops::Range;
+use std::ops::Range;
 
 /// A character that the collator skips has weight 0.
 pub type Weights = [u8; 128];
 
 /// A text: a string that many texts can share, by its place in `heads`, and what follows.
+#[derive(Clone, Copy)]
 pub struct Item<'a> {
     pub head: u32,
-    pub rest: [&'a [u8]; 3],
+    pub rest: [&'a str; 3],
 }
 
 /// `number` tells what follows a digit that starts a number: its count, or as many digits.
@@ -27,25 +28,24 @@ const LONGEST_NUMBER: usize = 254;
 
 struct Texts<'a> {
     weights: &'a Weights,
-    heads: &'a [&'a [u8]],
+    heads: &'a [&'a str],
     items: &'a [Item<'a>],
     /// The heads in the order of their bytes, and the place of each there.
-    in_order: Vec<&'a [u8]>,
+    in_order: Vec<&'a str>,
     place: Vec<u32>,
 }
 
 /// Texts that the collator holds equal get the same number. None if a text needs the collator.
-pub fn ranks(items: &[Item], heads: &[&[u8]], weights: &Weights) -> Option<Vec<u32>> {
-    let is_known = |text: &[u8]| {
-        let mut digits = 0;
-        text.iter().all(|&byte| {
-            digits = if byte.is_ascii_digit() { digits + 1 } else { 0 };
-            byte < 128 && weights[byte as usize] > 0 && digits <= LONGEST_NUMBER
+pub fn ranks(items: &[Item], heads: &[&str], weights: &Weights) -> Option<Vec<u32>> {
+    // The digits at the end of a text behind a number of digits. None for a text that needs the collator.
+    let digits_after = |digits: usize, text: &&str| {
+        text.bytes().try_fold(digits, |digits, byte| {
+            let digits = if byte.is_ascii_digit() { digits + 1 } else { 0 };
+            (byte < 128 && weights[byte as usize] > 0 && digits <= LONGEST_NUMBER).then_some(digits)
         })
     };
-    // Digits do not go on from a head into the rest, because a head ends with a slash or a hash.
-    let known_heads: Vec<bool> = heads.iter().map(|text| is_known(text)).collect();
-    if !items.iter().all(|item| known_heads[item.head as usize] && item.rest.iter().all(|text| is_known(text))) {
+    let of_heads: Vec<Option<usize>> = heads.iter().map(|head| digits_after(0, head)).collect();
+    if !items.iter().all(|item| of_heads[item.head as usize].and_then(|digits| item.rest.iter().try_fold(digits, digits_after)).is_some()) {
         return None;
     }
     let mut in_order = heads.to_vec();
@@ -91,7 +91,7 @@ impl Texts<'_> {
     fn skip_shared(&self, entries: &mut [Entry]) {
         let place = |entry: &Entry| self.place[self.items[entry.item as usize].head as usize];
         let (low, high) = entries.iter().fold((u32::MAX, 0), |(low, high), entry| (low.min(place(entry)), high.max(place(entry))));
-        let [low, high] = [low, high].map(|place| self.in_order[place as usize]);
+        let [low, high] = [low, high].map(|place| self.in_order[place as usize].as_bytes());
         let shared = low.iter().zip(high).take_while(|(a, b)| a == b).count();
         let end = low[..shared].iter().rposition(|byte| !byte.is_ascii_digit()).map_or(0, |at| at + 1) as u32;
         if end > entries[0].at {
@@ -103,10 +103,10 @@ impl Texts<'_> {
     #[inline(never)]
     fn load(&self, entry: &mut Entry) {
         let Item { head, rest } = &self.items[entry.item as usize];
-        let head = self.heads[*head as usize];
+        let texts = [self.heads[*head as usize], rest[0], rest[1], rest[2]].map(str::as_bytes);
         let byte_at = |at: u32| {
             let mut at = at as usize;
-            for text in [head, rest[0], rest[1], rest[2]] {
+            for text in texts {
                 if at < text.len() {
                     return text[at];
                 }
