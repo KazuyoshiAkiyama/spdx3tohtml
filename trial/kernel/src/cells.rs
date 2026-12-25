@@ -63,6 +63,10 @@ const COLUMNS: [Reads; 26] = [
 
 pub const COLUMN_COUNT: usize = COLUMNS.len();
 
+pub fn given_columns() -> impl Iterator<Item = usize> {
+    (0..COLUMN_COUNT).filter(|&column| matches!(COLUMNS[column], Reads::Given))
+}
+
 pub fn columns_of(tab: u8) -> &'static [usize] {
     match tab {
         PACKAGES => &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
@@ -85,7 +89,7 @@ struct Given {
 }
 
 pub struct Cells {
-    lists: Interned,
+    pub lists: Interned,
     given: Vec<Given>,
     /// Column, then pairs of an element and a cell, sorted.
     given_cells: [Vec<u64>; COLUMN_COUNT],
@@ -229,10 +233,11 @@ impl Tabs {
 }
 
 impl Cells {
-    /// Takes strings and cells from JS: the number of strings, 3 words for each with the ends of its text, of the counted part and of its lower case, then column, element and the end of the strings of each cell, and the bytes.
+    /// Takes strings and cells from JS in place of the ones before: the number of strings, 3 words for each with the ends of its text, of the counted part and of its lower case, then column, element and the end of the strings of each cell, and the bytes.
     pub fn give(&mut self, words: &[u32], bytes: &[u8]) {
         let (texts, cells) = words[1..].split_at(words[0] as usize * 3);
-        let first = self.given.len() as u32;
+        self.given.truncate(KINDS.len());
+        self.given_cells = Default::default();
         let mut from = 0;
         for ends in texts.chunks_exact(3) {
             let [shown, value, lower] = [ends[0], ends[1], ends[2]].map(|end| end as usize);
@@ -241,7 +246,7 @@ impl Cells {
         }
         let mut from = 0;
         for word in cells.chunks_exact(3) {
-            let list: Vec<u32> = (from..word[2]).map(|at| cell(COLUMN, first + at)).collect();
+            let list: Vec<u32> = (from..word[2]).map(|at| cell(COLUMN, KINDS.len() as u32 + at)).collect();
             from = word[2];
             let code = self.list(&list, COMMA);
             self.given_cells[word[0] as usize].push(pair(word[1], code));
@@ -421,12 +426,11 @@ impl Cells {
         individual_label(&tabs.store.text(item)).map_or_else(|| needle.hits.has(item), |label| holds(&label.to_ascii_lowercase(), needle.text))
     }
 
-    /// The values that a filter offers for a cell, each once, and whether it is shown as an identifier.
+    /// The values that a filter offers for a cell, and whether each is shown as an identifier. A value can come more than once.
     pub fn each_value(&self, tabs: &Tabs, word: u32, mut visit: impl FnMut(&[u8], bool)) {
         if kind(word) != ARRAY {
             return visit(&self.text(tabs, word), kind(word) == ID);
         }
-        let mut seen: Vec<Vec<u8>> = Vec::new();
         for item in self.items(word) {
             let (value, is_identifier) = match kind(item) {
                 OBJECT => {
@@ -443,8 +447,7 @@ impl Cells {
                     individual_label(&id).map_or_else(|| (id.clone(), true), |label| (label.to_vec(), false))
                 }
             };
-            visit(if seen.contains(&value) { continue } else { &value }, is_identifier);
-            seen.push(value);
+            visit(&value, is_identifier);
         }
     }
 

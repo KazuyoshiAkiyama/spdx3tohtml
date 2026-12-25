@@ -1,24 +1,27 @@
 // Compares the twin and the kernel with today's code, on whole results.
 // --break changes one value of the image, and every side must then differ.
-// usage: node check.mjs [--break] <document.json>...   (without a path: the fixtures and documents.mjs)
+// usage: node check.mjs [--break] [--part 2/3] <document.json>...   (without a path: the fixtures and documents.mjs)
 import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename } from 'node:path';
+import { parseArgs } from 'node:util';
 import { graphOf, indentedPieces, parseDocument } from '../src/model/document.ts';
-import { DOCUMENTS, EDGE_NEEDLES, NEEDLES, NESTED } from './documents.mjs';
+import { DOCUMENTS, EDGE_NEEDLES, LONG_LISTS, NEEDLES, NESTED } from './documents.mjs';
 import { encoder } from './encode.mjs';
 import { cell, ID, NONE, readImage } from './format.mjs';
 import * as kernel from './kernel-node.mjs';
 import { pack, unpack } from './pack.mjs';
 import * as schema from './schema.mjs';
 import { compareViews } from './check-view.mjs';
+import { COLUMNS } from './rows.mjs';
+import { TAB_IDS } from '../src/model/tabs.ts';
 import * as today from './today.mjs';
 import * as twin from './twin.mjs';
 import { wholeExport } from './whole-export.mjs';
 
-const args = process.argv.slice(2), broken = args[0] === '--break';
-const paths = broken ? args.slice(1) : args;
+const { values: { break: broken, part }, positionals: paths } = parseArgs({ allowPositionals: true, options: { break: { type: 'boolean', default: false }, part: { type: 'string', default: '1/1' } } });
+const [first, parts] = part.split('/').map(Number);
 let checks = 0, failures = 0;
 
 function same(what, left, right) {
@@ -28,6 +31,7 @@ function same(what, left, right) {
   failures++;
   if (failures < 40) console.log(`DIFFERENT ${what}\n   today ${String(left).slice(0, 200)}\n   side  ${String(right).slice(0, 200)}`);
 }
+const openText = (text) => kernel.openPacked(pack(kernel.encode(new TextEncoder().encode(text))));
 const hashOf = (pieces) => { const hash = createHash('sha256'); for (const piece of pieces) hash.update(piece); return hash.digest('hex'); };
 const neighborText = ({ center, nodes, edges, hidden }) => JSON.stringify([center, nodes.map(({ index, side }) => [index, side]), edges.map(({ index, source, target, label }) => [index ?? null, source, target, label]), hidden]);
 
@@ -85,9 +89,27 @@ async function checkNested(name, text) {
   for (const needle of ['a, b', 'p1', 'f/9']) same(`${name}: search of Files ${needle}`, old.searchFiles(needle), await timed(`search of ${needle}`, () => side.searchFiles(needle)));
 }
 
+// Texts that share up to 22,000 bytes. A sort that calls itself for each of these steps has no stack left.
+async function checkSharedTexts() {
+  const count = 2800, name = (i) => `${'a'.repeat(8 * i)}1`;
+  const side = await openText(JSON.stringify({ '@graph': Array.from({ length: count }, (_, i) => ({ type: 'software_File', spdxId: name(count - 1 - i) })) }));
+  side.view({ tab: TAB_IDS.indexOf('files'), sort: { column: COLUMNS.indexOf('id'), descending: false } });
+  same('order of texts that share many bytes', Uint32Array.from({ length: count }, (_, i) => count - 1 - i), side.shown());
+}
+
+// Cells that JS gives again take the place of the ones before, also in a column that was read.
+async function checkGivenAgain() {
+  const side = await openText(DOCUMENTS['order of X and Y']), column = COLUMNS.indexOf('vulnerabilities');
+  for (const value of ['zzz', 'aaa']) {
+    side.give([{ column, element: 0, items: [{ shown: value, value }] }]);
+    same(`filter of the given text ${value}`, ['aaa', 'zzz'].map((text) => Number(text === value)), ['aaa', 'zzz'].map((contains) => side.view({ tab: 0, sort: { column, descending: false }, filters: [{ column, contains, values: null }] }).shown));
+    same(`filter values of the given text ${value}`, [value, ''], side.facets(column).map((facet) => facet.value));
+  }
+}
+
 // A search that stops in the middle must not spoil the next one.
 async function checkInterrupted() {
-  const side = await kernel.openPacked(pack(kernel.encode(new TextEncoder().encode(DOCUMENTS['characters outside ASCII']))));
+  const side = await openText(DOCUMENTS['characters outside ASCII']);
   const { toLowerCase } = String.prototype;
   String.prototype.toLowerCase = () => { throw new Error('stopped'); };
   try { side.search('ünï'); } catch {} finally { String.prototype.toLowerCase = toLowerCase; }
@@ -122,16 +144,16 @@ async function check(name, text) {
   if (failures === before && paths.length > 0) console.log(`${name}: equal`);
 }
 
-if (paths.length > 0) for (const path of paths) await check(basename(path), readFileSync(path, 'utf8').replace(/^\ufeff/, ''));
-else {
-  for (const [name, text] of Object.entries(DOCUMENTS)) await check(name, text);
-  for (const [name, text] of Object.entries(NESTED)) await checkNested(name, text);
-  await checkInterrupted();
-  for (const path of globSync('../fixtures/**/*.{json,jsonld}', { cwd: import.meta.dirname }).sort()) {
-    if (path.includes('/agl/') || path.includes('manifest.json')) continue;
-    await check(path.replace('../fixtures/', ''), readFileSync(`${import.meta.dirname}/${path}`, 'utf8').replace(/^\ufeff/, ''));
-  }
-}
+const read = (path) => readFileSync(path, 'utf8').replace(/^\ufeff/, '');
+const fixtures = () => globSync('../fixtures/**/*.{json,jsonld}', { cwd: import.meta.dirname }).filter((path) => !path.includes('/agl/') && !path.includes('manifest.json')).sort();
+const jobs = paths.length > 0 ? paths.map((path) => () => check(basename(path), read(path))) : [
+  ...Object.entries(DOCUMENTS).map((entry) => () => check(...entry)),
+  ...Object.entries(NESTED).map((entry) => () => checkNested(...entry)),
+  ...Object.entries(LONG_LISTS).map(([name, text]) => async () => compareViews(name, parseDocument(text), await openText(text), same, true)),
+  checkInterrupted, checkSharedTexts, checkGivenAgain,
+  ...fixtures().map((path) => () => check(path.replace('../fixtures/', ''), read(`${import.meta.dirname}/${path}`))),
+];
+for (const job of jobs.filter((_, i) => i % parts === first - 1)) await job();
 same('facts of the schema in Rust', schema.text, readFileSync(schema.path, 'utf8'));
 same('paths of this machine in the module', [], [homedir(), import.meta.dirname].filter((path) => readFileSync(new URL('../dist/trial/kernel.wasm', import.meta.url)).includes(path)));
 console.log(`${checks} comparisons, ${failures} differences`);

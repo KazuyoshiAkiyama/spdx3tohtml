@@ -8,7 +8,9 @@ import { COLUMNS, givenCells, rowsOf } from './rows.mjs';
 const PAGE = 1000;
 const sorted = (cells) => JSON.stringify(Object.entries(cells).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, cell]) => [id, Object.entries(cell).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
+// Each question has a second.
 export function compareViews(name, document, side, same, isLarge) {
+  const timed = (what, ask) => { const start = performance.now(), answer = ask(), took = performance.now() - start; if (took > 1000) same(`${what}: ms, at most 1000`, 1000, took); return answer; };
   const given = givenCells(side);
   side.give(given.cells);
   for (const tab of ['packages', 'files']) {
@@ -23,18 +25,19 @@ export function compareViews(name, document, side, same, isLarge) {
 
     const compare = (what, { sort = null, query = '', within = '', filters = {} }) => {
       const old = viewRows(document, all, { query, type: '', sort: sort && { column: sort[0], direction: sort[1] }, within, filters });
-      const counts = side.view({
+      const label = `${name}: ${tab}, ${what}`;
+      const counts = timed(label, () => side.view({
         tab: number, sort: sort && { column: COLUMNS.indexOf(sort[0]), descending: sort[1] === 'desc' }, query: query.trim().toLowerCase(), within: within.trim().toLowerCase(),
         filters: Object.entries(filters).map(([id, { contains, values }]) => ({ column: COLUMNS.indexOf(id), contains: contains.trim().toLowerCase(), values })),
-      });
-      const label = `${name}: ${tab}, ${what}`;
+      }));
       same(`${label}: number of rows`, [old.searched.length, old.rows.length], [counts.searched, counts.shown]);
       same(label, Uint32Array.from(old.rows, ({ index }) => index), side.shown());
       return old;
     };
     const facets = (what, old, filters, id) => {
       const values = columnFacets(filterRows(old.searched, filters, id), id);
-      same(`${name}: ${tab}, values of ${id} ${what}`, values, side.facets(COLUMNS.indexOf(id)));
+      const label = `${name}: ${tab}, values of ${id} ${what}`;
+      same(label, values, timed(label, () => side.facets(COLUMNS.indexOf(id))));
       return values;
     };
 

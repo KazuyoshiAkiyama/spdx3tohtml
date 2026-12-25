@@ -1,6 +1,6 @@
 //! The rows that a tab shows: search of the document, order, search of the table, filters, as viewRows of src/model/table-view.ts.
 
-use crate::cells::{Batch, COLUMN_COUNT, Cells, Needle, columns_of};
+use crate::cells::{Batch, COLUMN_COUNT, Cells, Needle, columns_of, given_columns};
 use crate::collate::{Item, Weights, ranks};
 use crate::tabs::Tabs;
 use spdx3_rs::column::{Bits, Column, pair};
@@ -40,7 +40,7 @@ struct Sheet {
 
 #[derive(Default)]
 pub struct View {
-    pub cells: Cells,
+    cells: Cells,
     sheets: [Option<Sheet>; 2],
     tab: u8,
     /// Rows after the search of the table and before the filters.
@@ -53,6 +53,14 @@ pub struct View {
 }
 
 impl View {
+    /// Takes the cells that JS computes, as `Cells::give` reads them, and forgets what was made of the ones before.
+    pub fn give(&mut self, words: &[u32], bytes: &[u8]) {
+        self.cells.give(words, bytes);
+        for sheet in self.sheets.iter_mut().flatten() {
+            given_columns().for_each(|column| (sheet.columns[column], sheet.ranks[column]) = (None, None));
+        }
+    }
+
     fn sheet(&mut self, tabs: &Tabs, tab: u8) -> &mut Sheet {
         self.sheets[(tab > 0) as usize].get_or_insert_with(|| Sheet { elements: tabs.elements_where(|plan| plan.tab == tab), ..Default::default() })
     }
@@ -68,22 +76,33 @@ impl View {
         }
     }
 
-    /// Sets the rows whose cell passes the test. Neighbours are often equal.
+    /// Sets the rows whose cell passes the test. Neighbours are often equal, and each list is tested once.
     fn test(&mut self, tabs: &Tabs, tab: u8, column: usize, found: &mut Bits, test: impl Fn(&Cells, u32) -> bool) {
         self.make_column(tabs, tab, column);
         let sheet = self.sheets[(tab > 0) as usize].as_ref().unwrap();
         let cells = sheet.columns[column].as_ref().unwrap();
+        let (mut tested, mut passing) = (Bits::new(self.cells.lists.beside.len()), Bits::new(self.cells.lists.beside.len()));
+        let mut passes = |word: u32| {
+            let list = payload(word);
+            if kind(word) != ARRAY {
+                return test(&self.cells, word);
+            }
+            if tested.meets(list) && test(&self.cells, word) {
+                passing.set(list);
+            }
+            passing.has(list)
+        };
         let mut last = (NONE, false);
         for (part, low, high) in cells.parts(0, sheet.elements.len()) {
             if low == high {
-                if test(&self.cells, low) {
+                if passes(low) {
                     found.fill(part);
                 }
                 continue;
             }
             for (row, word) in part.clone().zip(cells.numbers(part)) {
                 if last.0 != word {
-                    last = (word, test(&self.cells, word));
+                    last = (word, passes(word));
                 }
                 if last.1 {
                     found.set(row);
@@ -246,7 +265,9 @@ impl View {
         let mut values = Interned::new();
         // For each value: its first place, and the number of rows; and if it is an identifier.
         let mut facts: Vec<([u32; 2], u32, bool)> = Vec::new();
-        for same in cells.chunk_by(|a, b| a >> 32 == b >> 32) {
+        // For each value: the last cell that counted it.
+        let mut counted: Vec<usize> = Vec::new();
+        for (cell, same) in cells.chunk_by(|a, b| a >> 32 == b >> 32).enumerate() {
             let mut within = 0;
             self.cells.each_value(tabs, (same[0] >> 32) as u32, |value, is_identifier| {
                 let first = [same[0] as u32, within];
@@ -254,9 +275,11 @@ impl View {
                 let at = values.code(value, 0) as usize;
                 if at == facts.len() {
                     facts.push((first, 0, false));
+                    counted.push(usize::MAX);
                 }
+                let count = if core::mem::replace(&mut counted[at], cell) == cell { 0 } else { same.len() as u32 };
                 let fact = &mut facts[at];
-                *fact = (fact.0.min(first), fact.1 + same.len() as u32, fact.2 || is_identifier);
+                *fact = (fact.0.min(first), fact.1 + count, fact.2 || is_identifier);
             });
         }
         *bytes = Vec::new();

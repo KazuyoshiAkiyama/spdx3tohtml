@@ -50,48 +50,37 @@ pub fn ranks(items: &[Item], heads: &[&[u8]], weights: &Weights) -> Option<Vec<u
     in_order.sort_unstable();
     let place = heads.iter().map(|head| in_order.partition_point(|other| other < head) as u32).collect();
     let texts = Texts { weights, heads, items, in_order, place };
-    let mut entries: Vec<Entry> = (0..items.len() as u32).map(|item| Entry { next: 0, item, at: 0, number: 0 }).collect();
-    let mut ranks = vec![0; items.len()];
-    if !entries.is_empty() {
-        texts.sort(&mut entries, &mut 0, &mut ranks);
-    }
-    Some(ranks)
+    Some(texts.sort())
 }
 
 impl Texts<'_> {
-    /// Sorts texts whose keys are equal so far, 8 bytes at a time.
-    fn sort(&self, entries: &mut [Entry], rank: &mut u32, ranks: &mut [u32]) {
-        loop {
-            if let [entry] = entries {
-                ranks[entry.item as usize] = *rank;
-                *rank += 1;
-                return;
-            }
-            self.skip_shared(entries);
-            entries.iter_mut().for_each(|entry| self.load(entry));
-            let first = entries[0].next;
-            if entries.iter().any(|entry| entry.next != first) {
-                break;
-            }
-            // The key ends in these 8 bytes.
-            if first & 255 == 0 {
-                entries.iter().for_each(|entry| ranks[entry.item as usize] = *rank);
-                *rank += 1;
-                return;
-            }
-        }
-        entries.sort_unstable_by_key(|entry| entry.next);
-        for same in entries.chunk_by_mut(|a, b| a.next == b.next) {
-            if same[0].next & 255 == 0 {
-                same.iter().for_each(|entry| ranks[entry.item as usize] = *rank);
-                *rank += 1;
-            } else {
-                self.sort(same, rank, ranks);
+    /// Sorts 8 bytes of the keys at a time. The rank of a text is the number of texts before those that the collator holds equal to it.
+    fn sort(&self) -> Vec<u32> {
+        let mut entries: Vec<Entry> = (0..self.items.len() as u32).map(|item| Entry { next: 0, item, at: 0, number: 0 }).collect();
+        let mut ranks = vec![0; entries.len()];
+        // Ranges of texts whose keys are equal so far. A list and no recursion, because texts can share any number of bytes.
+        let mut open = Vec::from_iter((!entries.is_empty()).then_some(0..entries.len()));
+        while let Some(range) = open.pop() {
+            let mut from = range.start;
+            let group = &mut entries[range];
+            self.skip_shared(group);
+            group.iter_mut().for_each(|entry| self.load(entry));
+            group.sort_unstable_by_key(|entry| entry.next);
+            for same in group.chunk_by(|a, b| a.next == b.next) {
+                let end = from + same.len();
+                // A key that ends has a byte 0 last.
+                if same.len() == 1 || same[0].next & 255 == 0 {
+                    same.iter().for_each(|entry| ranks[entry.item as usize] = from as u32);
+                } else {
+                    open.push(from..end);
+                }
+                from = end;
             }
         }
+        ranks
     }
 
-    /// Goes behind the characters that all heads share, up to the end of a word.
+    /// Skips the characters that all heads share, but no digits at their end: a longer number can follow.
     fn skip_shared(&self, entries: &mut [Entry]) {
         let place = |entry: &Entry| self.place[self.items[entry.item as usize].head as usize];
         let (low, high) = entries.iter().fold((u32::MAX, 0), |(low, high), entry| (low.min(place(entry)), high.max(place(entry))));

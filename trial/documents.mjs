@@ -60,8 +60,18 @@ export const DOCUMENTS = {
     relation('l1', 'f1', ['L', NO_ASSERTION], 'hasDeclaredLicense'), relation('l2', 'f2', ['urn:gone/license'], 'hasConcludedLicense'), { type: 'software_Sbom', spdxId: 'B', name: 'bom', element: ['f4', 'f1'], rootElement: ['p1', 'f4'] }, relation('c3', 'B', ['f4']),
     relation('u1', ['f1', 'f3'], ['L'], 'hasConcludedLicense'), relation('d1', 'p1', ['p2', 'gone'], 'dependsOn'), relation('d2', 'p2', ['p1'], 'dependsOn'),
   ]),
+  'equal labels, one of them an id': document([pack('A', { name: 'X' }), { type: 'software_Package', spdxId: 'X' }, pack('p'), relation('r', 'p', ['A', 'X'], 'dependsOn')]),
   'nested relationship ends': document([pack('a'), pack('b'), { type: 'Relationship', spdxId: 'r', from: { spdxId: 'a' }, to: [{ '@id': 'b' }, ['a'], { name: 'x' }, null], relationshipType: 'contains' }, { type: 'LifecycleScopedRelationship', spdxId: 'r2', from: 'a', to: 'b', relationshipType: 'dependsOn', scope: 'build' }]),
   deep: `{"@graph":[{"a":${'['.repeat(900)}${']'.repeat(900)}}]}`,
+};
+
+// Documents with a list of 50,000 items in one cell.
+const LONG = 50_000;
+const packs = Array.from({ length: LONG }, (_, i) => pack(`p/${i}`)), ids = packs.map(({ spdxId }) => spdxId);
+export const LONG_LISTS = {
+  'a package with many dependencies': document([pack('x'), ...packs, relation('r', 'x', ids, 'dependsOn')]),
+  'a file in many packages': document([file('x'), ...packs, relation('r', ids, ['x'])]),
+  'a package with many vulnerabilities': document([pack('x'), ...ids.map((id, i) => ({ type: 'security_Vulnerability', spdxId: id, name: `CVE-2026-${10_000 + i}` })), relation('r', 'x', ids, 'hasAssociatedVulnerability')]),
 };
 
 // Documents in which files contain files: a chain, and a tree of 50 levels, below a package or a collection.

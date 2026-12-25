@@ -25,7 +25,8 @@ for await (const chunk of createReadStream(input, { highWaterMark: 1 << 20 })) e
 const embedded = (id, bytes) => `<script type="text/plain" id="${id}">${gzipSync(bytes, { level: 9 }).toString('base64')}</script>\n`;
 
 const html = readFileSync(today, 'latin1');
-if (/id="column-config">[^<]*property:/.test(html)) throw new Error('Columns of a property are not part of this trial page');
+const unread = /id="(column-config|vex-statements)"/.exec(html);
+if (unread) throw new Error(`The page has ${unread[1]}, which this trial page does not read`);
 const data = html.search(/<script type="application\/octet-stream" class="jsonld-part"|<script type="application\/json"[^>]*data-version=/);
 const head = html.slice(0, data), tail = html.slice(html.indexOf('<script type="application/json" id="license-notices">'), html.indexOf('<script id="app-script">'));
 const policy = CONTENT_SECURITY_POLICY.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'").replace(' worker-src blob:;', '');
