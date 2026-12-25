@@ -91,6 +91,55 @@ describe('documents', () => {
   });
 });
 
+// Each entry is a word that the project replaced, and the word to write. The glossary of CONTRIBUTING.md defines the words that stay.
+const REPLACED_WORDS: readonly (readonly [RegExp, string])[] = [
+  [/\binspector\b|\bside panel\b|詳細欄/i, 'details panel, 詳細パネル'],
+  [/\b(table|graph) page\b/i, 'Table view, Graph view'],
+  [/\bsheets?\b|シート/, 'tab, タブ'],
+  [/\bdrill|\bdetail graph\b|詳細グラフ/i, 'show neighbors, neighbor graph, 隣接ノード'],
+  [/\btrail\b/i, 'breadcrumb'],
+  [/\bjump(s|ed|ing)?\b/i, 'go to'],
+  [/\bRelate\b/, 'create a relationship'],
+  [/\bmint(s|ed)?\b/i, 'create'],
+  [/\bshown only\b/i, 'read-only'],
+  [/\bunowned\b|未所属/i, 'No package, パッケージなし'],
+  [/\bknown columns?\b/i, 'built-in column'],
+  [/\bheap guard\b/i, 'heap limit'],
+  [/\bceilings?\b|\bsize budget\b/i, 'limit'],
+  [/\bcreation information\b/i, 'CreationInfo'],
+  [/\bcarr(y|ies|ied)\b/i, 'have, contain'],
+  [/\bghosts?\b/i, 'fading node'],
+  [/\beditions?\b/i, 'version'],
+  [/\bproofs?\b|\bprove[sd]?\b/i, 'check, evidence'],
+  [/\bharness(es)?\b/i, 'test script'],
+  [/\b(heavy|light) tier\b/i, 'heavy tests, light tests'],
+  [/\bbug hunt\b/i, 'the defect search, with its date'],
+  [/ドキュメント/, '文書'],
+  [/部品/, 'パレット'],
+  [/供給者/, 'サプライヤー'],
+];
+
+// These files keep the words of their time, or the text of others.
+const HISTORY = ['CHANGELOG.md', 'THIRD-PARTY.md', ROADMAP, 'docs/exploration-0100.md'];
+const MESSAGES = 'src/app/i18n.ts';
+
+const prose = (doc: string): string => read(doc).replace(/^( *)```[\s\S]*?^\1```/gm, '').replace(/`[^`\n]*`/g, '').replace(/\]\([^)]*\)/g, ']');
+
+describe('the words of the project', () => {
+  it('are used in the documents and the messages of the page, not the words they replaced', () => {
+    const lines = [
+      ...[...USER_DOCS, ...VERIFY_DOCS].filter((doc) => !HISTORY.includes(doc)).flatMap((doc) => prose(doc).split('\n').map((text) => ({ from: doc, text }))),
+      ...[...read(MESSAGES).matchAll(/^ {2}(\S+): (['"].*['"]),$/gm)].map(([, key, text = '']) => ({ from: `${MESSAGES} ${key}`, text })),
+    ];
+    assert.ok(lines.filter(({ from }) => from.startsWith(MESSAGES)).length > 600, `the messages of ${MESSAGES} are not read`);
+    const found = lines.flatMap(({ from, text }) => REPLACED_WORDS.flatMap(([word, use]) => {
+      const match = word.exec(text);
+      return match ? [`${from}: "${match[0]}" in "${text.slice(Math.max(0, match.index - 30), match.index + 40)}", write ${use}`] : [];
+    }));
+    assert.deepEqual(found, []);
+  });
+});
+
 describe('CONTRIBUTING.md', () => {
   it('has a link in the README', () => {
     assert.match(read('README.md'), /\]\(CONTRIBUTING\.md\)/);
