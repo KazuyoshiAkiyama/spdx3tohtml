@@ -1,4 +1,4 @@
-import { tierSize, type GraphElements } from './presentation.ts';
+import { groupSize, type GraphElements } from './presentation.ts';
 
 export interface DepthInfo {
   depth: ReadonlyMap<string, number>;
@@ -73,7 +73,7 @@ function depthFactor(depth: number): number {
 export function withDepth(elements: GraphElements, info: DepthInfo): GraphElements {
   const nodes = elements.nodes.map((node) => {
     const depth = info.depth.get(node.data.id) ?? 1;
-    const size = Math.round(tierSize(node.data.type ?? 'external') * depthFactor(depth));
+    const size = Math.round(groupSize(node.data.type ?? 'external') * depthFactor(depth));
     return { data: { ...node.data, depth, size } };
   });
   return { nodes, edges: elements.edges };

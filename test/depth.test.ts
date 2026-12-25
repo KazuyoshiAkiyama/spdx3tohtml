@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import { depthOf, EXPANSION_LIMIT, levelOpacity, startLimit } from '../src/model/depth.ts';
-import { graphElements, tierSize, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
+import { graphElements, groupSize, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
 import { DAGRE_NODE_LIMIT } from '../src/app/layout.ts';
 import { labelDepth } from '../src/app/paint.ts';
 import { domEvent, page } from './support/graph-page.ts';
@@ -280,7 +280,7 @@ describe('depth on the graph page', () => {
       { type: 'Relationship', spdxId: 'urn:q-x', relationshipType: 'generates', from: 'urn:q', to: ['urn:x', 'urn:h', 'urn:g'] },
     ]));
     const size = (label: string): number => node(label)?.size ?? 0;
-    assert.equal(size('doc'), tierSize('SpdxDocument'));
+    assert.equal(size('doc'), groupSize('SpdxDocument'));
     assert.equal(size('p'), size('q'), 'q has two more edges than p');
     assert.ok(size('r') > size('p'));
     assert.ok(size('g') < size('h'));

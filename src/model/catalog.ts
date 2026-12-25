@@ -1,4 +1,4 @@
-import { chain, classAssignment, isKindOf, isShownOnlyClass, type ProfileId } from './classify.ts';
+import { classAndSuperclasses, classAssignment, isKindOf, isShownOnlyClass, type ProfileId } from './classify.ts';
 import { modelMinCount } from './conformance.ts';
 import { bareObject, type Json, type JsonObject } from './json.ts';
 import { CLASS_PROPERTIES, CONCRETE_CLASSES, type PropertyFact } from './schema-facts.generated.ts';
@@ -42,7 +42,7 @@ function isMajor(profile: ProfileId): profile is MajorProfile {
 }
 
 export const IN_SCOPE_CLASSES: readonly string[] = CONCRETE_CLASSES.filter((name) => {
-  if (INDIVIDUAL_ONLY_CLASSES.includes(name) || !chain(name).includes('Element')) return false;
+  if (INDIVIDUAL_ONLY_CLASSES.includes(name) || !classAndSuperclasses(name).includes('Element')) return false;
   const profile = classAssignment(name)?.profile;
   return profile !== undefined && isMajor(profile);
 });
@@ -77,7 +77,7 @@ export function classProperties(type: string): readonly ClassProperty[] {
   if (known) return known;
   const fields: ClassProperty[] = [];
   const seen = new Set<string>();
-  for (const owner of chain(type)) {
+  for (const owner of classAndSuperclasses(type)) {
     for (const fact of ownProperties.get(owner) ?? []) {
       if (seen.has(fact.key)) continue;
       seen.add(fact.key);

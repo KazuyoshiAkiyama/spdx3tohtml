@@ -1,4 +1,4 @@
-import { listedTypes, nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } from './classify.ts';
+import { listedTypes, nodeGroup, primaryType, typeFamily, type NodeGroup, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex } from './index.ts';
 import { propertyRefs } from './links.ts';
@@ -66,7 +66,7 @@ export function draws(elements: GraphElements, index: number): boolean {
   return elements.nodes.some((node) => node.data.index === index) || elements.edges.some((edge) => edge.data.index === index);
 }
 
-const SHAPE_BY_TIER: Record<NodeTier, NodeShape> = {
+const SHAPE_BY_GROUP: Record<NodeGroup, NodeShape> = {
   primary: 'round-rectangle',
   file: 'rectangle',
   license: 'tag',
@@ -77,7 +77,7 @@ const SHAPE_BY_TIER: Record<NodeTier, NodeShape> = {
   record: 'ellipse',
 };
 
-const SIZE_BY_TIER: Record<NodeTier, { min: number; max: number }> = {
+const SIZE_BY_GROUP: Record<NodeGroup, { min: number; max: number }> = {
   primary: { min: 44, max: 64 },
   file: { min: 24, max: 40 },
   license: { min: 24, max: 40 },
@@ -89,17 +89,17 @@ const SIZE_BY_TIER: Record<NodeTier, { min: number; max: number }> = {
 };
 
 export function nodeShape(type: string): NodeShape {
-  return SHAPE_BY_TIER[nodeTier(type)];
+  return SHAPE_BY_GROUP[nodeGroup(type)];
 }
 
 export function nodeSize(type: string, degree: number): number {
-  const band = SIZE_BY_TIER[nodeTier(type)];
+  const band = SIZE_BY_GROUP[nodeGroup(type)];
   const clamped = Math.min(10, Math.max(0, degree));
   return Math.round(band.min + ((band.max - band.min) * clamped) / 10);
 }
 
-export function tierSize(type: string): number {
-  const band = SIZE_BY_TIER[nodeTier(type)];
+export function groupSize(type: string): number {
+  const band = SIZE_BY_GROUP[nodeGroup(type)];
   return Math.round((band.min + band.max) / 2);
 }
 

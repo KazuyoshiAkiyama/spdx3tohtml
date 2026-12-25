@@ -29,7 +29,7 @@ export type TypeFamily =
   | 'core'
   | 'other';
 
-export type NodeTier =
+export type NodeGroup =
   | 'primary'
   | 'file'
   | 'license'
@@ -51,7 +51,7 @@ const PROFILE_FAMILY: Record<ProfileId, TypeFamily> = {
   software: 'software',
 };
 
-const PROFILE_DEFAULT_TIER: Record<ProfileId, NodeTier> = {
+const PROFILE_DEFAULT_GROUP: Record<ProfileId, NodeGroup> = {
   ai: 'record',
   build: 'build',
   core: 'record',
@@ -75,7 +75,7 @@ const PROFILE_RANK: Record<ProfileId, number> = {
   core: 8,
 };
 
-const TIER_ANCHOR: Readonly<Record<string, NodeTier>> = {
+const CLASS_GROUP: Readonly<Record<string, NodeGroup>> = {
   Agent: 'agent',
   Bom: 'primary',
   CreationInfo: 'creation',
@@ -95,14 +95,14 @@ const classes = new Map<string, readonly string[]>(CLASS_PARENTS);
 interface ClassAssignment {
   profile: ProfileId;
   family: TypeFamily;
-  tier: NodeTier;
+  group: NodeGroup;
 }
 
 export function classAssignment(name: string): ClassAssignment | undefined {
   const profile = profileOf(name);
   if (!profile || !classes.has(name)) return undefined;
   const role = profile === 'core' ? coreRole(name) : undefined;
-  return { profile, family: role ?? PROFILE_FAMILY[profile], tier: anchoredTier(name) ?? PROFILE_DEFAULT_TIER[profile] };
+  return { profile, family: role ?? PROFILE_FAMILY[profile], group: groupOfClass(name) ?? PROFILE_DEFAULT_GROUP[profile] };
 }
 
 export function isShownOnlyClass(name: string): boolean {
@@ -124,8 +124,8 @@ export function typeFamily(type: string): TypeFamily {
   return classAssignment(type)?.family ?? 'other';
 }
 
-export function nodeTier(type: string): NodeTier {
-  return classAssignment(type)?.tier ?? 'record';
+export function nodeGroup(type: string): NodeGroup {
+  return classAssignment(type)?.group ?? 'record';
 }
 
 export function primaryType(obj: JsonObject): string {
@@ -171,32 +171,32 @@ function isProfile(value: string): value is ProfileId {
 }
 
 function coreRole(name: string): 'agent' | 'document' | undefined {
-  for (const cls of chain(name)) {
+  for (const cls of classAndSuperclasses(name)) {
     if (cls === 'Agent' || cls === 'Tool') return 'agent';
     if (cls === 'SpdxDocument') return 'document';
   }
   return undefined;
 }
 
-function anchoredTier(name: string): NodeTier | undefined {
-  for (const cls of chain(name)) {
-    const tier = TIER_ANCHOR[cls];
-    if (tier) return tier;
+function groupOfClass(name: string): NodeGroup | undefined {
+  for (const cls of classAndSuperclasses(name)) {
+    const group = CLASS_GROUP[cls];
+    if (group) return group;
   }
   return undefined;
 }
 
 export function isKindOf(type: string, cls: string): boolean {
   if (!classes.has(type)) return cls === 'Element';
-  return chain(type).includes(cls);
+  return classAndSuperclasses(type).includes(cls);
 }
 
 function isAncestor(ancestor: string, descendant: string): boolean {
   if (ancestor === descendant) return false;
-  return chain(descendant).includes(ancestor);
+  return classAndSuperclasses(descendant).includes(ancestor);
 }
 
-function ancestry(name: string): string[] {
+function collectSuperclasses(name: string): string[] {
   const ordered: string[] = [];
   const seen = new Set<string>();
   const queue = [name];
@@ -210,8 +210,8 @@ function ancestry(name: string): string[] {
   return ordered;
 }
 
-const chains = new Map<string, readonly string[]>([...classes.keys()].map((name) => [name, ancestry(name)]));
+const superclassesOfClass = new Map<string, readonly string[]>([...classes.keys()].map((name) => [name, collectSuperclasses(name)]));
 
-export function chain(name: string): readonly string[] {
-  return chains.get(name) ?? [name];
+export function classAndSuperclasses(name: string): readonly string[] {
+  return superclassesOfClass.get(name) ?? [name];
 }
