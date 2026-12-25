@@ -1,6 +1,6 @@
 # Contributing
 
-This file holds the rules of the project for a human and for an agent. Each procedure ends with the check that proves a contribution followed it. The [roadmap](docs/roadmap-v1.md) holds the plan, and its [open questions](docs/roadmap-v1.md#open-questions) wait for a decision of the owner. Do not settle one in a contribution.
+This file contains the rules of the project for a human and for an agent. Each procedure ends with the check that shows that a contribution followed it. The [roadmap](docs/roadmap-v1.md) contains the plan, and its [open questions](docs/roadmap-v1.md#open-questions) wait for a decision of the owner. Do not settle one in a contribution.
 
 ## Working method
 
@@ -11,14 +11,14 @@ The project works with the skills of [pstack](https://github.com/michael-denyer/
 | Name the data shape before you write logic. Sketch the types and the signatures before a change that crosses a function boundary. | `architect` |
 | Write tests that check what a user can observe, not how the code works. | `principle-test-behavior-not-implementation` |
 | Remove needless code from the change, and then needless comments. | `deslop`, `no-comments` |
-| Ask for a review that tries to break a contested design. Keep a finding only when a run proves it. | `interrogate` |
+| Ask for a review that tries to break a contested design. Keep a finding only when a run shows it. | `interrogate` |
 | Edit the documents and the commit messages. | `unslop`, `technical-writing` |
 
-**Verify in the real artifact.** Before you claim a behavior, see it in a page or a command that the build wrote. A passing Node test does not prove the layout or the browser input. The [verify skill](.claude/skills/verify/SKILL.md) gives the setup and one recipe for each feature.
+**Verify in the built page or command.** Before you claim a behavior, see it in a page or a command that the build wrote. A passing Node test does not cover the layout or the browser input. The [verify skill](.claude/skills/verify/SKILL.md) gives the setup and the steps for each feature.
 
 **Record decisions.** Add a row to the end of [docs/decisions.tsv](docs/decisions.tsv) for a choice that a later reader would question. Give the time in UTC, the area, the decision, the reason, the evidence, and the result. The result is `decided`, `open`, or `closed`.
 
-**Proof.** These commands pass, and the last one ends with `SMOKE OK`. [CI](.github/workflows/ci.yml) runs them too, with a second page. `test/docs.test.ts` checks the form of a decision row.
+**Check.** These commands pass, and the last one ends with `SMOKE OK`. [CI](.github/workflows/ci.yml) runs them too, with a second page. `test/docs.test.ts` checks the form of a decision row.
 
 ```sh
 npm run build
@@ -31,7 +31,7 @@ The browser commands of this file need the setup of the [verify skill](.claude/s
 
 ## Get the source
 
-Clone only `main`, because the branch `gh-pages` holds the generated example pages, about 70 MB of HTML that no contribution needs.
+Clone only `main`, because the branch `gh-pages` contains the generated example pages, about 70 MB of HTML that no contribution needs.
 
 ```sh
 git clone --single-branch --branch main https://github.com/KazuyoshiAkiyama/spdx3tohtml.git
@@ -39,11 +39,11 @@ git clone --single-branch --branch main https://github.com/KazuyoshiAkiyama/spdx
 
 Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replaces it after each push to `main`. Commit `test/golden/examples.sha256` when `node scripts/gen-examples.mjs` changes it.
 
-**Proof.** `test/examples.test.ts` writes `rich-sample.en.html` again and compares its SHA-256 with that file.
+**Check.** `test/examples.test.ts` writes `rich-sample.en.html` again and compares its SHA-256 with that file.
 
 ## Run the tests
 
-`npm test` builds the command and the page, and then runs the light tests. The heavy tests are each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. When a file or a group of tests takes 2 s or more together, the light tests keep one case for each behavior, and the heavy tests cover the rest. For example, `test/edit-property.test.ts` runs seeds 1 and 2, and `test/edit-property.heavy.test.ts` runs seeds 3 to 8. A heavy test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tier.
+`npm test` builds the command and the page, and then runs the light tests. The heavy tests are each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. When a file or a group of tests takes 2 s or more together, the light tests keep one case for each behavior, and the heavy tests cover the rest. For example, `test/edit-property.test.ts` runs seeds 1 and 2, and `test/edit-property.heavy.test.ts` runs seeds 3 to 8. A heavy test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tests.
 
 ```sh
 npm test
@@ -54,7 +54,7 @@ npm run test:all                    # light and heavy tests
 
 `test/manifest.json` gives each test file its categories, and maps each file that git tracks to categories. A test that lists a folder also has `reads`, the globs of the files that it can see.
 
-`npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. It also lists the steps of the CI job `browser-smoke` that the files select, with the command that runs them, because no light or heavy test drives the browser smoke. A file of the category `all`, such as `package.json`, selects every test. A deleted or renamed file also selects the tests of `docs`, and each selection includes `test/manifest.test.ts`. The command fails on a file that no rule maps. These options change it:
+`npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. It also lists the steps of the CI job `browser-smoke` that the files select, with the command that runs them, because no light or heavy test runs the browser smoke test. A file of the category `all`, such as `package.json`, selects every test. A deleted or renamed file also selects the tests of `docs`, and each selection includes `test/manifest.test.ts`. The command fails on a file that no rule maps. These options change it:
 
 - `--list` prints the selection and runs nothing.
 - `--heavy` adds the heavy tests.
@@ -64,7 +64,7 @@ npm run test:all                    # light and heavy tests
 
 The selection saves the most on a change to the documents, to a configuration, or to tests alone. A change under `src/app` or `src/model` selects about two thirds of the light tests, because most light tests read the built bundle or mount the page. CI runs all light tests on each pull request, so a selection that misses a test still fails there.
 
-**Proof.** `npm test` passes. It includes `test/manifest.test.ts`, whose rules fail when the manifest no longer matches the code, and whose messages name each file and the fix.
+**Check.** `npm test` passes. It includes `test/manifest.test.ts`, whose rules fail when the manifest no longer matches the code, and whose messages name each file and the fix.
 
 ## Compatibility
 
@@ -72,13 +72,13 @@ The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) 
 
 **Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it. The warning is one line on standard error, and the changelog entry of that release names the item.
 
-**Proof.** `test/cli-contract.test.ts` pins the options and the exit codes. `test/corpus.test.ts`, `test/corpus.heavy.test.ts`, `test/edit-property.test.ts`, and `test/edit-property.heavy.test.ts` compare the meaning of exported documents.
+**Check.** `test/cli-contract.test.ts` checks the options and the exit codes. `test/corpus.test.ts`, `test/corpus.heavy.test.ts`, `test/edit-property.test.ts`, and `test/edit-property.heavy.test.ts` compare the meaning of exported documents.
 
 ## Add a theme
 
-A theme is a palette and nothing else. It has no stylesheet of its own.
+A theme is a color scheme and nothing else. It has no stylesheet of its own.
 
-1. Add the palette to `src/html/themes.ts`.
+1. Add the colors to `src/html/themes.ts`.
 2. Find the license of the color scheme, and add the credit to `THEME_CREDITS` in `src/notice/declared.ts`. Its `scheme` is the name of the theme.
 3. Add a row to [docs/themes.md](docs/themes.md), and add the name to the list in `test/theme.test.ts`. Update the number of combinations in `test/cli-contract.test.ts`.
 4. Run these commands. The last one draws the pictures of all themes. Commit only the new picture.
@@ -91,7 +91,7 @@ node scripts/gen-examples.mjs
 node scripts/shoot-themes.mjs
 ```
 
-**Proof.** `npm test` passes. `test/theme.test.ts` checks the contrast and the distance between the colors, and `test/notices.test.ts` checks the credit.
+**Check.** `npm test` passes. `test/theme.test.ts` checks the contrast and the distance between the colors, and `test/notices.test.ts` checks the credit.
 
 The theme names are part of the [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10). Do not remove or rename a theme.
 
@@ -105,12 +105,12 @@ The page supports every profile of SPDX 3.0.1 that has classes. The classes of t
    - Change the credit in `DATA_CREDITS` of `src/notice/declared.ts`.
    - Run `npm run generate-validator` and `node scripts/model-cardinality.mjs`. The second command fetches the SPDX model.
 2. Add the profile to `PROFILES` in `src/model/classify.ts` and to `MAJOR_PROFILES` in `src/model/catalog.ts`. `npm run build` then fails at each table that needs an entry.
-3. Give its nodes a color. Add the family to `FAMILIES` in `src/app/theme.ts`, and add its variable to `src/app/style.css` and to `src/html/themes.ts`.
+3. Give its nodes a color. A color family is a group of classes whose nodes have one color. Add the family to `FAMILIES` in `src/app/theme.ts`, and add its variable to `src/app/style.css` and to `src/html/themes.ts`.
 4. Give each new relationship type a color in `EDGE_COLOR` of `src/model/presentation.ts` and a rule in `src/model/relationship-rules.ts`. Without a rule, the page allows the type between any two elements, and no test finds that.
 5. Add one element of each class to `scripts/gen-rich-sample.mjs`. Run the script, and then run `npm run generate-columns`, `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
-6. Run `npm test`. Some tests pin the version, the classes, or the number of schema issues, so they fail. Check each difference against the new schema before you update the expected value.
+6. Run `npm test`. Some tests expect the exact version, the classes, or the number of schema issues, so they fail. Check each difference against the new schema before you update the expected value.
 
-**Proof.** `npm test` passes. `test/rich-sample.test.ts` requires one element of each class in the rich sample, and `test/connect.test.ts` creates each class of the palette and validates the document. `test/view.test.ts` requires that no class that the rich sample draws has the color of the other family, and it checks the color of one class of each family that the rich sample draws and of the extension family. It also requires a color of its own for every relationship type of the schema, apart from other and otherRelationship. `test/rules.test.ts` requires that each relationship rule names a class of the schema, and that each class and property in the SPDX 2.3 name table is in the schema. `test/theme.test.ts` checks the colors.
+**Check.** `npm test` passes. `test/rich-sample.test.ts` requires one element of each class in the rich sample, and `test/connect.test.ts` creates each class of the palette and validates the document. `test/view.test.ts` requires that no class that the rich sample draws has the color of the other family, and it checks the color of one class of each family that the rich sample draws and of the extension family. It also requires a color of its own for every relationship type of the schema, apart from other and otherRelationship. `test/rules.test.ts` requires that each relationship rule names a class of the schema, and that each class and property in the SPDX 2.3 name table is in the schema. `test/theme.test.ts` checks the colors.
 
 ## Add a corpus entry
 
@@ -128,7 +128,7 @@ node scripts/fetch-samples.mjs
 CORPUS=all node scripts/tests.mjs test/corpus.test.ts test/corpus.heavy.test.ts
 ```
 
-**Proof.** `test/corpus.test.ts` and `test/corpus.heavy.test.ts` pass. They fail for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one.
+**Check.** `test/corpus.test.ts` and `test/corpus.heavy.test.ts` pass. They fail for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one.
 
 ## Update the SPDX License List
 
@@ -144,15 +144,15 @@ node scripts/gen-examples.mjs
 
 3. Write the new version and the commit in `docs/cli.md` and `docs/sample-sources.md`.
 
-**Proof.** `npm test` passes. `test/license-texts.test.ts` compares the version of the file with `LICENSE_LIST`, and `test/size-limit.test.ts` checks that the page tail with every text fits in one string. [Size limits](docs/size-limits.md) derives each limit of that test and says how to measure its costs again.
+**Check.** `npm test` passes. `test/license-texts.test.ts` compares the version of the file with `LICENSE_LIST`, and `test/size-limit.test.ts` checks that the page tail with every text fits in one string. [Size limits](docs/size-limits.md) derives each limit of that test and says how to measure its costs again.
 
 ## Measure large documents
 
 [docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top, including `validated`, the time until the validation section shows its result (`data-state="done"`). Close other programs first, because they change the times.
 
-To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --lang --option ja`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the program and the stylesheet. It compares each document as the elements that its parts hold, so the parts that the command compresses compare with the parts that the page compresses.
+To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --lang --option ja`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the app script and the stylesheet. It compares each document as the objects that its parts contain, so the parts that the command compresses compare with the parts that the page compresses.
 
-1. Run these commands. The second one writes the document of 10,000 elements, the third one writes an older edition of it for `--diff`, and the fourth one fetches the real documents.
+1. Run these commands. The second one writes the document of 10,000 objects, the third one writes an older version of it for `--diff`, and the fourth one fetches the real documents.
 
 ```sh
 npm run build
@@ -181,7 +181,7 @@ node scripts/gen-repeated-document.mjs fixtures/external/agl/*.json 14 | node di
 node scripts/measure.mjs --runs 1 --page /tmp/agl-14.html
 ```
 
-CI measures the generated document, and a diff of its two editions, in the job `measure`. To record its numbers, copy the rows from the artifact `measurements` of the run, which needs a login. The job also writes them as annotations, without the header row, and the public API serves these without a login. The first command gives the `id` of the job `measure`:
+CI measures the generated document, and a diff of its two versions, in the job `measure`. To record its numbers, copy the rows from the artifact `measurements` of the run, which needs a login. The job also writes them as annotations, without the header row, and the public API serves these without a login. The first command gives the `id` of the job `measure`:
 
 ```sh
 curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/actions/runs/<run>/jobs
@@ -192,7 +192,7 @@ The job `measure` fails when the median of a measurement passes its limit in [sc
 
 The AGL server keeps an image for about a week. After that, the fetch fails. Use the file of an earlier fetch, or pin a newer image in `scripts/measure-samples.json` and measure both versions of the command on it.
 
-**Proof.** `test/measurements.test.ts` checks the form of the rows, and `test/large-fixture.test.ts` checks the generated document.
+**Check.** `test/measurements.test.ts` checks the form of the rows, and `test/large-fixture.test.ts` checks the generated document.
 
 ## License a new file
 
@@ -206,12 +206,12 @@ The AGL server keeps an image for about a week. After that, the fetch fails. Use
    ```
 
 2. For a file from another source, find the copyright notice and the license that the source states. Add the path to the table of that source, or add a table at the end of `REUSE.toml`. If the source names no copyright holder, write `NOASSERTION`. If it states no license, do not add the file, and ask the owner. `reuse lint` does not find a missing table for such a file in a folder that the first table lists, because that table declares it as ours.
-3. For a license that is not in `LICENSES/`, run `/tmp/reuse/bin/reuse download <identifier>`. Delete a license text that no file uses. The licenses of dependencies stay in `THIRD-PARTY.md`, because the repository does not hold their files.
+3. For a license that is not in `LICENSES/`, run `/tmp/reuse/bin/reuse download <identifier>`. Delete a license text that no file uses. The licenses of dependencies stay in `THIRD-PARTY.md`, because the repository does not contain their files.
 4. Run `/tmp/reuse/bin/reuse lint`. If it names a file of your own, add the path to the first table.
 
 The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or a file named `*.spdx.json`. `LicenseRef-No-License-Stated` marks the two files whose source states no license. Do not add a third one.
 
-**Proof.** `reuse lint` reports that the project is compliant, and CI runs it. `node scripts/tests.mjs test/notices.test.ts` passes.
+**Check.** `reuse lint` reports that the project is compliant, and CI runs it. `node scripts/tests.mjs test/notices.test.ts` passes.
 
 ## Add or update a dependency
 
@@ -219,7 +219,7 @@ The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or 
 2. Run `node scripts/check-licenses.mjs`. If it names a license that is not accepted, choose another package or ask the owner. Only the owner extends `ACCEPTED_LICENSES` and `BUILD_ONLY_LICENSES` in `src/notice/declared.ts`.
 3. Run `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`. The notices name the version of each bundled package, and `THIRD-PARTY.md` gets a newly accepted license.
 
-**Proof.** `node scripts/check-licenses.mjs` and `npm test` pass.
+**Check.** `node scripts/check-licenses.mjs` and `npm test` pass.
 
 ## Release
 
@@ -240,7 +240,7 @@ Any other tag that starts with `v` is a dry run, and so is a run that is started
 - On GitHub, the environment `npm` has the owner as a required reviewer. Without a reviewer, the workflow stops before the publish.
 - On npm, the trusted publisher of the package names this repository, the workflow `release.yml`, and the environment `npm`, and it allows `npm publish`. A new trusted publisher expires if it does not publish within 2 days.
 
-**Proof.** `node scripts/check-release.mjs v<x.y.z>` prints the release notes. It fails when the tag, `package.json`, `package-lock.json`, and the first entry of `CHANGELOG.md` do not have one version. `test/release.test.ts` covers the release scripts.
+**Check.** `node scripts/check-release.mjs v<x.y.z>` prints the release notes. It fails when the tag, `package.json`, `package-lock.json`, and the first entry of `CHANGELOG.md` do not have one version. `test/release.test.ts` covers the release scripts.
 
 ## Not doing
 

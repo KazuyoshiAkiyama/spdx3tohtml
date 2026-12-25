@@ -46,7 +46,7 @@ Each option is an option of [the command](cli.md), with the contents of a file i
 | `edit` | `boolean` | `--edit` | `true` |
 | `view` | `'both' \| 'table' \| 'graph'` | `--view` | `'both'` |
 | `icon` | `{ name: string; bytes: Uint8Array }` | `--icon`. The extension of `name` gives the type: png, svg, jpg, jpeg, or ico | none |
-| `config` | `string` | `--config`. The YAML text | the default layout |
+| `config` | `string` | `--config`. The YAML text | the default columns |
 | `vex` | `readonly { name: string; text: string }[]` | `--vex`, in the order of the array. `text` is the OpenVEX JSON | none |
 | `diff` | `{ name: string; input: Chunks }` | `--diff`. `input` is the older document | none |
 | `licenseTexts` | `boolean` | `--license-texts` | `true` |
@@ -75,7 +75,7 @@ When `convert` rejects, `write` may have received part of a page. The command wr
 
 ## Memory and streaming
 
-`convert` reads the input in parts and writes the parts of the page while it reads, as the command does. It does not hold the input or the page as one string, and [Convert a large input](cli.md#convert-a-large-input) gives the limits. The older document of `diff` is read in parts too, before the page starts, and it is held whole in memory.
+`convert` reads the input in parts and writes the parts of the page while it reads, as the command does. It does not hold the input or the page as one string, and [Convert a large input](cli.md#convert-a-large-input) gives the limits. The older document of `diff` is read in parts too, before the page starts, and it is kept whole in memory.
 
 When the module loads, it reads about 1.9 MB of scripts and stylesheet from `dist`. It keeps them for every call. With `licenseTexts` on, a call reads and decompresses the texts of the SPDX License List when the first license identifier of the input appears, about 390 kB of compressed data.
 
@@ -158,7 +158,7 @@ The table gives what Chromium did with a page of `fixtures/rich-sample.spdx.json
 | Attributes | What works | What does not work |
 | --- | --- | --- |
 | `sandbox=""` | Nothing. | The frame shows "Loading the document…", because the browser blocks the scripts. |
-| `sandbox="allow-scripts"` | The tables, the graph, Edit with the question before a delete, Copy, and the paste dialog. A document past the heap limit of the tab shows its tabs and its Document panel without an error. | Export JSON-LD, Export HTML, and Export as write no file. The browser does not warn before the frame closes with changes that are not exported. Open after Export as does nothing. |
+| `sandbox="allow-scripts"` | The tables, the graph, Edit mode with the question before a delete, Copy, and the paste dialog. A document over the heap limit of the page shows its tabs and its Document tab without an error. | Export JSON-LD, Export HTML, and Export as write no file. The browser does not warn before the frame closes with changes that are not exported. Open after Export as does nothing. |
 | `+ allow-downloads` | Export JSON-LD, Export HTML, and Export as download the file. Export as cannot show the file picker in the frame, so it downloads the file. The Not exported mark stays, as described below. | The warning before closing, and Open, as above. |
 | `+ allow-modals` | The browser warns before the frame closes with changes that are not exported. | Open, as above. |
 | `+ allow-popups` | Open after Export as opens the exported page in a new tab. | |
@@ -168,8 +168,8 @@ Without the `allow` attribute, Copy still works, because the page falls back to 
 
 These limits matter:
 
-- **The Not exported mark in a frame.** In any frame, the mark stays after a download of an edited document. The browser blocks the download of a frame without `allow-downloads` and tells the page nothing. No event fires and no error is thrown, and Chromium only writes a message to the console. The page cannot read the tokens of its `sandbox` attribute either, so it cannot tell a blocked download from one that arrived. Its notice names the file that it asked the browser to download, says that the mark stays until the person clicks I have the file, and says what the export changed in the file. Close hides the notice and leaves the mark.
-- **What clears the mark in a frame.** The notice has the button I have the file. When the person clicks it, the page counts the export as done. The mark clears, and the notice keeps the sentences that a top-level page shows after the same export: what the export changed in the file, and that the validation had not finished, if it had not. When no such sentence is left, the notice hides. An Export as that writes through the file picker clears the mark too, where the browser shows the picker. In the check, Chromium showed the picker only in a frame without a `sandbox` attribute that came from the origin of the host page. An Undo or a Redo back to the document that was last exported also clears the mark. Until an export clears the mark, that is the document that was read.
+- **The Not exported mark in a frame.** In any frame, the mark stays after a download of an edited document. The browser blocks the download of a frame without `allow-downloads` and tells the page nothing. No event fires and no error is thrown, and Chromium only writes a message to the console. The page cannot read the tokens of its `sandbox` attribute either, so it cannot tell a blocked download from one that arrived. The message after the export names the file that it asked the browser to download, says that the mark stays until the person clicks **I have the file**, and says what the export changed in the file. **Close** hides the message and leaves the mark.
+- **What clears the mark in a frame.** The message has the button **I have the file**. When the person clicks it, the page counts the export as done. The mark clears, and the message keeps the sentences that a top-level page shows after the same export: what the export changed in the file, and that the validation had not finished, if it had not. When no such sentence is left, the message hides. An Export as that writes through the file picker clears the mark too, where the browser shows the picker. In the check, Chromium showed the picker only in a frame without a `sandbox` attribute that came from the origin of the host page. An Undo or a Redo back to the document that was last exported also clears the mark. Until an export clears the mark, that is the document that was read.
 - **Downloads from a frame.** Give the frame `allow-downloads` so that the file arrives, and tell the people who use the page to check that each file arrived. A `sandbox` directive in a `Content-Security-Policy` header blocks downloads in the same way outside a frame, where the page clears the mark. Step 4 above already rules out such a header.
 - **Closing without `allow-modals`.** The browser shows no warning before the frame closes or reloads with changes that are not exported.
 - **Export as.** In a sandboxed frame, Chromium refuses the file picker with a `SecurityError` ("Sandboxed documents aren't allowed to show a file picker"), and the page downloads the file instead. There, Export as never writes back to the file that the person opened.

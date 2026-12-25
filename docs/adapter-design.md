@@ -25,9 +25,9 @@ The design changes the behavior in this table. Each row names the file that hold
 | The page reads that element once and gives the text to `parseDocument`. A failure replaces the page with one line of text. | `src/app/main.ts` |
 | `parseDocument` calls `JSON.parse` and copies the result into objects that have no prototype. | `src/model/document.ts`, `bareObject` in `src/model/json.ts` |
 | The page saves through **Save as**, **Save JSON-LD**, and **Save HTML**. Each one writes a file through the browser. | `exportAs`, `exportJson`, and `exportHtml` in `src/app/export-as.ts` |
-| A save of an edited document first gives the document a new identity. | `written` in `src/app/export-as.ts`, `stampEdited` in `src/model/stamp.ts` |
-| The page holds an unsaved mark, and `beforeunload` warns while the mark is set. | `notExported` in `src/app/export-as.ts`, `onBeforeUnload` in `src/app/mount.ts` |
-| The validation panel shows the schema issues and the model issues of the open document. An invalid document still opens. | `checking` in `src/model/validate.ts`, `conforming` in `src/model/conformance.ts` |
+| A save of an edited document first gives the document a new identity. | `written` in `src/app/export-as.ts`, `withNewCreationInfo` in `src/model/edited-export.ts` |
+| The page shows a **Not exported** mark, and `beforeunload` warns while the mark is set. | `notExported` in `src/app/export-as.ts`, `onBeforeUnload` in `src/app/mount.ts` |
+| The validation panel shows the schema issues and the model issues of the open document. An invalid document still opens. | `schemaIssuesInChunks` in `src/model/validate.ts`, `modelIssuesInChunks` in `src/model/conformance.ts` |
 | The Content Security Policy of the page is one constant. It has `connect-src 'none'`, so the page can reach no server. | `CONTENT_SECURITY_POLICY` in `src/html/page.ts` |
 | The source under `src/` never assigns `innerHTML`, and the bundle holds no `eval(` and no `new Function(`. | `test/view.test.ts`, `test/bundle.test.ts` |
 | Without an input file the command reads standard input. | `inputSource` in `src/cli/run.ts` |
@@ -63,7 +63,7 @@ A member that the adapter leaves out keeps the behavior of 0.6.0. An adapter wit
 
 `load` resolves to the JSON-LD source as a string, and the page parses it. The page does not accept a parsed object.
 
-`parseDocument` is the one place where outside data enters the page, and it starts from text. A parsed object would skip `JSON.parse`, so it could carry a getter, a proxy, a cycle, or a prototype, and none of those can come out of `JSON.parse`. The page would need a second set of checks for a second kind of input. A string has none of these cases.
+`parseDocument` is the one place where outside data enters the page, and it starts from text. A parsed object would skip `JSON.parse`, so it could contain a getter, a proxy, a cycle, or a prototype, and none of those can come out of `JSON.parse`. The page would need a second set of checks for a second kind of input. A string has none of these cases.
 
 The page checks `typeof text === 'string'` and refuses anything else, an object with a `toString` method included. The page uses a `title`, and the `name` of the adapter, only when the value is a string.
 
@@ -77,11 +77,11 @@ At 0.6.0, **Save as** prefers the file name in the address of the page to the ti
 
 A difference needs a patch format, and a patch format is a second specification to version. The whole document is the item that the roadmap already promises to keep meaning the same. An adapter that wants to send less can compare the text with the text that its `load` returned.
 
-The identity stamp runs before `save`, as it does before a file save. Therefore a document that a person edited reaches the server with its new identity.
+The page writes the new identity before it calls `save`, as it does before a file save. Therefore a document that a person edited reaches the server with its new identity.
 
-`save` resolves when the document is stored. A rejection means that it is not stored, and the page keeps the unsaved mark.
+`save` resolves when the document is stored. A rejection means that it is not stored, and the page keeps the **Not exported** mark.
 
-The interface carries no version of the stored document. When two readers open one document and both save, the second save replaces the first unless the server refuses it. That check belongs to the adapter and the server. For example, the adapter keeps the `ETag` that came with the document in `load`, sends it with `save`, and rejects with a message when the server answers that the document changed. `load` and `save` are members of one object, so they can share that state.
+The interface has no version of the stored document. When two readers open one document and both save, the second save replaces the first unless the server refuses it. That check belongs to the adapter and the server. For example, the adapter keeps the `ETag` that came with the document in `load`, sends it with `save`, and rejects with a message when the server answers that the document changed. `load` and `save` are members of one object, so they can share that state.
 
 ### An adapter without save does not make the page read-only
 
@@ -107,9 +107,9 @@ Both functions return promises. The table gives what the page does in each case.
 | `load` resolves to text that `parseDocument` refuses | The page shows the line that 0.6.0 shows for an unreadable document, and **Retry**. |
 | `load` never settles | The page waits. A time limit belongs to the adapter, because only its author knows how long the server can take. |
 | `save` is pending | The **Save** button is disabled. The page starts no second `save` before the first one settles. A person can go on editing. |
-| `save` rejects | The page shows the `message` of the error as text, or the fixed line, and the unsaved mark stays. |
+| `save` rejects | The page shows the `message` of the error as text, or the fixed line, and the **Not exported** mark stays. |
 
-A `save` has no cancel. When a request is on its way, the page cannot know whether the server stored the document, so a cancel would leave the unsaved mark wrong whenever the server did store it.
+A `save` has no cancel. When a request is on its way, the page cannot know whether the server stored the document, so a cancel would leave the **Not exported** mark wrong whenever the server did store it.
 
 **Retry** calls `load` again, so `load` must be safe to call more than once.
 
@@ -145,7 +145,7 @@ With `--adapter` the input file becomes optional. A document that is given as a 
 
 The adapter script assigns the object to `globalThis.spdx3tohtmlAdapter`. Classic scripts run in the order of the document, so the adapter script has finished when the script of the page starts.
 
-The page reads the variable only when the `#app` element carries `data-adapter="on"`, and only the command writes that attribute. The page reads the variable once, before it touches any document data, and keeps the functions in a local variable. As a result, a page that was generated without `--adapter` never looks at the variable, whatever a document contains.
+The page reads the variable only when the `#app` element has `data-adapter="on"`, and only the command writes that attribute. The page reads the variable once, before it touches any document data, and keeps the functions in a local variable. As a result, a page that was generated without `--adapter` never looks at the variable, whatever a document contains.
 
 On a page with `data-adapter="on"`, a variable that holds no usable adapter is an error. The cases are an adapter script that did not compile or that threw before it assigned the variable, an object with neither `load` nor `save`, a wrong `apiVersion`, and an adapter without `load` on a page that embeds no document. The page then shows one line that names the case, and it opens nothing. The page does not fall back to an embedded document, because a reader would take that copy for the document of the server.
 
@@ -159,7 +159,7 @@ The command does not write `<script src="...">`. A reference needs `script-src` 
 
 The adapter covers the document and its title only. The column configuration, the theme, the language, the icon, `--edit`, and `--view` stay fixed when the page is generated. `--title` sets the title of a page until `load` gives another one.
 
-The command validates the column configuration and merges the theme into the stylesheet. Neither step exists in the page, and to move them the page would have to carry the YAML parser and every theme. An operator who needs two layouts generates two pages.
+The command validates the column configuration and merges the theme into the stylesheet. Neither step exists in the page, and to move them the page would have to contain the YAML parser and every theme. An operator who needs two layouts generates two pages.
 
 ## Security
 
@@ -238,9 +238,9 @@ An adapter in that frame therefore talks to the parent page with `postMessage`, 
 
 ### A saved page is a standalone copy
 
-**Save HTML** and **Save as** on an adapter page write the standalone page of 0.6.0. The copy embeds the document as it is on the screen, carries no adapter, and has `connect-src 'none'`.
+**Save HTML** and **Save as** on an adapter page write the standalone page of 0.6.0. The copy embeds the document as it is on the screen, contains no adapter, and has `connect-src 'none'`.
 
-A person saves a page to send it to someone. The receiver opens it from a disk, where the server is out of reach, so a copy with the adapter would fail to load. A copy with the adapter would also carry the addresses of an internal server to every receiver.
+A person saves a page to send it to someone. The receiver opens it from a disk, where the server is out of reach, so a copy with the adapter would fail to load. A copy with the adapter would also contain the addresses of an internal server to every receiver.
 
 ### Loaded data passes the checks of an embedded document
 
@@ -248,7 +248,7 @@ A loaded document takes the path of an embedded one: `parseDocument`, then the p
 
 The checks report, and they do not block. An invalid document opens with its issues listed, as it does at 0.6.0.
 
-Some warnings of the command have no counterpart in the page. The command warns when the input holds invalid UTF-8, and when a number cannot be carried exactly. For a loaded document the page must count the inexact numbers with the `onInexactNumber` option of `parseDocument` and show the count. Invalid UTF-8 is replaced by `response.text()` before the page sees it, so the page cannot report it.
+Some warnings of the command have no counterpart in the page. The command warns when the input holds invalid UTF-8, and when a number cannot be stored exactly. For a loaded document the page must count the inexact numbers with the `onInexactNumber` option of `parseDocument` and show the count. Invalid UTF-8 is replaced by `response.text()` before the page sees it, so the page cannot report it.
 
 The count matters more on an adapter page, because a file save writes the changed numbers to a new file, while `save` writes them over the copy of the server. The count relies on the source text that `JSON.parse` passes to its reviver, and a browser that passes none reports no count.
 
@@ -258,9 +258,9 @@ One refusal moves from the command to the page. The command exits with code 2 fo
 
 The page of 0.6.0 has no limit on the size of a document, and the adapter adds none. The parse and the checks run on the main thread, so the tab is blocked while they run.
 
-The graph of 0.6.0 has these defenses. Above `DAGRE_BUDGET` in `src/app/layout.ts`, which is 2,000 drawn nodes, the layout falls back to depth columns. `SCENE_BUDGET` in `src/model/depth.ts` limits the first scene of a graph to 1,000 nodes. The defense of the tables is `renderVertical: 'virtual'` in `src/app/table.ts`, which draws only the rows in view. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds. That measurement is older than the fallback, and no later measurement of a large document exists.
+The graph of 0.6.0 has these defenses. Above `DAGRE_NODE_LIMIT` in `src/app/layout.ts`, which is 2,000 drawn nodes, the layout falls back to one column of nodes for each depth. `START_NODE_LIMIT` in `src/model/depth.ts` limits the nodes that a graph draws at first to 1,000. The defense of the tables is `renderVertical: 'virtual'` in `src/app/table.ts`, which draws only the rows in view. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds. That measurement is older than the fallback, and no later measurement of a large document exists.
 
-The adapter changes who pays. A standalone page is slow for the person who generated it from a file of a known size. An adapter page can receive any size from the server. A limit on the length of the loaded text would let the page refuse a longer text before it parses. Whether the first release carries such a limit is an [open question](#open-questions), because no measurement supports a number.
+The adapter changes who pays. A standalone page is slow for the person who generated it from a file of a known size. An adapter page can receive any size from the server. A limit on the length of the loaded text would let the page refuse a longer text before it parses. Whether the first release has such a limit is an [open question](#open-questions), because no measurement supports a number.
 
 Neither the length in bytes nor the number of elements predicts the cost well. The table gives the time of the first run in a fresh process of Node.js 22 on the machine of this work. Each document was run in five processes.
 
@@ -291,9 +291,9 @@ With `adapter.save`, the toolbar shows **Save** as its main button, and Ctrl+S c
 
 While the adapter saves, the status line says so. After a success the status line says that the document is saved, and no dialog opens. The dialog of 0.6.0 offers to open the saved file, and a save to a server has no file to open.
 
-### The unsaved mark
+### The Not exported mark
 
-With `adapter.save`, only a successful `save` clears the unsaved mark. A file save does not clear it. A reader who exported a file and closes the tab has not stored the document on the server, and the warning must say so.
+With `adapter.save`, only a successful `save` clears the **Not exported** mark. A file save does not clear it. A reader who exported a file and closes the tab has not stored the document on the server, and the warning must say so.
 
 A reader can edit while a `save` is pending. The mark then stays after the `save` succeeds, because the page compares the document on the screen with the document that it sent. `notExported` in `src/app/export-as.ts` makes this comparison for **Save as**.
 
@@ -364,7 +364,7 @@ The sample shows that the mechanism works, and it lets a person open a larger SP
 
 ### What the sample does
 
-The sample replaces `load` with a fetch of a copy on the same origin. It replaces `save` with a download whose file name carries the date. The second replacement is small on purpose, because it only has to prove that `save` is called with the text.
+The sample replaces `load` with a fetch of a copy on the same origin. It replaces `save` with a download whose file name contains the date. The second replacement is small on purpose, because it only has to show that `save` is called with the text.
 
 ```js
 globalThis.spdx3tohtmlAdapter = {
@@ -452,7 +452,7 @@ The plan applies only if the owner accepts the design. Each phase ends in a stat
 1. **Name the boundary in the page.** `src/app/main.ts` and `mount` take the load and the save through one internal interface whose only implementation is the behavior of 0.6.0. No option exists yet. The existing tests need no change. They pass after the example pages are generated again, which every change of the script of the page requires, because each page embeds that script.
 2. **Add the options and the policy.** The command gains `--adapter` and `--adapter-connect`. `renderPage` writes the adapter element and computes the policy. `--serve` sends the computed policy.
 3. **Add the adapter path in the page.** The page reads the adapter, checks the version, and shows the loading screen, the failure screen, **Save**, and the status line, in English and in Japanese.
-4. **Write the documentation and the sample.** A new `docs/adapter.md` is the reference and the security guidance. A script fetches the sample data, and a publishing workflow puts the sample page and the data on GitHub Pages. The feature map of the `verify` skill gains a file for the adapter.
+4. **Write the documentation and the sample.** A new `docs/adapter.md` is the reference and the security guidance. A script fetches the sample data, and a publishing workflow puts the sample page and the data on GitHub Pages. The feature index of the `verify` skill gains a file for the adapter.
 
 ### Tests
 
@@ -463,9 +463,9 @@ Mock adapters drive the page in Node, where the existing tests of `mount` run. A
 | Interface | A mock for each row of the table under [Asynchronous calls](#asynchronous-calls-errors-cancellation-and-reload): pending, cancelled, rejected, wrong result, unreadable text, a second `save` while the first is pending, and a rejected `save`. A mock for each case of a variable that holds no usable adapter. A `title` that is not a string. **Save as** on an adapter page suggests the loaded title. `save` receives the text that **Save JSON-LD** writes, with the new identity of an edited document. An edit while a `save` is pending leaves the unsaved mark, and so does a file save on a page with `adapter.save`. A loaded document with a schema issue, a model issue, and an inexact number shows each in the page. |
 | Security regression | Every row of the table under [Data cannot become code](#data-cannot-become-code). |
 | Command | The refusals of `--adapter` and `--adapter-connect` with their exit codes, `</SCRIPT` in capitals and `--adapter-connect` without `--adapter` among them. The line on standard error, and the exact policy for each combination, in the page and in the header of `--serve`. A source with a semicolon, a comma, a quote, an asterisk, `%2A`, or a space is refused, and so are an empty label and a port above 65535. A command line with `--adapter` and no input file reads no standard input. A page without `--adapter` holds no `adapter-script` element and no `data-adapter` attribute, and its policy is the policy of 0.6.0 byte for byte. An adapter file that would write a marker file if it ran leaves no marker. |
-| Browser | The browser smoke opens an adapter page under its real policy. A fetch to a listed origin succeeds, and a fetch to an unlisted origin is blocked. A request from the same page in a sandboxed `<iframe>` carries the origin `null`, and it carries no cookie unless the adapter asks for credentials. Only a browser enforces the policy and the sandbox, so Node cannot hold this test. |
+| Browser | The browser smoke opens an adapter page under its real policy. A fetch to a listed origin succeeds, and a fetch to an unlisted origin is blocked. A request from the same page in a sandboxed `<iframe>` has the origin `null`, and it contains no cookie unless the adapter asks for credentials. Only a browser enforces the policy and the sandbox, so Node cannot hold this test. |
 
-### Rules of this design and what holds each one
+### Rules of this design and what checks each one
 
 A rule that a machine can check becomes a test or a type, and the list above names it. The rules below are the ones that no check can hold. They go into `docs/adapter.md` as guidance for the adapter author, and nowhere else.
 
@@ -494,7 +494,7 @@ The design settles each point below, and the linked section gives the reason. Th
 | --- | --- | --- |
 | `load` returns text. | `load` returns a parsed object. | [load returns the text of the document](#load-returns-the-text-of-the-document) |
 | `save` receives the whole document. | `save` receives a difference. | [save receives the whole document](#save-receives-the-whole-document) |
-| The adapter and the server guard against two readers who save. | The interface carries a version of the stored document. | [save receives the whole document](#save-receives-the-whole-document) |
+| The adapter and the server guard against two readers who save. | The interface has a version of the stored document. | [save receives the whole document](#save-receives-the-whole-document) |
 | An adapter without `save` keeps the file saves. | An adapter without `save` makes the page read-only. | [An adapter without save does not make the page read-only](#an-adapter-without-save-does-not-make-the-page-read-only) |
 | A page load opens one document. | The page lists documents and switches between them. | [One document for each page load](#one-document-for-each-page-load) |
 | The command embeds the adapter file. | The page refers to a script on a server. | [No reference to an outside script](#no-reference-to-an-outside-script) |
@@ -503,10 +503,10 @@ The design settles each point below, and the linked section gives the reason. Th
 | A page whose adapter is missing or wrong opens nothing. | The page falls back to the embedded document. | [A global variable, read once](#a-global-variable-read-once) |
 | The adapter covers the document and its title only. | The adapter also supplies the column configuration, the theme, or the language. | [The other options stay options of the command](#the-other-options-stay-options-of-the-command) |
 | `connect-src` opens only for the origins that `--adapter-connect` lists. | `--adapter` alone opens `connect-src`. | [The Content Security Policy opens one directive](#the-content-security-policy-opens-one-directive) |
-| A saved page carries no adapter. | A saved page keeps the adapter. | [A saved page is a standalone copy](#a-saved-page-is-a-standalone-copy) |
+| A saved page contains no adapter. | A saved page keeps the adapter. | [A saved page is a standalone copy](#a-saved-page-is-a-standalone-copy) |
 | With `adapter.save`, Ctrl+S calls the adapter. | Ctrl+S stays **Save as**. | [Save](#save) |
 | On an adapter page, **Save as** names the file after the title. | **Save as** names the file after the address of the page, as at 0.6.0. | [load returns the text of the document](#load-returns-the-text-of-the-document) |
-| With `adapter.save`, only a save to the server clears the unsaved mark. | A file save clears the mark, as at 0.6.0. The page then behaves the same with and without an adapter, and a reader can lose changes that the server never received. | [The unsaved mark](#the-unsaved-mark) |
+| With `adapter.save`, only a save to the server clears the **Not exported** mark. | A file save clears the mark, as at 0.6.0. The page then behaves the same with and without an adapter, and a reader can lose changes that the server never received. | [The unsaved mark](#the-not-exported-mark) |
 | `--adapter-connect` refuses a wildcard such as `https://*.example.com`. | The command accepts a wildcard. Content Security Policy allows one, and one page then reaches every host of a domain. | [The Content Security Policy opens one directive](#the-content-security-policy-opens-one-directive) |
 | `load` does not receive an embedded document. | The page passes the embedded document as `context.embedded`, so that an adapter can fall back to it when the server is out of reach. No user has asked for this. | [The interface](#the-interface) |
 

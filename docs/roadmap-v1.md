@@ -1,10 +1,10 @@
 # Roadmap to 1.0
 
-This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made the decisions in it on 2026-12-12. On 2026-12-13 the customization of the tables became 0.6.0, and each later release before 1.0.0 took the next number. On 2026-12-15 the owner made 0.10.0 a round that measures and compares ways to load large documents, so optimization, fuzzing, and the audit moved to 0.11.0. On 2026-12-17 the owner decided to release 0.11.0 with the work that was done by then. That work is not the whole plan of 0.11.0.
+This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made the decisions in it on 2026-12-12. On 2026-12-13 the customization of the tables became 0.6.0, and each later release before 1.0.0 took the next number. On 2026-12-15 the owner decided that 0.10.0 measures and compares ways to load large documents, so optimization, fuzzing, and the audit moved to 0.11.0. On 2026-12-17 the owner decided to release 0.11.0 with the work that was done by then. That work is not the whole plan of 0.11.0.
 
 On 2026-12-23 the owner decided to release 0.12.0 once the tables show their rows in pages. 0.12.0 had no plan of its own before that decision.
 
-On 2026-12-24 the owner decided to release 0.13.0 once a round of work was done: the Export names, the speed of a very large page, the fixes for a page in a frame, and a round of refactoring and optimization. 0.13.0 had no plan of its own before that decision either.
+On 2026-12-24 the owner decided to release 0.13.0 once this work was done: the Export names, the speed of a very large page, the fixes for a page in a frame, refactoring, and optimization. 0.13.0 had no plan of its own before that decision either.
 
 A point that the owner did not decide is listed under [Open questions](#open-questions) and is not settled here.
 
@@ -15,9 +15,9 @@ A point that the owner did not decide is listed under [Open questions](#open-que
 | [0.8.0](#080-validation-jump-and-accessibility) | Complete. The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
 | [0.9.0](#090-diff-view-and-large-sboms) | Complete except one exit criterion of the diff view, which is [open question 42](#open-questions). The SBOM diff view, the license texts, the default columns, and support for large SBOMs. |
 | [0.10.0](#0100-exploration-of-large-documents) | Complete. The measurement of a real large SBOM, a comparison of ways to load it, pages that are always compressed, validation after the table is shown, and copy and paste. |
-| [0.11.0](#0110-optimization-fixes-and-the-audit) | Released with a part of its plan. The stream conversion of large inputs, the browser history, adding and deleting rows and moving a node in Edit, the strict root, the light and heavy test tiers, and some optimizations. The fuzz-and-fix period and the compatibility audit did not run, and [open question 46](#open-questions) asks where the rest of the plan goes. |
-| [0.12.0](#0120-the-page-in-parts-and-the-fixes-of-the-bug-hunt) | The page in parts, the tables in pages, the conversion that always streams, and the fixes of the bug hunt. The later units of the page in parts are not in it. |
-| [0.13.0](#0130-export-the-javascript-api-and-a-very-large-page) | The Export names, the JavaScript API, the page in a frame, `rehash` through a temporary file, and a faster page for a very large document. The later units of the page in parts are not in it. |
+| [0.11.0](#0110-optimization-fixes-and-the-audit) | Released with a part of its plan. The stream conversion of large inputs, the browser history, adding and deleting rows and moving a node in Edit mode, the strict root, the light and heavy tests, and some optimizations. The fuzz testing and the compatibility audit did not run, and [open question 46](#open-questions) asks where the rest of the plan goes. |
+| [0.12.0](#0120-the-page-in-parts-and-the-fixes-of-the-bug-hunt) | The page in parts, the tables in pages, the conversion that always streams, and the fixes of the defect search of 2026-12-21. The features that a document over the heap limit still lacks are not in it. |
+| [0.13.0](#0130-export-the-javascript-api-and-a-very-large-page) | The Export names, the JavaScript API, the page in a frame, `rehash` through a temporary file, and a faster page for a very large document. The features that a document over the heap limit still lacks are not in it. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
 Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. 0.11.0 is released with no part complete. Each of its parts also keeps its plan and starts with its status.
@@ -115,7 +115,7 @@ In scope:
 - Run the browser smoke in CI. `.github/workflows/ci.yml` runs only the build and `npm test` today.
 - CLI contract tests. A table drives every combination of `--edit`, `--view`, and `--lang` with each theme. Each invalid value exits with a code other than 0. A snapshot pins the text of `--help` and of `rehash --help`.
 - Reproducibility test. The same input with the same options gives a byte-identical HTML file.
-- A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.6.0, `app.js` is about 1.8 MB. The budget is the size at 0.7.0 with a margin of 5%, because VEX adds code. `test/size-budget.test.ts` holds it.
+- A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.6.0, `app.js` is about 1.8 MB. The budget is the size at 0.7.0 with a margin of 5%, because VEX adds code. `test/size-limit.test.ts` holds it.
 
 Out of scope:
 
@@ -164,7 +164,7 @@ Risks:
 
 ### VEX
 
-**Status.** Complete. [cli.md](cli.md#add-openvex-statements) describes the result, and `test/vex.test.ts`, `test/vex-cli.test.ts`, and `test/shown-only.test.ts` hold it.
+**Status.** Complete. [cli.md](cli.md#add-openvex-statements) describes the result, and `test/vex.test.ts`, `test/vex-cli.test.ts`, and `test/read-only.test.ts` hold it.
 
 **Goal.** A reader sees, for each package, which vulnerabilities affect it and which do not, in the same HTML file as the SBOM.
 
@@ -266,7 +266,7 @@ The parts are independent and can run side by side.
 
 ### Jump from a validation issue to its element
 
-**Status.** Complete. `test/validation-jump.test.ts` and the mode `jump` of the browser smoke hold it.
+**Status.** Complete. `test/go-to-issue.test.ts` and the mode `jump` of the browser smoke hold it.
 
 **Goal.** A person who reads a validation issue reaches the element that causes it in one click.
 
@@ -376,7 +376,7 @@ Exit criteria:
 
 **Goal.** A reader sees the text of a listed license that the document only names.
 
-**Status.** Complete. [cli.md](cli.md#read-the-texts-of-listed-licenses) describes the result, and `test/license-texts.test.ts` and `test/size-budget.test.ts` hold it.
+**Status.** Complete. [cli.md](cli.md#read-the-texts-of-listed-licenses) describes the result, and `test/license-texts.test.ts` and `test/size-limit.test.ts` hold it.
 
 In scope:
 
@@ -442,7 +442,7 @@ Out of scope:
 - Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.9.0.
 - A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
 
-**Status.** Complete. The baseline is measured on the development machine, and [measurements.tsv](measurements.tsv) records it. The baseline on the CI runner comes from the job `measure` of the CI run 49421184093 on 2026-12-14, and measurements.tsv records it too. The four time ceilings are in [scripts/measure-ceilings.json](../scripts/measure-ceilings.json), and the job `measure` fails when a median passes one of them. The first CI run with this check, 49438046795 at 891a7a6, passed on a runner with another processor, and measurements.tsv records it too. [CONTRIBUTING.md](../CONTRIBUTING.md#measure-large-documents) gives the steps.
+**Status.** Complete. The baseline is measured on the development machine, and [measurements.tsv](measurements.tsv) records it. The baseline on the CI runner comes from the job `measure` of the CI run 49421184093 on 2026-12-14, and measurements.tsv records it too. The four time ceilings are in [scripts/measure-limits.json](../scripts/measure-limits.json), and the job `measure` fails when a median passes one of them. The first CI run with this check, 49438046795 at 891a7a6, passed on a runner with another processor, and measurements.tsv records it too. [CONTRIBUTING.md](../CONTRIBUTING.md#measure-large-documents) gives the steps.
 
 **What the baseline shows.** A document of 10,000 elements converts in 0.2 seconds, and its Packages table is usable after 0.6 seconds. The AGL image has 107,566 elements, which is more than this part covers. It converts in 2.3 seconds and is usable after 6.7 seconds. The same code differs by 8 to 22% between two sessions on one machine, so compare two versions in one session. A CPU profile puts most of the load time into the validation against the JSON Schema, and for the AGL image also into the index of the tables.
 
@@ -599,16 +599,16 @@ Risks:
 - 13 of the 14 defects of the bug hunt of 2026-12-21 have fixes. The owner accepted the last one, an edited text that gets LF line breaks, as it is.
 - The page runs the code of the graph only when it first draws the graph. [Size limits](size-limits.md) derives the limits of the page bundles, and over a limit means cutting code.
 
-These later units of the page in parts remain. The owner has given them no release and no date. Each one makes a feature work on a document past the heap guard:
+This work on the page in parts remains. The owner has given it no release and no date. Each item makes a feature work on a document over the heap limit:
 
-- The detail graph, the copy of the whole element, and the relations of an element that very many relationships name. The details panel itself, with the parents and children of an element and the license texts, is done.
+- The neighbor graph, the copy of the whole element, and the relationships of an element that very many relationships refer to. The details panel itself, with the related elements and the license texts, is done and is not released yet.
 - Search, sort, filter, the values of a column filter, and the suggestions of the cell editor.
 - The graph.
 - Validation.
 - The VEX tab and the VEX badges.
 - Edit and export.
 - The comparison of `--diff`.
-- Last, the removal of the heap guard and of the second way of reading a document.
+- Last, the removal of the check of the heap limit and of the second way of reading a document.
 
 1.0.0 is a separate, later release.
 
@@ -624,7 +624,7 @@ These later units of the page in parts remain. The owner has given them no relea
 - `rehash` and the older document of `--diff` are read in parts, and `rehash` writes through a temporary file as the conversion does.
 - The page of the AGL SBOM 17 times, 1.4 GB, opens its large tabs without a crash, and a large page searches, switches tabs, and validates faster.
 
-The later units of the page in parts remain as the section of 0.12.0 lists them. The owner has given them no release and no date.
+The work on the page in parts that the section of 0.12.0 lists remains. The owner has given it no release and no date.
 
 ## 1.0.0: the compatibility declaration
 
@@ -653,7 +653,7 @@ Compatibility promise:
 
 1. Are the theme names part of the promised command line? `--theme` takes one of 18 names today. **Decided on 2026-12-14:** yes. A new theme is not a break. Removing or renaming one is a break.
 2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options? **Decided on 2026-12-14:** yes, all three.
-3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`. **Decided on 2026-12-14:** the second one. Every other array keeps its order. `test/meaning.ts` implements it.
+3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`. **Decided on 2026-12-14:** the second one. Every other array keeps its order. `test/normalized.ts` implements it.
 4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog. **Decided on 2026-12-14:** both. The warning is one line on standard error, and the changelog has an entry.
 5. `docs/decisions.tsv` had five open rows when this question was written: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five. **Extended on 2026-12-14:** the rows that were added later do not block 1.0 either.
 

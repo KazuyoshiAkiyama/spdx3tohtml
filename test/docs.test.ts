@@ -103,9 +103,9 @@ describe('CONTRIBUTING.md', () => {
     assert.deepEqual(named.filter((name) => scripts[name] === undefined), []);
   });
 
-  it('names a command or a test in the proof of every procedure', () => {
+  it('names a command or a test in the check of every procedure', () => {
     for (const heading of matches(read(CONTRIBUTING), /^## (.+)$/gm).filter((name) => name !== 'Not doing')) {
-      assert.match(section(CONTRIBUTING, heading), /^\*\*Proof\.\*\* .*`(npm |node |test\/)/m, heading);
+      assert.match(section(CONTRIBUTING, heading), /^\*\*Check\.\*\* .*`(npm |node |test\/)/m, heading);
     }
   });
 

@@ -1,12 +1,14 @@
 # The parts format
 
-This document describes how an HTML page holds a JSON-LD document in parts, each compressed on its own. A browser has a limit on the length of one string, 536,870,888 characters in Chromium, and the JSON of a large SBOM can be longer. A page in this format never holds the document as one string, so a reader can read it part by part. The code is in `src/parts/`, which imports nothing else from the project.
+This document describes how an HTML page stores a JSON-LD document in parts, each compressed on its own. A browser has a limit on the length of one string, 536,870,888 characters in Chromium, and the JSON of a large SBOM can be longer. A part is one script element that contains a batch of elements of the document as gzip and base64. A page in this format never contains the document as one string, so a reader can read it part by part. The code is in `src/parts/`, which imports nothing else from the project.
 
 This is version 1 of the format. The first part of this document is the format itself. [In spdx3tohtml](#in-spdx3tohtml) gives the choices that spdx3tohtml makes in it.
 
 ## Scripts on a page
 
-A page can hold more than one document. Each document has a name, and a root script with an `id`. The page chooses the names and the ids, each made of the characters `A`–`Z`, `a`–`z`, `0`–`9`, `_` and `-`, so that an attribute and a CSS selector carry it as it is. A document is one root script and any number of part scripts. Every part script comes before the root script of its document. The writer in `src/parts/` writes the root last, so a page that it wrote keeps this order.
+A page can contain more than one document. In this document, an element is any object of `@graph`. Each document has a name, and a root script with an `id`. The page chooses the names and the ids, each made of the characters `A`–`Z`, `a`–`z`, `0`–`9`, `_` and `-`, so that they need no escape in an attribute and a CSS selector.
+
+A document is one root script and any number of part scripts. Every part script comes before the root script of its document. The writer in `src/parts/` writes the root last, so a page that it wrote keeps this order.
 
 ```html
 <script type="application/octet-stream" class="jsonld-part" data-doc="main" data-group="files"
@@ -29,7 +31,7 @@ A page can give a root script more attributes, each named `data-` and not `data-
 
 The format is the scripts and the attributes that an HTML parser finds, not the bytes of their tags, so a reader of a page from any writer uses an HTML parser. `partsInHtml` in `src/parts/` reads without one, and reads only the tags exactly as `documentWriter` writes them: a check of a page that this code wrote needs no parser, and the format keeps one definition.
 
-The root script holds the root object of the document as compact JSON, with `"@graph": []` at the place of `@graph`. The other keys of the root keep their order. The text is escaped for a script element: `<`, `>`, `&`, U+2028 and U+2029 are written as `\u` escapes. A root that has no `@graph` is the whole document: its root script holds it as it is, with `data-count` 0, and it has no parts.
+The root script contains the root object of the document as compact JSON, with `"@graph": []` at the place of `@graph`. The other keys of the root keep their order. The text is escaped for a script element: `<`, `>`, `&`, U+2028 and U+2029 are written as `\u` escapes. A root that has no `@graph` is the whole document: its root script contains it as it is, with `data-count` 0, and it has no parts.
 
 ## The body of a part
 
@@ -45,7 +47,7 @@ The first item is the list of gaps. The key of the first element is its gap. The
 
 The key of an element is its place in `@graph`, from 0. The keys of all the parts of a document together are each number from 0 to n − 1 once, where n is `data-count` of the root script. Inside a part the keys rise, so every gap after the first is at least 1. The parts can come in any order on the page.
 
-Gaps take less space than the keys themselves: for the AGL SBOM the parts are 242 KB smaller in gzip, 3.7 %.
+Gaps take less space than the keys themselves: for the image SBOM of Automotive Grade Linux (AGL) the parts are 242 KB smaller in gzip, 3.7 %.
 
 ## Groups
 
@@ -59,7 +61,7 @@ A writer keeps one open batch for each group. It adds each element as compact JS
 
 `gzip+base64` is the gzip of the UTF-8 bytes of the body, written in the standard base64 of RFC 4648, section 4, with padding. Any level of compression gives a valid part, so two writers can write different bytes for the same body.
 
-A part script holds the text of its encoding as it is, so an encoding gives only text without `<`, which a script element holds as it is.
+A part script contains the text of its encoding as it is, so an encoding gives only text without `<`, which needs no escape in a script element.
 
 ## What a reader must do
 
@@ -86,21 +88,25 @@ A part script holds the text of its encoding as it is, so an encoding gives only
 | `partPool(source, size)` | Starts Web Workers from the script `source`, at most `size`, the first at once and the others when work waits. `run(part, count, task, signal?)` gives the base64 text of a part to a free worker, and answers with the keys of its elements, its gzip bytes, and the result of `task`. `finish(input, moved)` gives a worker the results of all parts, and answers with what the worker makes of them. The buffers in `moved` leave the page. `inflate(bytes)` decompresses gzip bytes in a worker. `close()` stops the workers. A worker that cannot start or fails rejects the work with a `WorkerError`, whose `answered` is false when no worker has answered, as when the Content Security Policy refuses the workers. |
 | `servePartWorker({ run, runBuffers, finish, finishBuffers })` | The side of a worker. It decodes, decompresses and checks a part, steps 3 and 4 above, and gives its keys and elements to `run` with the task. `finish` answers the `finish` of the pool. `runBuffers` and `finishBuffers` name the buffers of a result to move, not copy, to the page. |
 | `checkedElementCount(found)` | Checks the root that `takePartsFromDocument` found and that its `data-count` is the sum of the counts of the parts, and gives it, so that a reader can size its arrays before it reads a part. |
-| `openStore({ found, pool, task, asElement, onPart, cacheCharacters })` | Reads every part through the pool, two for each worker at a time, and does steps 5 and 6 over the whole document. `onPart(part, read)` takes the keys of each part and the result of `task`. The store owns the pool: a failed open stops its workers, and after an open that succeeds the workers stay to read parts again for `hold`. When a worker fails after that, the workers stay too, and every later `hold` rejects with the `WorkerError`. The store keeps the gzip bytes of each part. `hold(parts)` reads the parts that are not in memory again and keeps them until `release()`. Parts that no hold keeps leave memory, oldest first, past `cacheCharacters` characters of JSON. |
+| `openStore({ found, pool, task, asElement, onPart, cacheCharacters })` | Reads every part through the pool, two for each worker at a time, and does steps 5 and 6 over the whole document. `onPart(part, read)` takes the keys of each part and the result of `task`. The store owns the pool: a failed open stops its workers, and after an open that succeeds the workers stay to read parts again for `pin`. When a worker fails after that, the workers stay too, and every later `pin` rejects with the `WorkerError`. The store keeps the gzip bytes of each part. `pin(parts)` reads the parts that are not in memory again and keeps them until `release()`. Parts that no pin keeps leave memory, oldest first, past `cacheCharacters` characters of JSON. |
 | `PartsError` | The error of every check. |
 
-A finder gives the root as a `RawRoot`, whose `attributes` are the `data-` attributes of the root script other than `data-version` and `data-count`. The types in these signatures are exported too: `DocumentWriter`, `FoundParts`, `PartsInDocument`, `PartPool`, `PartStore`, `Hold`, `RawRoot`, `RawPart`, `Json` and `JsonObject`.
+A finder gives the root as a `RawRoot`, whose `attributes` are the `data-` attributes of the root script other than `data-version` and `data-count`. The types in these signatures are exported too: `DocumentWriter`, `FoundParts`, `PartsInDocument`, `PartPool`, `PartStore`, `Pin`, `RawRoot`, `RawPart`, `Json` and `JsonObject`.
 
 ## In spdx3tohtml
 
-A page of spdx3tohtml holds the document of the page under the name `main`, with the root id `spdx-root`. The older document of `--diff` has the name `base` and the root id `diff-base`, and its root script has one more attribute, `data-name`, the file name of that document.
+A page of spdx3tohtml stores its document under the name `main`, with the root id `spdx-root`. The older document of `--diff` has the name `base` and the root id `diff-base`, and its root script has one more attribute, `data-name`, the file name of that document.
 
 The groups are the table tabs that show the elements: `packages`, `vulnerabilities`, `files`, `licenses`, `relationships` and `other`. The page reads every part when it opens and does not use the groups yet. They are there so that a later page can read only the parts of one tab.
 
-The writer closes a batch once its JSON reaches 3,300,000 characters, so every part but the last of each group holds at least that much. This is about 256 KB of gzip for the AGL SBOM. In the study of a page that reads parts on demand (`.audit/browser-stream/study.md`, sections 7 and 8), this size and a part 4 times larger tied for the lowest cost of a full pass, and the smaller one reads 4 times less JSON for one screen. A part of 64 KB of gzip was faster on large documents but slower on the small sbom-tool and Yocto documents.
+The writer closes a batch once its JSON reaches 3,300,000 characters, so every part but the last of each group contains at least that much. This is about 256 KB of gzip for the AGL image SBOM. In measurements of a page that reads parts on demand, this size and a part 4 times larger tied for the lowest cost of a full pass, and the smaller one reads 4 times less JSON for one page of rows. A part of 64 KB of gzip was faster on large documents but slower on the small sbom-tool and Yocto documents.
 
-The command compresses at gzip level 9. Export HTML and Export as of the page write the parts again with the gzip of the browser, whose bytes differ, so an exported page is not byte-identical to the page that the command wrote. Its parts hold the same JSON.
+The command compresses at gzip level 9. Export HTML and Export as of the page write the parts again with the gzip of the browser, whose bytes differ, so an exported page is not byte-identical to the page that the command wrote. Its parts contain the same JSON.
 
 The page removes each part script once it has read it, so that its text does not stay in memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has the root script but no parts, and the page refuses it with `The parts of the document are incomplete or damaged`. Export HTML and Export as write the parts again.
 
-Before it decodes a part, the page estimates the memory of the whole document as 3 bytes for each character of `data-json`, from `jsonCharacters`. Only Chromium tells a page its heap limit. A document within the JS heap of the page is decoded and parsed on the main thread into the whole array of elements, as earlier versions did, and the page starts no worker. A larger document is read only by a pool of workers, into the store and the facts of each part: the tab, type, id and links of each element. The page then shows the count of each tab and the Document tab. Of a `--diff` page past the estimate, only the newer document is read.
+Before it decodes a part, the page estimates the memory of the whole document as 3 bytes for each character of `data-json`, from `jsonCharacters`.
+
+The heap limit is the JavaScript memory that the browser gives the page, and only Chromium tells a page what it is. A document within the heap limit is decoded and parsed on the main thread into the whole array of elements, as earlier versions did, and the page starts no worker. A document over the heap limit is read only by a pool of workers, into the store and into columns with the tab, the type, the id, and the references of each element.
+
+The page then shows the rows of each tab but Vulnerabilities, the details of one element, and the Document tab. [Convert a large input](cli.md#convert-a-large-input) gives what is left out. Of a `--diff` page over the heap limit, only the newer document is read.
