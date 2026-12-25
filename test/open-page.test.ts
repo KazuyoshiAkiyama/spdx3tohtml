@@ -11,7 +11,6 @@ import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/mod
 import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/tab-rules.ts';
 import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
-import { linksOf } from '../src/model/links.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { cellSelector, fire, open, ROW, shownCellTexts } from './support/table-page.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
@@ -145,7 +144,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('has the links of the whole document once its parts are read', async () => {
     const { facts } = await openDocument(partsOf(await pageOf(RICH, 20_000)), CACHE, () => {});
-    const { unknown, unknownAt, ...whole } = linksOf(documentIndex(RICH));
+    const { unknown, unknownAt, ...whole } = documentIndex(RICH).links;
     assert.ok(new Set(facts.partOf).size > 1);
     assert.deepEqual(facts.links, whole);
   });

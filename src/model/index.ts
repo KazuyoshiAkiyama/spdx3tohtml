@@ -1,6 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, isRelationship, type SpdxDocument } from './document.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
+import { buildLinks, type Links, type NamedLinks } from './links.ts';
 
 export interface NodeLookup {
   at(position: number): JsonObject | undefined;
@@ -12,7 +13,13 @@ export function firstNode(lookup: NodeLookup, id: string): JsonObject | undefine
   return position === undefined ? undefined : lookup.at(position);
 }
 
-export interface DocumentIndex extends NodeLookup {
+// What a view of one element reads. unknownAt is absent where the strings of the ids are not in memory: see Facts.links.
+export interface ElementSource extends NodeLookup {
+  readonly links: Links & Partial<Pick<NamedLinks, 'unknownAt'>>;
+}
+
+export interface DocumentIndex extends ElementSource {
+  readonly links: NamedLinks;
   graph: JsonObject[];
   byId: ReadonlyMap<string, readonly number[]>;
   relationships: readonly number[];
@@ -71,7 +78,18 @@ function buildIndex(graph: JsonObject[]): DocumentIndex {
     if (isRelationship(obj)) relationships.push(index);
     inlineObjects += countInline(obj, true);
   });
-  return { graph, byId, at: (position) => graph[position], first: (id) => byId.get(id)?.[0], relationships, inlineObjects };
+  let links: NamedLinks | undefined;
+  return {
+    graph,
+    byId,
+    at: (position) => graph[position],
+    first: (id) => byId.get(id)?.[0],
+    get links() {
+      return (links ??= buildLinks(graph, byId));
+    },
+    relationships,
+    inlineObjects,
+  };
 }
 
 function push<T>(map: Map<string, T[]>, key: string, value: T): void {

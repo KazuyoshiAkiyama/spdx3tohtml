@@ -4,7 +4,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { digestPart } from '../src/model/digest.ts';
 import { factsBuilder, linked } from '../src/model/facts.ts';
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
-import { buildLinks, eachReferrer, edgesFrom, FROM, idOf, keyOf, linksOf, relationshipsOf, TO, type Links, type NamedLinks } from '../src/model/links.ts';
+import { buildLinks, eachReferrer, edgesFrom, FROM, idOf, keyOf, relationshipsOf, TO, type Links, type NamedLinks } from '../src/model/links.ts';
 import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
 import { linkMaps } from './support/link-maps.ts';
 
@@ -52,13 +52,13 @@ function linksInParts(graph: DocumentIndex['graph'], parts: number): Links {
 }
 
 function assertSameInParts(index: DocumentIndex, parts: number): void {
-  const { unknown, unknownAt, ...whole } = linksOf(index);
+  const { unknown, unknownAt, ...whole } = index.links;
   assert.deepEqual(linksInParts(index.graph, parts), whole);
 }
 
 function assertSameAsMaps(doc: SpdxDocument): void {
   const index = documentIndex(doc);
-  const links = linksOf(index);
+  const links = index.links;
   for (const parts of [1, 3]) assertSameInParts(index, parts);
   const derived = derive(links, index.graph);
   const { relationshipsById, referrersById } = linkMaps(index.graph);
@@ -90,7 +90,7 @@ describe('the links of a document, read whole and in parts', () => {
       { type: 'Relationship', spdxId: 'urn:t:r2', creationInfo: info, relationshipType: 'other', from: 'urn:t:r2', to: ['urn:t:r2'] },
     ]);
     const index = documentIndex(doc);
-    const links = linksOf(index);
+    const links = index.links;
     const n = index.graph.length;
     const r1 = index.first('urn:t:r1')!;
     const { start, end } = edgesFrom(links, r1);
@@ -115,7 +115,7 @@ describe('the links of a document, read whole and in parts', () => {
       { type: 'Relationship', spdxId: 'urn:t:r', creationInfo: info, relationshipType: 'other', from: 'urn:t:twin', to: ['urn:t:twin'] },
     ]);
     const index = documentIndex(doc);
-    const links = linksOf(index);
+    const links = index.links;
     const r = index.first('urn:t:r')!;
     const { start } = edgesFrom(links, r);
     const first = links.target[start]!;
@@ -134,7 +134,7 @@ describe('the links of a document, read whole and in parts', () => {
       { type: 'SpdxDocument', spdxId: 'urn:t:doc', creationInfo: info, element: elements, rootElement: ['urn:t:pkg'] },
     ]);
     const index = documentIndex(doc);
-    const links = linksOf(index);
+    const links = index.links;
     const pkg = index.first('urn:t:pkg')!;
     const { start, end } = edgesFrom(links, pkg);
     assert.deepEqual([...links.code.subarray(start, end)].map(keyOf).sort(), ['createdBy', 'originatedBy']);

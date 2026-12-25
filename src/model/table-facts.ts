@@ -3,7 +3,7 @@ import { relationshipRowsOf } from './digest.ts';
 import { elementId, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex, type NodeLookup } from './index.ts';
 import type { JsonObject } from './json.ts';
-import { eachEnd, FROM, linksOf, TO, type NamedLinks } from './links.ts';
+import { eachEnd, FROM, TO, type NamedLinks } from './links.ts';
 import { TAB_IDS, tabFor, type TabId } from './tabs.ts';
 
 // The items of a position are start[position] to start[position + 1] - 1 of items.
@@ -91,9 +91,8 @@ export function dependenciesOf(facts: TableFacts, from: number): number[] {
 }
 
 function deriveFacts(index: DocumentIndex): TableFacts {
-  const { graph } = index;
+  const { graph, links } = index;
   const n = graph.length;
-  const links = linksOf(index);
   const tab = new Uint8Array(n);
   const relationship = new Uint8Array(n);
   const counts: Record<TabId, number> = { packages: 0, vulnerabilities: 0, files: 0, licenses: 0, relationships: 0, document: 0, other: 0 };

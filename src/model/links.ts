@@ -1,5 +1,5 @@
 import { elementId, endpoints, isRelationship } from './document.ts';
-import type { DocumentIndex } from './index.ts';
+import type { ElementSource } from './index.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 
@@ -38,16 +38,6 @@ export interface Links extends Edges {
 export interface NamedLinks extends Links {
   readonly unknown: readonly string[];
   readonly unknownAt: ReadonlyMap<string, number>;
-}
-
-const built = new WeakMap<DocumentIndex, NamedLinks>();
-
-export function linksOf(index: DocumentIndex): NamedLinks {
-  const known = built.get(index);
-  if (known) return known;
-  const links = buildLinks(index.graph, index.byId);
-  built.set(index, links);
-  return links;
 }
 
 export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<string, readonly number[]>): NamedLinks {
@@ -122,14 +112,14 @@ export function edgesFrom(links: Links, position: number): { start: number; end:
 }
 
 // The target that stands for id: its first carrier, its unknown id, or the last one, which no edge enters.
-function targetOf(index: DocumentIndex, links: NamedLinks, id: string): number {
-  return index.first(id) ?? links.unknownAt.get(id) ?? links.intoStart.length - 2;
+function targetOf({ first, links }: ElementSource, id: string): number {
+  return first(id) ?? links.unknownAt?.get(id) ?? links.intoStart.length - 2;
 }
 
 // The relationships that name id at an end, each once, in document order. An id that several elements carry is one target.
-export function relationshipsOf(index: DocumentIndex, id: string): number[] {
-  const links = linksOf(index);
-  const target = targetOf(index, links, id);
+export function relationshipsOf(source: ElementSource, id: string): number[] {
+  const { links } = source;
+  const target = targetOf(source, id);
   const found: number[] = [];
   for (let at = links.intoStart[target]!; at < links.intoStart[target + 1]! && links.intoCode[at]! <= TO; at++) {
     if (found.at(-1) !== links.into[at]) found.push(links.into[at]!);
@@ -139,9 +129,9 @@ export function relationshipsOf(index: DocumentIndex, id: string): number[] {
 
 // The property references to id, one for each element and key, in document order and then in the order of propertyRefs.
 // A visit and not a list, because every element of a document may refer to one id.
-export function eachReferrer(index: DocumentIndex, id: string, visit: (source: number, key: string) => void): void {
-  const links = linksOf(index);
-  const target = targetOf(index, links, id);
+export function eachReferrer(source: ElementSource, id: string, visit: (at: number, key: string) => void): void {
+  const { links } = source;
+  const target = targetOf(source, id);
   for (let at = links.intoStart[target]!; at < links.intoStart[target + 1]!; at++) {
     if (links.intoCode[at]! > TO) visit(links.into[at]!, keyOf(links.intoCode[at]!));
   }
