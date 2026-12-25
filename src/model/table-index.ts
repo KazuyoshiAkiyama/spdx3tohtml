@@ -75,13 +75,13 @@ function grouped(count: number, pairs: Pairs): Relation {
   return { start, items };
 }
 
-// A target may be an id that no element carries: see Links.
+// A target may be an id that no element has: see Links.
 export function relatedTargets({ links, relationship }: TableIndex, from: number, type: (typeof FACT_RELATIONSHIPS)[number]): number[] {
   const wanted = FACT_RELATIONSHIPS.indexOf(type);
   const found = new Set<number>();
-  for (let at = links.intoStart[from]!; at < links.intoStart[from + 1]! && links.intoCode[at]! <= TO; at++) {
-    const source = links.into[at]!;
-    if (links.intoCode[at] === FROM && relationship[source] === wanted) eachEnd(links, source, TO, (target) => found.add(target));
+  for (let at = links.incomingStart[from]!; at < links.incomingStart[from + 1]! && links.incomingCode[at]! <= TO; at++) {
+    const source = links.incoming[at]!;
+    if (links.incomingCode[at] === FROM && relationship[source] === wanted) eachEnd(links, source, TO, (target) => found.add(target));
   }
   return [...found];
 }
@@ -180,17 +180,17 @@ function deriveTableIndex(index: DocumentIndex): TableIndex {
 
 // The number of elements that use a license. Elements that share an id are one user.
 export function licenseUsers(lookup: NodeLookup, { links }: TableIndex, at: number): number {
-  const firstCarrier = (position: number): number | undefined => {
+  const firstWithSameId = (position: number): number | undefined => {
     const id = elementId(lookup.at(position)!);
     return id === undefined ? undefined : lookup.first(id);
   };
-  const license = firstCarrier(at);
+  const license = firstWithSameId(at);
   if (license === undefined) return 0;
   const users = new Set<number>();
-  for (let edge = links.intoStart[license]!; edge < links.intoStart[license + 1]!; edge++) {
-    const source = links.into[edge]!;
-    const code = links.intoCode[edge]!;
-    if (code > TO) users.add(firstCarrier(source) ?? source);
+  for (let edge = links.incomingStart[license]!; edge < links.incomingStart[license + 1]!; edge++) {
+    const source = links.incoming[edge]!;
+    const code = links.incomingCode[edge]!;
+    if (code > TO) users.add(firstWithSameId(source) ?? source);
     else if (code === TO && license === at) eachEnd(links, source, FROM, (user) => users.add(user));
   }
   users.delete(license);

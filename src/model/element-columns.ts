@@ -1,5 +1,5 @@
 import { coder, hashId, NO_ID, OVERFLOW_CODE, TYPE_CODES, type PartIndex } from './part-index.ts';
-import { withInto, type Edges, type Links } from './links.ts';
+import { withIncoming, type Edges, type Links } from './links.ts';
 import { TAB_IDS, type TabId } from './tabs.ts';
 
 const EMPTY_SLOT = -1;
@@ -166,7 +166,7 @@ function linksOfParts(idHashPairs: Uint32Array, idTable: Int32Array, parts: Part
       }
     });
   }
-  return withInto({ start, target, code }, numberUnknown(target, count, Uint32Array.from(missed)));
+  return withIncoming({ start, target, code }, numberUnknown(target, count, Uint32Array.from(missed)));
 }
 
 // Until here a target past the elements is one miss of one part. Gives the misses of one hash one number, in edge order,

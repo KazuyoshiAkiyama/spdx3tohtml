@@ -22,16 +22,16 @@ export interface Edges {
   readonly code: Uint8Array;
 }
 
-// target names the first carrier of a duplicate spdxId, so a consumer expands it to every carrier through byId. An id that
+// target names the first element with a duplicate spdxId, so a consumer expands it to every one through byId. An id that
 // no element carries is n + k, where k counts these ids in edge order.
-// The edges into t are intoStart[t] to intoStart[t + 1] - 1 of into, which holds the source of each, and of intoCode, which
+// The edges into t are incomingStart[t] to incomingStart[t + 1] - 1 of incoming, which holds the source of each, and of incomingCode, which
 // holds its code. t is one of the n positions, then an unknown id, then one last target that no edge enters, for an id that
 // nothing names. The relationship ends come first and then the property references, each in edge order, which is document order.
 // So a self-relationship is an edge into itself, and a relationship that names t in several slots has several edges into t.
 export interface Links extends Edges {
-  readonly intoStart: Uint32Array;
-  readonly into: Uint32Array;
-  readonly intoCode: Uint8Array;
+  readonly incomingStart: Uint32Array;
+  readonly incoming: Uint32Array;
+  readonly incomingCode: Uint8Array;
 }
 
 // unknown[k] is the id of the target n + k.
@@ -52,7 +52,7 @@ export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<strin
     }
     return at;
   });
-  return { ...withInto(edges, graph.length + unknown.length), unknown, unknownAt };
+  return { ...withIncoming(edges, graph.length + unknown.length), unknown, unknownAt };
 }
 
 // resolve gives each id its target, a different one for each id.
@@ -87,33 +87,33 @@ export function edgesOf(elements: readonly JsonObject[], resolve: (id: string) =
   return { start, target: Uint32Array.from(target), code: Uint8Array.from(code) };
 }
 
-export function withInto({ start, target, code }: Edges, targets: number): Links {
-  const intoStart = new Uint32Array(targets + 2);
-  for (const at of target) intoStart[at + 1]!++;
-  for (let at = 1; at < intoStart.length; at++) intoStart[at]! += intoStart[at - 1]!;
-  const next = intoStart.slice();
-  const into = new Uint32Array(target.length);
-  const intoCode = new Uint8Array(target.length);
+export function withIncoming({ start, target, code }: Edges, targets: number): Links {
+  const incomingStart = new Uint32Array(targets + 2);
+  for (const at of target) incomingStart[at + 1]!++;
+  for (let at = 1; at < incomingStart.length; at++) incomingStart[at]! += incomingStart[at - 1]!;
+  const next = incomingStart.slice();
+  const incoming = new Uint32Array(target.length);
+  const incomingCode = new Uint8Array(target.length);
   for (const ends of [true, false]) {
     for (let source = 0; source < start.length - 1; source++) {
       for (let edge = start[source]!; edge < start[source + 1]!; edge++) {
         if (code[edge]! <= TO !== ends) continue;
         const at = next[target[edge]!]!++;
-        into[at] = source;
-        intoCode[at] = code[edge]!;
+        incoming[at] = source;
+        incomingCode[at] = code[edge]!;
       }
     }
   }
-  return { start, target, code, intoStart, into, intoCode };
+  return { start, target, code, incomingStart, incoming, incomingCode };
 }
 
 export function edgesFrom(links: Links, position: number): { start: number; end: number } {
   return { start: links.start[position]!, end: links.start[position + 1]! };
 }
 
-// The target that stands for id: its first carrier, its unknown id, or the last one, which no edge enters.
+// The target that stands for id: the first element with it, its unknown id, or the last one, which no edge enters.
 function targetOf({ first, links }: ElementSource, id: string): number {
-  return first(id) ?? links.unknownAt?.get(id) ?? links.intoStart.length - 2;
+  return first(id) ?? links.unknownAt?.get(id) ?? links.incomingStart.length - 2;
 }
 
 // The relationships that name id at an end, each once, in document order. An id that several elements carry is one target.
@@ -121,8 +121,8 @@ export function relationshipsOf(source: ElementSource, id: string): number[] {
   const { links } = source;
   const target = targetOf(source, id);
   const found: number[] = [];
-  for (let at = links.intoStart[target]!; at < links.intoStart[target + 1]! && links.intoCode[at]! <= TO; at++) {
-    if (found.at(-1) !== links.into[at]) found.push(links.into[at]!);
+  for (let at = links.incomingStart[target]!; at < links.incomingStart[target + 1]! && links.incomingCode[at]! <= TO; at++) {
+    if (found.at(-1) !== links.incoming[at]) found.push(links.incoming[at]!);
   }
   return found;
 }
@@ -132,8 +132,8 @@ export function relationshipsOf(source: ElementSource, id: string): number[] {
 export function eachReferrer(source: ElementSource, id: string, visit: (at: number, key: string) => void): void {
   const { links } = source;
   const target = targetOf(source, id);
-  for (let at = links.intoStart[target]!; at < links.intoStart[target + 1]!; at++) {
-    if (links.intoCode[at]! > TO) visit(links.into[at]!, keyOf(links.intoCode[at]!));
+  for (let at = links.incomingStart[target]!; at < links.incomingStart[target + 1]!; at++) {
+    if (links.incomingCode[at]! > TO) visit(links.incoming[at]!, keyOf(links.incomingCode[at]!));
   }
 }
 

@@ -99,7 +99,7 @@ describe('the links of a document, read whole and in parts', () => {
     assert.deepEqual(links.unknown, ['urn:t:zed', 'urn:t:abe']);
     assert.equal(idOf(links, index.graph, n + 1), 'urn:t:abe');
     const r2 = index.first('urn:t:r2')!;
-    assert.deepEqual([...links.into.subarray(links.intoStart[r2], links.intoStart[r2 + 1])], [r2, r2]);
+    assert.deepEqual([...links.incoming.subarray(links.incomingStart[r2], links.incomingStart[r2 + 1])], [r2, r2]);
     assert.deepEqual(relationshipsOf(index, 'urn:t:r2'), [r2]);
     assert.deepEqual(relationshipsOf(index, 'urn:t:zed'), [r1]);
     assert.deepEqual(referrersOf(index, 'urn:t:ann'), [0, r1, r2].map((at) => ({ index: at, key: 'createdBy' })));
