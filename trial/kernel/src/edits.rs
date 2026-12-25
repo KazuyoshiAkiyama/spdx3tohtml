@@ -53,7 +53,7 @@ impl Tabs {
         let mut queue = vec![node];
         while let Some(node) = queue.pop() {
             let node = self.node(node);
-            let Some(id) = node.id().filter(|id| self.document.all(&id.to_string_lossy()).nth(1).is_none()) else { continue };
+            let Some(id) = node.id().filter(|id| self.document.with_id(id.id()).nth(1).is_none()) else { continue };
             gone.push(id);
             for link in node.referrers() {
                 let (from, object) = (u32::from(link.from.at()), link.from.object());

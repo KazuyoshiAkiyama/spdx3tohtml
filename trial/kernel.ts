@@ -4,7 +4,7 @@ import type { Facet } from '../src/model/tables.ts';
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
-type Exported = 'input' | 'result' | 'decode_base64' | 'open_image' | 'open_tabs' | 'facts' | 'view' | 'shown' | 'rows' | 'rank' | 'set_ranks' | 'facets' | 'give' | 'security'
+type Exported = 'input' | 'result' | 'decode_base64' | 'image_room' | 'open_image' | 'open_tabs' | 'facts' | 'view' | 'shown' | 'rows' | 'rank' | 'set_ranks' | 'facets' | 'give' | 'security'
   | 'elements' | 'frame' | 'defined' | 'edit' | 'remove' | 'step' | 'export' | 'export_next' | 'read' | 'image';
 
 // Needles are trimmed and in lower case.
@@ -63,12 +63,13 @@ const utf8 = new TextDecoder('utf-8', { ignoreBOM: true }), encoder = new TextEn
 
 const ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 let known: Uint8Array | undefined;
-// The place of each ASCII character in the order, and 0 for one that the collator skips.
+// `Weights` of kernel/src/collate.rs. The place of an ASCII character in the order counts from 1.
 function weights(): Uint8Array {
   if (known) return known;
-  const all = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)), ranked = all.filter((text) => ORDER.compare(text, '') !== 0).sort(ORDER.compare);
-  const found = new Uint8Array(128);
-  ranked.forEach((text, i) => { const before = ranked[i - 1]; found[text.charCodeAt(0)] = before !== undefined && ORDER.compare(before, text) === 0 ? word(found, before.charCodeAt(0)) : i + 1; });
+  const all = Array.from({ length: 384 }, (_, code) => String.fromCharCode(code)), ascii = all.slice(0, 128).filter((text) => ORDER.compare(text, '') !== 0).sort(ORDER.compare);
+  const found = new Uint8Array(384);
+  ascii.forEach((text, i) => { const before = ascii[i - 1]; found[text.charCodeAt(0)] = before !== undefined && ORDER.compare(before, text) === 0 ? word(found, before.charCodeAt(0)) : i + 1; });
+  all.slice(128).forEach((text, i) => { found[128 + i] = ascii.find((other) => ORDER.compare(other, text) === 0)?.charCodeAt(0) ?? 0; });
   return (known = found);
 }
 
@@ -113,7 +114,7 @@ function caller(instance: WebAssembly.Instance, onTrap: (error: unknown) => void
   const words = (): Uint32Array<ArrayBuffer> => { const found = answer(), length = word(found, 1); crossed.bytesOut += length * 4; return new Uint32Array(exports.memory.buffer, word(found, 0), length).slice(); };
   const bytes = (): Bytes => { const found = answer(), length = word(found, 3); crossed.bytesOut += length; return view(word(found, 2), length); };
   const text = (): string => utf8.decode(bytes());
-  return { crossed, call, room, put, words, bytes, text };
+  return { crossed, call, view, room, put, words, bytes, text };
 }
 
 // Ends the task, so that the browser can draw and answer. A timer would wait 4 ms from the fifth time on.
@@ -128,7 +129,8 @@ export function fromBase64(instance: WebAssembly.Instance, text: string, { onTra
   const { call, put, bytes } = caller(instance, onTrap), PIECE = 1 << 18;
   let at = 0;
   return new ReadableStream({
-    pull(controller) {
+    async pull(controller) {
+      await turn();
       if (at >= text.length) return controller.close();
       put(encoder.encode(text.slice(at, at += PIECE)));
       call('decode_base64');
@@ -137,28 +139,22 @@ export function fromBase64(instance: WebAssembly.Instance, text: string, { onTra
   });
 }
 
-async function chunksOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array[]> {
-  const chunks: Uint8Array[] = [], reader = stream.getReader();
-  for (;;) {
+// Works in steps with a turn between them. `stream` has an image of the library of `length` bytes.
+export async function open(instance: WebAssembly.Instance, stream: ReadableStream<Uint8Array>, length: number, { onTrap, lap = () => {} }: OpenOptions = {}) {
+  const { crossed, call, view, put, words, bytes, text } = caller(instance, onTrap), image = call('image_room', length) >>> 0, reader = stream.getReader();
+  for (let at = 0; ;) {
     const { done, value } = await reader.read();
-    if (done) return chunks;
-    chunks.push(value);
-  }
-}
-
-// Works in steps with a turn between them. `stream` has an image of the library.
-export async function open(instance: WebAssembly.Instance, stream: ReadableStream<Uint8Array>, { onTrap, lap = () => {} }: OpenOptions = {}) {
-  const { crossed, call, room, put, words, bytes, text } = caller(instance, onTrap);
-  {
-    const chunks = await chunksOf(stream), image = room(chunks.reduce((sum, { length }) => sum + length, 0));
-    chunks.reduce((at, chunk) => { image.set(chunk, at); return at + chunk.length; }, 0);
+    if (done) break;
+    view(image + at, value.length).set(value);
+    crossed.bytesIn += value.length;
+    at += value.length;
   }
   await turn();
   lap('read');
   if (call('open_image') !== 0) throw new Error('The data of the page cannot be read');
   await turn();
   lap('image');
-  call('open_tabs');
+  while (call('open_tabs') === 1) await turn();
   const columns: readonly string[][] = JSON.parse(text());
   await turn();
   lap('tabs');
@@ -177,14 +173,18 @@ export async function open(instance: WebAssembly.Instance, stream: ReadableStrea
     for (let i = 0; i < ends.length; i += step) texts.push(utf8.decode(from.subarray(i === 0 ? 0 : ends[i - step], ends[i])));
     return texts;
   };
+  // The place of each text in the order. Texts that the collator holds equal share one.
+  const ranksOf = (texts: readonly string[]): Uint32Array => {
+    const sorted = texts.map((text, at) => ({ text, at })).sort((a, b) => ORDER.compare(a.text, b.text)), ranks = new Uint32Array(texts.length);
+    sorted.forEach(({ text, at }, i) => { const before = sorted[i - 1]; ranks[at] = before && ORDER.compare(before.text, text) === 0 ? word(ranks, before.at) : i; });
+    return ranks;
+  };
   const makeRanks = (tab: number, column: number): void => {
     put(weights());
     call('rank', tab, column);
     const ends = words();
     if (ends.length === 0) return;
-    const texts = textsAt(ends).map((text, at) => ({ text, at })).sort((a, b) => ORDER.compare(a.text, b.text)), ranks = new Uint32Array(texts.length);
-    texts.forEach(({ text, at }, i) => { const before = texts[i - 1]; ranks[at] = before && ORDER.compare(before.text, text) === 0 ? word(ranks, before.at) : i; });
-    put(wordsAsBytes(ranks));
+    put(wordsAsBytes(ranksOf(textsAt(ends))));
     call('set_ranks', tab, column);
   };
   const accepted = (refused: number): void => { if (refused !== 0) throw new Error(text()); };
@@ -208,12 +208,14 @@ export async function open(instance: WebAssembly.Instance, stream: ReadableStrea
     shown: () => { call('shown'); return words(); },
     rows(from: number, count: number): RowBatch { call('rows', from, count); return { words: words(), bytes: bytes().slice() }; },
     facets(column: string): Facet[] {
+      put(weights());
       call('facets', columnAt(shownTab, column));
-      const found = words(), at = (i: number, fact: number): number => word(found, i * 5 + fact);
+      const found = words(), at = (i: number, fact: number): number => word(found, i * 6 + fact), values = textsAt(found, 6);
+      const ranks = found[5] === NONE ? ranksOf(values) : null;
+      const rankOf = (i: number): number => (values[i] === '' ? NONE : ranks ? word(ranks, i) : at(i, 5));
       // Values that the collator holds equal keep the order of the rows.
-      return textsAt(found, 5).map((value, i) => ({ value, count: at(i, 1), isIdentifier: at(i, 2) === 1, row: at(i, 3), place: at(i, 4) }))
-        .sort((a, b) => Number(a.value === '') - Number(b.value === '') || ORDER.compare(a.value, b.value) || a.row - b.row || a.place - b.place)
-        .map(({ value, count, isIdentifier }) => (isIdentifier ? { value, count, identifier: true } : { value, count }));
+      return Array.from(values.keys()).sort((a, b) => rankOf(a) - rankOf(b) || at(a, 3) - at(b, 3) || at(a, 4) - at(b, 4))
+        .map((i) => ({ value: values[i]!, count: at(i, 1), ...(at(i, 2) === 1 && { identifier: true }) }));
     },
     // The cells take the place of the ones before, in the state that is shown.
     give(cells: readonly GivenCell[]): void {

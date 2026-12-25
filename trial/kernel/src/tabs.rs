@@ -3,7 +3,8 @@
 use crate::packages::{Contents, nodes_of};
 use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Relationship, Target, Text, TextId, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::hash::Hash;
 
 // The places in TAB_IDS of src/model/tabs.ts.
 pub const PACKAGES: u8 = 0;
@@ -101,6 +102,8 @@ pub struct Kind {
     pub is_relationship: bool,
     pub is_element: bool,
     pub is_snippet: bool,
+    /// Does a node of the kind contain another one?
+    pub is_holder: bool,
     pub tab: u8,
 }
 
@@ -113,12 +116,19 @@ impl Kind {
 /// The kind of a node that was removed.
 const REMOVED: u32 = u32::MAX;
 
+/// The nodes that one step reads.
+const STEP: usize = 1 << 17;
+
 pub struct Tabs {
     pub document: Document,
     keys: Vec<Option<Key>>,
     kinds: Vec<Kind>,
+    /// The kinds by the string of the type. A list of types is looked up in `kinds`.
+    known: HashMap<TextId, u32>,
     /// Node -> its place in `kinds`.
     kind_of: Vec<u32>,
+    /// The place in the document of the next node to read.
+    next: usize,
     joined: [Joined; FACTS.len()],
     /// The first SpdxDocument.
     pub first_document: Option<u32>,
@@ -166,46 +176,66 @@ fn read_relationship(relationship: Relationship, joined: &mut [Joined; FACTS.len
 }
 
 impl Tabs {
+    /// Has read nothing yet.
     pub fn new(document: Document) -> Tabs {
-        let keys: Vec<Option<Key>> = NAMES.iter().map(|name| document.key(name)).collect();
-        let mut kinds: Vec<Kind> = Vec::new();
-        let mut kind_of = Vec::with_capacity(document.len());
-        let mut joined: [Joined; FACTS.len()] = Default::default();
-        let mut first_document = None;
-        let mut counts = [0; TAB_COUNT];
-        // The kinds by the string of the type. A list of types is looked up in `kinds`.
-        let mut known: HashMap<TextId, u32> = HashMap::new();
-        for node in document.nodes() {
+        let keys = NAMES.iter().map(|name| document.key(name)).collect();
+        let kind_of = Vec::with_capacity(document.len());
+        Tabs { document, keys, kinds: Vec::new(), known: HashMap::new(), next: 0, kind_of, joined: Default::default(), first_document: None, counts: [0; TAB_COUNT], has_values_apart: false, contents: Contents::default() }
+    }
+
+    /// Reads the next nodes. False if none was left.
+    pub fn read(&mut self) -> bool {
+        let Tabs { document, keys, kinds, known, next, kind_of, joined, first_document, counts, .. } = self;
+        let nodes = *next..document.len().min(*next + STEP);
+        if nodes.is_empty() {
+            return false;
+        }
+        *next = nodes.end;
+        let mut last = None;
+        for node in nodes.filter_map(|position| document.nth(position)) {
             let one = keys[Property::Type as usize].and_then(|key| node.object().value(key)?.as_text()).map(Text::id);
-            let kind_at = one.and_then(|id| known.get(&id).copied()).unwrap_or_else(|| {
+            let known_kind = one.and_then(|id| match last {
+                Some((last, kind)) if last == id => Some(kind),
+                _ => known.get(&id).copied(),
+            });
+            let kind_at = known_kind.unwrap_or_else(|| {
                 let (class, is_relationship) = (node.class(), node.relationship().is_some());
                 let name = class.map_or_else(String::new, |class| class.to_string());
                 let at = kinds.iter().position(|kind| kind.class == name && kind.is_relationship == is_relationship).unwrap_or(kinds.len());
                 if at == kinds.len() {
-                    kinds.push(Kind { tab: tab_of(&name, is_relationship), is_element: is_subclass(&name, "Element"), is_snippet: is_subclass(&name, "software_Snippet"), class: name, class_text: class.map(Text::id), is_relationship });
+                    kinds.push(Kind { tab: tab_of(&name, is_relationship), is_element: is_subclass(&name, "Element"), is_snippet: is_subclass(&name, "software_Snippet"), is_holder: false, class: name, class_text: class.map(Text::id), is_relationship });
                 }
                 one.map(|id| known.insert(id, at as u32));
                 at as u32
             });
+            last = one.map(|id| (id, kind_at));
             let number: u32 = node.at().into();
             kind_of.resize(number as usize, REMOVED);
             kind_of.push(kind_at);
             let kind = &kinds[kind_at as usize];
-            counts[kind.tab as usize] += if kind.is_relationship { read_relationship(node.relationship().expect("its kind says so"), &mut joined) } else { 1 };
+            counts[kind.tab as usize] += if kind.is_relationship { read_relationship(node.relationship().expect("its kind says so"), joined) } else { 1 };
             if first_document.is_none() && !kind.is_relationship && kind.is("SpdxDocument") {
-                first_document = Some(number);
+                *first_document = Some(number);
                 counts[DOCUMENT as usize] += 1;
                 counts[kind.tab as usize] -= 1;
             }
         }
-        for Joined { from, starts, to } in &mut joined {
+        true
+    }
+
+    /// Reads what is left, and makes what needs all nodes.
+    pub fn finished(mut self) -> Tabs {
+        while self.read() {}
+        for Joined { from, starts, to } in &mut self.joined {
             from.sort_unstable();
             starts.push(to.len() as u32);
         }
-        let has_values_apart = kinds.iter().any(|kind| !kind.is_element && kind.class != "CreationInfo");
-        let mut tabs = Tabs { has_values_apart, document, keys, kinds, kind_of, joined, first_document, counts, contents: Contents::default() };
-        tabs.contents = Contents::new(&tabs);
-        tabs
+        for &(node, _) in &self.joined[Fact::Contains as usize].from {
+            self.kinds[self.kind_of[node as usize] as usize].is_holder = true;
+        }
+        self.has_values_apart = self.kinds.iter().any(|kind| !kind.is_element && kind.class != "CreationInfo");
+        self.contents = Contents::new(&self);
+        self
     }
 
     pub fn node(&self, node: u32) -> Node<'_> {
@@ -248,7 +278,7 @@ impl Tabs {
 
     /// The first node with an id.
     pub fn owner(&self, id: Text) -> Option<Node<'_>> {
-        self.document.get(&id.to_string_lossy())
+        self.document.with_id(id.id()).next()
     }
     /// What the values of a property for references name, in their order.
     pub fn references(&self, node: Node, property: Property) -> Vec<End> {
@@ -272,14 +302,13 @@ impl Tabs {
 }
 
 /// The items without repeats, in the order of their first places.
-pub fn distinct<T: Copy + Ord>(items: impl Iterator<Item = T>) -> Vec<T> {
-    let mut found: Vec<(T, usize)> = items.enumerate().map(|(at, item)| (item, at)).collect();
+pub fn distinct<T: Copy + Eq + Hash>(items: impl Iterator<Item = T>) -> Vec<T> {
+    let mut found: Vec<T> = items.collect();
     if found.len() > 1 {
-        found.sort_unstable();
-        found.dedup_by_key(|&mut (item, _)| item);
-        found.sort_unstable_by_key(|&(_, at)| at);
+        let mut seen = HashSet::new();
+        found.retain(|&item| seen.insert(item));
     }
-    found.into_iter().map(|(item, _)| item).collect()
+    found
 }
 
 /// The second numbers of the pairs with a first one. The pairs are sorted.

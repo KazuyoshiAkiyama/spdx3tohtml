@@ -21,6 +21,8 @@ pub enum Cell {
     /// A place in `Given::texts`.
     Given(u32),
     Node(u32),
+    /// The algorithm and the value of the one hash of a node. Many cells are this, and need no list.
+    Hash(TextId, TextId),
 }
 
 impl From<End> for Cell {
@@ -186,6 +188,7 @@ impl Cells {
             Cell::Number(number) => number.to_string().into(),
             Cell::Given(text) => self.given.texts[text as usize].shown.as_str().into(),
             Cell::Node(node) => tabs.label(node).map_or("".into(), |label| label.to_string_lossy()),
+            Cell::Hash(algorithm, value) => [string(tabs, algorithm), string(tabs, value)].join(": ").into(),
             Cell::List(list) => {
                 let List { between, items } = &*self.lists[list as usize];
                 let join = |items: &[Cell], between: &str| items.iter().map(|&item| self.item_text(tabs, item)).collect::<Vec<_>>().join(between);
@@ -200,7 +203,7 @@ impl Cells {
     /// Has the cell no text?
     pub fn is_blank(&self, tabs: &Tabs, cell: Cell) -> bool {
         match cell {
-            Cell::Text(_) => false,
+            Cell::Text(_) | Cell::Hash(..) => false,
             Cell::Id(id) => tabs.document.text(id).is_some_and(|id| id == ""),
             _ => self.text(tabs, cell).is_empty(),
         }
@@ -212,18 +215,17 @@ impl Cells {
             _ => text,
         }
     }
-    /// The strings of a cell that shows one hash. Many cells do, and need no copy of their text.
-    pub fn hash<'a>(&self, tabs: &'a Tabs, cell: Cell) -> Option<[&'a str; 2]> {
-        let &[algorithm @ Cell::Text(_), value] = self.items(cell) else { return None };
-        let is_hash = matches!(cell, Cell::List(list) if self.lists[list as usize].between == Between::Hashes);
-        let text = |cell| match cell {
-            Cell::Text(text) => match string(tabs, text) {
-                Cow::Borrowed(text) => Some(text),
-                Cow::Owned(_) => None,
+    /// The strings of the document that a text or a hash is made of. Many cells are one, and need no copy of their text.
+    pub fn parts<'a>(&self, tabs: &'a Tabs, cell: Cell) -> Option<[&'a str; 3]> {
+        let parts = |text| tabs.document.text(text)?.as_parts();
+        match cell {
+            Cell::Text(text) | Cell::Id(text) => parts(text).map(|(start, end)| [start, end, ""]),
+            Cell::Hash(algorithm, value) => match (parts(algorithm)?, parts(value)?) {
+                ((algorithm, ""), (value, "")) => Some([algorithm, ": ", value]),
+                _ => None,
             },
             _ => None,
-        };
-        Some([text(algorithm)?, text(value)?]).filter(|_| is_hash)
+        }
     }
 
     /// Does the shown text hold the needle?
@@ -233,6 +235,7 @@ impl Cells {
             Cell::Text(text) | Cell::Id(text) => needle.is_in(tabs, text),
             Cell::FirstLine(text) if !needle.is_in(tabs, text) => false,
             Cell::Node(node) => tabs.label(node).is_some_and(|label| needle.is_in(tabs, label.id())),
+            Cell::Hash(algorithm, value) if !needle.may_join => needle.is_in(tabs, algorithm) || needle.is_in(tabs, value),
             Cell::Given(text) => self.given.texts[text as usize].lower.contains(needle.text),
             Cell::List(_) if !needle.may_join => self.items(cell).iter().any(|&item| match item {
                 Cell::Id(_) => self.item_text(tabs, item).to_lowercase().contains(needle.text),
@@ -265,6 +268,7 @@ impl Cells {
             (Reads::Id, Cell::Id(_)) => batch.part([&self.text(tabs, cell), ""], if tabs.node(row.node).object().text("spdxId").is_some() { 1 } else { 2 }),
             (_, Cell::Number(number)) => batch.part(["", ""], number),
             (_, Cell::FirstLine(text)) => batch.part([&string(tabs, text), ""], 0),
+            (_, Cell::Hash(algorithm, _)) => batch.part([&self.text(tabs, cell), ""], string(tabs, algorithm).encode_utf16().count() as u32 + 2),
             (Reads::Hashes, _) => {
                 for hash in self.items(cell).chunks_exact(2) {
                     let lead = if hash[0] == Cell::Nothing { String::new() } else { format!("{}: ", self.text(tabs, hash[0])) };

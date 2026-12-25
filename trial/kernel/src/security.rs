@@ -2,6 +2,7 @@
 
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{Target, json_string};
+use std::fmt::Write;
 
 /// The properties that vexFindings of src/model/vex.ts reads for the cells of trial/rows.ts, beside the identifiers of a vulnerability.
 const READ: [&str; 10] = ["type", "spdxId", "@id", "name", "from", "to", "relationshipType", "security_withdrawnTime", "externalIdentifierType", "identifier"];
@@ -20,18 +21,25 @@ impl Tabs {
                 if let Target::Node(node) = end
                     && let Some(id) = node.id()
                 {
-                    found.extend(self.document.all(&id.to_string_lossy()).map(|node| u32::from(node.at())));
+                    found.extend(self.document.with_id(id.id()).map(|node| u32::from(node.at())));
                 }
             }
             found.extend(self.items(node.object(), Property::Identifiers).filter_map(|item| self.owner(item.as_text()?)).map(|node| u32::from(node.at())));
         }
         found.sort_unstable();
         found.dedup();
-        let objects: Vec<String> = found.iter().map(|&node| {
+        let mut graph = String::new();
+        for &node in &found {
+            graph.push_str(if graph.is_empty() { "[" } else { "," });
             let is_read = |key: &str| READ.contains(&key) || key == "externalIdentifier" && about.binary_search(&node).is_ok();
-            let members: Vec<String> = self.node(node).object().iter().filter(|(key, _)| is_read(key)).map(|(key, value)| format!("{}:{value}", json_string(key))).collect();
-            format!("{{{}}}", members.join(","))
-        }).collect();
-        (found, format!("[{}]", objects.join(",")))
+            let mut before = '{';
+            for (key, value) in self.node(node).object().iter().filter(|(key, _)| is_read(key)) {
+                write!(graph, "{before}{}:{value}", json_string(key)).expect("a String takes all");
+                before = ',';
+            }
+            graph.push_str(if before == '{' { "{}" } else { "}" });
+        }
+        graph.push_str(if graph.is_empty() { "[]" } else { "]" });
+        (found, graph)
     }
 }

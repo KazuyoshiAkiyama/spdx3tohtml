@@ -30,15 +30,15 @@ const PAGE_ROWS = 1000; // As in src/app/table-pager.ts, which does not export i
 const NOT_HERE: Record<Lang, string> = { en: 'Not part of this trial page', ja: 'この試作ページには含まれていません' };
 const TABS_HERE: readonly TabId[] = ['packages', 'files'];
 
-function takeText(id: string): string {
+function takeText(id: string): { text: string; length: number } {
   const script = document.getElementById(id)!;
   script.remove();
-  return script.textContent;
+  return { text: script.textContent, length: Number(script.dataset.length) };
 }
 
 async function openKernel(onTrap: (error: unknown) => void): Promise<Kernel> {
-  const { instance } = await WebAssembly.instantiate(await inflated(base64Bytes(takeText('kernel'))));
-  return open(instance, fromBase64(instance, takeText('image'), { onTrap }).pipeThrough(new DecompressionStream('gzip')), { onTrap });
+  const { instance } = await WebAssembly.instantiate(await inflated(base64Bytes(takeText('kernel').text))), { text, length } = takeText('image');
+  return open(instance, fromBase64(instance, text, { onTrap }).pipeThrough(new DecompressionStream('gzip')), length, { onTrap });
 }
 
 // The rule of fileStem in src/app/export-as.ts, which it does not export.
@@ -306,6 +306,8 @@ async function start(root: HTMLElement): Promise<void> {
     return;
   }
   try {
+    // The task that compiles this script has little time left for more.
+    await turn();
     const side = await openKernel(say), findings = await readFindings(side);
     await turn();
     mount(root, side, findings);

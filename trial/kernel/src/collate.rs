@@ -1,10 +1,19 @@
-//! The order of `Intl.Collator('en', { sensitivity: 'base', numeric: true })` for texts in ASCII, without a call for each comparison.
+//! The order of `Intl.Collator('en', { sensitivity: 'base', numeric: true })` for texts in ASCII and its letters with marks, without a call for each comparison.
 //! The collator itself gives the weight of each character. A run of digits counts as one number.
 
 use std::ops::Range;
 
-/// A character that the collator skips has weight 0.
-pub type Weights = [u8; 128];
+/// The weight of each ASCII character, which is 0 if the collator skips it, and behind them for the next characters the ASCII one that the collator holds equal, or 0.
+pub type Weights = [u8; 384];
+
+/// The text in ASCII that the collator holds equal. None if there is none with a character for each.
+pub fn in_ascii(text: &str, weights: &Weights) -> Option<String> {
+    text.chars().map(|character| match weights.get(character as usize) {
+        _ if character.is_ascii() => Some(character),
+        Some(&equal @ 1..) => Some(equal.into()),
+        _ => None,
+    }).collect()
+}
 
 /// A text: a string that many texts can share, by its place in `heads`, and what follows.
 #[derive(Clone, Copy)]

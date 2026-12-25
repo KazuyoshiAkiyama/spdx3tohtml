@@ -136,8 +136,8 @@ impl Tabs {
 /// The id of an object that has nothing else.
 fn only_id(object: Object<'_>) -> Option<Text<'_>> {
     let mut members = object.iter();
-    match (members.next(), members.next()) {
-        (Some(("@id", Value::Text(id))), None) => Some(id),
+    match members.len() {
+        1 => members.next().filter(|&(key, _)| key == "@id")?.1.as_text(),
         _ => None,
     }
 }
@@ -179,7 +179,10 @@ impl Cells {
                         found.extend([tabs.cell(tabs.text(hash, Property::Algorithm)), Cell::Text(value.id())]);
                     }
                 });
-                return self.list(Between::Hashes, found);
+                return match found[..] {
+                    [Cell::Text(algorithm), Cell::Text(value)] => Cell::Hash(algorithm, value),
+                    _ => self.list(Between::Hashes, found),
+                };
             }
             Reads::FileKind => {
                 let is_directory = || tabs.text(object, Property::FileKind).is_some_and(|kind| kind == "directory");

@@ -45,11 +45,14 @@ struct Made {
 #[derive(Default)]
 struct State {
     input: Vec<u8>,
+    image: Vec<u8>,
     words: Vec<u32>,
     bytes: Vec<u8>,
     result: [u32; 4],
     /// The version that is shown, without an index, which only the copies in `Made` have.
     document: Document,
+    /// The tabs of the first version while they are made.
+    opening: Option<Tabs>,
     versions: Vec<Version>,
     /// The place of the version that is shown.
     now: usize,
@@ -72,6 +75,10 @@ fn with<T>(work: impl FnOnce(&mut State) -> T) -> T {
 
 fn words_of(bytes: &[u8]) -> Vec<u32> {
     bytes.chunks_exact(4).map(|word| Argument(word).word()).collect()
+}
+
+fn weights_of(input: &[u8]) -> Weights {
+    input.try_into().expect("a weight for each character of the table")
 }
 
 impl State {
@@ -115,7 +122,8 @@ impl State {
         let Version { given, made, .. } = &mut self.versions[now];
         made.get_or_insert_with(|| {
             self.made_count += 1;
-            Made { number: self.made_count, tabs: Tabs::new(self.document.clone()), view: View::new(given.clone()) }
+            let tabs = self.opening.take().unwrap_or_else(|| Tabs::new(self.document.clone())).finished();
+            Made { number: self.made_count, tabs, view: View::new(given.clone()) }
         });
     }
     fn made(&mut self) -> &mut Made {
@@ -129,6 +137,15 @@ extern "C" fn input(length: usize) -> *mut u8 {
     with(|state| {
         state.input = vec![0; length];
         state.input.as_mut_ptr()
+    })
+}
+
+/// Room for an image of `length` bytes, which stays in its place until `open_image`.
+#[unsafe(no_mangle)]
+extern "C" fn image_room(length: usize) -> *mut u8 {
+    with(|state| {
+        state.image = vec![0; length];
+        state.image.as_mut_ptr()
     })
 }
 
@@ -148,22 +165,26 @@ extern "C" fn decode_base64() {
     })
 }
 
-/// The input is an image of the library. 1 if it cannot be read.
+/// Opens the image in its room. 1 if it cannot be read.
 #[unsafe(no_mangle)]
 extern "C" fn open_image() -> u32 {
     with(|state| {
-        let read = Document::from_image(&std::mem::take(&mut state.input));
+        let read = Document::from_image(&std::mem::take(&mut state.image));
         read.map(|document| state.document = document).is_err() as u32
     })
 }
 
-/// Makes the tabs of the document. The answer is JSON: the names of the columns of each tab.
+/// Makes a part of the tabs of the document. 1 if more is left. Else the answer is JSON: the names of the columns of each tab.
 #[unsafe(no_mangle)]
-extern "C" fn open_tabs() {
+extern "C" fn open_tabs() -> u32 {
     with(|state| {
+        if state.opening.get_or_insert_with(|| Tabs::new(state.document.clone())).read() {
+            return 1;
+        }
         state.add_version(Rc::default());
         let names = columns::TABS.map(|columns| columns.iter().map(|(name, _)| *name).collect::<Vec<_>>());
         state.answer(Vec::new(), format!("{names:?}"));
+        0
     })
 }
 
@@ -212,7 +233,7 @@ extern "C" fn rows(from: usize, count: usize) {
 #[unsafe(no_mangle)]
 extern "C" fn rank(tab: u8, column: usize) {
     with(|state| {
-        let weights: Weights = state.input[..].try_into().expect("a weight for each ASCII character");
+        let weights = weights_of(&state.input);
         let Made { tabs, view, .. } = state.made();
         let mut texts = String::new();
         let ends = view.rank(tabs, tab, column, &weights, &mut texts);
@@ -229,12 +250,14 @@ extern "C" fn set_ranks(tab: u8, column: usize) {
     })
 }
 
+/// The input is the weights of the characters. The answer is that of `View::facets`.
 #[unsafe(no_mangle)]
 extern "C" fn facets(column: usize) {
     with(|state| {
+        let weights = weights_of(&state.input);
         let Made { tabs, view, .. } = state.made();
         let mut texts = String::new();
-        let values = view.facets(tabs, column, &mut texts);
+        let values = view.facets(tabs, column, &weights, &mut texts);
         state.answer(values, texts);
     })
 }

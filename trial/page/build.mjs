@@ -21,7 +21,7 @@ const module = readFileSync(here('../../dist/trial/kernel.wasm'));
 
 const image = encoding(instance());
 for await (const chunk of createReadStream(input, { highWaterMark: 1 << 20 })) image.add(chunk);
-const embedded = (id, bytes) => `<script type="text/plain" id="${id}">${gzipSync(bytes, { level: 9 }).toString('base64')}</script>\n`;
+const embedded = (id, bytes) => `<script type="text/plain" id="${id}" data-length="${bytes.length}">${gzipSync(bytes, { level: 9 }).toString('base64')}</script>\n`;
 
 const html = readFileSync(today, 'latin1');
 const data = html.search(/<script type="application\/octet-stream" class="jsonld-part"|<script type="application\/json"[^>]*data-version=/);

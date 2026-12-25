@@ -1,11 +1,12 @@
 //! The rows that a tab shows: search of the document, order, search of the table, filters, as viewRows of src/model/table-view.ts.
 
 use crate::cells::{Batch, Cell, Cells, Given, Needle};
-use crate::collate::{Item, Weights, ranks};
+use crate::collate::{Item, Weights, in_ascii, ranks};
 use crate::columns::{Row, TABS, rows_of};
 use crate::packages::Seen;
 use crate::passage::Argument;
 use crate::tabs::{TAB_COUNT, Tabs};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -207,25 +208,26 @@ impl View {
             }
         }
         self.waiting = rows;
-        let made: Vec<String> = different.iter().map(|&cell| if matches!(cell, Cell::Text(_) | Cell::Id(_)) || self.cells.hash(tabs, cell).is_some() { String::new() } else { self.cells.text(tabs, cell).into() }).collect();
+        let parts: Vec<Option<[&str; 3]>> = different.iter().map(|&cell| self.cells.parts(tabs, cell).filter(|parts| parts.iter().all(|part| part.is_ascii()))).collect();
+        // The texts of the cells that have no such parts.
+        let made: Option<Vec<String>> = different.iter().zip(&parts).filter(|(_, parts)| parts.is_none()).map(|(&cell, _)| in_ascii(&self.cells.text(tabs, cell), weights)).collect();
         // Ids share their starts, which are found by their place in memory. The first head is empty.
         let mut heads = vec![""];
         let mut head_of = HashMap::new();
-        let items: Option<Vec<Item>> = different.iter().zip(&made).map(|(&cell, made)| Some(match cell {
-            Cell::Text(text) | Cell::Id(text) => {
-                let (start, end) = tabs.document.text(text)?.as_parts()?;
-                if end.is_empty() {
-                    Item { head: 0, rest: [start, "", ""] }
-                } else {
+        let items: Option<Vec<Item>> = made.as_ref().map(|made| {
+            let mut made = made.iter();
+            parts.iter().zip(&different).map(|(parts, cell)| match *parts {
+                None => Item { head: 0, rest: [made.next().expect("it was made"), "", ""] },
+                Some([start, end, _]) if matches!(cell, Cell::Id(_)) && !end.is_empty() => {
                     let head = *head_of.entry(start.as_bytes().as_ptr_range()).or_insert_with(|| {
                         heads.push(start);
                         heads.len() as u32 - 1
                     });
                     Item { head, rest: [end, "", ""] }
                 }
-            }
-            _ => Item { head: 0, rest: self.cells.hash(tabs, cell).map_or([made, "", ""], |[algorithm, value]| [algorithm, ": ", value]) },
-        })).collect();
+                Some(rest) => Item { head: 0, rest },
+            }).collect()
+        });
         if let Some(ranks) = items.and_then(|items| ranks(&items, &heads, weights)) {
             self.set_ranks(tab, column, &ranks);
             return Vec::new();
@@ -244,8 +246,9 @@ impl View {
         sheet.columns[column].ranks = Some(of_rows);
     }
 
-    /// The values that the filter of a column offers, 5 words a value: the end of its text, the number of rows, 1 for an identifier, the place of its first row and its place in that cell.
-    pub fn facets(&mut self, tabs: &Tabs, column: usize, texts: &mut String) -> Vec<u32> {
+    /// The values that the filter of a column offers, 6 words a value: the end of its text, the number of rows, 1 for an identifier, the place of its first row, its place in that cell, and its rank, or NO_RANK in all if JS has to rank them.
+    pub fn facets(&mut self, tabs: &Tabs, column: usize, weights: &Weights, texts: &mut String) -> Vec<u32> {
+        const NO_RANK: u32 = u32::MAX;
         self.make_columns(tabs, self.tab, [column]);
         let of_rows = self.open().columns[column].cells.as_ref().expect("the column was made");
         let mut cells: Vec<(Cell, u32)> = self.filtered(Some(column)).into_iter().map(|row| of_rows[row as usize]).zip(0..).collect();
@@ -280,7 +283,14 @@ impl View {
                 }
             });
         }
-        facts.into_iter().flat_map(|(end, Fact { first, count, is_identifier, .. })| [end, count, is_identifier as u32, first[0], first[1]]).collect()
+        let mut start = 0;
+        let values: Option<Vec<Cow<str>>> = facts.iter().map(|&(end, _)| {
+            let value = &texts[std::mem::replace(&mut start, end as usize)..end as usize];
+            if value.is_ascii() { Some(value.into()) } else { in_ascii(value, weights).map(Cow::from) }
+        }).collect();
+        let ranks = values.and_then(|values| ranks(&values.iter().map(|value| Item { head: 0, rest: [value, "", ""] }).collect::<Vec<_>>(), &[""], weights));
+        let ranks = ranks.unwrap_or_else(|| vec![NO_RANK; facts.len()]);
+        facts.into_iter().zip(ranks).flat_map(|((end, Fact { first, count, is_identifier, .. }), rank)| [end, count, is_identifier as u32, first[0], first[1], rank]).collect()
     }
 
     /// The shown rows from a place: 3 words for each, the end of the parts of each cell, and the parts. The cells of a row are in the order of TABS.

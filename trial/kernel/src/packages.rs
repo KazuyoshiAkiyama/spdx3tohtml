@@ -91,7 +91,8 @@ impl Tabs {
         let mut node = holder;
         let mut next = 0;
         loop {
-            if node == holder || self.kind(node).tab != PACKAGES {
+            let kind = self.kind(node);
+            if kind.is_holder && (node == holder || kind.tab != PACKAGES) {
                 found.extend(nodes_of(self.joined(node, Fact::Contains)).filter(|&member| seen.meets(member)));
             }
             let Some(&member) = found.get(next) else { break };
