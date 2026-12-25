@@ -69,6 +69,7 @@ export function edgesOf(elements: readonly JsonObject[], resolve: (id: string) =
     target.push(at);
     code.push(linkCode);
   };
+  // shortcut: a Set holds 16,777,216 marks, so an element that names more distinct ids does not open. Real ids are too long for that.
   const seen = new Set<number>();
   elements.forEach((obj, position) => {
     if (isRelationship(obj)) {

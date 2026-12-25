@@ -26,7 +26,12 @@ export async function openDocument(found: PartsInDocument, cacheCharacters: numb
     },
   });
   const { facts, unlinked } = builder.done();
-  return { root: parseDocument(root).root, store, facts: { ...facts, ...(await pool.finish(unlinked, unlinkedBuffers(unlinked))) } };
+  try {
+    return { root: parseDocument(root).root, store, facts: { ...facts, ...(await pool.finish(unlinked, unlinkedBuffers(unlinked))) } };
+  } catch (error) {
+    pool.close();
+    throw error;
+  }
 }
 
 const poolSize = (parts: number, cores: number): number => Math.max(1, Math.min(8, cores - 1, parts));

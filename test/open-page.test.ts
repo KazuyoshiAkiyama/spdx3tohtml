@@ -150,6 +150,27 @@ describe('a page that opens its parts in workers', () => {
     assert.deepEqual(facts.links, whole);
   });
 
+  it('stops its workers when the step after the last part fails', async () => {
+    const workers: InProcessBlobWorker[] = [];
+    class FailingLast extends InProcessBlobWorker {
+      constructor(url: string) {
+        super(url);
+        workers.push(this);
+      }
+      override postMessage(data: { op: string }, transfer: Transferable[] = []): void {
+        if (data.op === 'finish') this.onerror?.({ message: 'out of memory', preventDefault() {} });
+        else super.postMessage(data, transfer);
+      }
+    }
+    Object.assign(globalThis, { Worker: FailingLast });
+    try {
+      await assert.rejects(openDocument(partsOf(html), CACHE, () => {}), /out of memory/);
+    } finally {
+      Object.assign(globalThis, { Worker: InProcessBlobWorker });
+    }
+    assert.ok(workers.length > 0 && workers.every((worker) => worker.terminated));
+  });
+
   it('keeps the parts of the shown page alone, after a quick turn there and back and after a turn to another tab', async () => {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
     const holding = heldPartsOnlyStore(opened.store);

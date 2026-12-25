@@ -14,8 +14,9 @@ export interface Facts {
   idHashPairs: Uint32Array;
   idTable: Int32Array;
   // A target is resolved by the 64-bit hash of its id, so two ids of one hash are one target. A consumer that shows the id
-  // reads it from the source of the edge.
-  links: Links;
+  // reads it from the source of the edge, and one that counts or names a target by position compares the id there first.
+  // Null when memory did not suffice for the links: the rest of the document stays readable.
+  links: Links | null;
 }
 
 interface PartEdges {
@@ -110,7 +111,7 @@ export const unlinkedBuffers = ({ idHashPairs, parts }: UnlinkedFacts): ArrayBuf
   [idHashPairs, ...parts.flatMap(({ keys, edges, namedHashPairs }) => [keys, edges.start, edges.target, edges.code, namedHashPairs])].map((array) => array.buffer as ArrayBuffer);
 
 export const linkedBuffers = ({ idHashPairs, idTable, links }: LinkedFacts): ArrayBuffer[] =>
-  [idHashPairs, idTable, links.start, links.target, links.code, links.intoStart, links.into, links.intoCode].map((array) => array.buffer as ArrayBuffer);
+  [idHashPairs, idTable, ...(links ? Object.values(links) : [])].map((array) => array.buffer as ArrayBuffer);
 
 function idTableOf(idHashPairs: Uint32Array): Int32Array {
   const count = idHashPairs.length / 2;
@@ -126,10 +127,20 @@ function idTableOf(idHashPairs: Uint32Array): Int32Array {
   return idTable;
 }
 
-// Empties parts as it goes, so that the edges of a part can leave memory once they are placed.
 export function linked({ idHashPairs, parts }: UnlinkedFacts): LinkedFacts {
-  const count = idHashPairs.length / 2;
   const idTable = idTableOf(idHashPairs);
+  try {
+    return { idHashPairs, idTable, links: linksOfParts(idHashPairs, idTable, parts) };
+  } catch (error) {
+    // An allocation that fails throws a RangeError.
+    if (error instanceof RangeError) return { idHashPairs, idTable, links: null };
+    throw error;
+  }
+}
+
+// Empties parts as it goes, so that the edges of a part can leave memory once they are placed.
+function linksOfParts(idHashPairs: Uint32Array, idTable: Int32Array, parts: PartEdges[]): Links {
+  const count = idHashPairs.length / 2;
   const start = new Uint32Array(count + 1);
   for (const { keys, edges } of parts) keys.forEach((position, at) => { start[position + 1] = edges.start[at + 1]! - edges.start[at]!; });
   for (let position = 0; position < count; position += 1) start[position + 1]! += start[position]!;
@@ -155,7 +166,7 @@ export function linked({ idHashPairs, parts }: UnlinkedFacts): LinkedFacts {
       }
     });
   }
-  return { idHashPairs, idTable, links: withInto({ start, target, code }, numberUnknown(target, count, Uint32Array.from(missed))) };
+  return withInto({ start, target, code }, numberUnknown(target, count, Uint32Array.from(missed)));
 }
 
 // Until here a target past the elements is one miss of one part. Gives the misses of one hash one number, in edge order,

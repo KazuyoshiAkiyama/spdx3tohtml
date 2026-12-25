@@ -48,7 +48,7 @@ function linksInParts(graph: DocumentIndex['graph'], parts: number): Links {
     const keys = Uint32Array.from([...graph.keys()].filter((position) => position % parts === part));
     builder.add(part, keys, digestPart(Array.from(keys, (position) => graph[position]!)));
   }
-  return linked(builder.done().unlinked).links;
+  return linked(builder.done().unlinked).links!;
 }
 
 function assertSameInParts(index: DocumentIndex, parts: number): void {
