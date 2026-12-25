@@ -144,20 +144,20 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
   }
 
   // A frame cannot see whether its embedding page blocked the download, so there an edited document stays not exported.
-  function delivered(name: string, content: Blob, held: SpdxDocument, editedExport: EditedExport | null): boolean {
+  function delivered(name: string, content: Blob, doc: SpdxDocument, editedExport: EditedExport | null): boolean {
     download(owner, name, content);
-    const counted = !host.framed || held === exportedDocument;
-    noteExported(held, editedExport, counted ? null : name);
+    const counted = !host.framed || doc === exportedDocument;
+    noteExported(doc, editedExport, counted ? null : name);
     return counted;
   }
 
   async function exportAs(): Promise<void> {
-    const held = state.doc;
+    const doc = state.doc;
     const { exported, editedExport } = written();
     // The picker opens before the compression ends, while the click still counts as a user activation.
     const page = pageBlob(exported);
     const current = locationFileName(host.location.pathname);
-    const name = `${editedStem(htmlStem(current) ?? fileStem(pageParts.title), !sameDocument(original, held))}.html`;
+    const name = `${editedStem(htmlStem(current) ?? fileStem(pageParts.title), !sameDocument(original, doc))}.html`;
     let chosen = name;
     let picked = false;
     if (host.pick) {
@@ -169,8 +169,8 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
         picked = true;
       } catch {}
     }
-    if (picked) noteExported(held, editedExport);
-    else if (!delivered(name, await page, held, editedExport)) return;
+    if (picked) noteExported(doc, editedExport);
+    else if (!delivered(name, await page, doc, editedExport)) return;
     const html = await page;
     const same = picked && chosen === current;
     dialog.ask(exportedQuestion(same ? 'same' : 'other', chosen, () => {
@@ -212,10 +212,10 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
       delivered(`${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(exported), 'application/ld+json'), state.doc, editedExport);
     },
     exportHtml() {
-      const held = state.doc;
+      const doc = state.doc;
       const { exported, editedExport } = written();
       const name = `${fileStem(pageParts.title)}.html`;
-      void pageBlob(exported).then((page) => delivered(name, page, held, editedExport));
+      void pageBlob(exported).then((page) => delivered(name, page, doc, editedExport));
     },
   };
 }

@@ -104,8 +104,8 @@ function partStore<Task, Result>(parts: readonly PartInfo[], pool: PartPool<Task
     return loaded;
   }
 
-  function unpin(held: readonly number[]): void {
-    for (const part of held) {
+  function unpin(pinned: readonly number[]): void {
+    for (const part of pinned) {
       const left = (pins.get(part) ?? 0) - 1;
       if (left > 0) pins.set(part, left);
       else pins.delete(part);
@@ -122,22 +122,22 @@ function partStore<Task, Result>(parts: readonly PartInfo[], pool: PartPool<Task
   return {
     parsed,
     async pin(wanted) {
-      const held = [...new Set(wanted)];
-      for (const part of held) pins.set(part, (pins.get(part) ?? 0) + 1);
+      const pinned = [...new Set(wanted)];
+      for (const part of pinned) pins.set(part, (pins.get(part) ?? 0) + 1);
       try {
-        await Promise.all(held.filter((part) => !cache.has(part)).map(load));
+        await Promise.all(pinned.filter((part) => !cache.has(part)).map(load));
       } catch (error) {
-        unpin(held);
+        unpin(pinned);
         throw error;
       }
-      for (const part of held) parsed(part);
+      for (const part of pinned) parsed(part);
       evictUnpinned();
       let released = false;
       return {
         release() {
           if (released) return;
           released = true;
-          unpin(held);
+          unpin(pinned);
         },
       };
     },

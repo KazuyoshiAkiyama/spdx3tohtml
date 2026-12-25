@@ -28,9 +28,9 @@ export function validationPanel({ owner, lang, schedule, onIssue, paint }: Valid
   let validationShown: Validation | null = null;
   let shownLang: Lang | null = null;
 
-  function validate(host: HTMLElement, held: SpdxDocument): void {
-    const run = allIssuesInChunks(held, VALIDATION_CHUNK);
-    const pending: Validation = { kind: 'pending', root: held.root };
+  function validate(host: HTMLElement, doc: SpdxDocument): void {
+    const run = allIssuesInChunks(doc, VALIDATION_CHUNK);
+    const pending: Validation = { kind: 'pending', root: doc.root };
     validation = pending;
     const superseded = (): boolean => validation !== pending;
     const advance = (first: boolean): void => {
@@ -40,7 +40,7 @@ export function validationPanel({ owner, lang, schedule, onIssue, paint }: Valid
         for (;;) {
           const step = run.next();
           if (step.done) {
-            validation = { kind: 'done', root: held.root, ...step.value };
+            validation = { kind: 'done', root: doc.root, ...step.value };
             break;
           }
           if (schedule && performance.now() >= until) {
@@ -49,7 +49,7 @@ export function validationPanel({ owner, lang, schedule, onIssue, paint }: Valid
           }
         }
       } catch {
-        validation = { kind: 'failed', root: held.root };
+        validation = { kind: 'failed', root: doc.root };
       }
       if (!first) showValidation(host, validation);
     };
@@ -57,10 +57,10 @@ export function validationPanel({ owner, lang, schedule, onIssue, paint }: Valid
   }
 
   function showValidation(host: HTMLElement, shown: Validation): void {
-    const held = host.contains(owner.activeElement);
+    const hadFocus = host.contains(owner.activeElement);
     renderValidation(host, shown, lang(), onIssue);
     validationShown = shown;
-    if (held && !host.contains(owner.activeElement)) host.querySelector('h2')?.focus({ preventScroll: true });
+    if (hadFocus && !host.contains(owner.activeElement)) host.querySelector('h2')?.focus({ preventScroll: true });
     paint();
   }
 

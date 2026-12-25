@@ -176,8 +176,8 @@ export type ReadElement = (position: number) => JsonObject | undefined;
 
 // whole turns false once render asks for elements of more than mostParts parts, so that it can leave out what needs them.
 export async function renderWithPinnedParts<T>(doc: StoredDocument, render: (read: ReadElement, whole: boolean) => T, mostParts = Infinity): Promise<{ value: T; pin: Pin }> {
-  const holds: Pin[] = [];
-  const pin: Pin = { release: () => holds.splice(0).forEach((held) => held.release()) };
+  const pins: Pin[] = [];
+  const pin: Pin = { release: () => pins.splice(0).forEach((each) => each.release()) };
   let whole = true;
   try {
     for (let round = 0; round < MAX_READ_ROUNDS; round += 1) {
@@ -195,7 +195,7 @@ export async function renderWithPinnedParts<T>(doc: StoredDocument, render: (rea
         continue;
       }
       if (missed.size === 0) return { value, pin };
-      holds.push(await doc.store.pin(missed));
+      pins.push(await doc.store.pin(missed));
     }
     throw new Error(`A view needs more than ${MAX_READ_ROUNDS} rounds of reads`);
   } catch (error) {

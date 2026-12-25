@@ -214,9 +214,13 @@ function shown(page: Page): string {
   return parts.join(' ');
 }
 
-function pressed(page: Page, group: 'mode' | 'view'): string[] {
-  const names = group === 'mode' ? ['view', 'edit'] : ['table', 'graph'];
-  return names.filter((name) => page.root.querySelector(`button[data-role="${group === 'mode' ? `mode-${name}` : `${name}-view`}"]`)?.getAttribute('aria-pressed') === 'true');
+const BUTTONS = {
+  mode: { view: 'mode-view', edit: 'mode-edit' },
+  view: { table: 'table-view', graph: 'graph-view' },
+};
+
+function pressed(page: Page, group: keyof typeof BUTTONS): string[] {
+  return Object.entries(BUTTONS[group]).filter(([, role]) => page.root.querySelector(`button[data-role="${role}"]`)?.getAttribute('aria-pressed') === 'true').map(([name]) => name);
 }
 
 function event(page: Page, type: string, init?: EventInit): Event {
