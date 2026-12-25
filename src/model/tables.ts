@@ -162,9 +162,8 @@ interface RowContext extends Related {
   scope: number | null;
 }
 
-// The keys that have items, in ascending order: the items of keys[k] are start[k] to start[k + 1] - 1 of items.
+// The items of a position are start[position] to start[position + 1] - 1 of items.
 interface Relation {
-  readonly keys: Uint32Array;
   readonly start: Uint32Array;
   readonly items: Uint32Array;
 }
@@ -178,15 +177,12 @@ export interface TableFacts {
   document: number | null;
   contents: Relation;
   owners: Relation;
-  // One item for each license that something uses: the number of its users.
-  licenseUsers: Relation;
 }
 
 const FACT_RELATIONSHIPS = ['contains', 'dependsOn', 'hasDeclaredLicense', 'hasConcludedLicense'] as const;
 const CONTAINS = FACT_RELATIONSHIPS.indexOf('contains');
 const PACKAGES = TAB_IDS.indexOf('packages');
 const FILES = TAB_IDS.indexOf('files');
-const LICENSES = TAB_IDS.indexOf('licenses');
 
 const factsByRoot = new WeakMap<JsonObject, TableFacts>();
 const rowsByRoot = new WeakMap<JsonObject, WeakMap<readonly VexStatement[], Map<string, readonly Row[]>>>();
@@ -230,17 +226,8 @@ export function positionsIn(facts: TableFacts, tab: TabId): number[] {
   return found;
 }
 
-export function itemsOf({ keys, start, items }: Relation, key: number): number[] {
-  let low = 0;
-  let high = keys.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (keys[middle]! < key) low = middle + 1;
-    else high = middle;
-  }
-  const found: number[] = [];
-  if (keys[low] === key) for (let at = start[low]!; at < start[low + 1]!; at++) found.push(items[at]!);
-  return found;
+export function itemsOf({ start, items }: Relation, at: number): Uint32Array {
+  return items.subarray(start[at], start[at + 1]);
 }
 
 interface Pairs {
@@ -254,24 +241,15 @@ function addPair(pairs: Pairs, key: number, item: number): void {
 }
 
 function grouped(count: number, pairs: Pairs): Relation {
-  const next = new Uint32Array(count);
-  for (const key of pairs.keys) next[key]!++;
-  const keys: number[] = [];
-  const start = [0];
-  let end = 0;
-  for (let key = 0; key < count; key++) {
-    const size = next[key]!;
-    if (size === 0) continue;
-    keys.push(key);
-    next[key] = end;
-    end += size;
-    start.push(end);
-  }
-  const items = new Uint32Array(end);
+  const start = new Uint32Array(count + 1);
+  for (const key of pairs.keys) start[key + 1]!++;
+  for (let at = 0; at < count; at++) start[at + 1]! += start[at]!;
+  const next = start.slice();
+  const items = new Uint32Array(pairs.items.length);
   pairs.keys.forEach((key, at) => {
     items[next[key]!++] = pairs.items[at]!;
   });
-  return { keys: Uint32Array.from(keys), start: Uint32Array.from(start), items };
+  return { start, items };
 }
 
 // A target may be an id that no element carries: see Links.
@@ -327,7 +305,7 @@ function deriveFacts(index: DocumentIndex): TableFacts {
   const containedOutsideNestedPackages = (holder: number): number[] => {
     walk += 1;
     meets(holder);
-    const found = itemsOf(contains, holder).filter(meets);
+    const found = [...itemsOf(contains, holder)].filter(meets);
     for (const at of found) {
       if (isPackage(at)) continue;
       for (const member of itemsOf(contains, at)) if (meets(member)) found.push(member);
@@ -359,6 +337,7 @@ function deriveFacts(index: DocumentIndex): TableFacts {
     for (const member of members) if (isFile(member) && inPackage[member] === 0) addPair(ownerPairs, member, at);
   });
   const direct = grouped(n, ownerPairs);
+  // In document order: a snippet of a snippet that comes later has no owner.
   const snippetHolder = new Map<number, number>();
   graph.forEach((obj, at) => {
     if (!isFile(at)) return;
@@ -372,34 +351,28 @@ function deriveFacts(index: DocumentIndex): TableFacts {
     }
   });
   const contents = grouped(n, contentPairs);
-  for (let k = 0; k < contents.keys.length; k++) contents.items.subarray(contents.start[k], contents.start[k + 1]).sort();
+  for (let at = 0; at < n; at++) itemsOf(contents, at).sort();
 
-  // Elements that share an id are one user.
-  const firstCarrier = (at: number): number => {
-    const id = elementId(graph[at]!);
-    return id === undefined ? at : index.first(id)!;
+  return { links, tab, relationship, counts, document, contents, owners: grouped(n, ownerPairs) };
+}
+
+// The number of elements that use a license. Elements that share an id are one user.
+export function licenseUsers(lookup: NodeLookup, { links }: TableFacts, at: number): number {
+  const firstCarrier = (position: number): number | undefined => {
+    const id = elementId(lookup.at(position)!);
+    return id === undefined ? undefined : lookup.first(id);
   };
-  const userPairs: Pairs = { keys: [], items: [] };
-  for (let at = 0; at < n; at++) {
-    const id = tab[at] === LICENSES ? elementId(graph[at]!) : undefined;
-    if (id === undefined) continue;
-    walk += 1;
-    const license = index.first(id)!;
-    meets(license);
-    let users = 0;
-    const count = (user: number): void => {
-      if (meets(user)) users += 1;
-    };
-    for (let edge = links.intoStart[license]!; edge < links.intoStart[license + 1]!; edge++) {
-      const source = links.into[edge]!;
-      const code = links.intoCode[edge]!;
-      if (code > TO) count(firstCarrier(source));
-      else if (code === TO && license === at) eachEnd(links, source, FROM, count);
-    }
-    if (users > 0) addPair(userPairs, at, users);
+  const license = firstCarrier(at);
+  if (license === undefined) return 0;
+  const users = new Set<number>();
+  for (let edge = links.intoStart[license]!; edge < links.intoStart[license + 1]!; edge++) {
+    const source = links.into[edge]!;
+    const code = links.intoCode[edge]!;
+    if (code > TO) users.add(firstCarrier(source) ?? source);
+    else if (code === TO && license === at) eachEnd(links, source, FROM, (user) => users.add(user));
   }
-
-  return { links, tab, relationship, counts, document, contents, owners: grouped(n, ownerPairs), licenseUsers: grouped(n, userPairs) };
+  users.delete(license);
+  return users.size;
 }
 
 const SCOPE_TABS: ReadonlySet<TabId> = new Set<TabId>(['packages', 'files', 'licenses']);
@@ -515,7 +488,7 @@ function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, lo
       return fileCells(lookup, related, obj, at);
     case 'licenses':
       return {
-        ...(related && { usedBy: { kind: 'number', value: itemsOf(related.facts.licenseUsers, at)[0] ?? 0 } }),
+        ...(related && { usedBy: { kind: 'number', value: licenseUsers(lookup, related.facts, at) } }),
         name: { kind: 'jump', ...labelOf(obj, displayName(obj)) },
         kind: text(primaryType(obj)),
         text: text(typeof obj['simplelicensing_licenseText'] === 'string' ? 'licenseText' : typeof obj['expandedlicensing_additionText'] === 'string' ? 'additionText' : ''),
@@ -655,7 +628,7 @@ function packageCells(lookup: NodeLookup, related: Related | null, obj: JsonObje
 }
 
 function relatedPackageCells(lookup: NodeLookup, { facts, security: { badges, byProduct } }: Related, obj: JsonObject, at: number): Cells {
-  const own = itemsOf(facts.contents, at);
+  const own = [...itemsOf(facts.contents, at)];
   const notices = new Set<string>();
   for (const holder of [obj, ...own.map((member) => lookup.at(member))]) {
     if (!holder) continue;
@@ -668,7 +641,7 @@ function relatedPackageCells(lookup: NodeLookup, { facts, security: { badges, by
     concluded: licenseChips(lookup, facts, at, 'hasConcludedLicense'),
     declared: licenseChips(lookup, facts, at, 'hasDeclaredLicense'),
     notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
-    files: { kind: 'number', value: own.filter((member) => facts.tab[member] === FILES).length },
+    files: { kind: 'number', value: own.filter((member) => tabAt(facts, member) === 'files').length },
     dependencyCount: { kind: 'number', value: depends.length },
     dependencies: { kind: 'chips', chips: chipsAt(lookup, depends), unowned: false },
     vulnerabilities: {
@@ -687,7 +660,7 @@ function firstLine(value: string): string {
 
 function fileCells(lookup: NodeLookup, related: Related | null, obj: JsonObject, at: number): Cells {
   const snippet = isKindOf(primaryType(obj), 'software_Snippet');
-  const owners = related ? itemsOf(related.facts.owners, at) : [];
+  const owners = related ? [...itemsOf(related.facts.owners, at)] : [];
   return {
     ...(related && {
       package: { kind: 'chips', chips: chipsAt(lookup, owners), unowned: owners.length === 0 },
