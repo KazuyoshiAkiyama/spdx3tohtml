@@ -15,7 +15,7 @@ export type IssuePlace = Pick<ValidationIssue, 'graphIndex' | 'field'>;
 const VALIDATION_CHUNK = 64;
 const VALIDATION_SLICE_MS = 12;
 
-interface PanelPort {
+interface ValidationContext {
   owner: Document;
   lang: () => Lang;
   schedule: { soon(task: () => void): void } | null;
@@ -23,7 +23,7 @@ interface PanelPort {
   paint(): void;
 }
 
-export function validationPanel({ owner, lang, schedule, onIssue, paint }: PanelPort): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
+export function validationPanel({ owner, lang, schedule, onIssue, paint }: ValidationContext): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
   let validation: Validation | null = null;
   let validationShown: Validation | null = null;
   let shownLang: Lang | null = null;

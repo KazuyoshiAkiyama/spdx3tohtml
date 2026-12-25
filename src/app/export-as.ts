@@ -82,7 +82,7 @@ function exportedQuestion(kind: 'other' | 'same', name: string, open: () => void
   };
 }
 
-interface ExportPort {
+interface ExportContext {
   owner: Document;
   original: SpdxDocument;
   pageParts: Omit<PageInput, 'lang'>;
@@ -110,7 +110,7 @@ interface ExportCommands {
   exportHtml(): void;
 }
 
-export function exportCommands({ owner, original, pageParts, now, host, state, validated, render }: ExportPort): ExportCommands {
+export function exportCommands({ owner, original, pageParts, now, host, state, validated, render }: ExportContext): ExportCommands {
   const dialog = buildQuestionDialog(owner, () => state.lang, { dialog: 'exported-dialog', text: 'exported-text', no: 'exported-decline', yes: 'exported-open' }, exportedQuestion('other', '', () => {}));
   let exportedDocument = state.doc;
   let stamped: Omit<Stamp, 'document'> | null = null;

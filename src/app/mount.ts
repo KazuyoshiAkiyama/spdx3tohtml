@@ -27,7 +27,7 @@ import { layoutEngine } from './layout.ts';
 import type { GraphAttach, GraphSelectOrigin } from './graph-binding.ts';
 import App from './App.vue';
 import { popupOpen, nextScreen, offerShown, startScreen, type InteractionMode, type ViewName, type ScreenEvent } from './screen.ts';
-import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
+import type { GraphHosts, ShellCommands, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel } from './validation-view.ts';
 import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderBreadcrumb, scopeName, type EmptyReason } from './graph-chrome.ts';
@@ -310,7 +310,7 @@ export function mount(options: MountOptions): Mounted {
   function paint(): void {
     const current = state.lang;
     const bulkText = reportText(state.report, current);
-    shell?.patch({
+    shell?.update({
       counts: countsText,
       backHidden: state.breadcrumb.length === 0,
       detailsLabel: detailsLabel(),
@@ -653,7 +653,7 @@ export function mount(options: MountOptions): Mounted {
     if (!nav.start()) render();
   }
 
-  const bus: ShellBus = {
+  const commands: ShellCommands = {
     search(value) {
       send({ type: 'offerClosed' });
       headerField.type(value, setQuery);
@@ -745,7 +745,7 @@ export function mount(options: MountOptions): Mounted {
     title: options.parts.title,
     icon: options.parts.icon ?? '',
     exportable: base === null,
-    bus,
+    commands,
     onReady: wire,
   });
   app.mount(options.root);

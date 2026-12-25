@@ -189,7 +189,7 @@ function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthCo
 
 const DEPTH_SETTLE_DELAY = 200;
 
-interface SliderPort {
+interface SliderContext {
   state: { readonly graphStyle: GraphStyle; readonly query: string; readonly type: string; readonly lang: Lang; depthLimit: number | null; expansion: Expansion };
   info(): DepthInfo;
   centerOf(): number | null;
@@ -208,7 +208,7 @@ interface DepthSlider {
   place(host: HTMLElement): void;
 }
 
-export function depthSlider({ state, info, centerOf, record, keepDrawnSelection, render, setFade }: SliderPort): DepthSlider {
+export function depthSlider({ state, info, centerOf, record, keepDrawnSelection, render, setFade }: SliderContext): DepthSlider {
   let control: DepthControl | null = null;
   let drag: 'idle' | 'pending' | 'recorded' = 'idle';
   let value: number | null = null;

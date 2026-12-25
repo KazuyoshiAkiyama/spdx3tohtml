@@ -77,7 +77,7 @@ function initialGraphState(scope: string | null, selected: number | null): Graph
   return { scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, breadcrumb: [], savedSelection: null, selected, picked: selected === null ? [] : [selected], externalId: null };
 }
 
-interface CommandPort {
+interface CommandContext {
   state: Omit<PageState, 'screen'> & { readonly screen: Screen };
   session: Session;
   history: UndoHistory;
@@ -94,7 +94,7 @@ interface CommandPort {
   applyTyped(): void;
 }
 
-export function pageCommands({ state, session, history, base, propertyKeysOf, vex, depth, send, render, paint, onGraph, focusField, showQuery, applyTyped }: CommandPort) {
+export function pageCommands({ state, session, history, base, propertyKeysOf, vex, depth, send, render, paint, onGraph, focusField, showQuery, applyTyped }: CommandContext) {
   function setPopup(popup: PopupContent): void {
     send({ type: 'popup', popup });
   }

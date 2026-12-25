@@ -163,7 +163,7 @@ export function copyCommands(owner: Document, clip: ClipStatus, board: () => Cli
   };
 }
 
-interface ClipPort {
+interface ClipContext {
   owner: Document;
   state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[] };
   clip: ClipStatus;
@@ -185,7 +185,7 @@ interface ClipCommands {
   read(): Promise<string | null>;
 }
 
-export function clipCommands({ owner, state, clip, board, allowEdit, edited, adopt, render }: ClipPort): ClipCommands {
+export function clipCommands({ owner, state, clip, board, allowEdit, edited, adopt, render }: ClipContext): ClipCommands {
   const dialog = buildPasteDialog(owner, () => state.lang, board);
   const copies = copyCommands(owner, clip, board, () => state.lang);
 

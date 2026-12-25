@@ -21,7 +21,7 @@ import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, dele
 import { buildQuestionDialog } from './question-dialog.ts';
 import { giveBack } from './focus.ts';
 
-interface EditPort {
+interface EditContext {
   root: HTMLElement;
   state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[]; readonly renames: Renames };
   shellOf(): ShellHandle | null;
@@ -50,7 +50,7 @@ interface EditCommands {
   editCell(source: CellSource, value: Json): boolean;
 }
 
-export function editCommands({ root, state, shellOf, select, allowEdit, edited, adopt, showNewElement, redrawDetails, render }: EditPort): EditCommands {
+export function editCommands({ root, state, shellOf, select, allowEdit, edited, adopt, showNewElement, redrawDetails, render }: EditContext): EditCommands {
   const owner = root.ownerDocument;
   const lang = (): Lang => state.lang;
   const elementDialog = buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);

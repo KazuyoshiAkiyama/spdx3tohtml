@@ -6,7 +6,7 @@ import type { InteractionMode, ViewName, Screen } from './screen.ts';
 
 export type LayoutName = 'dagre' | 'concentric';
 
-export interface ShellPatch {
+export interface ShellValues {
   counts: string;
   backHidden: boolean;
   detailsLabel: string;
@@ -45,10 +45,10 @@ export interface ShellHandle {
   dialogHost: HTMLElement;
   setLang(lang: Lang): void;
   show(screen: Screen): void;
-  patch(next: ShellPatch): void;
+  update(next: ShellValues): void;
 }
 
-export interface ShellBus {
+export interface ShellCommands {
   search(value: string): void;
   searchNext(value: string, step: 1 | -1): void;
   layout(value: LayoutName): void;
