@@ -460,13 +460,13 @@ describe('graph controls', () => {
       },
     });
 
-    const stage = root.querySelector('.graph-stage');
-    assert.ok(stage);
-    assert.equal(stage.contains(root.querySelector('.popup-host')), true);
-    assert.equal(stage.contains(root.querySelector('[data-role="legend"]')), true);
-    assert.equal(stage.contains(root.querySelector('#graph')), true);
+    const area = root.querySelector('.graph-area');
+    assert.ok(area);
+    assert.equal(area.contains(root.querySelector('.popup-host')), true);
+    assert.equal(area.contains(root.querySelector('[data-role="legend"]')), true);
+    assert.equal(area.contains(root.querySelector('#graph')), true);
     assert.equal(root.querySelector('input[data-role="boxed"]'), null);
-    assert.equal(stage.contains(root.querySelector('[data-role="palette"]')), false);
+    assert.equal(area.contains(root.querySelector('[data-role="palette"]')), false);
     assert.equal(seen.at(-1)?.layout, 'dagre');
     const contains = root.querySelector('[data-role="legend"] [data-type="contains"]') as HTMLElement;
     assert.equal(contains.dataset['color'], '#2a9d8f');
@@ -702,7 +702,7 @@ describe('navigation', () => {
     assert.ok(header);
     assert.equal(header.firstElementChild?.getAttribute('data-role'), 'menu');
     assert.equal(header.firstElementChild?.textContent, 'Menu');
-    for (const role of ['page-graph', 'page-table', 'search', 'mode-view', 'mode-edit', 'export-json', 'export-html']) {
+    for (const role of ['graph-view', 'table-view', 'search', 'mode-view', 'mode-edit', 'export-json', 'export-html']) {
       assert.ok(header.querySelector(`[data-role="${role}"]`), role);
     }
     const menu = root.querySelector('[data-role="menu-panel"]');
@@ -728,21 +728,21 @@ describe('navigation', () => {
     };
     assert.deepEqual(
       [...panel.querySelectorAll('[data-role="menu-nav"] section')].map((group) => group.getAttribute('data-group')),
-      ['pages', 'sheets', 'actions', 'export', 'about'],
+      ['views', 'tabs', 'actions', 'export', 'about'],
     );
     assert.deepEqual(
-      [...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-sheet')),
+      [...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-menu-tab')),
       ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'],
     );
-    assert.equal(shell.getAttribute('data-page'), 'graph');
-    pick('[data-role="menu-tab"][data-sheet="files"]');
-    assert.equal(shell.getAttribute('data-page'), 'table');
+    assert.equal(shell.getAttribute('data-shown-view'), 'graph');
+    pick('[data-role="menu-tab"][data-menu-tab="files"]');
+    assert.equal(shell.getAttribute('data-shown-view'), 'table');
     assert.equal(root.querySelector('button[data-role="tab"][data-tab="files"]')?.getAttribute('aria-selected'), 'true');
-    pick('[data-role="menu-page-graph"]');
-    assert.equal(shell.getAttribute('data-page'), 'graph');
-    pick('[data-role="menu-page-table"]');
-    assert.equal(shell.getAttribute('data-page'), 'table');
-    pick('[data-role="menu-page-graph"]');
+    pick('[data-role="menu-graph-view"]');
+    assert.equal(shell.getAttribute('data-shown-view'), 'graph');
+    pick('[data-role="menu-table-view"]');
+    assert.equal(shell.getAttribute('data-shown-view'), 'table');
+    pick('[data-role="menu-graph-view"]');
     assert.equal(shell.getAttribute('data-side'), 'off');
     pick('[data-role="menu-validation"]');
     assert.equal(shell.getAttribute('data-side'), 'on');
@@ -758,9 +758,9 @@ describe('navigation', () => {
       assert.ok(panel.querySelector(`[data-role="menu-nav"] [data-role="${role}"]`), role);
     }
     click('button[data-lang="ja"]');
-    assert.equal(panel.querySelector('[data-group="sheets"] h2')?.textContent, 'タブ');
+    assert.equal(panel.querySelector('[data-group="tabs"] h2')?.textContent, 'タブ');
     assert.equal(panel.querySelector('[data-role="menu-settings"] h2')?.textContent, '設定');
-    assert.equal(panel.querySelector('[data-role="menu-tab"][data-sheet="files"]')?.textContent, 'ファイル');
+    assert.equal(panel.querySelector('[data-role="menu-tab"][data-menu-tab="files"]')?.textContent, 'ファイル');
   });
 
   it('gives the graph the whole width until a panel is asked for', () => {
@@ -779,9 +779,9 @@ describe('navigation', () => {
     toggle.dispatchEvent(domEvent(document, 'change'));
     assert.equal(shell.getAttribute('data-side'), 'off');
     click('button[data-role="popup-table"]');
-    assert.equal(shell.getAttribute('data-page'), 'table');
+    assert.equal(shell.getAttribute('data-shown-view'), 'table');
     assert.equal(shell.getAttribute('data-side'), 'on');
-    click('button[data-role="page-graph"]');
+    click('button[data-role="graph-view"]');
     assert.equal(shell.getAttribute('data-side'), 'off');
     click('button[data-role="mode-edit"]');
     assert.equal(shell.getAttribute('data-side'), 'on');
@@ -803,7 +803,7 @@ describe('navigation', () => {
     click('[data-role="legend-type"][data-node-type="software_File"]');
     const labels = seen.at(-1)?.nodes.map((node) => node.data.label) ?? [];
     assert.ok(labels.includes('base-files') && labels.includes('etc/fstab'), labels.join());
-    click('button[data-role="page-table"]');
+    click('button[data-role="table-view"]');
     click('button[data-role="tab"][data-tab="files"]');
     click('.tabulator-header button[data-column="name"]');
     const files = [...root.querySelectorAll(ROW)];
@@ -967,7 +967,7 @@ describe('module boundary', () => {
 });
 
 function showPage(root: ParentNode, document: Document, page: 'graph' | 'table'): void {
-  const button = root.querySelector(`button[data-role="page-${page}"]`);
+  const button = root.querySelector(`button[data-role="${page}-view"]`);
   if (!button) throw new Error(`The ${page} page button is missing`);
   button.dispatchEvent(domEvent(document, 'click'));
 }

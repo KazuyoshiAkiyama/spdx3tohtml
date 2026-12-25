@@ -35,7 +35,7 @@ describe('the graph card of a selected relationship', () => {
   it('stays closed when a relationship row is chosen in the table beside the graph', () => {
     const page = open('table');
     page.click(page.root.querySelector('[role="tab"][data-tab="relationships"]'));
-    page.click(page.root.querySelector('button[data-role="page-graph"]'));
+    page.click(page.root.querySelector('button[data-role="graph-view"]'));
     page.click(page.root.querySelector(ROW));
     assert.match(page.root.querySelector('#details-panel')?.textContent ?? '', /Relationship/);
     assert.equal(page.popup(), 0);

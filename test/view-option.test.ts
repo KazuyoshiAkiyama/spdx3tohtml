@@ -25,12 +25,12 @@ const SOURCE = JSON.stringify({
 });
 
 const PAGE_SWITCHES = [
-  '[data-role="pages"]',
-  'button[data-role="page-table"]',
-  'button[data-role="page-graph"]',
-  'button[data-role="menu-page-table"]',
-  'button[data-role="menu-page-graph"]',
-  '[data-group="pages"]',
+  '[data-role="views"]',
+  'button[data-role="table-view"]',
+  'button[data-role="graph-view"]',
+  'button[data-role="menu-table-view"]',
+  'button[data-role="menu-graph-view"]',
+  '[data-group="views"]',
   '.details-panel-links',
   'button[data-role="show-table"]',
   'button[data-role="show-graph"]',
@@ -38,7 +38,7 @@ const PAGE_SWITCHES = [
 
 const GRAPH_ENTRY_POINTS = [
   ...PAGE_SWITCHES,
-  '#graph-pane',
+  '#graph-view',
   '[data-role="palette"]',
   'input[data-role="box-select"]',
   'button[data-role="bulk"]',
@@ -58,10 +58,10 @@ const GRAPH_ENTRY_POINTS = [
 
 const TABLE_ENTRY_POINTS = [
   ...PAGE_SWITCHES,
-  '[data-group="sheets"]',
+  '[data-group="tabs"]',
   'button[data-role="menu-tab"]',
   'button[data-role="tab"]',
-  '#table-wrap',
+  '#table-view',
   '.table-host',
   'button[data-role="popup-table"]',
 ];
@@ -156,7 +156,7 @@ function present(page: Opened, selectors: readonly string[]): string[] {
 }
 
 function shownPage(page: Opened): string | null {
-  return page.find('.shell').getAttribute('data-page');
+  return page.find('.shell').getAttribute('data-shown-view');
 }
 
 describe('a page written with --view table', () => {
@@ -208,7 +208,7 @@ describe('a page written with --view table', () => {
 
   it('keeps the table and the way to its panel, and edits a cell with --edit on', () => {
     const page = open({ view: 'table', mode: 'edit' });
-    assert.notEqual(page.root.querySelector('#table-wrap'), null);
+    assert.notEqual(page.root.querySelector('#table-view'), null);
     assert.notEqual(page.root.querySelector('button[data-role="menu-open-element"]'), null);
     for (const step of ['click', 'click', 'dblclick']) page.fire(page.cell('pkg', 'version'), step);
     const input = page.find<HTMLInputElement>('input[data-role="cell-editor"]');
@@ -232,7 +232,7 @@ describe('a page written with --view table', () => {
     const page = open({ view: 'table', edit: false });
     assert.deepEqual(present(page, GRAPH_ENTRY_POINTS), []);
     assert.deepEqual(present(page, ['[data-role="modes"]', '[data-role="history"]', 'button[data-role="undo"]', '.edit-only', 'button[data-role="menu-open-element"]', 'button[data-role="menu-open-relationship"]', '[data-role="view-notice"]']), []);
-    assert.notEqual(page.root.querySelector('#table-wrap'), null);
+    assert.notEqual(page.root.querySelector('#table-view'), null);
   });
 
   it('writes an exported page that keeps its view', async () => {
@@ -255,7 +255,7 @@ describe('a page written with --view graph', () => {
     assert.deepEqual(present(page, TABLE_ENTRY_POINTS), []);
     assert.equal(shownPage(page), 'graph');
     assert.equal(page.attached(), 1);
-    assert.equal(page.find('#graph-pane').hidden, false);
+    assert.equal(page.find('#graph-view').hidden, false);
     assert.equal(page.root.querySelector('.tabulator-tableholder'), null);
   });
 
@@ -276,7 +276,7 @@ describe('a page written with --view graph', () => {
   it('offers no sheet in the menu', () => {
     const page = open({ view: 'graph' });
     page.click('header button[data-role="menu"]');
-    assert.equal(page.root.querySelector('[data-role="menu-nav"] [data-group="sheets"]'), null);
+    assert.equal(page.root.querySelector('[data-role="menu-nav"] [data-group="tabs"]'), null);
     assert.notEqual(page.root.querySelector('[data-role="menu-nav"] [data-group="actions"]'), null);
   });
 
@@ -331,11 +331,11 @@ describe('a default page', () => {
     page.key('Escape');
     page.fire(page.row('pkg'), 'click');
     assert.notEqual(page.root.querySelector('#details-panel button[data-role="show-neighbors"]'), null);
-    page.click('button[data-role="page-graph"]');
+    page.click('button[data-role="graph-view"]');
     page.select(3, 'node');
     assert.notEqual(page.root.querySelector('button[data-role="popup-table"]'), null);
     assert.equal(shownPage(page), 'graph');
-    page.click('button[data-role="page-table"]');
+    page.click('button[data-role="table-view"]');
     assert.equal(shownPage(page), 'table');
   });
 });

@@ -66,7 +66,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
     },
     tab: (): string | null => find('[data-role="tab"][aria-selected="true"]').getAttribute('data-tab'),
     selectedRow: (): string | undefined => all(`${ROW}[aria-selected="true"]`)[0]?.dataset['key'],
-    page: (): string | null => find('.shell').getAttribute('data-page'),
+    page: (): string | null => find('.shell').getAttribute('data-shown-view'),
     status: (): string => find('[data-role="bulk-status"]').textContent ?? '',
     focused: (): DOMStringMap => focused?.dataset ?? {},
     focusedText: (): string => focused?.textContent ?? '',

@@ -15,7 +15,7 @@ import { filterRows, searchRows, shownRows } from '../model/table-view.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import type { GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
-import { popupRequested, type PopupContent, type PageName, type Screen, type ScreenEvent } from './screen.ts';
+import { popupRequested, type PopupContent, type ViewName, type Screen, type ScreenEvent } from './screen.ts';
 import type { LayoutName } from './shell.ts';
 import type { IssuePlace } from './validation-view.ts';
 import type { Report } from './report.ts';
@@ -223,7 +223,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       const row = want.row === null || want.tab === 'document' ? undefined : rowsOf(want.tab, scopeAt()).find((held) => held.key === want.row);
       if (row) selectEntry(row);
       else select(index < 0 ? null : index);
-      if (state.screen.views === 'both' && state.screen.page.kind !== want.page) goPage(want.page);
+      if (state.screen.views === 'both' && state.screen.page.kind !== want.page) goToView(want.page);
       if (state.screen.page.kind === 'table') {
         if (row) session.tablePage?.revealEntry(row.key);
         else if (index >= 0) session.tablePage?.reveal(index);
@@ -248,7 +248,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     state.expansion = NO_EXPANSION;
   }
 
-  function goPage(next: PageName, popup = popupOfSelection()): void {
+  function goToView(next: ViewName, popup = popupOfSelection()): void {
     if (next === 'table') {
       leavePackageGraph(true);
       send({ type: 'page', page: 'table' });
@@ -270,7 +270,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     state.externalId = null;
     state.selected = index;
     state.picked = [index];
-    goPage('graph', 'none');
+    goToView('graph', 'none');
   }
 
   function leavePackageGraph(keepSelection: boolean): boolean {
@@ -301,7 +301,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     const tab = session.tableReturn?.tab;
     if (tab === undefined || !leavePackageGraph(false)) return;
     send({ type: 'tab', tab });
-    goPage('table');
+    goToView('table');
   }
 
   function uncover(tab: GridTab, asked: (row: Row) => boolean): void {
@@ -346,14 +346,14 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       send({ type: 'tab', tab });
       if (tab !== 'document') uncover(tab, (row) => row.index === selected);
     }
-    goPage('table');
+    goToView('table');
     if (selected !== null) session.tablePage?.reveal(selected);
   }
 
   function showInGraph(): void {
     const selected = state.selected;
     if (selected !== null && scopeAt() !== null && !draws(elementsOfScope(), selected)) setScope(null);
-    goPage('graph');
+    goToView('graph');
   }
 
   function centerInGraph(index: number): void {
@@ -403,7 +403,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   function goToIssue({ graphIndex, field }: IssuePlace): void {
     if (graphIndex === null && state.screen.views !== 'graph') {
       send({ type: 'tab', tab: 'document' });
-      goPage('table');
+      goToView('table');
       if (field !== null) session.tablePage?.focusRoot(field);
       return;
     }
@@ -678,7 +678,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   return {
     record, undo, redo, neighborGraphCenter, detailsLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
-    currentNav, applyNav, goPage, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
+    currentNav, applyNav, goToView, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelated, collapse,

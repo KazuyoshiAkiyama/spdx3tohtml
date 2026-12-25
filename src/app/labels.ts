@@ -43,19 +43,19 @@ const SIDES: readonly LabelSide[] = ['below', 'right', 'left'];
 const NODE_GAP = LABEL_MARGIN - LABEL_PADDING;
 export const SHORTEST_LABEL = 48;
 
-function labelBox(candidate: LabelCandidate, stage: LabelStage): LabelBox {
-  const rooms = SIDES.map((side) => ({ side, room: roomAt(candidate, side, stage) }));
+function labelBox(candidate: LabelCandidate, area: LabelStage): LabelBox {
+  const rooms = SIDES.map((side) => ({ side, room: roomAt(candidate, side, area) }));
   const widest = rooms.find((entry) => entry.room >= candidate.width) ?? rooms.reduce((best, entry) => (entry.room > best.room ? entry : best));
   if (widest.room < Math.min(candidate.width, SHORTEST_LABEL)) return boxAt(candidate, 'below', candidate.width);
   return boxAt(candidate, widest.side, Math.min(candidate.width, widest.room));
 }
 
-function roomAt(candidate: LabelCandidate, side: LabelSide, stage: LabelStage): number {
+function roomAt(candidate: LabelCandidate, side: LabelSide, area: LabelStage): number {
   const { x, radius } = candidate;
-  if (side === 'below') return 2 * Math.min(x - stage.left, stage.right - x) - LABEL_PADDING * 2;
+  if (side === 'below') return 2 * Math.min(x - area.left, area.right - x) - LABEL_PADDING * 2;
   const start = side === 'right' ? x + radius + NODE_GAP : x - radius - NODE_GAP;
-  if (start < stage.left || start > stage.right) return 0;
-  return (side === 'right' ? stage.right - start : start - stage.left) - LABEL_PADDING * 2;
+  if (start < area.left || start > area.right) return 0;
+  return (side === 'right' ? area.right - start : start - area.left) - LABEL_PADDING * 2;
 }
 
 function boxAt(candidate: LabelCandidate, side: LabelSide, width: number): LabelBox {
@@ -81,12 +81,12 @@ const CELL_WIDTH = 96;
 const CELL_HEIGHT = 24;
 
 // The earlier of two candidates keeps its label when the two collide.
-export function chooseLabels(candidates: readonly LabelCandidate[], stage: LabelStage): LabelBox[] {
+export function chooseLabels(candidates: readonly LabelCandidate[], area: LabelStage): LabelBox[] {
   const cells = new Map<string, LabelBox[]>();
   const chosen: LabelBox[] = [];
   for (const candidate of candidates) {
     if (!(candidate.width > 0)) continue;
-    const box = labelBox(candidate, stage);
+    const box = labelBox(candidate, area);
     const firstColumn = Math.floor((box.left - LABEL_GAP) / CELL_WIDTH);
     const lastColumn = Math.floor((box.right + LABEL_GAP) / CELL_WIDTH);
     const firstRow = Math.floor((box.top - LABEL_GAP) / CELL_HEIGHT);

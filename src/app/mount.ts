@@ -26,7 +26,7 @@ import { NO_NODE_ACTIONS, nodeActionsKey, relatedFor, sameRedrawKey, type NodeAc
 import { layoutEngine } from './layout.ts';
 import type { GraphAttach, GraphSelectOrigin } from './graph-binding.ts';
 import App from './App.vue';
-import { popupOpen, nextScreen, offerShown, startScreen, type InteractionMode, type PageName, type ScreenEvent } from './screen.ts';
+import { popupOpen, nextScreen, offerShown, startScreen, type InteractionMode, type ViewName, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel } from './validation-view.ts';
@@ -56,7 +56,7 @@ export interface MountOptions {
   parts: Omit<PageInput, 'lang'>;
   lang?: Lang;
   mode?: InteractionMode;
-  page?: PageName;
+  page?: ViewName;
   layout?: TableLayout;
   vex?: readonly VexStatement[];
   licenseTexts?: LicenseTexts;
@@ -128,7 +128,7 @@ export function mount(options: MountOptions): Mounted {
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const {
     record, undo, redo, neighborGraphCenter, detailsLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
-    currentNav, applyNav, goPage, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
+    currentNav, applyNav, goToView, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelated, collapse,
@@ -513,7 +513,7 @@ export function mount(options: MountOptions): Mounted {
           openNeighbors: user(() => {
             if (state.selected === null) return;
             openNeighbors(state.selected);
-            if (state.screen.page.kind !== 'graph') goPage('graph');
+            if (state.screen.page.kind !== 'graph') goToView('graph');
           }),
           expand,
           collapse,
@@ -672,10 +672,10 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'mode', mode: next });
       render();
     },
-    page: user((next: PageName) => goPage(next)),
+    page: user((next: ViewName) => goToView(next)),
     tab: user((id: TabId) => {
       send({ type: 'tab', tab: id });
-      goPage('table');
+      goToView('table');
     }),
     collapse(value) {
       send({ type: 'panelCollapsed', collapsed: value });
@@ -726,7 +726,7 @@ export function mount(options: MountOptions): Mounted {
       session.graph?.zoom(kind);
     },
     palette: edits.palette,
-    show: user((next: PageName) => {
+    show: user((next: ViewName) => {
       if (next === 'table') showInTable();
       else showInGraph();
     }),

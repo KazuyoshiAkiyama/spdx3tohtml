@@ -113,7 +113,7 @@ describe('a page that validates after it is shown', () => {
 
   it('says that it prepares the graph, and draws it after that is painted', (t) => {
     const page = openPage(SOURCE, t);
-    page.click('[data-role="page-graph"]');
+    page.click('[data-role="graph-view"]');
     assert.equal(page.attached(), 0);
     assert.match(page.find('[data-role="graph-preparing"][role="status"]').textContent ?? '', /Preparing the graph/);
     page.run(page.frames);

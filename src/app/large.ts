@@ -161,9 +161,9 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   const notice = el(owner, 'div', { className: 'table-status large-notice' });
   notice.setAttribute('role', 'status');
   const host = el(owner, 'div', { className: 'table-host' });
-  const tableWrap = el(owner, 'div');
-  tableWrap.id = 'table-wrap';
-  tableWrap.append(host);
+  const tableView = el(owner, 'div');
+  tableView.id = 'table-view';
+  tableView.append(host);
   const detailsPanel = el(owner, 'div');
   detailsPanel.id = 'details-panel';
   // One status in the page whose text changes, because a screen reader may not read out a status that comes with its text.
@@ -183,9 +183,9 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   side.append(detailsBar, details);
   const workspace = el(owner, 'main');
   workspace.id = 'workspace';
-  workspace.append(tableWrap, side);
+  workspace.append(tableView, side);
   const view = el(owner, 'div', { className: 'shell large-view' });
-  Object.assign(view.dataset, { page: 'table', side: 'on' });
+  Object.assign(view.dataset, { shownView: 'table', side: 'on' });
   const clip = buildClipStatus(owner);
   view.append(notice, workspace, clip.element);
   root.replaceChildren(view);

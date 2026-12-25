@@ -2,7 +2,7 @@ import type { Lang } from '../html/page.ts';
 import type { GraphStyle } from '../model/presentation.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { ExportNotice } from './export-as.ts';
-import type { InteractionMode, PageName, Screen } from './screen.ts';
+import type { InteractionMode, ViewName, Screen } from './screen.ts';
 
 export type LayoutName = 'dagre' | 'concentric';
 
@@ -56,7 +56,7 @@ export interface ShellBus {
   graphStyle(value: GraphStyle): void;
   lang(value: Lang): void;
   mode(value: InteractionMode): void;
-  page(value: PageName): void;
+  page(value: ViewName): void;
   tab(value: TabId): void;
   collapse(value: boolean): void;
   collapseHeader(value: boolean): void;
@@ -74,7 +74,7 @@ export interface ShellBus {
   back(): void;
   zoom(kind: 'in' | 'out' | 'fit'): void;
   palette(type: string): void;
-  show(page: PageName): void;
+  show(page: ViewName): void;
   detailsPanel(value: boolean): void;
   undo(): void;
   redo(): void;

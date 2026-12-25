@@ -1,10 +1,10 @@
 import { isJsonObjectDeep } from '../model/json.ts';
 import { activeColumns, type ColumnFilter, type ColumnFilters, type ColumnId } from '../model/tables.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
-import type { PageName } from './screen.ts';
+import type { ViewName } from './screen.ts';
 
 export interface Nav {
-  readonly page: PageName;
+  readonly page: ViewName;
   readonly tab: TabId;
   readonly element: string | null;
   readonly row: string | null;

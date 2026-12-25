@@ -109,7 +109,7 @@ function watchPage() {
     }
   }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-state'] });
   addEventListener('click', (event) => {
-    if (!event.target.closest('[data-role="page-graph"]')) return;
+    if (!event.target.closest('[data-role="graph-view"]')) return;
     const start = event.timeStamp;
     const drawn = () => {
       if (document.querySelector('#graph')?.labelBoxes?.().length > 0) afterPaint(() => { marks.graph = performance.now() - start; });
@@ -165,7 +165,7 @@ async function open(html, packages) {
     const session = await page.context().newCDPSession(page);
     await session.send('HeapProfiler.collectGarbage');
     const heap = (await session.send('Runtime.getHeapUsage')).usedSize / MIB;
-    await page.locator('[data-role="page-graph"]').click();
+    await page.locator('[data-role="graph-view"]').click();
     await Promise.race([reached('graph'), page.getByText('The graph cannot be drawn').first().waitFor().then(() => { throw new Error('the graph cannot be drawn'); })]);
     const marks = await page.evaluate(() => ({ ...window.marks, load: performance.getEntriesByType('navigation')[0].loadEventEnd }));
     const result = { load: marks.load, rows: marks.rows, usable: marks.usable, validated: marks.validated, block: marks.block ?? 0, heap, graph: marks.graph };

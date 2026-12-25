@@ -149,7 +149,7 @@ function objectCount(page) {
 
 async function interactions(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
   await page.waitForSelector('canvas');
   await settle(page);
   await page.click('[data-role="mode-edit"]');
@@ -254,7 +254,7 @@ async function interactions(page, name) {
   await settle(page);
   if ((await objectCount(page)) !== beforeCreate) fail('two undos did not remove the new element and its relationship');
 
-  await page.click('[data-role="page-table"]');
+  await page.click('[data-role="table-view"]');
   await settle(page);
   const field = page.locator('#details-panel textarea[data-key="name"]');
   const rowCount = Math.min(await page.locator('.tabulator-row').count(), 30);
@@ -285,7 +285,7 @@ async function phonePaste(page, name) {
   const wanted = '9.9.9-phone';
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.evaluate((value) => navigator.clipboard.writeText(value), wanted);
-  await page.click('[data-role="page-table"]');
+  await page.click('[data-role="table-view"]');
   await page.click('[data-role="tab"][data-tab="packages"]');
   await page.click('[data-role="mode-edit"]');
   await settle(page);
@@ -328,7 +328,7 @@ async function focusReturn(page, name) {
   const open = async (selector) => (await page.locator(`${selector}[open]`).count()) === 1;
   const facts = [];
 
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
   await page.click('[data-role="mode-edit"]');
   await settle(page);
   const opener = '[data-role="open-element"]';
@@ -341,7 +341,7 @@ async function focusReturn(page, name) {
     await back(opener, `the element dialog closes by ${close}`);
   }
 
-  await page.click('[data-role="page-table"]');
+  await page.click('[data-role="table-view"]');
   await settle(page);
   const grid = '.tabulator-tableholder';
   await page.click('[data-role="mode-view"]');
@@ -442,19 +442,19 @@ async function focusReturn(page, name) {
   console.log(name, 'focus return:', JSON.stringify(facts));
 }
 
-const MIN_STAGE_SHARE = 40;
+const MIN_GRAPH_AREA_SHARE = 40;
 
 async function palette(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
   await page.click('[data-role="mode-edit"]');
   await settle(page);
-  const stage = await page.evaluate(() => {
-    const box = document.querySelector('.graph-stage').getBoundingClientRect();
+  const area = await page.evaluate(() => {
+    const box = document.querySelector('.graph-area').getBoundingClientRect();
     return { width: Math.round(box.width), height: Math.round(box.height), share: Math.round((box.height / window.innerHeight) * 100) };
   });
-  console.log(name, 'graph stage in Edit:', JSON.stringify(stage));
-  if (stage.share < MIN_STAGE_SHARE) fail(`the graph stage is ${stage.share}% of the height of the window in Edit, under ${MIN_STAGE_SHARE}%`);
+  console.log(name, 'graph stage in Edit:', JSON.stringify(area));
+  if (area.share < MIN_GRAPH_AREA_SHARE) fail(`the graph stage is ${area.share}% of the height of the window in Edit, under ${MIN_GRAPH_AREA_SHARE}%`);
   const other = page.locator('[data-role="open-element"]');
   await other.scrollIntoViewIfNeeded();
   await settle(page);
@@ -478,10 +478,10 @@ async function labelFacts(page) {
     const graph = document.querySelector('#graph');
     const boxes = graph.labelBoxes?.();
     if (!boxes) return null;
-    const stage = graph.getBoundingClientRect();
+    const area = graph.getBoundingClientRect();
     const control = document.querySelector('.depth-host').getBoundingClientRect();
-    const cut = boxes.filter((box) => box.left < 0 || box.right > stage.width).length;
-    const covered = boxes.filter((box) => stage.left + box.left < control.right && control.left < stage.left + box.right && stage.top + box.top < control.bottom && control.top < stage.top + box.bottom).length;
+    const cut = boxes.filter((box) => box.left < 0 || box.right > area.width).length;
+    const covered = boxes.filter((box) => area.left + box.left < control.right && control.left < area.left + box.right && area.top + box.top < control.bottom && control.top < area.top + box.bottom).length;
     let collisions = 0;
     for (let left = 0; left < boxes.length; left += 1) {
       for (let right = left + 1; right < boxes.length; right += 1) {
@@ -552,7 +552,7 @@ async function language(page, name) {
     const seen = await page.evaluate(() => ({
       html: document.documentElement.lang,
       pressed: document.querySelector('[data-role="lang"] [aria-pressed="true"]')?.dataset.lang,
-      toolbar: document.querySelector('[data-role="page-graph"]').getAttribute('aria-label'),
+      toolbar: document.querySelector('[data-role="graph-view"]').getAttribute('aria-label'),
       tab: document.querySelector('[data-role="tab"][data-tab="packages"]')?.firstChild?.textContent,
       dialog: document.querySelector('dialog[open] h2')?.textContent,
     }));
@@ -602,8 +602,8 @@ async function depthByWheel(page, name, fail) {
   const all = await depth();
   if (!all.shown || all.max < 2 || all.now !== all.max) return fail(`the graph opens at the depth ${JSON.stringify(all)}, so the wheel has no depth to take away`);
   const fitted = await nodeSpread(page);
-  const stage = await page.locator('#graph').boundingBox();
-  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
+  const area = await page.locator('#graph').boundingBox();
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
   await page.keyboard.down('Alt');
   // At the last depth a step up has no depth to add, so only a zoom could change the graph.
   await wheel(page, -120);
@@ -700,7 +700,7 @@ async function refusedConnection(page, name, fail) {
 async function graphGestures(page, name) {
   const fail = (message) => problems.push(`[${name}] graphGestures: ${message}`);
   await freshStart(page);
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
   await page.waitForSelector('canvas');
   await page.click('[data-role="zoom-fit"]');
   await settle(page);
@@ -718,13 +718,13 @@ async function graphGestures(page, name) {
 function nodesByRoom(page) {
   return page.evaluate(() => {
     const graph = document.querySelector('#graph');
-    const stage = graph.getBoundingClientRect();
+    const area = graph.getBoundingClientRect();
     const all = graph.nodePlaces().filter((node) => node.index >= 0).flatMap((node) => {
       const at = graph.nodeAt(node.index);
-      return at ? [{ index: node.index, x: stage.left + at.x, y: stage.top + at.y }] : [];
+      return at ? [{ index: node.index, x: area.left + at.x, y: area.top + at.y }] : [];
     });
     const room = (node) => Math.min(...all.filter((other) => other !== node).map((other) => Math.hypot(other.x - node.x, other.y - node.y)));
-    return all.filter((node) => node.x > stage.left + 90 && node.x < stage.right - 90 && node.y > stage.top + 60 && node.y < stage.bottom - 60
+    return all.filter((node) => node.x > area.left + 90 && node.x < area.right - 90 && node.y > area.top + 60 && node.y < area.bottom - 60
       && graph.contains(document.elementFromPoint(node.x, node.y))).map((node) => ({ ...node, room: room(node) })).sort((a, b) => b.room - a.room);
   });
 }
@@ -732,7 +732,7 @@ function nodesByRoom(page) {
 async function labelPriority(page, name) {
   const fail = (message) => problems.push(`[${name}] labelPriority: ${message}`);
   await freshStart(page);
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
   await page.click('[data-role="graph-simplified"]');
   await page.click('[data-role="zoom-fit"]');
   await settle(page);
@@ -952,7 +952,7 @@ async function packageFindings(page, name, shotPrefix) {
       marked: rows.length,
       vulnerability: text('vulnerability'),
       product: text('product'),
-      scope: document.querySelector('#table-wrap [data-role="scope-chip"]')?.textContent ?? '',
+      scope: document.querySelector('#table-view [data-role="scope-chip"]')?.textContent ?? '',
       count: Number((document.querySelector('[data-role="tab"][data-tab="vulnerabilities"] .tab-count')?.textContent ?? '').replace(/\D/g, '')),
       seen: !!row && row.contains(document.elementFromPoint(box.left + 60, box.top + box.height / 2)),
       focused: !!row && row === document.activeElement,
@@ -961,7 +961,7 @@ async function packageFindings(page, name, shotPrefix) {
   }, key);
   let unscoped = 0;
   const back = async () => {
-    const clear = page.locator('#table-wrap [data-role="scope-clear"]');
+    const clear = page.locator('#table-view [data-role="scope-clear"]');
     if ((await clear.count()) > 0) await clear.click();
     await page.click('[data-role="tab"][data-tab="packages"]');
     await settle(page);
@@ -1050,10 +1050,10 @@ async function vulnerabilityTab(page, name, shotPrefix) {
     await link.click();
     await settle(page);
     await page.waitForSelector('canvas');
-    const landed = await page.evaluate(() => ({ page: document.querySelector('.shell')?.getAttribute('data-page'), chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null }));
+    const landed = await page.evaluate(() => ({ page: document.querySelector('.shell')?.getAttribute('data-shown-view'), chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null }));
     if (landed.page !== 'graph' || !landed.chip?.includes(label ?? '\u0000')) fail(`following ${label} did not open its graph: ${JSON.stringify(landed)}`);
-    await page.click('#graph-pane [data-role="scope-clear"]');
-    await page.click('[data-role="page-table"]');
+    await page.click('#graph-view [data-role="scope-clear"]');
+    await page.click('[data-role="table-view"]');
     await page.waitForSelector('.tabulator-row');
     await settle(page);
   }
@@ -1759,7 +1759,7 @@ async function tablePage(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.waitForSelector('.tabulator-row').catch(() => fail('no .tabulator-row appeared on the start page'));
   const start = await page.evaluate(() => ({
-    page: document.querySelector('.shell')?.getAttribute('data-page'),
+    page: document.querySelector('.shell')?.getAttribute('data-shown-view'),
     tab: document.querySelector('[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab'),
     canvases: document.querySelectorAll('canvas').length,
     counts: Object.fromEntries([...document.querySelectorAll('[data-role="tab"]')].map((tab) => [tab.dataset.tab, Number((tab.querySelector('.tab-count')?.textContent ?? '').replace(/\D/g, ''))])),
@@ -1767,7 +1767,7 @@ async function tablePage(page, name, shotPrefix) {
   console.log(name, 'start:', JSON.stringify(start));
   if (start.page !== 'table' || start.tab !== 'packages') fail(`the page opened on ${start.page}/${start.tab}, not on the Packages tab`);
   if (start.canvases !== 0) fail('the graph was drawn before its page was shown');
-  await toolbar(page, name, ['menu', 'page-table', 'page-graph', 'mode-view', 'mode-edit', 'undo', 'redo', 'export-json', 'export-html']);
+  await toolbar(page, name, ['menu', 'table-view', 'graph-view', 'mode-view', 'mode-edit', 'undo', 'redo', 'export-json', 'export-html']);
   await page.screenshot({ path: `${shotPrefix}-${name}-table.png` });
 
   const payload = JSON.stringify(await documentInFile());
@@ -1887,8 +1887,8 @@ async function tablePage(page, name, shotPrefix) {
   await page.waitForSelector('canvas').catch(() => fail('no canvas appeared after the graph jump'));
   await settle(page);
   const packageGraph = await page.evaluate(() => ({
-    page: document.querySelector('.shell')?.getAttribute('data-page'),
-    chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
+    page: document.querySelector('.shell')?.getAttribute('data-shown-view'),
+    chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null,
     counts: document.querySelector('[data-role="counts"]')?.textContent ?? '',
   }));
   packageGraph.total = (await documentInFile())['@graph'].length;
@@ -1909,13 +1909,13 @@ async function tablePage(page, name, shotPrefix) {
   } else {
     await detailsLayout(page, name, shotPrefix, 'graph');
   }
-  await page.click('#graph-pane [data-role="scope-clear"]');
+  await page.click('#graph-view [data-role="scope-clear"]');
   await settle(page);
   if ((await page.locator('[data-role="scope-chip"]').count()) !== 0) fail('the chip did not clear the scope');
 
   for (const tab of ['files', 'licenses']) {
     if (start.counts[tab] === 0) continue;
-    await page.click('[data-role="page-table"]');
+    await page.click('[data-role="table-view"]');
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
     await settle(page);
     const link = page.locator('.tabulator-row').first().locator('[data-role="package-graph"]');
@@ -1925,8 +1925,8 @@ async function tablePage(page, name, shotPrefix) {
     await link.click();
     await settle(page);
     const landed = await page.evaluate(() => ({
-      page: document.querySelector('.shell')?.getAttribute('data-page'),
-      chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
+      page: document.querySelector('.shell')?.getAttribute('data-shown-view'),
+      chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null,
       counts: document.querySelector('[data-role="counts"]')?.textContent ?? '',
     }));
     console.log(name, `${tab} jump:`, JSON.stringify({ named, ...landed }));
@@ -1936,19 +1936,19 @@ async function tablePage(page, name, shotPrefix) {
     if (drawn < 1) fail(`the graph scoped from the ${tab} tab draws no node`);
     if (packageGraph.total > 100 && drawn >= packageGraph.total) fail(`the graph scoped from the ${tab} tab draws the whole document`);
     await page.screenshot({ path: `${shotPrefix}-${name}-scoped-${tab}.png` });
-    await page.click('#graph-pane [data-role="scope-clear"]');
+    await page.click('#graph-view [data-role="scope-clear"]');
   }
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
 }
 
 const WINDOW_LOWER_THAN_POPUP = 420;
 
 function hitWhenMovedOverLegend(handle) {
   const legend = document.querySelector('.legend-host').getBoundingClientRect();
-  const stage = handle.offsetParent.getBoundingClientRect();
+  const area = handle.offsetParent.getBoundingClientRect();
   const { left, top } = handle.style;
-  handle.style.left = `${legend.left - stage.left + 4}px`;
-  handle.style.top = `${legend.top - stage.top + 4}px`;
+  handle.style.left = `${legend.left - area.left + 4}px`;
+  handle.style.top = `${legend.top - area.top + 4}px`;
   const box = handle.getBoundingClientRect();
   const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
   handle.style.left = left;
@@ -1958,7 +1958,7 @@ function hitWhenMovedOverLegend(handle) {
 
 async function graphPopup(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
   await page.click('[data-role="graph-simplified"]');
   await page.click('[data-role="zoom-fit"]');
   await settle(page);
@@ -1997,7 +1997,7 @@ async function graphPopup(page, name, shotPrefix) {
   const facts = await page.evaluate(() => {
     const popup = document.querySelector('[data-role="graph-popup"]');
     const box = popup.getBoundingClientRect();
-    const stage = document.querySelector('.graph-stage').getBoundingClientRect();
+    const area = document.querySelector('.graph-area').getBoundingClientRect();
     const legend = document.querySelector('.legend-host').getBoundingClientRect();
     const onTop = (x, y) => popup.contains(document.elementFromPoint(x, y));
     const shared = {
@@ -2008,7 +2008,7 @@ async function graphPopup(page, name, shotPrefix) {
     };
     const overLegend = shared.left < shared.right && shared.top < shared.bottom;
     return {
-      inside: box.top >= stage.top && box.bottom <= stage.bottom && box.left >= stage.left && box.right <= stage.right,
+      inside: box.top >= area.top && box.bottom <= area.bottom && box.left >= area.left && box.right <= area.right,
       scrolls: popup.scrollHeight > popup.clientHeight,
       onTop: onTop(box.left + box.width / 2, box.top + box.height / 2) && onTop(box.left + 4, box.top + 4) && onTop(box.right - 4, box.bottom - 4),
       overLegend,
@@ -2091,8 +2091,8 @@ async function goToIssue(page, name, shotPrefix) {
     await page.locator(`[data-role="${list}"] button`).nth(at).click();
     await settle(page);
   };
-  const hasTable = (await page.locator('#table-wrap').count()) > 0;
-  const hasGraph = (await page.locator('#graph-pane').count()) > 0;
+  const hasTable = (await page.locator('#table-view').count()) > 0;
+  const hasGraph = (await page.locator('#graph-view').count()) > 0;
   if (hasTable) {
     for (const target of targets) {
       await openList();
@@ -2114,7 +2114,7 @@ async function goToIssue(page, name, shotPrefix) {
     await page.screenshot({ path: `${shotPrefix}-${name}-jump-table.png` });
   }
   if (hasGraph) {
-    if (hasTable) await page.click('[data-role="page-graph"]');
+    if (hasTable) await page.click('[data-role="graph-view"]');
     await page.waitForSelector('canvas');
     await settle(page);
     for (const target of targets) {
@@ -2122,10 +2122,10 @@ async function goToIssue(page, name, shotPrefix) {
         const graph = document.querySelector('#graph');
         const at = graph.nodeAt(index);
         if (!at) return null;
-        const stage = graph.getBoundingClientRect();
-        const x = stage.left + at.x;
-        const y = stage.top + at.y;
-        return { offX: Math.round(at.x - stage.width / 2), offY: Math.round(at.y - stage.height / 2), seen: graph.contains(document.elementFromPoint(x, y)) };
+        const area = graph.getBoundingClientRect();
+        const x = area.left + at.x;
+        const y = area.top + at.y;
+        return { offX: Math.round(at.x - area.width / 2), offY: Math.round(at.y - area.height / 2), seen: graph.contains(document.elementFromPoint(x, y)) };
       }, target.index);
       // The legend covers the left of the stage and takes the wheel there.
       const box = await page.locator('#graph').boundingBox();
@@ -2179,7 +2179,7 @@ async function keyboard(page, name, shotPrefix) {
     const lost = !node || node === document.body;
     return {
       lost,
-      what: lost ? 'nothing' : [node.tagName.toLowerCase(), node.dataset.role, node.dataset.tab ?? node.dataset.sheet ?? node.dataset.key ?? node.dataset.column ?? node.dataset.filterColumn ?? node.dataset.strip, node.className].filter(Boolean).join(' '),
+      what: lost ? 'nothing' : [node.tagName.toLowerCase(), node.dataset.role, node.dataset.tab ?? node.dataset.menuTab ?? node.dataset.key ?? node.dataset.column ?? node.dataset.filterColumn ?? node.dataset.strip, node.className].filter(Boolean).join(' '),
       ring: !!css && ((css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0) || (grid && css.boxShadow !== 'none')),
       seen: !!box && box.width > 0 && box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight,
     };
@@ -2208,8 +2208,8 @@ async function keyboard(page, name, shotPrefix) {
     await press('Enter');
   };
   const scrollTop = () => page.evaluate(() => document.querySelector('.tabulator-tableholder').scrollTop);
-  const hasTable = (await page.locator('#table-wrap').count()) > 0;
-  const hasGraph = (await page.locator('#graph-pane').count()) > 0;
+  const hasTable = (await page.locator('#table-view').count()) > 0;
+  const hasGraph = (await page.locator('#graph-view').count()) > 0;
   const steps = [];
   const downloads = [];
   page.on('download', (download) => downloads.push(download.suggestedFilename()));
@@ -2259,7 +2259,7 @@ async function keyboard(page, name, shotPrefix) {
     const activeField = () => page.evaluate(() => document.getElementById(document.querySelector('.tabulator-tableholder').getAttribute('aria-activedescendant'))?.getAttribute('tabulator-field'));
     const count = () => page.locator('.tabulator-row').count();
 
-    await menuEntry('[data-role="menu-tab"][data-sheet="files"]');
+    await menuEntry('[data-role="menu-tab"][data-menu-tab="files"]');
     await goTo('[data-role="tab"][data-tab="files"]');
     while (!(await on('[data-tab="packages"]'))) await press('ArrowLeft');
     await press('Enter');
@@ -2476,7 +2476,7 @@ async function keyboard(page, name, shotPrefix) {
 
   if (hasGraph) {
     if (hasTable) {
-      await goTo('[data-role="page-graph"]', 'Shift+Tab');
+      await goTo('[data-role="graph-view"]', 'Shift+Tab');
       await press('Enter');
     }
     await page.waitForSelector('canvas');
@@ -2569,7 +2569,7 @@ async function backForward(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] backForward: ${message}`);
   const look = () => page.evaluate(() => ({
     tab: document.querySelector('[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab') ?? null,
-    page: document.querySelector('.shell')?.getAttribute('data-page') ?? null,
+    page: document.querySelector('.shell')?.getAttribute('data-shown-view') ?? null,
     inspected: document.querySelector('#details-panel textarea[data-key="name"]')?.value ?? null,
   }));
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
@@ -2592,7 +2592,7 @@ async function backForward(page, name, shotPrefix) {
   await settle(page);
   const chosen = await look();
   if (chosen.tab !== 'files' || chosen.inspected === null || chosen.inspected === '') fail(`a click on a row of Files selected nothing: ${JSON.stringify(chosen)}`);
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
   await settle(page);
   const graph = await look();
   if (graph.page !== 'graph' || graph.tab !== 'files' || graph.inspected !== chosen.inspected) fail(`the Graph switch gave ${JSON.stringify(graph)}`);
@@ -2618,7 +2618,7 @@ async function backForward(page, name, shotPrefix) {
   await expect('the reload with the hash, which keeps the tab of the hash in the tab strip', graph);
   const reloaded = await page.evaluate(() => location.hash);
   if (reloaded !== hash) fail(`the reload changed the hash from ${hash} to ${reloaded}`);
-  await page.click('[data-role="page-table"]');
+  await page.click('[data-role="table-view"]');
   await expect('the Table switch after the reload, which shows the tab that the hash held', chosen);
   await page.goBack();
   await expect('Back from the table after the reload', { page: graph.page, inspected: graph.inspected });
@@ -2628,7 +2628,7 @@ async function backForward(page, name, shotPrefix) {
   console.log(name, 'backForward:', JSON.stringify({ start, files, chosen: chosen.inspected, graph: graph.page, ...loaded }));
   if (!loaded.url.startsWith('file:')) fail(`the page is not on file://: ${loaded.url}`);
 
-  const returnShown = () => page.locator('#graph-pane [data-role="graph-return"]').isVisible();
+  const returnShown = () => page.locator('#graph-view [data-role="graph-return"]').isVisible();
   await freshStart(page);
   await page.locator('.tabulator-row').nth(0).click({ button: 'right' });
   const table = await hashNow();
@@ -2647,7 +2647,7 @@ async function backForward(page, name, shotPrefix) {
   await expect('Forward to a package graph', { page: 'graph' });
   if (!(await returnShown())) fail('Back and Forward lose Back to the table of a package graph');
   else {
-    await page.click('#graph-pane [data-role="graph-return"]');
+    await page.click('#graph-view [data-role="graph-return"]');
     await expect('Back to the table of a package graph', { tab: 'packages', page: 'table' });
   }
   await freshStart(page);
@@ -2667,7 +2667,7 @@ async function backForward(page, name, shotPrefix) {
   await page.goBack();
   await landed(scoped).catch(async () => fail(`Back, Forward, and Back to a scoped table gave the hash ${await hashNow()}, not ${scoped}`));
   await expect('Back, Forward, and Back to a scoped table', { page: 'table' });
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
   await expect('the graph of a scope from the scope menu', { page: 'graph' });
   if (await returnShown()) fail('a scope from the scope menu shows Back to the table');
 
@@ -2759,7 +2759,7 @@ async function goToParent(page, name) {
 async function graphDrag(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] graphDrag: ${message}`);
   await freshStart(page);
-  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="graph-view"]');
   await page.waitForSelector('canvas');
   await settle(page);
   await page.addScriptTag({ content: 'window.dragScrolls = 0; window.addEventListener("scroll", () => (window.dragScrolls += 1), true);' });
@@ -2771,8 +2771,8 @@ async function graphDrag(page, name, shotPrefix) {
   const places = async () => new Map((await page.evaluate(() => document.querySelector('#graph').nodePlaces())).map((node) => [node.index, node]));
   const screenOf = (index) => page.evaluate((at) => {
     const found = document.querySelector('#graph').nodeAt(at);
-    const stage = document.querySelector('#graph').getBoundingClientRect();
-    return found ? { x: stage.left + found.x, y: stage.top + found.y } : null;
+    const area = document.querySelector('#graph').getBoundingClientRect();
+    return found ? { x: area.left + found.x, y: area.top + found.y } : null;
   }, index);
   const selection = () => page.evaluate(() => /[#&]el=([^&]*)/.exec(location.hash)?.[1] ?? null);
   const pick = async (not) => (await nodesByRoom(page)).find((node) => !not.includes(node.index)) ?? null;
@@ -2798,8 +2798,8 @@ async function graphDrag(page, name, shotPrefix) {
   const same = (a, b) => a !== undefined && b !== undefined && a.x === b.x && a.y === b.y;
   const unmoved = (before, after, except) => [...before].every(([index, was]) => index === except || !after.has(index) || same(was, after.get(index)));
   const towardCenter = async (at) => {
-    const stage = await page.locator('#graph').boundingBox();
-    return { x: at.x < stage.x + stage.width / 2 ? 70 : -70, y: at.y < stage.y + stage.height / 2 ? 45 : -45 };
+    const area = await page.locator('#graph').boundingBox();
+    return { x: at.x < area.x + area.width / 2 ? 70 : -70, y: at.y < area.y + area.height / 2 ? 45 : -45 };
   };
 
   await page.click('[data-role="mode-edit"]');
@@ -2849,14 +2849,14 @@ async function graphDrag(page, name, shotPrefix) {
   await settle(page);
   const beside = await page.evaluate((skip) => {
     const graph = document.querySelector('#graph');
-    const stage = graph.getBoundingClientRect();
+    const area = graph.getBoundingClientRect();
     const nodes = graph.nodePlaces().filter((node) => node.index >= 0).flatMap((node) => {
       const at = graph.nodeAt(node.index);
-      return at ? [{ ...at, x: stage.left + at.x, y: stage.top + at.y, index: node.index }] : [];
+      return at ? [{ ...at, x: area.left + at.x, y: area.top + at.y, index: node.index }] : [];
     });
     const clear = (x, y) => nodes.every((node) => Math.hypot(node.x - x, node.y - y) > node.radius + 6 + 2);
     const empty = (a, b) => nodes.every((node) => node.x < Math.min(a.x, b.x) || node.x > Math.max(a.x, b.x) || node.y < Math.min(a.y, b.y) || node.y > Math.max(a.y, b.y));
-    const inside = (at) => at.x > stage.left + 4 && at.x < stage.right - 4 && at.y > stage.top + 4 && at.y < stage.bottom - 4
+    const inside = (at) => at.x > area.left + 4 && at.x < area.right - 4 && at.y > area.top + 4 && at.y < area.bottom - 4
       && document.elementFromPoint(at.x, at.y)?.closest('.box-layer');
     for (const target of nodes.filter((node) => !skip.includes(node.index) && node.radius < 11)) {
       const reach = target.radius + 6 + 5;
@@ -2898,9 +2898,9 @@ async function graphDrag(page, name, shotPrefix) {
   const far = await pick(chosen);
   if (!far) return fail('no node of the graph is free to drop beyond the edge');
   chosen.push(far.index);
-  const stage = await page.locator('#graph').boundingBox();
+  const area = await page.locator('#graph').boundingBox();
   const room = page.viewportSize();
-  const out = room.width - (stage.x + stage.width) > 100 ? { x: stage.x + stage.width + 80, y: stage.y + stage.height / 2 } : { x: stage.x + stage.width / 2, y: stage.y + stage.height + 80 };
+  const out = room.width - (area.x + area.width) > 100 ? { x: area.x + area.width + 80, y: area.y + area.height / 2 } : { x: area.x + area.width / 2, y: area.y + area.height + 80 };
   if (out.x > room.width || out.y > room.height) fail('the stage has no room beside it to drop a node beyond its edge');
   await mouseDrag(far, { x: out.x - far.x, y: out.y - far.y });
   const onScreen = async () => new Map(await Promise.all([...(await places()).keys()].filter((index) => index >= 0).map(async (index) => [index, await screenOf(index)])));
@@ -2911,18 +2911,18 @@ async function graphDrag(page, name, shotPrefix) {
   await settle(page);
   const afterRender = await onScreen();
   const moved = [...edge].filter(([index, at]) => index !== far.index && afterRender.get(index) && !near(afterRender.get(index), at, 1));
-  if ((await page.locator('#graph').boundingBox()).width !== stage.width) fail('the stage changed its size at a click, so the check of the frame proves less');
+  if ((await page.locator('#graph').boundingBox()).width !== area.width) fail('the stage changed its size at a click, so the check of the frame proves less');
   else if (moved.length > 0) fail(`a render after a node was dropped beyond the edge moved ${moved.length} other nodes on the screen, such as ${moved[0][0]} from ${JSON.stringify(edge.get(moved[0][0]))} to ${JSON.stringify(afterRender.get(moved[0][0]))}`);
   await page.click('[data-role="zoom-fit"]');
   await settle(page);
   const fitted = await screenOf(far.index);
-  const stageNow = await page.locator('#graph').boundingBox();
-  if (!fitted || fitted.x < stageNow.x || fitted.x > stageNow.x + stageNow.width || fitted.y < stageNow.y || fitted.y > stageNow.y + stageNow.height) fail(`Fit left the node dropped beyond the edge at ${JSON.stringify(fitted)}, outside the stage`);
+  const areaNow = await page.locator('#graph').boundingBox();
+  if (!fitted || fitted.x < areaNow.x || fitted.x > areaNow.x + areaNow.width || fitted.y < areaNow.y || fitted.y > areaNow.y + areaNow.height) fail(`Fit left the node dropped beyond the edge at ${JSON.stringify(fitted)}, outside the stage`);
   const again = await pick(chosen);
   if (again) await page.mouse.click(again.x, again.y);
   await settle(page);
   const refit = await screenOf(far.index);
-  if (!refit || refit.x < stageNow.x || refit.x > stageNow.x + stageNow.width || refit.y < stageNow.y || refit.y > stageNow.y + stageNow.height) fail(`a render after Fit put the node dropped beyond the edge at ${JSON.stringify(refit)}, outside the stage again`);
+  if (!refit || refit.x < areaNow.x || refit.x > areaNow.x + areaNow.width || refit.y < areaNow.y || refit.y > areaNow.y + areaNow.height) fail(`a render after Fit put the node dropped beyond the edge at ${JSON.stringify(refit)}, outside the stage again`);
   const clickNode = await pick(chosen);
   if (!clickNode) return fail('no node of the graph is free to click');
   const dropped = await places();

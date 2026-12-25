@@ -6,7 +6,7 @@ import { layoutPositions } from '../src/app/layout.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { repoPath } from './fixture.ts';
 
-const STAGE = { left: 48, right: 386 };
+const AREA = { left: 48, right: 386 };
 const PLANE = { left: -Infinity, right: Infinity };
 
 function labelsCloserThan(boxes: readonly LabelBox[], gap: number): [string, string][] {
@@ -19,8 +19,8 @@ function labelsCloserThan(boxes: readonly LabelBox[], gap: number): [string, str
   return found;
 }
 
-function boxOf(entry: LabelCandidate, stage: { left: number; right: number }): LabelBox | undefined {
-  return chooseLabels([entry], stage)[0];
+function boxOf(entry: LabelCandidate, area: { left: number; right: number }): LabelBox | undefined {
+  return chooseLabels([entry], area)[0];
 }
 
 function candidate(id: string, x: number, y: number, more: Partial<LabelCandidate> = {}): LabelCandidate {
@@ -45,34 +45,34 @@ describe('label selection', () => {
   });
 
   it('draws a label that the left edge of the stage would cut to the right of its node', () => {
-    const box = boxOf(candidate('a', 72, 50), STAGE);
+    const box = boxOf(candidate('a', 72, 50), AREA);
     assert.deepEqual(box, { id: 'a', side: 'right', width: 80, left: 81, top: 42, right: 165, bottom: 58 });
-    assert.equal(boxOf(candidate('a', 100, 50), STAGE)?.side, 'below');
+    assert.equal(boxOf(candidate('a', 100, 50), AREA)?.side, 'below');
   });
 
   it('draws a label that the right edge of the stage would cut to the left of its node', () => {
-    const box = boxOf(candidate('a', 370, 50), STAGE);
+    const box = boxOf(candidate('a', 370, 50), AREA);
     assert.deepEqual(box, { id: 'a', side: 'left', width: 80, left: 277, top: 42, right: 361, bottom: 58 });
   });
 
   it('gives a label that no side holds whole the widest room, and that room is inside the stage', () => {
-    const box = boxOf(candidate('wide', 120, 50, { width: 400 }), STAGE);
-    assert.deepEqual([box?.side, box?.left, box?.right, box?.width], ['right', 129, STAGE.right, STAGE.right - 129 - 4]);
-    const centered = boxOf(candidate('wide', 217, 50, { width: 400 }), STAGE);
-    assert.deepEqual([centered?.side, centered?.left, centered?.right], ['below', STAGE.left, STAGE.right]);
+    const box = boxOf(candidate('wide', 120, 50, { width: 400 }), AREA);
+    assert.deepEqual([box?.side, box?.left, box?.right, box?.width], ['right', 129, AREA.right, AREA.right - 129 - 4]);
+    const centered = boxOf(candidate('wide', 217, 50, { width: 400 }), AREA);
+    assert.deepEqual([centered?.side, centered?.left, centered?.right], ['below', AREA.left, AREA.right]);
   });
 
   it('leaves the label of a node outside the stage below it, at its whole width', () => {
-    const box = boxOf(candidate('gone', -30, 50), STAGE);
+    const box = boxOf(candidate('gone', -30, 50), AREA);
     assert.deepEqual([box?.side, box?.width], ['below', 80]);
   });
 
   it('keeps every chosen label of a node on the stage inside the stage, without a collision', () => {
-    const boxes = chooseLabels(column(1), STAGE);
-    const onStage = new Set(column(1).filter((entry) => entry.x >= STAGE.left + SHORTEST_LABEL && entry.x <= STAGE.right - SHORTEST_LABEL).map((entry) => entry.id));
+    const boxes = chooseLabels(column(1), AREA);
+    const inArea = new Set(column(1).filter((entry) => entry.x >= AREA.left + SHORTEST_LABEL && entry.x <= AREA.right - SHORTEST_LABEL).map((entry) => entry.id));
     assert.ok(boxes.some((box) => box.side !== 'below'));
-    assert.ok(boxes.some((box) => onStage.has(box.id)));
-    for (const box of boxes.filter((entry) => onStage.has(entry.id))) assert.ok(box.left >= STAGE.left && box.right <= STAGE.right, box.id);
+    assert.ok(boxes.some((box) => inArea.has(box.id)));
+    for (const box of boxes.filter((entry) => inArea.has(entry.id))) assert.ok(box.left >= AREA.left && box.right <= AREA.right, box.id);
     assert.deepEqual(labelsCloserThan(boxes, 0), []);
   });
 

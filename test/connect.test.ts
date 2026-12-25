@@ -72,7 +72,7 @@ describe('palette', () => {
       assert.equal(entry.getAttribute('draggable'), 'true');
     }
     const palette = find('[data-role="palette"]');
-    assert.equal(find('.graph-stage').contains(palette), false);
+    assert.equal(find('.graph-area').contains(palette), false);
     assert.equal(palette.lastElementChild?.getAttribute('data-role'), 'open-element');
     assert.equal(palette.lastElementChild?.textContent, 'Other type…');
     assert.equal(find('.shell').getAttribute('data-mode'), 'view');
@@ -109,7 +109,7 @@ describe('palette', () => {
       target.dispatchEvent(event);
     };
     drag(find('[data-role="palette-type"][data-type="software_File"]'), 'dragstart');
-    drag(find('.graph-stage'), 'drop');
+    drag(find('.graph-area'), 'drop');
     const created = graphOf(mounted.getDocument()).at(-1);
     assert.equal(graphOf(mounted.getDocument()).length, before + 1);
     assert.equal(created?.['type'], 'software_File');

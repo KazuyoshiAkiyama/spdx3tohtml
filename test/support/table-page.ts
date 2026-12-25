@@ -179,7 +179,7 @@ export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {})
     input.value = value;
     fire(input, 'input');
   };
-  const page = (): string | null => find('.shell').getAttribute('data-page');
+  const page = (): string | null => find('.shell').getAttribute('data-shown-view');
   const drawn = (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort();
   return { document, root, mounted, seen, find, fire, click, tab, rows, row, cell, names, table, counts, inspected, search, page, drawn, attached: () => attached };
 }

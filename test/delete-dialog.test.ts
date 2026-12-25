@@ -288,11 +288,11 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(Object.hasOwn(holder(), 'profileConformance'), false);
     page.click('[data-role="palette-type"][data-type="software_Package"]');
     page.connect('urn:agent', 'urn:a');
-    page.click('button[data-role="page-table"]');
+    page.click('button[data-role="table-view"]');
     const alpha = [...page.root.querySelectorAll(ROW)].find((row) => row.textContent?.includes('alpha'));
     assert.ok(alpha);
     page.click(alpha);
-    page.click('button[data-role="page-graph"]');
+    page.click('button[data-role="graph-view"]');
     page.click('button[data-role="bulk"]');
     page.find<HTMLOptionElement>('select[data-role="bulk-target"] option[title="urn:b"]').selected = true;
     page.find<HTMLOptionElement>('select[data-role="bulk-direction"] option[value="in"]').selected = true;

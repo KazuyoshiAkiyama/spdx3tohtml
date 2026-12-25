@@ -96,11 +96,11 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     drawn: (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort(),
     picks: (): string[] => shownPicks.map((index) => String(graphOf(mounted.getDocument())[index]?.['spdxId'])),
     names: (): string[] => rows().map((item) => item.querySelector(cellSelector('name'))?.textContent ?? ''),
-    steps: (): (string | null)[] => [...root.querySelectorAll('#graph-pane [data-role="breadcrumb-step"]')].map((step) => step.textContent),
-    scope: (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
+    steps: (): (string | null)[] => [...root.querySelectorAll('#graph-view [data-role="breadcrumb-step"]')].map((step) => step.textContent),
+    scope: (): string | null => root.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null,
     screen: () => ({
       tab: root.querySelector('button[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab') ?? null,
-      page: root.querySelector('.shell')?.getAttribute('data-page') ?? null,
+      page: root.querySelector('.shell')?.getAttribute('data-shown-view') ?? null,
       inspected: root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]')?.value ?? '',
     }),
     search(value: string): void {
@@ -150,7 +150,7 @@ describe('Back and Forward between the screens', () => {
     assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
     page.tab('files');
     page.choose('lib.c');
-    page.click('button[data-role="page-graph"]');
+    page.click('button[data-role="graph-view"]');
     const last = page.screen();
     assert.deepEqual(last, { tab: 'files', page: 'graph', inspected: 'lib.c' });
     assert.deepEqual(page.past.entries, ['', '#tab=files', '#tab=files&el=urn%3Alib-file', '#page=graph&tab=files&el=urn%3Alib-file']);
@@ -330,7 +330,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     const page = open();
     openPackageGraph(page, 'library');
     assert.equal(page.scope(), 'Scope: library×');
-    assert.ok(page.root.querySelector('#graph-pane button[data-role="graph-return"]'));
+    assert.ok(page.root.querySelector('#graph-view button[data-role="graph-return"]'));
     assert.match(page.past.host.hash(), /page=graph.*scope=urn%3Alib.*from=table/);
     const scoped = page.drawn();
 
@@ -342,7 +342,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     assert.equal(page.scope(), 'Scope: library×');
     assert.deepEqual(page.drawn(), scoped);
 
-    page.click('#graph-pane button[data-role="graph-return"]');
+    page.click('#graph-view button[data-role="graph-return"]');
     assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: 'library' });
     assert.equal(page.scope(), null);
     assert.equal(page.past.entries.length, 3);
@@ -353,19 +353,19 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     openPackageGraph(page, 'library');
     const reloaded = open(SAMPLE, '', {}, page.past);
     assert.equal(reloaded.scope(), 'Scope: library×');
-    assert.ok(reloaded.root.querySelector('#graph-pane button[data-role="graph-return"]'));
-    reloaded.click('#graph-pane button[data-role="graph-return"]');
+    assert.ok(reloaded.root.querySelector('#graph-view button[data-role="graph-return"]'));
+    reloaded.click('#graph-view button[data-role="graph-return"]');
     assert.deepEqual(reloaded.screen(), { tab: 'packages', page: 'table', inspected: 'library' });
     assert.equal(reloaded.scope(), null);
     reloaded.past.back();
     assert.equal(reloaded.screen().page, 'graph');
-    assert.ok(reloaded.root.querySelector('#graph-pane button[data-role="graph-return"]'));
+    assert.ok(reloaded.root.querySelector('#graph-view button[data-role="graph-return"]'));
   });
 
   it('goes back to the tab of the hash from a package graph that a link opens', () => {
     const page = open(SAMPLE, '#page=graph&tab=files&scope=urn%3Alib&from=table');
     assert.equal(page.scope(), 'Scope: library×');
-    page.click('#graph-pane button[data-role="graph-return"]');
+    page.click('#graph-view button[data-role="graph-return"]');
     assert.equal(page.screen().page, 'table');
     assert.equal(page.screen().tab, 'files');
     assert.deepEqual(page.names(), ['boot.bin', 'lib.c']);
@@ -375,16 +375,16 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     const page = open();
     page.fire(page.row('library'), 'contextmenu');
     page.click('button[data-role="menu-scope"]');
-    page.click('button[data-role="page-graph"]');
+    page.click('button[data-role="graph-view"]');
     assert.equal(page.scope(), 'Scope: library×');
-    assert.equal(page.root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
+    assert.equal(page.root.querySelector('#graph-view button[data-role="graph-return"]'), null);
     assert.doesNotMatch(page.past.host.hash(), /from=/);
     const reloaded = open(SAMPLE, '', {}, page.past);
-    assert.equal(reloaded.root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
+    assert.equal(reloaded.root.querySelector('#graph-view button[data-role="graph-return"]'), null);
 
     const gone = open(SAMPLE, '#page=graph&scope=urn%3Agone&from=table');
     assert.equal(gone.scope(), null);
-    assert.equal(gone.root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
+    assert.equal(gone.root.querySelector('#graph-view button[data-role="graph-return"]'), null);
     assert.equal(gone.past.host.hash(), '#page=graph');
   });
 
@@ -397,7 +397,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     openPackageGraph(page, 'firmware');
     page.past.back();
     page.past.forward();
-    assert.ok(page.root.querySelector('#graph-pane button[data-role="graph-return"]'));
+    assert.ok(page.root.querySelector('#graph-view button[data-role="graph-return"]'));
     page.past.back();
     assert.equal(page.screen().page, 'table');
     assert.equal(page.past.host.hash(), scoped);
@@ -411,7 +411,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     page.click('button[data-role="menu-scope"]');
     openPackageGraph(page, 'library');
     const reloaded = open(SAMPLE, '', {}, page.past);
-    reloaded.click('#graph-pane button[data-role="graph-return"]');
+    reloaded.click('#graph-view button[data-role="graph-return"]');
     assert.deepEqual(reloaded.screen(), { tab: 'packages', page: 'table', inspected: 'library' });
     assert.equal(reloaded.past.host.hash(), '#el=urn%3Alib');
   });
@@ -422,7 +422,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     page.fire(page.row('lib.c').querySelector('button[data-role="package-graph"]') ?? page.root, 'click');
     assert.equal(page.scope(), 'Scope: lib.c×');
     const reloaded = open(SAMPLE, '', {}, page.past);
-    reloaded.click('#graph-pane button[data-role="graph-return"]');
+    reloaded.click('#graph-view button[data-role="graph-return"]');
     assert.deepEqual(reloaded.screen(), { tab: 'files', page: 'table', inspected: 'lib.c' });
   });
 
@@ -539,7 +539,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.search('file-3-4');
     page.choose('file-3-4');
     page.search('');
-    page.click('button[data-role="page-graph"]');
+    page.click('button[data-role="graph-view"]');
     page.pick('urn:file-3-4', 'node');
     page.click('button[data-role="popup-expand"]');
     assert.equal(shown(page, 'sub-0'), true);
@@ -559,7 +559,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.search('file-3-4');
     page.choose('file-3-4');
     page.search('');
-    page.click('button[data-role="page-graph"]');
+    page.click('button[data-role="graph-view"]');
     assert.equal(page.drawn().length, 72);
     page.pick('urn:pkg-3', 'node');
     assert.equal(page.root.querySelector('[data-role="popup-collapse"]'), null);
@@ -818,10 +818,10 @@ describe('a page that opens with a hash', () => {
   it('selects the tab of the hash in the tab strip on a reload of the Graph page, and Table shows that tab', () => {
     const page = open();
     page.tab('files');
-    page.click('button[data-role="page-graph"]');
+    page.click('button[data-role="graph-view"]');
     const reloaded = open(SAMPLE, '', {}, page.past);
     assert.deepEqual(reloaded.screen(), { tab: 'files', page: 'graph', inspected: '' });
-    reloaded.click('button[data-role="page-table"]');
+    reloaded.click('button[data-role="table-view"]');
     assert.deepEqual(reloaded.screen(), { tab: 'files', page: 'table', inspected: '' });
     assert.deepEqual(reloaded.names(), ['boot.bin', 'lib.c']);
   });

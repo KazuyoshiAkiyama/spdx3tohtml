@@ -2,7 +2,7 @@ import type { Views } from '../html/page.ts';
 import type { TabId } from '../model/tabs.ts';
 
 export type InteractionMode = 'view' | 'edit';
-export type PageName = 'graph' | 'table';
+export type ViewName = 'graph' | 'table';
 
 type TablePage = { readonly kind: 'table' };
 type GraphPage = { readonly kind: 'graph'; readonly popup: PopupContent };
@@ -39,7 +39,7 @@ export type ScreenEvent =
   | { readonly type: 'headerCollapsed'; readonly collapsed: boolean }
   | { readonly type: 'menu'; readonly open: boolean };
 
-export function startScreen(mode: InteractionMode | 'viewOnly', page: PageName, views: Views = 'both'): Screen {
+export function startScreen(mode: InteractionMode | 'viewOnly', page: ViewName, views: Views = 'both'): Screen {
   const base: ScreenBase = {
     mode: mode === 'viewOnly' ? { kind: 'viewOnly' } : mode === 'edit' ? { kind: 'edit' } : { kind: 'view', offer: false },
     tab: 'packages',

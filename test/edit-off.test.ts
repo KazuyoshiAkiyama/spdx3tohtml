@@ -160,12 +160,12 @@ describe('a view-only page', () => {
 
   it('shows no copy that speaks of Edit, Undo or the palette, in either language', () => {
     const page = open({ edit: false, page: 'graph' });
-    page.click('button[data-role="page-table"]');
+    page.click('button[data-role="table-view"]');
     choose(page, 'pkg');
     for (const language of ['en', 'ja'] as const) {
       page.click(`button[data-lang="${language}"]`);
       for (const shown of ['table', 'graph'] as const) {
-        page.click(`button[data-role="page-${shown}"]`);
+        page.click(`button[data-role="${shown}-view"]`);
         const copy = page.root.cloneNode(true) as HTMLElement;
         copy.querySelector('dialog[data-role="license-dialog"]')?.remove();
         const markup = copy.innerHTML;
@@ -228,7 +228,7 @@ describe('a view-only page', () => {
     const page = open({ edit: false, page: 'graph' });
     const drop = new page.view.Event('drop', { bubbles: true, cancelable: true });
     Object.defineProperty(drop, 'dataTransfer', { value: { getData: () => 'software_Package' } });
-    page.find('.graph-stage').dispatchEvent(drop);
+    page.find('.graph-area').dispatchEvent(drop);
     assert.equal(page.mounted.getDocument(), page.source);
   });
 
@@ -245,9 +245,9 @@ describe('a view-only page', () => {
     assert.match(page.find('#details-panel').textContent ?? '', /urn:q/);
     page.click('button[data-lang="ja"]');
     assert.equal(page.root.ownerDocument.documentElement.lang, 'ja');
-    page.click('button[data-role="page-graph"]');
-    assert.equal(page.find('#graph-pane').hidden, false);
-    assert.equal(page.find('#table-wrap').hidden, true);
+    page.click('button[data-role="graph-view"]');
+    assert.equal(page.find('#graph-view').hidden, false);
+    assert.equal(page.find('#table-view').hidden, true);
   });
 
   it('writes a view-only page from Export as, with the document as it was read', async () => {

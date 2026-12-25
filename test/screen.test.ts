@@ -12,8 +12,8 @@ import { cellSelector, ROW } from './support/table-page.ts';
 type Step = keyof typeof STEPS;
 
 const STEPS = {
-  table: (page: Page) => click(page, 'button[data-role="page-table"]'),
-  graph: (page: Page) => click(page, 'button[data-role="page-graph"]'),
+  table: (page: Page) => click(page, 'button[data-role="table-view"]'),
+  graph: (page: Page) => click(page, 'button[data-role="graph-view"]'),
   view: (page: Page) => click(page, 'button[data-role="mode-view"]'),
   edit: (page: Page) => click(page, 'button[data-role="mode-edit"]'),
   files: (page: Page) => click(page, 'button[data-role="tab"][data-tab="files"]'),
@@ -41,7 +41,7 @@ const STEPS = {
   node: (page: Page) => page.select(0, 'node'),
   outside: (page: Page) => page.select(null, 'node', 'urn:elsewhere'),
   menu: (page: Page) => click(page, 'button[data-role="menu"]'),
-  menuGraph: (page: Page) => click(page, 'button[data-role="menu-page-graph"]'),
+  menuGraph: (page: Page) => click(page, 'button[data-role="menu-graph-view"]'),
 };
 
 const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], screen: string])[] = [
@@ -134,13 +134,13 @@ describe('the screen', () => {
     assert.equal(offerShown(nextScreen(startScreen('view', 'table'), { type: 'editAttempted' })), true);
   });
 
-  it('presses one mode and one page, the ones that are shown', () => {
+  it('presses one mode and one view, the ones that are shown', () => {
     const page = openPage();
     for (const step of ['first', 'attempt', 'edit', 'graph', 'view', 'table', 'edit'] as const) {
       STEPS[step](page);
       const shell = page.root.querySelector('.shell') as HTMLElement;
       assert.deepEqual(pressed(page, 'mode'), [shell.dataset['mode']], step);
-      assert.deepEqual(pressed(page, 'page'), [shell.dataset['page']], step);
+      assert.deepEqual(pressed(page, 'view'), [shell.dataset['shownView']], step);
     }
   });
 
@@ -195,9 +195,9 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
 
 function shown(page: Page): string {
   const shell = page.root.querySelector('.shell') as HTMLElement;
-  const { mode, page: name, side, collapsed, header } = shell.dataset;
-  const panes = ['graph-pane', 'table-wrap'].filter((id) => !(page.root.querySelector(`#${id}`) as HTMLElement).hidden);
-  assert.deepEqual(panes, [name === 'graph' ? 'graph-pane' : 'table-wrap']);
+  const { mode, shownView: name, side, collapsed, header } = shell.dataset;
+  const panes = ['graph-view', 'table-view'].filter((id) => !(page.root.querySelector(`#${id}`) as HTMLElement).hidden);
+  assert.deepEqual(panes, [name === 'graph' ? 'graph-view' : 'table-view']);
   const viewOnly = page.root.querySelector('[data-role="modes"]') === null;
   if (viewOnly) assert.equal(mode, 'view');
   const parts = [viewOnly ? 'viewOnly' : mode, name];
@@ -214,9 +214,9 @@ function shown(page: Page): string {
   return parts.join(' ');
 }
 
-function pressed(page: Page, group: 'mode' | 'page'): string[] {
+function pressed(page: Page, group: 'mode' | 'view'): string[] {
   const names = group === 'mode' ? ['view', 'edit'] : ['table', 'graph'];
-  return names.filter((name) => page.root.querySelector(`button[data-role="${group}-${name}"]`)?.getAttribute('aria-pressed') === 'true');
+  return names.filter((name) => page.root.querySelector(`button[data-role="${group === 'mode' ? `mode-${name}` : `${name}-view`}"]`)?.getAttribute('aria-pressed') === 'true');
 }
 
 function event(page: Page, type: string, init?: EventInit): Event {

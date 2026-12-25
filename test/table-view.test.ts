@@ -11,13 +11,13 @@ describe('table page', () => {
   it('opens on the Packages tab and leaves the graph undrawn until its page is shown', () => {
     const { find, page, names, counts, attached, click } = open();
     assert.equal(page(), 'table');
-    assert.equal(find('button[data-role="page-table"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(find('button[data-role="table-view"]').getAttribute('aria-pressed'), 'true');
     assert.equal(find('button[data-tab="packages"]').getAttribute('aria-selected'), 'true');
     assert.deepEqual(names(), ['firmware', 'library', 'tool']);
     assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
     assert.equal(find('.shell').getAttribute('data-side'), 'on');
     assert.equal(attached(), 0);
-    click('button[data-role="page-graph"]');
+    click('button[data-role="graph-view"]');
     assert.equal(attached(), 1);
     assert.equal(page(), 'graph');
   });
@@ -505,9 +505,9 @@ describe('headings and the column picker', () => {
     tab('packages');
     assert.equal(field().value, 'URN:LIB');
     assert.deepEqual(names(), ['library']);
-    click('button[data-role="page-graph"]');
+    click('button[data-role="graph-view"]');
     assert.equal(seen.at(-1)?.nodes.length, 9);
-    click('button[data-role="page-table"]');
+    click('button[data-role="table-view"]');
 
     within('aaaaaaaa');
     assert.deepEqual(names(), ['firmware']);
@@ -583,10 +583,10 @@ describe('folding the toolbar of the header', () => {
     assert.equal(toggle.title, 'Expand the header');
     fire(row('library'), 'click');
     click('button[data-role="details-panel-collapse"]');
-    click('button[data-role="page-graph"]');
+    click('button[data-role="graph-view"]');
     assert.equal(shell.getAttribute('data-header'), 'collapsed');
-    assert.equal(shell.getAttribute('data-page'), 'graph');
-    click('button[data-role="page-table"]');
+    assert.equal(shell.getAttribute('data-shown-view'), 'graph');
+    click('button[data-role="table-view"]');
     assert.equal(shell.getAttribute('data-header'), 'collapsed');
     assert.equal(shell.getAttribute('data-collapsed'), 'on');
     assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
@@ -642,10 +642,10 @@ describe('folding the details panel', () => {
     const shell = find('.shell');
     click('button[data-role="mode-edit"]');
     click('button[data-role="details-panel-collapse"]');
-    click('button[data-role="page-graph"]');
+    click('button[data-role="graph-view"]');
     assert.equal(shell.getAttribute('data-side'), 'on');
     assert.equal(shell.getAttribute('data-collapsed'), 'on');
-    click('button[data-role="page-table"]');
+    click('button[data-role="table-view"]');
     fire(row('tool'), 'click');
     assert.equal(shell.getAttribute('data-collapsed'), 'on');
     assert.equal(find('[data-role="details-panel-label"]').textContent, 'tool · software_Package');

@@ -34,7 +34,7 @@ it('Back to the table after a delete in the opened graph shows the table, its ta
     },
   });
   openableDialogs(root);
-  const graphScope = (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null;
+  const graphScope = (): string | null => root.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null;
 
   fire(row('firmware'), 'contextmenu');
   click('button[data-role="menu-scope"]');
@@ -52,14 +52,14 @@ it('Back to the table after a delete in the opened graph shows the table, its ta
   click('button[data-role="confirm-yes"]');
   assert.equal(shown.nodes.some((node) => node.data.label === 'old.c'), false);
 
-  click('#graph-pane button[data-role="graph-return"]');
+  click('#graph-view button[data-role="graph-return"]');
   assert.equal(page(), 'table');
   assert.equal(find('button[data-tab="licenses"]').getAttribute('aria-selected'), 'true');
   assert.deepEqual(names(), ['MIT']);
   assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: firmware×');
   assert.equal(inspected(), '');
 
-  click('button[data-role="page-graph"]');
+  click('button[data-role="graph-view"]');
   assert.equal(graphScope(), 'Scope: firmware×');
-  assert.equal(root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
+  assert.equal(root.querySelector('#graph-view button[data-role="graph-return"]'), null);
 });

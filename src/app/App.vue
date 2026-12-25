@@ -70,16 +70,16 @@ interface MenuEntry {
 
 const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEntry[] }[] = [
   {
-    id: 'pages',
-    copy: 'menuPages',
+    id: 'views',
+    copy: 'menuViews',
     entries: [
-      { role: 'menu-page-table', copy: 'pageTable', views: ['both'], act: () => props.bus.page('table') },
-      { role: 'menu-page-graph', copy: 'pageGraph', views: ['both'], act: () => props.bus.page('graph') },
+      { role: 'menu-table-view', copy: 'tableView', views: ['both'], act: () => props.bus.page('table') },
+      { role: 'menu-graph-view', copy: 'graphView', views: ['both'], act: () => props.bus.page('graph') },
     ],
   },
   {
-    id: 'sheets',
-    copy: 'menuSheets',
+    id: 'tabs',
+    copy: 'menuTabs',
     entries: TAB_IDS.map((tab) => ({ role: 'menu-tab', copy: TAB_LABEL[tab], tab, views: ['both', 'table'], act: () => props.bus.tab(tab) })),
   },
   {
@@ -178,7 +178,7 @@ function onPaletteDrag(event: DragEvent, type: string): void {
   event.dataTransfer?.setData('text/plain', type);
 }
 
-function onStageDrop(event: DragEvent): void {
+function onGraphDrop(event: DragEvent): void {
   const type = event.dataTransfer?.getData('text/plain') ?? '';
   if (!PALETTE_CLASSES.includes(type)) return;
   event.preventDefault();
@@ -280,13 +280,13 @@ onMounted(() => {
 });
 </script>
 <template>
-  <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'" :data-collapsed="collapsed ? 'on' : 'off'" :data-header="headerCollapsed ? 'collapsed' : 'open'">
+  <div class="shell" :data-mode="mode" :data-shown-view="page" :data-side="side ? 'on' : 'off'" :data-collapsed="collapsed ? 'on' : 'off'" :data-header="headerCollapsed ? 'collapsed' : 'open'">
     <header id="toolbar">
       <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" @keydown.tab="onMenuTab" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
       <h1><img v-if="props.icon" class="app-icon" data-role="app-icon" :src="props.icon" alt=""><span data-role="app-title">{{ props.title || t('product') }}</span></h1>
-      <div v-if="views === 'both'" class="view-switch" data-role="pages">
-        <button type="button" class="tool" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="props.bus.page('table')" :title="t('pageTable')" :aria-label="t('pageTable')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('pageTable') }}</span></button>
-        <button type="button" class="tool" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="props.bus.page('graph')" :title="t('pageGraph')" :aria-label="t('pageGraph')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('pageGraph') }}</span></button>
+      <div v-if="views === 'both'" class="view-switch" data-role="views">
+        <button type="button" class="tool" data-role="table-view" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="props.bus.page('table')" :title="t('tableView')" :aria-label="t('tableView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('tableView') }}</span></button>
+        <button type="button" class="tool" data-role="graph-view" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="props.bus.page('graph')" :title="t('graphView')" :aria-label="t('graphView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('graphView') }}</span></button>
       </div>
       <input ref="searchInput" data-role="search" type="search" :placeholder="t('searchDocument')" :aria-label="t('searchDocument')" :title="t('searchDocument')" @input="onSearch" @compositionend="onSearch" @keydown.enter="onSearchEnter">
       <div v-if="!viewOnly" class="view-switch" data-role="modes">
@@ -311,7 +311,7 @@ onMounted(() => {
       <nav ref="menuNav" class="menu-nav" data-role="menu-nav" :aria-label="t('menu')">
         <section v-for="group in visibleGroups" :key="group.id" class="menu-group" :data-group="group.id">
           <h2 :data-copy="group.copy">{{ t(group.copy) }}</h2>
-          <button v-for="entry in group.entries" :key="entry.tab ?? entry.role" type="button" :class="{ 'edit-only': entry.edit }" :data-role="entry.role" :data-sheet="entry.tab" :data-copy="entry.copy" @click="runMenu(entry)">{{ t(entry.copy) }}</button>
+          <button v-for="entry in group.entries" :key="entry.tab ?? entry.role" type="button" :class="{ 'edit-only': entry.edit }" :data-role="entry.role" :data-menu-tab="entry.tab" :data-copy="entry.copy" @click="runMenu(entry)">{{ t(entry.copy) }}</button>
         </section>
       </nav>
       <section class="menu-settings" data-role="menu-settings">
@@ -335,7 +335,7 @@ onMounted(() => {
     </div>
     </div>
     <main id="workspace">
-      <section v-if="showsGraph" id="graph-pane" :hidden="page !== 'graph'">
+      <section v-if="showsGraph" id="graph-view" :hidden="page !== 'graph'">
         <div class="graph-toolbar">
           <p data-role="counts">{{ counts }}</p>
           <button type="button" class="action" data-role="graph-back" :hidden="backHidden" @click="props.bus.back()">{{ t('back') }}</button>
@@ -374,7 +374,7 @@ onMounted(() => {
             </div>
             <button type="button" data-role="open-element" @click="props.bus.openElement()">{{ t('otherType') }}</button>
           </div>
-          <div class="graph-stage" @dragover.prevent @drop="onStageDrop">
+          <div class="graph-area" @dragover.prevent @drop="onGraphDrop">
             <Island ref="popupIsland" class="popup-host" />
             <Island ref="legendIsland" class="legend-host" data-role="legend" />
             <Island ref="emptyIsland" class="empty-host" />
@@ -384,7 +384,7 @@ onMounted(() => {
           </div>
         </div>
       </section>
-      <div v-if="showsTable" id="table-wrap" :hidden="page !== 'table'">
+      <div v-if="showsTable" id="table-view" :hidden="page !== 'table'">
         <Island ref="tableIsland" class="table-host" />
       </div>
       <aside id="side">

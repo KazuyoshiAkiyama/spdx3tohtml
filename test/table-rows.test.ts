@@ -604,7 +604,7 @@ describe('the Delete key on a relationship that the tab shows in several rows', 
     const page = open({ source: FANOUT });
     page.tab('relationships');
     page.fire(page.rows()[1] as HTMLElement, 'click');
-    page.click('button[data-role="page-graph"]');
+    page.click('button[data-role="graph-view"]');
     page.fire(page.root, 'keydown', 'Delete');
     assert.equal(confirm(page).open, false);
     assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r4'), false);

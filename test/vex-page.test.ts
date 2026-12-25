@@ -79,7 +79,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
     }
     return Promise.all(blobs.map((blob) => blob.text()));
   };
-  return { root, mounted, find, fire, tab, rows, rowWhere, cell, tabs, inspected, exportFiles, focused: () => focused, shell: () => find('.shell').getAttribute('data-page') };
+  return { root, mounted, find, fire, tab, rows, rowWhere, cell, tabs, inspected, exportFiles, focused: () => focused, shell: () => find('.shell').getAttribute('data-shown-view') };
 }
 
 describe('the Vulnerabilities tab of a page', () => {

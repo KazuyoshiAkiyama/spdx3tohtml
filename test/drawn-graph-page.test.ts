@@ -19,7 +19,7 @@ it('lets the whole-document graph of a jump go when a tab of the table builds it
   await turn();
   collect();
   assert.ok(whole.deref());
-  page.click('button[data-role="page-table"]');
+  page.click('button[data-role="table-view"]');
   page.tab('files');
   assert.ok(page.rows().length > 0);
   await turn();

@@ -74,8 +74,8 @@ describe('undo and redo', () => {
     const { find, click } = page();
     const names: Record<string, [string, string]> = {
       menu: ['Menu', 'メニュー'],
-      'page-table': ['Table', '表'],
-      'page-graph': ['Graph', 'グラフ'],
+      'table-view': ['Table', '表'],
+      'graph-view': ['Graph', 'グラフ'],
       'mode-view': ['View', '閲覧'],
       'mode-edit': ['Edit', '編集'],
       undo: ['Undo', '元に戻す'],
@@ -190,7 +190,7 @@ describe('undo and redo', () => {
     select(nodeOf('base-files'));
     click('button[data-role="mode-edit"]');
     click('button[data-lang="ja"]');
-    click('button[data-role="page-table"]');
+    click('button[data-role="table-view"]');
     assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
   });
 });
