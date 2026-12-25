@@ -1,5 +1,6 @@
 // Writes dist/trial/pages/<name>-<form>.html: the form of today, the packed image, and the raw image.
 // The elements are the ones of the page, one in each line.
+// KERNEL names another module than dist/trial/kernel.wasm.
 // usage: node build-pages.mjs <name> <page of today.html> <elements.jsonl> [stored]
 import { createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,7 @@ const workerSource = readFileSync(here('../dist/part-worker.js'), 'utf8');
 mkdirSync(here('../dist/trial'), { recursive: true });
 writeFileSync(here('../dist/trial/part-worker-source.mjs'), `export default ${JSON.stringify(workerSource)};\n`);
 const app = bundle({ entryPoints: [here('page.mjs')], bundle: true, format: 'iife', minify: process.env.PLAIN === undefined, write: false, target: 'es2022', alias: { 'virtual:part-worker': here('../dist/trial/part-worker-source.mjs') }, logLevel: 'error' }).outputFiles[0].text;
-const wasm = readFileSync(here('../dist/trial/kernel.wasm')).toString('base64');
+const wasm = readFileSync(process.env.KERNEL ?? here('../dist/trial/kernel.wasm')).toString('base64');
 const pageOf = (data) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Trial</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:"></head><body data-form="${form}">
 <script type="application/octet-stream" id="kernel">${wasm}</script>
 ${data}

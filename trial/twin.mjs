@@ -8,6 +8,7 @@ const PACKAGES = 0, FILES = 2, DOCUMENT_TAB = 5;
 const CONTAINS = 0, DEPENDS = 1, DECLARED = 2, CONCLUDED = 3;
 const NEIGHBOR_SIDE_LIMIT = 50;
 const ESCAPES = [];
+const LINE = encodeText(`\n${' '.repeat(5000)}`), COMMA = encodeText(',\n    '), NULL_BYTES = encodeText('null');
 const [TYPE, NAME, SPDX_ID, AT_ID, RELATIONSHIP_TYPE, EXPRESSION, SNIPPET_FROM, HASHES, ELEMENT, ROOT_ELEMENT, FILE_KIND, ALGORITHM, HASH_VALUE] = ROLES.map((_, i) => i + 1);
 
 const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
@@ -17,6 +18,71 @@ function sumStarts(start) {
   for (let i = 1; i < start.length; i++) start[i] += start[i - 1];
 }
 
+// The loops over all elements are functions of their own, because a variable that a closure shares is slower in V8.
+function rowsOfGroups(groupOf, groupCount) {
+  const n = groupOf.length, groupStart = new Uint32Array(groupCount + 1), rowOf = new Uint32Array(n), members = new Uint32Array(n);
+  for (let p = 0; p < n; p++) rowOf[p] = groupStart[groupOf[p] + 1]++;
+  sumStarts(groupStart);
+  for (let p = 0; p < n; p++) members[groupStart[groupOf[p]] + rowOf[p]] = p;
+  return { groupStart, rowOf, members };
+}
+
+// owner: id -> first element with it. repeated: id -> all its elements, for an id of several elements.
+function ownersOfIds({ groupOf, pattern, columnAt, values, prefixOf }, programs, rowOf) {
+  const owner = new Uint32Array(prefixOf.length).fill(NONE), repeated = new Map();
+  for (let p = 0; p < groupOf.length; p++) {
+    const slot = programs[groupOf[p]].own;
+    if (slot < 0) continue;
+    const word = pattern[slot], kind = word >>> 29;
+    const id = kind === OWN ? p : (kind === COLUMN ? values[columnAt[word & PAYLOAD] + rowOf[p]] : word) & PAYLOAD;
+    if (owner[id] === NONE) owner[id] = p;
+    else if (repeated.has(id)) repeated.get(id).push(p);
+    else repeated.set(id, [owner[id], p]);
+  }
+  return { owner, repeated };
+}
+
+function linksOf({ groupOf, pattern, columnAt, values, prefixOf }, programs, rowOf, room) {
+  const n = groupOf.length, start = new Uint32Array(n + 1), target = new Uint32Array(room), code = new Uint8Array(room);
+  // For an element that can name an id twice under one key: id -> its last edge, plus 1, and from there back.
+  const latest = programs.some(({ repeats }) => repeats) ? new Uint32Array(prefixOf.length) : null;
+  let edges = 0, earlier = [];
+  for (let p = 0; p < n; p++) {
+    const { slots, codes, repeats, ends } = programs[groupOf[p]], row = rowOf[p], first = edges + ends;
+    if (repeats) earlier = [];
+    for (let i = 0; i < slots.length; i++) {
+      const word = pattern[slots[i]], kind = word >>> 29;
+      const id = kind === COLUMN ? values[columnAt[word & PAYLOAD] + row] & PAYLOAD : kind === OWN ? p : word & PAYLOAD;
+      if (repeats && i >= ends) {
+        let edge = latest[id];
+        while (edge > first && code[edge - 1] !== codes[i]) edge = earlier[edge - 1 - first];
+        if (edge > first) continue;
+        earlier.push(latest[id]);
+        latest[id] = edges + 1;
+      }
+      target[edges] = id;
+      code[edges++] = codes[i];
+    }
+    start[p + 1] = edges;
+  }
+  return edges < room ? { start, target: target.slice(0, edges), code: code.slice(0, edges) } : { start, target, code };
+}
+
+// The edges into an id: relationship ends, then property references, each in document order.
+function linksInto(programs, groupOf, start, target, code, idCount) {
+  const n = groupOf.length, intoStart = new Uint32Array(idCount + 1), into = new Uint32Array(target.length), intoCode = new Uint8Array(target.length);
+  for (let edge = 0; edge < target.length; edge++) intoStart[target[edge] + 1]++;
+  sumStarts(intoStart);
+  const next = intoStart.slice();
+  for (const ends of [true, false]) {
+    for (let p = 0; p < n; p++) {
+      const middle = start[p] + programs[groupOf[p]].ends, end = ends ? middle : start[p + 1];
+      for (let edge = ends ? start[p] : middle; edge < end; edge++) { const to = next[target[edge]]++; into[to] = p; intoCode[to] = code[edge]; }
+    }
+  }
+  return { intoStart, into, intoCode };
+}
+
 export function open(image) {
   const { groupOf, groups, pattern, columnAt, values, shapeStart, shapeKeys, prefixOf } = image;
   const n = groupOf.length, groupCount = groups.length / 2 - 1, idCount = prefixOf.length;
@@ -24,10 +90,7 @@ export function open(image) {
 
   // ---- groups
 
-  const groupStart = new Uint32Array(groupCount + 1), rowOf = new Uint32Array(n), members = new Uint32Array(n);
-  for (let p = 0; p < n; p++) rowOf[p] = groupStart[groupOf[p] + 1]++;
-  sumStarts(groupStart);
-  for (let p = 0; p < n; p++) members[groupStart[groupOf[p]] + rowOf[p]] = p;
+  const { groupStart, rowOf, members } = rowsOfGroups(groupOf, groupCount);
 
   const skip = (slot) => {
     let left = 1;
@@ -139,56 +202,10 @@ export function open(image) {
 
   // ---- links
 
-  const owner = new Uint32Array(idCount).fill(NONE); // id -> first element with it
-  const repeated = new Map(); // id -> all its elements, for an id of several elements
-  for (let p = 0; p < n; p++) {
-    const id = ownId(p);
-    if (id === NONE) continue;
-    if (owner[id] === NONE) { owner[id] = p; continue; }
-    if (!repeated.has(id)) repeated.set(id, [owner[id]]);
-    repeated.get(id).push(p);
-  }
-
-  const start = new Uint32Array(n + 1);
+  const { owner, repeated } = ownersOfIds(image, programs, rowOf);
   const room = programs.reduce((sum, { slots }, group) => sum + slots.length * (groupStart[group + 1] - groupStart[group]), 0);
-  let target = new Uint32Array(room), code = new Uint8Array(room), edges = 0;
-  {
-    // For an element that can name an id twice under one key: id -> its last edge, plus 1, and from there back.
-    const latest = programs.some(({ repeats }) => repeats) ? new Uint32Array(idCount) : null;
-    let earlier = [];
-    for (let p = 0; p < n; p++) {
-      const { slots, codes, repeats, ends } = programs[groupOf[p]], row = rowOf[p], first = edges + ends;
-      if (repeats) earlier = [];
-      for (let i = 0; i < slots.length; i++) {
-        const word = pattern[slots[i]], kind = word >>> 29;
-        const id = kind === COLUMN ? values[columnAt[word & PAYLOAD] + row] & PAYLOAD : kind === OWN ? p : word & PAYLOAD;
-        if (repeats && i >= ends) {
-          let edge = latest[id];
-          while (edge > first && code[edge - 1] !== codes[i]) edge = earlier[edge - 1 - first];
-          if (edge > first) continue;
-          earlier.push(latest[id]);
-          latest[id] = edges + 1;
-        }
-        target[edges] = id;
-        code[edges++] = codes[i];
-      }
-      start[p + 1] = edges;
-    }
-    if (edges < room) { target = target.slice(0, edges); code = code.slice(0, edges); }
-  }
-
-  const intoStart = new Uint32Array(idCount + 1), into = new Uint32Array(edges), intoCode = new Uint8Array(edges);
-  {
-    for (let edge = 0; edge < edges; edge++) intoStart[target[edge] + 1]++;
-    sumStarts(intoStart);
-    const next = intoStart.slice();
-    for (const ends of [true, false]) {
-      for (let p = 0; p < n; p++) {
-        const middle = start[p] + programs[groupOf[p]].ends, end = ends ? middle : start[p + 1];
-        for (let edge = ends ? start[p] : middle; edge < end; edge++) { const to = next[target[edge]]++; into[to] = p; intoCode[to] = code[edge]; }
-      }
-    }
-  }
+  const { start, target, code } = linksOf(image, programs, rowOf, room);
+  const { intoStart, into, intoCode } = linksInto(programs, groupOf, start, target, code, idCount);
 
   // ---- contents and owners, with the rules of table-index.ts
 
@@ -540,96 +557,74 @@ export function open(image) {
   const keys = keyNames(image), linkNames = [];
   tables.link.forEach((link, key) => { linkNames[link] = keys[key]; });
   const holders = (id) => repeated.get(id) ?? (owner[id] === NONE ? [] : [owner[id]]);
-  const holdersIn = (first, end, keep) => { const found = new Set(); for (let edge = first; edge < end; edge++) for (const p of holders(target[edge])) if (keep(p)) found.add(p); return found; };
+  const eachHolder = (first, end, visit) => {
+    for (let edge = first; edge < end; edge++) {
+      const id = target[edge], same = repeated.size > 0 ? repeated.get(id) : undefined;
+      if (same !== undefined) same.forEach(visit);
+      else if (owner[id] !== NONE) visit(owner[id]);
+    }
+  };
   const relationshipLabel = (p) => { const slot = programAt(p).fields[RELATIONSHIP_TYPE]; return slot >= 0 && kindAt(slot) === TEXT ? textOf(at(slot, p)) : ''; };
 
   // The rules of neighbor-graph.ts.
   function neighbors(center) {
-    const sideOf = new Map([[center, 'center']]), edgeList = [];
-    const place = (p, side) => { if (p !== center && (!sideOf.has(p) || side === 'out')) sideOf.set(p, side); };
+    const IN = 1, OUT = 2, CENTER = 3, sides = new Uint8Array(n), placed = [center], edgeList = [];
+    sides[center] = CENTER;
+    const place = (p, side) => {
+      if (sides[p] === 0) placed.push(p);
+      if (sides[p] < side) sides[p] = side;
+    };
     const add = (source, end, label, index) => { if (source !== end) edgeList.push({ index, source, target: end, label }); };
     const id = ownId(center), { flags, ends } = programAt(center);
     const touching = new Set(relationshipsOf(id));
     if (flags & RELATIONSHIP) touching.add(center);
-    const all = () => true;
     for (const p of [...touching].sort((a, b) => a - b)) {
       const { from, ends } = programAt(p), middle = start[p] + from, end = start[p] + ends, label = relationshipLabel(p);
-      if (p === center || target.subarray(middle, end).includes(id)) for (const source of holdersIn(start[p], middle, all)) { place(source, 'in'); add(source, center, label, p); }
-      if (p === center || target.subarray(start[p], middle).includes(id)) for (const to of holdersIn(middle, end, all)) { place(to, 'out'); add(center, to, label, p); }
+      if (p === center || target.subarray(middle, end).includes(id)) eachHolder(start[p], middle, (source) => { place(source, IN); add(source, center, label, p); });
+      if (p === center || target.subarray(start[p], middle).includes(id)) eachHolder(middle, end, (to) => { place(to, OUT); add(center, to, label, p); });
     }
-    for (let edge = start[center] + ends; edge < start[center + 1]; edge++) for (const p of holders(target[edge])) { place(p, 'out'); add(center, p, linkNames[code[edge]]); }
+    for (let edge = start[center] + ends; edge < start[center + 1]; edge++) for (const p of holders(target[edge])) { place(p, OUT); add(center, p, linkNames[code[edge]]); }
     if (id !== NONE) {
       for (let edge = intoStart[id]; edge < intoStart[id + 1]; edge++) {
         const source = into[edge];
         if (intoCode[edge] <= TO || source === center || programAt(source).flags & RELATIONSHIP) continue;
-        place(source, 'in');
+        place(source, IN);
         add(source, center, linkNames[intoCode[edge]]);
       }
     }
     for (const info of edgeList.filter((edge) => edge.source === center && edge.label === 'creationInfo').map((edge) => edge.target)) {
       for (const key of ['createdBy', 'createdUsing']) {
-        for (const slot of refSlots(slotOfLink(groups[groupOf[info] * 2], linkNames.indexOf(key)))) for (const agent of holders(at(slot, info) & PAYLOAD)) { place(agent, 'out'); add(info, agent, key); }
+        for (const slot of refSlots(slotOfLink(groups[groupOf[info] * 2], linkNames.indexOf(key)))) for (const agent of holders(at(slot, info) & PAYLOAD)) { place(agent, OUT); add(info, agent, key); }
       }
     }
-    const kept = new Set([center]), hidden = { in: 0, out: 0 };
-    const placed = [...sideOf].sort((a, b) => a[0] - b[0]);
-    for (const side of ['in', 'out']) {
-      let count = 0;
-      for (const [p, where] of placed) if (where === side && ++count <= NEIGHBOR_SIDE_LIMIT) kept.add(p);
-      hidden[side] = Math.max(0, count - NEIGHBOR_SIDE_LIMIT);
+    const kept = [], isKept = new Uint8Array(n), count = [0, 0, 0, 0];
+    for (const p of placed.sort((a, b) => a - b)) {
+      if (++count[sides[p]] > NEIGHBOR_SIDE_LIMIT) continue;
+      kept.push(p);
+      isKept[p] = 1;
     }
     const between = new Set();
     for (const p of kept) if (p !== center) for (const relationship of relationshipsOf(ownId(p))) if (!touching.has(relationship)) between.add(relationship);
     for (const p of between) {
-      const { from, ends } = programAt(p), middle = start[p] + from, label = relationshipLabel(p), isKept = (p) => kept.has(p);
-      const targets = holdersIn(middle, start[p] + ends, isKept);
-      for (const source of holdersIn(start[p], middle, isKept)) for (const to of targets) add(source, to, label, p);
+      const { from, ends } = programAt(p), middle = start[p] + from, label = relationshipLabel(p), targets = [];
+      eachHolder(middle, start[p] + ends, (to) => { if (isKept[to] === 1) targets.push(to); });
+      eachHolder(start[p], middle, (source) => { if (isKept[source] === 1) for (const to of targets) add(source, to, label, p); });
     }
-    return finishNeighbors(center, placed.filter(([p]) => kept.has(p)).map(([index, side]) => ({ index, side })), edgeList.filter((edge) => kept.has(edge.source) && kept.has(edge.target)), hidden);
+    const names = ['', 'in', 'out', 'center'];
+    return finishNeighbors(center, kept.map((index) => ({ index, side: names[sides[index]] })), edgeList.filter((edge) => isKept[edge.source] === 1 && isKept[edge.target] === 1), { in: Math.max(0, count[IN] - NEIGHBOR_SIDE_LIMIT), out: Math.max(0, count[OUT] - NEIGHBOR_SIDE_LIMIT) });
   }
 
   // ---- export
 
-  // The indented JSON of a group: fixed bytes, with a value between each two pieces.
-  function templateOf(group) {
-    const fixed = [], columns = [];
-    let text = '';
-    const cut = () => { fixed.push(encodeText(text)); text = ''; };
-    const line = (depth) => `\n${' '.repeat(depth)}`;
-    const write = (slot, depth) => {
-      const word = pattern[slot], kind = word >>> 29, payload = word & PAYLOAD;
-      if (kind === COLUMN || kind === OWN) {
-        const quote = kindAt(slot) === LITERAL ? '' : '"';
-        text += quote;
-        cut();
-        columns.push(kind === OWN ? -1 : columnAt[payload]);
-        text = quote;
-      } else if (kind === LITERAL) text += textOf(word);
-      else if (kind < LITERAL) text += JSON.stringify(textOf(word));
-      else if (kind === NULL) text += 'null';
-      else {
-        const count = kind === ARRAY ? payload : shapeStart[payload + 1] - shapeStart[payload];
-        text += kind === ARRAY ? '[' : '{';
-        slot++;
-        for (let i = 0; i < count; i++) {
-          text += (i > 0 ? ',' : '') + line(depth + 2) + (kind === OBJECT ? `${JSON.stringify(keys[shapeKeys[shapeStart[payload] + i]])}: ` : '');
-          slot = write(slot, depth + 2);
-        }
-        text += (count > 0 ? line(depth) : '') + (kind === ARRAY ? ']' : '}');
-        return slot;
-      }
-      return slot + 1;
-    };
-    write(groups[group * 2], 4);
-    cut();
-    return { fixed, columns };
-  }
+  // The pieces are views of one buffer, and the next piece overwrites the last one.
   function* exportPieces(size = 4 << 20) {
     const { textBytes, textStart, tailBytes, tailStart, prefixBytes, prefixStart } = image;
     const special = { [TEXT]: new Uint8Array(textStart.length), [ID]: new Uint8Array(idCount) };
     for (const word of image.special) if (word >>> 29 !== LITERAL) special[word >>> 29][word & PAYLOAD] = 1;
+    const keyBytes = keys.map((key) => encodeText(`${JSON.stringify(key)}: `));
     const templates = new Array(groupCount);
-    let buffer = new Uint8Array(size + (1 << 16)), used = 0;
+    let buffer = new Uint8Array(size + (1 << 16)), used = 0, spare = new Uint8Array(1 << 12);
+
     // A loop beats set and subarray for short pieces.
     const copy = (bytes, from, end) => {
       const length = end - from;
@@ -650,21 +645,71 @@ export function open(image) {
       }
       copy(bytes, copied, end);
     };
-    const COMMA = encodeText(',\n    ');
-    for (let p = 0; p < n; p++) {
-      const group = groupOf[p], row = rowOf[p], { fixed, columns } = (templates[group] ??= templateOf(group));
-      copy(COMMA, p === 0 ? 1 : 0, COMMA.length);
-      copy(fixed[0], 0, fixed[0].length);
-      for (let i = 0; i < columns.length; i++) {
-        const word = columns[i] < 0 ? cell(ID, p) : values[columns[i] + row], payload = word & PAYLOAD;
-        if (word >>> 29 === ID) {
-          const prefix = prefixOf[payload], put = special[ID][payload] === 1 ? escape : copy;
-          put(prefixBytes, prefixStart[prefix], prefixStart[prefix + 1] - 1);
-          put(tailBytes, tailStart[payload], tailStart[payload + 1] - 1);
-        } else (word >>> 29 === TEXT && special[TEXT][payload] === 1 ? escape : copy)(textBytes, textStart[payload], textStart[payload + 1] - 1);
-        copy(fixed[i + 1], 0, fixed[i + 1].length);
+    const put = (word) => {
+      const payload = word & PAYLOAD;
+      if (word >>> 29 === ID) {
+        const prefix = prefixOf[payload], how = special[ID][payload] === 1 ? escape : copy;
+        how(prefixBytes, prefixStart[prefix], prefixStart[prefix + 1] - 1);
+        how(tailBytes, tailStart[payload], tailStart[payload + 1] - 1);
+      } else (word >>> 29 === TEXT && special[TEXT][payload] === 1 ? escape : copy)(textBytes, textStart[payload], textStart[payload + 1] - 1);
+    };
+    const byte = (value) => { if (used === buffer.length) copy([value], 0, 1); else buffer[used++] = value; };
+    const line = (depth) => copy(LINE, 0, depth + 1);
+
+    // Writes the indented JSON of a group, and notes in `places` where the value of each column belongs.
+    const write = (slot, depth, places) => {
+      const word = pattern[slot], kind = word >>> 29, payload = word & PAYLOAD;
+      if (kind === NULL) copy(NULL_BYTES, 0, 4);
+      else if (kind === OBJECT || kind === ARRAY) {
+        const count = kind === ARRAY ? payload : shapeStart[payload + 1] - shapeStart[payload];
+        byte(kind === ARRAY ? 91 : 123);
+        slot++;
+        for (let i = 0; i < count; i++) {
+          if (i > 0) byte(44);
+          line(depth + 2);
+          if (kind === OBJECT) { const key = keyBytes[shapeKeys[shapeStart[payload] + i]]; copy(key, 0, key.length); }
+          slot = write(slot, depth + 2, places);
+        }
+        if (count > 0) line(depth);
+        byte(kind === ARRAY ? 93 : 125);
+        return slot;
+      } else {
+        const isQuoted = kindAt(slot) !== LITERAL;
+        if (isQuoted) byte(34);
+        if (kind === COLUMN || kind === OWN) places.push(used, kind === OWN ? -1 : columnAt[payload]);
+        else put(word);
+        if (isQuoted) byte(34);
       }
-      if (row === groupStart[group + 1] - groupStart[group] - 1) templates[group] = undefined;
+      return slot + 1;
+    };
+    const templateOf = (group) => {
+      const output = buffer, outputUsed = used, places = [];
+      buffer = spare;
+      used = 0;
+      write(groups[group * 2], 4, places);
+      const template = { bytes: buffer.slice(0, used), places };
+      spare = buffer;
+      buffer = output;
+      used = outputUsed;
+      return template;
+    };
+
+    for (let p = 0; p < n; p++) {
+      const group = groupOf[p], row = rowOf[p], rows = groupStart[group + 1] - groupStart[group];
+      copy(COMMA, p === 0 ? 1 : 0, COMMA.length);
+      // A group of one element has no columns.
+      if (rows === 1) write(groups[group * 2], 4, []);
+      else {
+        const { bytes, places } = (templates[group] ??= templateOf(group));
+        let copied = 0;
+        for (let i = 0; i < places.length; i += 2) {
+          copy(bytes, copied, places[i]);
+          copied = places[i];
+          put(places[i + 1] < 0 ? cell(ID, p) : values[places[i + 1] + row]);
+        }
+        copy(bytes, copied, bytes.length);
+        if (row === rows - 1) templates[group] = undefined;
+      }
       if (used >= size) { yield buffer.subarray(0, used); used = 0; }
     }
     yield buffer.subarray(0, used);

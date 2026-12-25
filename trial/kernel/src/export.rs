@@ -136,20 +136,29 @@ impl Document {
             out.extend_from_slice(if element == 0 { b"\n    " } else { b",\n    " });
             let group = self.image.group_of[element as usize] as usize;
             let row = self.index.row_of[element as usize];
-            let template = state.templates[group].get_or_insert_with(|| {
-                let mut template = Template { bytes: Vec::new(), places: Vec::new() };
-                self.image.template(self.image.groups[group * 2] as usize, 4, &mut template);
-                template
-            });
-            let mut copied = 0;
-            for &(end, column) in &template.places {
-                out.extend_from_slice(&template.bytes[copied..end as usize]);
-                copied = end as usize;
-                self.image.write_string(out, if column == NONE { cell(ID, element) } else { self.image.values[(column + row) as usize] });
-            }
-            out.extend_from_slice(&template.bytes[copied..]);
-            if row as usize + 1 == self.rows(group).len() {
-                state.templates[group] = None;
+            let rows = self.rows(group).len();
+            let top = self.image.groups[group * 2] as usize;
+            if rows == 1 {
+                // A group of one element has no places.
+                let mut whole = Template { bytes: core::mem::take(out), places: Vec::new() };
+                self.image.template(top, 4, &mut whole);
+                *out = whole.bytes;
+            } else {
+                let template = state.templates[group].get_or_insert_with(|| {
+                    let mut template = Template { bytes: Vec::new(), places: Vec::new() };
+                    self.image.template(top, 4, &mut template);
+                    template
+                });
+                let mut copied = 0;
+                for &(end, column) in &template.places {
+                    out.extend_from_slice(&template.bytes[copied..end as usize]);
+                    copied = end as usize;
+                    self.image.write_string(out, if column == NONE { cell(ID, element) } else { self.image.values[(column + row) as usize] });
+                }
+                out.extend_from_slice(&template.bytes[copied..]);
+                if row as usize + 1 == rows {
+                    state.templates[group] = None;
+                }
             }
             element += 1;
         }
