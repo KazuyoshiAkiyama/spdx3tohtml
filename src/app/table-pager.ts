@@ -62,7 +62,7 @@ export function tablePager(owner: Document, changed: (why: 'turn' | 'read') => v
   return {
     element,
     rows,
-    // shortcut: turnToRow finds no row in PagedRows, until U4 adds a view that selects a row past the heap guard.
+    // shortcut: turnToRow finds no row in PagedRows, whose rows are known only once their page is read. Upgrade when a selection has to turn the table of a large document.
     turnToRow(list, test) {
       const all = wholeRows(list);
       const at = all?.findIndex(test) ?? -1;
