@@ -215,10 +215,10 @@ describe('jump from a validation issue to its node', () => {
 
   it('keeps the graph of the shown view when it asks whether the other view draws an element', () => {
     const page = open(INCOMPLETE, { page: 'graph' });
-    const shown = documentElements(page.doc, 'human');
+    const shown = documentElements(page.doc, 'simplified');
     page.issue("/@graph/20 must have required property 'to'");
     assert.match(page.status(), /does not draw this Relationship/);
-    assert.equal(documentElements(page.doc, 'human'), shown);
+    assert.equal(documentElements(page.doc, 'simplified'), shown);
   });
 
   it('brings back an element that a search or a drill hides', () => {

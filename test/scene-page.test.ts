@@ -15,7 +15,7 @@ it('lets the whole-document graph of a jump go when a tab of the table builds it
   page.fire(page.row('library'), 'contextmenu');
   page.click('button[data-role="menu-package-graph"]');
   assert.equal(page.page(), 'graph');
-  const whole = new WeakRef(documentElements(page.mounted.getDocument(), 'human'));
+  const whole = new WeakRef(documentElements(page.mounted.getDocument(), 'simplified'));
   await turn();
   collect();
   assert.ok(whole.deref());

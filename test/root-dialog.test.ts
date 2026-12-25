@@ -35,7 +35,7 @@ function open(source: SpdxDocument) {
   const root = freshRoot();
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
-  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'background') => void = () => {};
   const mounted = mount({
     root,
     document: source,

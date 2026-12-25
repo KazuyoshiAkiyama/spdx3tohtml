@@ -14,7 +14,7 @@ function page() {
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
   const seen: { elements: GraphElements; layout: string }[] = [];
-  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'background') => void = () => {};
   const mounted = mount({
     root,
     document: parseDocument(fixture('agl-base-files.spdx.json')),
@@ -82,8 +82,8 @@ describe('undo and redo', () => {
       redo: ['Redo', 'やり直す'],
       'export-json': ['Export JSON-LD', 'JSON-LD をエクスポート'],
       'export-html': ['Export HTML', 'HTML をエクスポート'],
-      'view-human': ['Simplified', '簡略'],
-      'view-graph': ['Full', '完全'],
+      'graph-simplified': ['Simplified', '簡略'],
+      'graph-full': ['Full', '完全'],
       'zoom-in': ['Zoom in', '拡大'],
       'zoom-out': ['Zoom out', '縮小'],
       'zoom-fit': ['Fit', '全体'],
@@ -121,11 +121,11 @@ describe('undo and redo', () => {
     assert.equal(find<HTMLInputElement>('input[data-role="search"]').value, 'fstab');
     click('button[data-role="undo"]');
 
-    click('button[data-role="view-graph"]');
+    click('button[data-role="graph-full"]');
     assert.ok(drawn() > all);
     click('button[data-role="undo"]');
     assert.equal(drawn(), all);
-    assert.equal(find('button[data-role="view-human"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(find('button[data-role="graph-simplified"]').getAttribute('aria-pressed'), 'true');
 
     select(nodeOf('base-files'));
     click('[data-role="graph-popup"] button[data-role="drill-down"]');

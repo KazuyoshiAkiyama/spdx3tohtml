@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import { NO_EXPANSION, sameDepthScene, snapDepth, stepLimit, wholeIfNear, type DepthInfo, type Expansion } from '../model/depth.ts';
-import type { CanvasKind } from '../model/presentation.ts';
+import type { GraphStyle } from '../model/presentation.ts';
 import { text } from './i18n.ts';
 import { SVG_NS } from './shapes.ts';
 
@@ -190,7 +190,7 @@ function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthCo
 const DEPTH_SETTLE_DELAY = 200;
 
 interface SliderPort {
-  state: { readonly canvas: CanvasKind; readonly query: string; readonly type: string; readonly lang: Lang; depthLimit: number | null; expansion: Expansion };
+  state: { readonly graphStyle: GraphStyle; readonly query: string; readonly type: string; readonly lang: Lang; depthLimit: number | null; expansion: Expansion };
   info(): DepthInfo;
   detail(): number | null;
   record(): void;
@@ -215,7 +215,7 @@ export function depthSlider({ state, info, detail, record, keepDrawnSelection, r
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
 
   function active(): boolean {
-    return detail() === null && state.canvas === 'human' && state.query.trim() === '' && state.type === '';
+    return detail() === null && state.graphStyle === 'simplified' && state.query.trim() === '' && state.type === '';
   }
 
   function set(limit: number | null): void {

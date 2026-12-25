@@ -1,5 +1,5 @@
 import type { Lang } from '../html/page.ts';
-import type { CanvasKind } from '../model/presentation.ts';
+import type { GraphStyle } from '../model/presentation.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { ExportNotice } from './export-as.ts';
 import type { InteractionMode, PageName, Screen } from './screen.ts';
@@ -15,7 +15,7 @@ export interface ShellPatch {
   bulkStatus: string;
   boxSelect: boolean;
   bulkDisabled: boolean;
-  canvas: CanvasKind;
+  graphStyle: GraphStyle;
   notExported: boolean;
   exportNotice: ExportNotice;
   layout: LayoutName;
@@ -53,7 +53,7 @@ export interface ShellBus {
   searchNext(value: string, step: 1 | -1): void;
   layout(value: LayoutName): void;
   boxSelect(value: boolean): void;
-  canvas(value: CanvasKind): void;
+  graphStyle(value: GraphStyle): void;
   lang(value: Lang): void;
   mode(value: InteractionMode): void;
   page(value: PageName): void;

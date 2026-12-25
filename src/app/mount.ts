@@ -107,7 +107,7 @@ export function mount(options: MountOptions): Mounted {
     depthAuto: true,
     expansion: NO_EXPANSION,
     boxSelect: false,
-    canvas: 'human',
+    graphStyle: 'simplified',
     picked: [],
     renames: new Map(),
     externalId: null,
@@ -129,7 +129,7 @@ export function mount(options: MountOptions): Mounted {
   const {
     record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
     currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
-    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter,
+    tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,
   } = pageCommands({
@@ -319,7 +319,7 @@ export function mount(options: MountOptions): Mounted {
       bulkStatus: bulkText,
       boxSelect: state.boxSelect,
       bulkDisabled: state.picked.length === 0,
-      canvas: state.canvas,
+      graphStyle: state.graphStyle,
       notExported: exporting.notExported(),
       exportNotice: exporting.notice(),
       layout: state.layout,
@@ -666,7 +666,7 @@ export function mount(options: MountOptions): Mounted {
       state.boxSelect = value;
       render();
     },
-    canvas: chooseCanvas,
+    graphStyle: chooseGraphStyle,
     lang: chooseLang,
     mode(next) {
       send({ type: 'mode', mode: next });

@@ -19,7 +19,7 @@ function page(source = fixture('agl-base-files.spdx.json')) {
   const seen: GraphElements[] = [];
   const sources: (number | null)[] = [];
   let hooks: ConnectHooks | undefined;
-  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'background') => void = () => {};
   const mounted = mount({
     root,
     document: parseDocument(source),

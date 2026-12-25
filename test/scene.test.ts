@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { depthOf } from '../src/model/depth.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
-import { graphElements, type CanvasKind } from '../src/model/presentation.ts';
+import { graphElements, type GraphStyle } from '../src/model/presentation.ts';
 import { documentElements, letGoDocumentElements, scopeDepth, scopedElements } from '../src/model/scene.ts';
 import { scopeElements } from '../src/model/scope.ts';
 import { beforeCellsBuild } from '../src/model/table-cells.ts';
@@ -20,9 +20,9 @@ const turn = (): Promise<void> => new Promise((done) => setImmediate(done));
 
 beforeCellsBuild(letGoDocumentElements);
 
-function fromScratch(doc: SpdxDocument, scope: number, canvas: CanvasKind) {
+function fromScratch(doc: SpdxDocument, scope: number, graphStyle: GraphStyle) {
   const fresh = parseDocument(JSON.stringify(doc.root));
-  return scopeElements(fresh, graphElements(fresh, { query: '', type: '' }, { canvas }), scope);
+  return scopeElements(fresh, graphElements(fresh, { query: '', type: '' }, { graphStyle }), scope);
 }
 
 describe('scene', () => {
@@ -33,20 +33,20 @@ describe('scene', () => {
       const [a, b] = packages;
       assert.ok(a !== undefined && b !== undefined);
       const edited = setProperty(doc, a, 'name', 'renamed');
-      const depthAskedBeforeTheHumanCanvasDraws = [b, a, b];
-      const passes: readonly [CanvasKind, readonly number[]][] = [['human', [a, b, a]], ['graph', [a, b, a]], ['human', depthAskedBeforeTheHumanCanvasDraws]];
+      const depthAskedBeforeTheSimplifiedGraphDraws = [b, a, b];
+      const passes: readonly [GraphStyle, readonly number[]][] = [['simplified', [a, b, a]], ['full', [a, b, a]], ['simplified', depthAskedBeforeTheSimplifiedGraphDraws]];
       for (const current of [doc, edited, doc]) {
-        for (const [canvas, scopes] of passes) {
+        for (const [graphStyle, scopes] of passes) {
           for (const scope of scopes) {
-            assert.deepEqual(scopeDepth(current, scope, canvas), depthOf(fromScratch(current, scope, 'human')));
-            const elements = scopedElements(current, scope, canvas);
+            assert.deepEqual(scopeDepth(current, scope, graphStyle), depthOf(fromScratch(current, scope, 'simplified')));
+            const elements = scopedElements(current, scope, graphStyle);
             assert.ok(elements.nodes.length > 0);
-            assert.deepEqual(elements, fromScratch(current, scope, canvas));
+            assert.deepEqual(elements, fromScratch(current, scope, graphStyle));
           }
         }
       }
-      assert.ok(scopedElements(edited, a, 'human').nodes.some((node) => node.data.label === 'renamed'));
-      assert.ok(!scopedElements(doc, a, 'human').nodes.some((node) => node.data.label === 'renamed'));
+      assert.ok(scopedElements(edited, a, 'simplified').nodes.some((node) => node.data.label === 'renamed'));
+      assert.ok(!scopedElements(doc, a, 'simplified').nodes.some((node) => node.data.label === 'renamed'));
     }
   });
 
@@ -54,9 +54,9 @@ describe('scene', () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
     const [a] = positionsIn(tableFacts(doc), 'packages');
     assert.ok(a !== undefined);
-    const drawn = documentElements(doc, 'graph');
-    assert.deepEqual(scopeDepth(doc, a, 'graph'), depthOf(fromScratch(doc, a, 'human')));
-    assert.equal(documentElements(doc, 'graph'), drawn);
+    const drawn = documentElements(doc, 'full');
+    assert.deepEqual(scopeDepth(doc, a, 'full'), depthOf(fromScratch(doc, a, 'simplified')));
+    assert.equal(documentElements(doc, 'full'), drawn);
   });
 
   it('builds the whole graph of the other canvas at the root scope when the first one can already be collected', async () => {
@@ -64,7 +64,7 @@ describe('scene', () => {
     const [a] = positionsIn(tableFacts(doc), 'packages');
     const element = a === undefined ? undefined : graphOf(doc)[a];
     assert.ok(element);
-    const human = new WeakRef(scopedElements(doc, null, 'human'));
+    const simplified = new WeakRef(scopedElements(doc, null, 'simplified'));
     await turn();
     const name = element['name'];
     let heldInTheBuild: boolean | undefined;
@@ -72,11 +72,11 @@ describe('scene', () => {
       enumerable: true,
       get() {
         collect();
-        heldInTheBuild ??= human.deref() !== undefined;
+        heldInTheBuild ??= simplified.deref() !== undefined;
         return name;
       },
     });
-    scopedElements(doc, null, 'graph');
+    scopedElements(doc, null, 'full');
     assert.equal(heldInTheBuild, false);
   });
 
@@ -84,20 +84,20 @@ describe('scene', () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
     const [a, b] = positionsIn(tableFacts(doc), 'packages');
     assert.ok(a !== undefined && b !== undefined);
-    const human = new WeakRef(documentElements(doc, 'human'));
-    scopedElements(doc, a, 'human');
-    scopedElements(doc, b, 'human');
-    assert.equal(documentElements(doc, 'human'), human.deref());
-    const graph = new WeakRef(documentElements(doc, 'graph'));
+    const simplified = new WeakRef(documentElements(doc, 'simplified'));
+    scopedElements(doc, a, 'simplified');
+    scopedElements(doc, b, 'simplified');
+    assert.equal(documentElements(doc, 'simplified'), simplified.deref());
+    const graph = new WeakRef(documentElements(doc, 'full'));
     await turn();
     collect();
-    assert.equal(human.deref(), undefined);
+    assert.equal(simplified.deref(), undefined);
     assert.ok(graph.deref());
     const [file] = tabRows(doc, 'files', null);
     assert.ok(file?.cells());
     await turn();
     collect();
     assert.equal(graph.deref(), undefined);
-    assert.deepEqual(scopedElements(doc, a, 'graph'), fromScratch(doc, a, 'graph'));
+    assert.deepEqual(scopedElements(doc, a, 'full'), fromScratch(doc, a, 'full'));
   });
 });

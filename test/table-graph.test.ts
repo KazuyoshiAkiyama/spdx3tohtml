@@ -46,10 +46,10 @@ describe('graph of a package', () => {
     assert.deepEqual(drawn(), ['MIT License', 'NOASSERTION', 'deep', 'doc', 'firmware', 'lib.c', 'library', 'model', 'snippet']);
     assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['library']);
     assert.equal(ends(), true);
-    click('button[data-role="view-graph"]');
+    click('button[data-role="graph-full"]');
     assert.deepEqual(drawn(), ['MIT License', 'deep', 'doc', 'firmware', 'lib.c', 'library', 'model', 'snippet', 'urn:r1', 'urn:r10', 'urn:r11', 'urn:r12', 'urn:r13', 'urn:r2', 'urn:r3', 'urn:r4', 'urn:r5', 'urn:r6', 'urn:r9']);
     assert.equal(ends(), true);
-    click('button[data-role="view-human"]');
+    click('button[data-role="graph-simplified"]');
     scoped('firmware');
     assert.deepEqual(drawn(), ['MIT License', 'NOASSERTION', 'boot.bin', 'data', 'deep', 'firmware', 'library', 'model', 'urn:cc0']);
   });

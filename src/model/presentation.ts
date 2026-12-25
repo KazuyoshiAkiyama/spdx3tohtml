@@ -248,18 +248,18 @@ function edgeKind(relationshipType: string): EdgeKind {
   return 'structure';
 }
 
-export type CanvasKind = 'human' | 'graph';
+export type GraphStyle = 'simplified' | 'full';
 
 interface GraphBuild {
-  canvas: CanvasKind;
+  graphStyle: GraphStyle;
 }
 
 export function graphElements(doc: SpdxDocument, filter: Filter, build: GraphBuild): GraphElements {
-  if (build.canvas === 'graph') return pureElements(doc, filter);
-  return humanElements(doc, filter);
+  if (build.graphStyle === 'full') return fullElements(doc, filter);
+  return simplifiedElements(doc, filter);
 }
 
-export function humanElements(doc: SpdxDocument, filter: Filter, onlyNodesOf?: ReadonlySet<number>): GraphElements {
+export function simplifiedElements(doc: SpdxDocument, filter: Filter, onlyNodesOf?: ReadonlySet<number>): GraphElements {
   const index = documentIndex(doc);
   const graph = index.graph;
   const view = visibleGraph(doc, filter);
@@ -425,7 +425,7 @@ export function nodeRecord(obj: JsonObject, index: number, degree: number, side?
   return data;
 }
 
-function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
+function fullElements(doc: SpdxDocument, filter: Filter): GraphElements {
   const { graph, byId: ids } = documentIndex(doc);
   const matched = new Set<number>();
   graph.forEach((obj, index) => {

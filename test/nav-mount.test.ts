@@ -270,7 +270,7 @@ describe('Back and Forward between the screens', () => {
   it('pins the node of a jump made where the depth limit is off, so the Human view with no filter draws it, and one Undo takes the pin away', () => {
     const source = largeGraph([{ type: 'software_File', spdxId: 'bad-file', name: 5 }, rel('bad-rel', 'urn:pkg-9', 'contains', ['bad-file'])]);
     const contexts: [string, (page: Page) => void, (page: Page) => void][] = [
-      ['the Graph view', (page) => page.click('button[data-role="view-graph"]'), (page) => page.click('button[data-role="view-human"]')],
+      ['the Graph view', (page) => page.click('button[data-role="graph-full"]'), (page) => page.click('button[data-role="graph-simplified"]')],
       ['a search', (page) => page.search('bad-file'), (page) => page.search('')],
       ['a type filter', (page) => typeFilter(page, 'software_File'), (page) => typeFilter(page, '')],
       ['a drill-down', (page) => page.click('#inspector button[data-role="drill-down"]'), (page) => page.click('[data-role="trail-root"]')],
@@ -286,13 +286,13 @@ describe('Back and Forward between the screens', () => {
 
     const page = open(source, '', { page: 'graph' });
     page.pick('urn:pkg-3', 'node');
-    page.click('button[data-role="view-graph"]');
+    page.click('button[data-role="graph-full"]');
     jumpToIssue(page, 'name must be string');
     page.click('button[data-role="mode-edit"]');
     page.click('button[data-role="undo"]');
-    assert.equal(page.find('button[data-role="view-graph"]').getAttribute('aria-pressed'), 'true', 'the Undo takes back only the jump');
+    assert.equal(page.find('button[data-role="graph-full"]').getAttribute('aria-pressed'), 'true', 'the Undo takes back only the jump');
     assert.equal(page.screen().inspected, 'pkg-3');
-    page.click('button[data-role="view-human"]');
+    page.click('button[data-role="graph-simplified"]');
     assert.equal(page.drawn().includes('bad-file'), false, 'one Undo takes the pin away');
   });
 
@@ -311,7 +311,7 @@ describe('Back and Forward between the screens', () => {
     const page = open(SAMPLE, '', { page: 'graph' });
     page.pick('urn:lib', 'node');
     assert.equal(page.past.entries.length, 2);
-    page.pick(null, 'canvas');
+    page.pick(null, 'background');
     assert.equal(page.past.entries.length, 3);
     assert.equal(page.screen().inspected, '');
     page.past.back();
@@ -612,10 +612,10 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.pick('urn:pkg-3', 'node');
     page.click('button[data-role="popup-expand"]');
     assert.equal(offered(), true);
-    page.click('button[data-role="view-graph"]');
+    page.click('button[data-role="graph-full"]');
     assert.equal(title(page), 'pkg-3');
     assert.equal(offered(), false);
-    page.click('button[data-role="view-human"]');
+    page.click('button[data-role="graph-simplified"]');
     assert.equal(offered(), true);
     typeFilter(page, 'software_Package');
     assert.equal(title(page), 'pkg-3');

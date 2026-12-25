@@ -37,7 +37,7 @@ interface VisibleGraph {
   links: GraphLinkRef[];
 }
 
-export const HUMAN_LINK_KEYS = ['rootElement', 'subject'] as const;
+export const EDGE_PROPERTY_KEYS = ['rootElement', 'subject'] as const;
 
 export function visibleGraph(doc: SpdxDocument, filter: Filter): VisibleGraph {
   const { graph, byId, relationships } = documentIndex(doc);
@@ -72,7 +72,7 @@ export function visibleGraph(doc: SpdxDocument, filter: Filter): VisibleGraph {
   const links: GraphLinkRef[] = [];
   graph.forEach((obj, source) => {
     if (isRelationship(obj)) return;
-    for (const key of HUMAN_LINK_KEYS) {
+    for (const key of EDGE_PROPERTY_KEYS) {
       const value = obj[key];
       if (value === undefined) continue;
       for (const target of resolveElements(graph, byId, refIds(value))) {

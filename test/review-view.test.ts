@@ -560,17 +560,17 @@ describe('selection across views', () => {
     const search = find<HTMLInputElement>(page.root, 'input[data-role="search"]');
     search.value = 'alpha';
     search.dispatchEvent(event(page.document, 'input'));
-    click(page, 'button[data-role="view-graph"]');
+    click(page, 'button[data-role="graph-full"]');
     assert.equal(page.seen.at(-1)?.nodes.some((node) => node.data.index === 0), true);
     page.selectNode(0, 'node');
     assert.equal(page.root.querySelector('[data-role="graph-popup"]') !== null, true);
-    click(page, 'button[data-role="view-human"]');
+    click(page, 'button[data-role="graph-simplified"]');
     assert.equal(page.seen.at(-1)?.nodes.some((node) => node.data.index === 0), false);
     assert.equal(page.root.querySelector('[data-role="graph-popup"]') === null, true);
     assert.deepEqual(page.shown.at(-1), []);
     assert.match(find(page.root, '#inspector').textContent ?? '', /No object is selected/);
     page.selectNode(2, 'node');
-    click(page, 'button[data-role="view-graph"]');
+    click(page, 'button[data-role="graph-full"]');
     assert.equal(page.root.querySelector('[data-role="graph-popup"]') !== null, true);
     assert.deepEqual(page.shown.at(-1), [2]);
   });
@@ -653,15 +653,15 @@ describe('graph elements and card', () => {
     const license = (graph[relationship]?.['to'] as string[])[0];
     const { seen, click } = graphPage(source);
     assert.equal(seen.at(-1)?.nodes.some((node) => node.data.index === relationship), false);
-    click('button[data-role="view-graph"]');
-    const pure = seen.at(-1);
-    assert.equal(pure?.nodes.filter((node) => node.data.index >= 0).length, graph.length);
+    click('button[data-role="graph-full"]');
+    const full = seen.at(-1);
+    assert.equal(full?.nodes.filter((node) => node.data.index >= 0).length, graph.length);
     const relationships = graph.flatMap((obj, index) => typeof obj['relationshipType'] === 'string' ? [index] : []);
     assert.equal(relationships.length, 4);
-    for (const index of relationships) assert.ok(pure?.nodes.some((node) => node.data.index === index), String(index));
-    assert.ok(pure?.nodes.some((node) => node.data.external === license));
-    assert.ok(pure?.edges.some((edge) => edge.data.target === `n${relationship}` && edge.data.label === 'hasDeclaredLicense'));
-    assert.ok(pure?.edges.some((edge) => edge.data.source === `n${relationship}` && edge.data.label === 'hasDeclaredLicense'));
+    for (const index of relationships) assert.ok(full?.nodes.some((node) => node.data.index === index), String(index));
+    assert.ok(full?.nodes.some((node) => node.data.external === license));
+    assert.ok(full?.edges.some((edge) => edge.data.target === `n${relationship}` && edge.data.label === 'hasDeclaredLicense'));
+    assert.ok(full?.edges.some((edge) => edge.data.source === `n${relationship}` && edge.data.label === 'hasDeclaredLicense'));
   });
 
   it('shows the card of a package with the names of its supplier and license, a short checksum, each identifier, the keys of its profile, its relationships, and its summary and description last', () => {
@@ -704,7 +704,7 @@ describe('graph elements and card', () => {
     assert.ok(size('src/main.c') > size('_:CreationInfo0'));
     assert.deepEqual(overview?.edges.filter((edge) => edge.data.label === 'creationInfo').map((edge) => edge.data.source), [`n${nodeOf('Minimum elements example')}`]);
     const dependsOn = graphOf(parseDocument(source)).findIndex((obj) => obj['relationshipType'] === 'dependsOn');
-    click('button[data-role="view-graph"]');
+    click('button[data-role="graph-full"]');
     assert.ok(seen.at(-1)?.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${dependsOn}`));
   });
 
@@ -925,7 +925,7 @@ describe('graph elements and card', () => {
     };
     const degree = read('degree');
     assert.deepEqual(['none', 'one', 't0', 'five', 'ten'].map(degree), [0, 1, 1, 5, 10]);
-    click('button[data-role="view-graph"]');
+    click('button[data-role="graph-full"]');
     const size = read('size');
     assert.ok(size('doc') > size('build'));
     assert.ok(size('build') > size('ten'));
@@ -948,12 +948,12 @@ describe('graph elements and card', () => {
       ],
     }));
     const drawn = (): Map<string, string[]> => new Map((seen.at(-1)?.nodes ?? []).map((node) => [node.data.label, [node.data.shape, node.data.color]]));
-    const human = drawn();
-    assert.equal(human.get('data')?.[0], 'round-rectangle');
-    assert.equal(human.get('snip')?.[0], 'rectangle');
-    assert.deepEqual(human.get('tool'), ['ellipse', '#1f4b99']);
-    assert.equal(human.get('thing')?.[1], NEUTRAL);
-    click('button[data-role="view-graph"]');
+    const simplified = drawn();
+    assert.equal(simplified.get('data')?.[0], 'round-rectangle');
+    assert.equal(simplified.get('snip')?.[0], 'rectangle');
+    assert.deepEqual(simplified.get('tool'), ['ellipse', '#1f4b99']);
+    assert.equal(simplified.get('thing')?.[1], NEUTRAL);
+    click('button[data-role="graph-full"]');
     assert.equal(drawn().get('link')?.[0], 'rhomboid');
     assert.equal(root.querySelector('[data-role="legend-type"][data-node-type="Relationship"]')?.getAttribute('data-shape'), 'rhomboid');
   });

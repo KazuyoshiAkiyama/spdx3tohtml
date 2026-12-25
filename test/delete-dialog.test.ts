@@ -38,7 +38,7 @@ function open(source: SpdxDocument, clipboard?: ClipboardApi) {
   const root = freshRoot();
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
-  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'background') => void = () => {};
   let hooks: ConnectHooks | undefined;
   const mounted = mount({
     root,

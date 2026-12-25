@@ -5,7 +5,7 @@ import { documentIndex, firstById, referenceOf, valueNode, type DocumentIndex, t
 import { isNode, str, type Json, type JsonObject } from './json.ts';
 import { eachReferrer, relationshipsOf } from './links.ts';
 import { individualLabel } from './presentation.ts';
-import { HUMAN_LINK_KEYS } from './query.ts';
+import { EDGE_PROPERTY_KEYS } from './query.ts';
 import { nodeLabel } from './tabs.ts';
 
 export interface PopupLine {
@@ -380,12 +380,12 @@ export function relativesOf(source: ElementSource, position: number, kin: Kin): 
     if (relation[near].includes(id)) for (const end of relation[far]) takeId(end, relation.type);
   }
   if (kin === 'child') {
-    for (const key of HUMAN_LINK_KEYS) for (const ref of refIds(obj[key])) takeId(ref, key);
+    for (const key of EDGE_PROPERTY_KEYS) for (const ref of refIds(obj[key])) takeId(ref, key);
     return { listed, total };
   }
   // Each referrer comes once for a key, so seen does not grow with them: every element of a document may refer to one id.
   eachReferrer(source, id, (at, key) => {
-    if (HUMAN_LINK_KEYS.some((human) => human === key) && refIds(source.at(at)?.[key]).includes(id)) take(at, key);
+    if (EDGE_PROPERTY_KEYS.some((linkKey) => linkKey === key) && refIds(source.at(at)?.[key]).includes(id)) take(at, key);
   });
   return { listed, total };
 }

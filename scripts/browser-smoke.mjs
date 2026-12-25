@@ -496,8 +496,8 @@ async function labelFacts(page) {
 
 async function labels(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
-  for (const canvas of ['human', 'graph']) {
-    await page.click(`[data-role="view-${canvas}"]`);
+  for (const graphStyle of ['simplified', 'full']) {
+    await page.click(`[data-role="graph-${graphStyle}"]`);
     await page.click('[data-role="zoom-fit"]');
     await settle(page);
     const fitted = await labelFacts(page);
@@ -507,11 +507,11 @@ async function labels(page, name, shotPrefix) {
     }
     const edgeText = await page.evaluate(() => document.querySelector('#graph').edgeLabels?.() ?? null);
     if (edgeText === null) fail('the graph does not report its edge label settings');
-    else if (edgeText.rendered !== false || edgeText.labelled !== 0) fail(`${canvas} view: edges can carry text: ${JSON.stringify(edgeText)}`);
-    if (fitted.labels < 1) fail(`${canvas} view: no label is drawn at the initial fit`);
-    if (fitted.collisions > 0) fail(`${canvas} view: ${fitted.collisions} label collisions at the initial fit`);
-    if (fitted.cut > 0) fail(`${canvas} view: the edge of the stage cuts ${fitted.cut} labels at the initial fit`);
-    if (fitted.covered > 0) fail(`${canvas} view: the depth control covers ${fitted.covered} labels at the initial fit`);
+    else if (edgeText.rendered !== false || edgeText.labelled !== 0) fail(`${graphStyle} graph: edges can carry text: ${JSON.stringify(edgeText)}`);
+    if (fitted.labels < 1) fail(`${graphStyle} graph: no label is drawn at the initial fit`);
+    if (fitted.collisions > 0) fail(`${graphStyle} graph: ${fitted.collisions} label collisions at the initial fit`);
+    if (fitted.cut > 0) fail(`${graphStyle} graph: the edge of the stage cuts ${fitted.cut} labels at the initial fit`);
+    if (fitted.covered > 0) fail(`${graphStyle} graph: the depth control covers ${fitted.covered} labels at the initial fit`);
     const box = await page.locator('#graph').boundingBox();
     const seen = [fitted.labels];
     for (const [fx, fy] of [[0.3, 0.3], [0.55, 0.5]]) {
@@ -522,14 +522,14 @@ async function labels(page, name, shotPrefix) {
         await wheel(page, -240);
         const facts = await labelFacts(page);
         seen.push(facts.labels);
-        if (facts.collisions > 0) fail(`${canvas} view: ${facts.collisions} label collisions after ${step} wheel steps at ${fx},${fy}`);
-        if (step === 3 && fx === 0.3) await page.screenshot({ path: `${shotPrefix}-${name}-${canvas}-zoom.png` });
+        if (facts.collisions > 0) fail(`${graphStyle} graph: ${facts.collisions} label collisions after ${step} wheel steps at ${fx},${fy}`);
+        if (step === 3 && fx === 0.3) await page.screenshot({ path: `${shotPrefix}-${name}-${graphStyle}-zoom.png` });
       }
     }
-    console.log(name, `labels (${canvas}):`, JSON.stringify(seen));
-    if (Math.max(...seen) < 2) fail(`${canvas} view: zooming in never showed two labels`);
+    console.log(name, `labels (${graphStyle}):`, JSON.stringify(seen));
+    if (Math.max(...seen) < 2) fail(`${graphStyle} graph: zooming in never showed two labels`);
   }
-  await page.click('[data-role="view-human"]');
+  await page.click('[data-role="graph-simplified"]');
   await page.click('[data-role="zoom-fit"]');
   await settle(page);
 }
@@ -733,7 +733,7 @@ async function labelPriority(page, name) {
   const fail = (message) => problems.push(`[${name}] labelPriority: ${message}`);
   await freshStart(page);
   await page.click('[data-role="page-graph"]');
-  await page.click('[data-role="view-human"]');
+  await page.click('[data-role="graph-simplified"]');
   await page.click('[data-role="zoom-fit"]');
   await settle(page);
   const [chosen] = await nodesByRoom(page);
@@ -1899,7 +1899,7 @@ async function tablePage(page, name, shotPrefix) {
   if (nodes < 1) fail('the scoped graph draws no node');
   if (jump.total > 100 && nodes >= jump.total) fail('the scoped graph draws the whole document');
   await page.screenshot({ path: `${shotPrefix}-${name}-scoped.png` });
-  await toolbar(page, name, ['view-human', 'view-graph', 'zoom-in', 'zoom-out', 'zoom-fit']);
+  await toolbar(page, name, ['graph-simplified', 'graph-full', 'zoom-in', 'zoom-out', 'zoom-fit']);
   if (!(await page.locator('#side').isVisible())) {
     await page.click('[data-role="menu"]');
     await page.check('[data-role="side-toggle"]');
@@ -1959,7 +1959,7 @@ function hitWhenMovedOverLegend(handle) {
 async function propertyCard(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="page-graph"]');
-  await page.click('[data-role="view-human"]');
+  await page.click('[data-role="graph-simplified"]');
   await page.click('[data-role="zoom-fit"]');
   await settle(page);
   const points = await page.evaluate(() => {

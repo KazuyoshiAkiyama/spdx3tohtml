@@ -70,7 +70,7 @@ describe('depth limit', () => {
 describe('depth control', () => {
   it('opens a large document reduced, follows the control, expands a node, and reveals a table row', (t) => {
     const source = parseDocument(largeGraph());
-    assert.equal(graphElements(source, { query: '', type: '' }, { canvas: 'human' }).nodes.length, 1051);
+    assert.equal(graphElements(source, { query: '', type: '' }, { graphStyle: 'simplified' }).nodes.length, 1051);
     const { document, root, seen, fades, click, drawn, ghosts, node, pick, wheel, slider } = page(largeGraph());
     const counts = (): string => root.querySelector('[data-role="counts"]')?.textContent ?? '';
 
@@ -186,7 +186,7 @@ describe('depth control', () => {
     click('[data-role="depth-step"][data-step="1"]');
     click('[data-role="depth-step"][data-step="2"]');
     assert.equal(drawn(), 71);
-    click('button[data-role="view-graph"]');
+    click('button[data-role="graph-full"]');
     assert.equal(slider.getAttribute('aria-disabled'), 'true');
     assert.ok(drawn() > DAGRE_BUDGET);
     assert.equal(fades.at(-1), null);

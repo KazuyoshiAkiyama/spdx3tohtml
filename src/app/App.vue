@@ -50,7 +50,7 @@ const redoDisabled = ref(true);
 const bulkStatus = ref('');
 const boxSelect = ref(false);
 const bulkDisabled = ref(true);
-const canvas = ref<'human' | 'graph'>('human');
+const graphStyle = ref<'simplified' | 'full'>('simplified');
 const notExported = ref(false);
 const layout = ref<'dagre' | 'concentric'>('dagre');
 
@@ -227,7 +227,7 @@ function patch(next: ShellPatch): void {
   bulkStatus.value = next.bulkStatus;
   boxSelect.value = next.boxSelect;
   bulkDisabled.value = next.bulkDisabled;
-  canvas.value = next.canvas;
+  graphStyle.value = next.graphStyle;
   notExported.value = next.notExported;
   exportNotice.value = next.exportNotice;
   layout.value = next.layout;
@@ -342,8 +342,8 @@ onMounted(() => {
           <Island ref="scopeIsland" class="scope-host" />
           <Island ref="trailIsland" class="trail-host" />
           <div class="view-switch">
-            <button type="button" class="tool" data-role="view-human" :aria-pressed="canvas === 'human' ? 'true' : 'false'" @click="props.bus.canvas('human')" :title="t('viewHuman')" :aria-label="t('viewHuman')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.human" /></svg><span class="tool-label" data-label>{{ t('viewHuman') }}</span></button>
-            <button type="button" class="tool" data-role="view-graph" :aria-pressed="canvas === 'graph' ? 'true' : 'false'" @click="props.bus.canvas('graph')" :title="t('viewGraph')" :aria-label="t('viewGraph')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.pure" /></svg><span class="tool-label" data-label>{{ t('viewGraph') }}</span></button>
+            <button type="button" class="tool" data-role="graph-simplified" :aria-pressed="graphStyle === 'simplified' ? 'true' : 'false'" @click="props.bus.graphStyle('simplified')" :title="t('graphSimplified')" :aria-label="t('graphSimplified')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graphSimplified" /></svg><span class="tool-label" data-label>{{ t('graphSimplified') }}</span></button>
+            <button type="button" class="tool" data-role="graph-full" :aria-pressed="graphStyle === 'full' ? 'true' : 'false'" @click="props.bus.graphStyle('full')" :title="t('graphFull')" :aria-label="t('graphFull')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graphFull" /></svg><span class="tool-label" data-label>{{ t('graphFull') }}</span></button>
           </div>
           <div class="view-switch" data-role="zoom">
             <button type="button" class="tool" data-role="zoom-in" @click="props.bus.zoom('in')" :title="t('zoomIn')" :aria-label="t('zoomIn')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.zoomIn" /></svg><span class="tool-label sr-only" data-label>{{ t('zoomIn') }}</span></button>

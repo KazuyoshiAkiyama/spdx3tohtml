@@ -56,9 +56,9 @@ describe('mount', () => {
     const info = initial?.edges.find((edge) => edge.data.label === 'creationInfo')?.data;
     assert.deepEqual([info?.source, info?.target, info?.kind], [spdxDocument?.id, idOf('_:CreationInfo1'), 'provenance']);
     assert.equal(initial?.nodes.find((node) => node.data.label === '_:CreationInfo1')?.data.color, '#4d5560');
-    (root.querySelector('button[data-role="view-graph"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
+    (root.querySelector('button[data-role="graph-full"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
     assert.ok(seen.at(-1)?.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === idOf('base-files')));
-    (root.querySelector('button[data-role="view-human"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
+    (root.querySelector('button[data-role="graph-simplified"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
 
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     search.value = 'FSTAB';
@@ -262,8 +262,8 @@ describe('mount', () => {
     assert.equal(radial.textContent, 'Radial');
     assert.equal(root.querySelector('[data-role="boxed-label"]'), null);
     assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, 'Box select');
-    assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, 'Simplified');
-    assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, 'Full');
+    assert.equal(root.querySelector('button[data-role="graph-simplified"]')?.textContent, 'Simplified');
+    assert.equal(root.querySelector('button[data-role="graph-full"]')?.textContent, 'Full');
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, 'Relationship types');
     assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('title'), 'Export JSON-LD');
     assert.equal(document.documentElement.lang, 'en');
@@ -274,8 +274,8 @@ describe('mount', () => {
     assert.equal(hierarchy.textContent, '階層');
     assert.equal(radial.textContent, '放射');
     assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, '範囲選択');
-    assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, '簡略');
-    assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, '完全');
+    assert.equal(root.querySelector('button[data-role="graph-simplified"]')?.textContent, '簡略');
+    assert.equal(root.querySelector('button[data-role="graph-full"]')?.textContent, '完全');
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係の種類');
     assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('title'), 'JSON-LD をエクスポート');
     assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('aria-label'), 'JSON-LD をエクスポート');
@@ -394,7 +394,7 @@ describe('mount', () => {
   it('draws an edge from each end of an array from, and keeps the shapes of from and to after an edit of the relationship', () => {
     const root = freshRoot();
     const seen: GraphElements[] = [];
-    let select: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+    let select: (index: number | null, origin: 'node' | 'edge' | 'background') => void = () => {};
     const mounted = mount({
       root,
       document: parseDocument(JSON.stringify({
@@ -544,21 +544,21 @@ describe('graph controls', () => {
 
     search.value = '';
     search.dispatchEvent(domEvent(document, 'input'));
-    const humanNodes = seen.at(-1)?.nodes ?? 0;
+    const simplifiedNodes = seen.at(-1)?.nodes ?? 0;
     assert.equal(seen.at(-1)?.externals, 0);
-    const graphView = root.querySelector('button[data-role="view-graph"]') as HTMLButtonElement;
-    graphView.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(graphView.getAttribute('aria-pressed'), 'true');
+    const fullButton = root.querySelector('button[data-role="graph-full"]') as HTMLButtonElement;
+    fullButton.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(fullButton.getAttribute('aria-pressed'), 'true');
     assert.equal(seen.at(-1)?.layout, 'concentric');
-    assert.equal((seen.at(-1)?.nodes ?? 0) > humanNodes, true);
+    assert.equal((seen.at(-1)?.nodes ?? 0) > simplifiedNodes, true);
     assert.equal((seen.at(-1)?.externals ?? 0) > 0, true);
     assert.match((root.querySelector('#inspector textarea[data-key="name"]') as HTMLTextAreaElement).value, /fstab/);
 
-    const humanView = root.querySelector('button[data-role="view-human"]') as HTMLButtonElement;
-    humanView.dispatchEvent(domEvent(document, 'click'));
+    const simplifiedButton = root.querySelector('button[data-role="graph-simplified"]') as HTMLButtonElement;
+    simplifiedButton.dispatchEvent(domEvent(document, 'click'));
     hierarchyOption.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
-    assert.equal(humanView.getAttribute('aria-pressed'), 'true');
+    assert.equal(simplifiedButton.getAttribute('aria-pressed'), 'true');
     assert.equal(seen.at(-1)?.layout, 'dagre');
   });
 
@@ -638,7 +638,7 @@ describe('graph controls', () => {
       ],
     }));
     const layouts: string[] = [];
-    let selectNode: ((index: number | null, origin: 'node' | 'edge' | 'canvas', externalId?: string) => void) | undefined;
+    let selectNode: ((index: number | null, origin: 'node' | 'edge' | 'background', externalId?: string) => void) | undefined;
     mount({
       root,
       document: doc,
@@ -659,37 +659,37 @@ describe('graph controls', () => {
     const graph = graphOf(doc);
     const link = graph.findIndex((obj) => obj['name'] === 'link');
     const alpha = graph.findIndex((obj) => obj['name'] === 'alpha');
-    const graphView = root.querySelector('button[data-role="view-graph"]') as HTMLButtonElement;
-    const humanView = root.querySelector('button[data-role="view-human"]') as HTMLButtonElement;
-    graphView.dispatchEvent(domEvent(document, 'click'));
+    const fullButton = root.querySelector('button[data-role="graph-full"]') as HTMLButtonElement;
+    const simplifiedButton = root.querySelector('button[data-role="graph-simplified"]') as HTMLButtonElement;
+    fullButton.dispatchEvent(domEvent(document, 'click'));
     assert.ok(selectNode);
     selectNode(alpha, 'node');
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /alpha/);
-    humanView.dispatchEvent(domEvent(document, 'click'));
+    simplifiedButton.dispatchEvent(domEvent(document, 'click'));
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /alpha/);
 
-    graphView.dispatchEvent(domEvent(document, 'click'));
+    fullButton.dispatchEvent(domEvent(document, 'click'));
     selectNode(link, 'node');
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /link/);
-    humanView.dispatchEvent(domEvent(document, 'click'));
+    simplifiedButton.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
     assert.equal((root.querySelector('#inspector textarea[data-key="name"]') as HTMLInputElement).value, 'link');
 
-    graphView.dispatchEvent(domEvent(document, 'click'));
+    fullButton.dispatchEvent(domEvent(document, 'click'));
     selectNode(link, 'node');
     const drill = root.querySelector('#inspector button[data-role="drill-down"]') as HTMLButtonElement;
     drill.dispatchEvent(domEvent(document, 'click'));
     assert.equal(layouts.at(-1), 'detail');
-    humanView.dispatchEvent(domEvent(document, 'click'));
+    simplifiedButton.dispatchEvent(domEvent(document, 'click'));
     assert.equal(layouts.at(-1), 'detail');
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /link/);
 
     const back = root.querySelector('button[data-role="graph-back"]') as HTMLButtonElement;
     back.dispatchEvent(domEvent(document, 'click'));
-    graphView.dispatchEvent(domEvent(document, 'click'));
+    fullButton.dispatchEvent(domEvent(document, 'click'));
     selectNode(null, 'node', 'http://external.example/mit');
     assert.match(root.querySelector('[data-role="popup-type"]')?.textContent ?? '', /external/);
-    humanView.dispatchEvent(domEvent(document, 'click'));
+    simplifiedButton.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
     assert.match(root.querySelector('#inspector')?.textContent ?? '', /No object is selected/);
   });

@@ -173,7 +173,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const index = graph.getEdgeAttribute(edge, 'index');
     if (index >= 0 && edgeClarity(edge) >= 1) onSelect(index, 'edge');
   });
-  sigma.on('clickStage', () => onSelect(null, 'canvas'));
+  sigma.on('clickStage', () => onSelect(null, 'background'));
   sigma.on('resize', () => {
     const next = directionOf(container);
     if (next !== direction) {
@@ -261,7 +261,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   }) : null;
   watcher?.observe(container);
 
-  const box = boxLayer(container, placed, choose, () => onSelect(null, 'canvas'), onBox, dragLayer);
+  const box = boxLayer(container, placed, choose, () => onSelect(null, 'background'), onBox, dragLayer);
 
   return {
     update(next, nextLayout) {

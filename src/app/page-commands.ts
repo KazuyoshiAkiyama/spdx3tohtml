@@ -2,7 +2,7 @@ import { elementId, graphOf, isRelationship, type SpdxDocument } from '../model/
 import { ancestorsOf, collapseAt, drawnAt, expandMore, NO_EXPANSION, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType } from '../model/classify.ts';
 import { detailElements } from '../model/detail-graph.ts';
-import { draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
+import { draws, graphElements, type GraphStyle, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel, type GridTab, type TabId } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
 import { depthElements, documentElements, sceneElements, scopeDepth, scopedElements } from '../model/scene.ts';
@@ -43,7 +43,7 @@ export interface PageState {
   depthAuto: boolean;
   expansion: Expansion;
   boxSelect: boolean;
-  canvas: CanvasKind;
+  graphStyle: GraphStyle;
   picked: number[];
   renames: Renames;
   externalId: string | null;
@@ -56,7 +56,7 @@ type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expans
 
 type JumpReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown };
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'graphStyle' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
 
 export interface Session {
   graph: GraphBinding | null;
@@ -106,8 +106,8 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function snapshot(): Snapshot {
-    const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames } = state;
-    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames, card: cardWanted(state.screen) };
+    const { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames } = state;
+    return { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames, card: cardWanted(state.screen) };
   }
 
   function record(): void {
@@ -160,11 +160,11 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function depthInfo(): DepthInfo {
-    return scopeDepth(state.doc, scopeAt(), state.canvas);
+    return scopeDepth(state.doc, scopeAt(), state.graphStyle);
   }
 
   function elementsOfScope(): GraphElements {
-    return scopedElements(state.doc, scopeAt(), state.canvas);
+    return scopedElements(state.doc, scopeAt(), state.graphStyle);
   }
 
   function idAt(index: number | null): string | null {
@@ -182,7 +182,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   function currentElements(): GraphElements {
     const filter = { query: state.query, type: state.type };
-    return sceneElements({ doc: state.doc, scope: scopeAt(), canvas: state.canvas, filter, center: detailOf(), depth: depth.fade(), expansion: state.expansion });
+    return sceneElements({ doc: state.doc, scope: scopeAt(), graphStyle: state.graphStyle, filter, center: detailOf(), depth: depth.fade(), expansion: state.expansion });
   }
 
   function clearElements(): GraphElements {
@@ -359,9 +359,9 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   function centerInGraph(index: number): void {
     const obj = graphOf(state.doc)[index];
     if (!obj) return;
-    if (!draws(elementsOfScope(), index) && !draws(documentElements(state.doc, state.canvas), index)) {
-      const other = state.canvas === 'human' ? 'graph' : 'human';
-      state.report = { kind: 'notDrawn', type: primaryType(obj), here: state.canvas, other: draws(graphElements(state.doc, { query: '', type: '' }, { canvas: other }), index) ? other : null };
+    if (!draws(elementsOfScope(), index) && !draws(documentElements(state.doc, state.graphStyle), index)) {
+      const other = state.graphStyle === 'simplified' ? 'full' : 'simplified';
+      state.report = { kind: 'notDrawn', type: primaryType(obj), here: state.graphStyle, other: draws(graphElements(state.doc, { query: '', type: '' }, { graphStyle: other }), index) ? other : null };
       paint();
       return;
     }
@@ -430,7 +430,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     const limit = state.depthLimit;
     if (limit === null) return;
     const info = depthInfo();
-    const whole = depthElements(state.doc, scopeAt(), state.canvas);
+    const whole = depthElements(state.doc, scopeAt(), state.graphStyle);
     const links = info.depth.has(`n${index}`) ? [] : whole.edges.filter((edge) => edge.data.index === index).map((edge) => [edge.data.source, edge.data.target]);
     const shown = drawnAt(whole, info, limit, state.expansion);
     const ends = links.some((pair) => pair.every(shown)) ? [] : links[0] ?? [`n${index}`];
@@ -451,10 +451,10 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     render();
   }
 
-  function chooseCanvas(next: CanvasKind): void {
-    if (state.canvas === next) return;
+  function chooseGraphStyle(next: GraphStyle): void {
+    if (state.graphStyle === next) return;
     record();
-    state.canvas = next;
+    state.graphStyle = next;
     if (detailOf() === null) keepDrawnSelection();
     render();
   }
@@ -497,7 +497,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       return;
     }
     state.externalId = null;
-    if (origin === 'canvas' || index === null) {
+    if (origin === 'background' || index === null) {
       clearSelection();
       render();
       return;
@@ -679,7 +679,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   return {
     record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
     currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
-    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter,
+    tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,
   };

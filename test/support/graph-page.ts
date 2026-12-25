@@ -14,7 +14,7 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
   const seen: GraphElements[] = [];
   const views: unknown[] = [];
   const fades: (number | null)[] = [];
-  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'background') => void = () => {};
   let onWheel: (delta: number) => void = () => {};
   mount({
     root,

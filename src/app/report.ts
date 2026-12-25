@@ -1,11 +1,11 @@
-import type { CanvasKind } from '../model/presentation.ts';
+import type { GraphStyle } from '../model/presentation.ts';
 import type { DeleteImpact } from '../model/edit.ts';
 import type { Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
 
 export type Report =
   | { kind: 'shownOnly' }
-  | { kind: 'notDrawn'; type: string; here: CanvasKind; other: CanvasKind | null }
+  | { kind: 'notDrawn'; type: string; here: GraphStyle; other: GraphStyle | null }
   | { kind: 'rootNotDrawn' }
   | { kind: 'noMatch' }
   | { kind: 'found'; at: number; count: number; name: string }
@@ -14,7 +14,7 @@ export type Report =
   | { kind: 'rooted'; name: string; count: number }
   | { kind: 'connected'; type: string; from: string; to: string };
 
-const CANVAS_LABEL = { human: 'viewHuman', graph: 'viewGraph' } as const satisfies Record<CanvasKind, CopyKey>;
+const GRAPH_STYLE_LABEL = { simplified: 'graphSimplified', full: 'graphFull' } as const satisfies Record<GraphStyle, CopyKey>;
 
 export function reportText(report: Report | null, lang: Lang): string {
   if (report === null) return '';
@@ -24,7 +24,7 @@ export function reportText(report: Report | null, lang: Lang): string {
   if (report.kind === 'rootNotDrawn') return text(lang, 'rootNotDrawn');
   if (report.kind === 'notDrawn') {
     if (report.other === null) return text(lang, 'notDrawn', { type: report.type });
-    return text(lang, 'notDrawnHere', { type: report.type, here: text(lang, CANVAS_LABEL[report.here]), other: text(lang, CANVAS_LABEL[report.other]) });
+    return text(lang, 'notDrawnHere', { type: report.type, here: text(lang, GRAPH_STYLE_LABEL[report.here]), other: text(lang, GRAPH_STYLE_LABEL[report.other]) });
   }
   if (report.kind === 'bulk') return text(lang, 'bulkResult', { created: report.created, skipped: report.skipped });
   if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });

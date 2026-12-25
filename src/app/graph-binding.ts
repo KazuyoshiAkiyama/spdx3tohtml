@@ -1,6 +1,6 @@
 import type { GraphElements } from '../model/presentation.ts';
 
-export type GraphSelectOrigin = 'node' | 'edge' | 'canvas';
+export type GraphSelectOrigin = 'node' | 'edge' | 'background';
 
 export type GraphSelect = (index: number | null, origin: GraphSelectOrigin, externalId?: string) => void;
 
