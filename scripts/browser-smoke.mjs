@@ -1941,7 +1941,7 @@ async function tablePage(page, name, shotPrefix) {
   await page.click('[data-role="page-graph"]');
 }
 
-const WINDOW_LOWER_THAN_CARD = 420;
+const WINDOW_LOWER_THAN_POPUP = 420;
 
 function hitWhenMovedOverLegend(handle) {
   const legend = document.querySelector('.legend-host').getBoundingClientRect();
@@ -1956,7 +1956,7 @@ function hitWhenMovedOverLegend(handle) {
   return hit === handle;
 }
 
-async function propertyCard(page, name, shotPrefix) {
+async function graphPopup(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="page-graph"]');
   await page.click('[data-role="graph-simplified"]');
@@ -1992,7 +1992,7 @@ async function propertyCard(page, name, shotPrefix) {
     return;
   }
   const size = page.viewportSize();
-  await page.setViewportSize({ width: size.width, height: WINDOW_LOWER_THAN_CARD });
+  await page.setViewportSize({ width: size.width, height: WINDOW_LOWER_THAN_POPUP });
   await settle(page);
   const facts = await page.evaluate(() => {
     const popup = document.querySelector('[data-role="graph-popup"]');
@@ -2017,7 +2017,7 @@ async function propertyCard(page, name, shotPrefix) {
     };
   });
   console.log(name, 'card:', JSON.stringify({ clipped, ...facts }));
-  await page.screenshot({ path: `${shotPrefix}-${name}-card.png` });
+  await page.screenshot({ path: `${shotPrefix}-${name}-popup.png` });
   await page.setViewportSize(size);
   await settle(page);
   if (!facts.inside) fail('the property card runs outside the graph stage');
@@ -3487,7 +3487,7 @@ for (const view of [
   await page.screenshot({ path: `${shotPrefix}-${view.name}.png` });
   await labels(page, view.name, shotPrefix);
   await palette(page, view.name);
-  await propertyCard(page, view.name, shotPrefix);
+  await graphPopup(page, view.name, shotPrefix);
   if (view.name === 'iphone' && (await page.locator('[data-role="mode-edit"]').count()) > 0) await phonePaste(page, view.name);
   if (view.name === 'desktop' && (await page.locator('[data-role="mode-edit"]').count()) > 0) {
     await freshStart(page);

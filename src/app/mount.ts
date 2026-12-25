@@ -22,11 +22,11 @@ import type { Lang, PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { depthSlider } from './depth-control.ts';
 import { el } from './dom.ts';
-import { NO_NODE_ACTIONS, nodeActionsKey, relatedFor, samePane, type NodeActions, type PaneKey, type RelatedElements } from './node-actions.ts';
+import { NO_NODE_ACTIONS, nodeActionsKey, relatedFor, sameRedrawKey, type NodeActions, type RedrawKey, type RelatedElements } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { GraphAttach, GraphSelectOrigin } from './graph-binding.ts';
 import App from './App.vue';
-import { cardOpen, nextScreen, offerShown, startScreen, type InteractionMode, type PageName, type ScreenEvent } from './screen.ts';
+import { popupOpen, nextScreen, offerShown, startScreen, type InteractionMode, type PageName, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel } from './validation-view.ts';
@@ -118,7 +118,7 @@ export function mount(options: MountOptions): Mounted {
   let shell: ShellHandle | null = null;
   const session: Session = { graph: null, savedView: null, pendingView: null, tableReturn: null, tablePage: null };
   let countsText = '';
-  let popupKey: PaneKey | null = null;
+  let popupKey: RedrawKey | null = null;
   let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
   let graphReady: (() => void)[] = [];
   const history: UndoHistory = { undoStack: [], redoStack: [], restoring: false, undoStep: null };
@@ -149,7 +149,7 @@ export function mount(options: MountOptions): Mounted {
     applyTyped,
   });
   const depth = depthSlider({ state, info: depthInfo, centerOf: neighborGraphCenter, record, keepDrawnSelection, render, setFade: (at) => session.graph?.setDepthFade(at) });
-  let inspectorKey: PaneKey | null = null;
+  let inspectorKey: RedrawKey | null = null;
   const schedule = options.schedule ?? null;
   const doc = options.root.ownerDocument;
   const typeFilter = el(doc, 'select');
@@ -213,8 +213,8 @@ export function mount(options: MountOptions): Mounted {
     for (const { dialog } of dialogs.filter((built) => built.dialog.open)) dialog.close();
   }
 
-  function closeCard(): void {
-    send({ type: 'card', card: 'none' });
+  function closePopup(): void {
+    send({ type: 'popup', popup: 'none' });
     state.externalId = null;
   }
 
@@ -412,10 +412,10 @@ export function mount(options: MountOptions): Mounted {
     session.graph?.setDepthFade(center === null ? depth.fade() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
-    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(state.screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
-    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(state.screen), state.externalId, actions, related, current, {
+    const redrawKey: RedrawKey = { root: state.doc.root, selected: state.selected, lang: current, popup: popupOpen(state.screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
+    if (!sameRedrawKey(popupKey, redrawKey)) renderPopup(api.popupHost, state.doc, state.selected, popupOpen(state.screen), state.externalId, actions, related, current, {
       close() {
-        closeCard();
+        closePopup();
         render();
       },
       openNeighbors: openNeighbors,
@@ -438,7 +438,7 @@ export function mount(options: MountOptions): Mounted {
         },
       }),
     });
-    popupKey = paneKey;
+    popupKey = redrawKey;
     countsText = countsLine(elements, layoutEngine(layoutName, drawn) === 'columns');
     return actions;
   }
@@ -494,10 +494,10 @@ export function mount(options: MountOptions): Mounted {
     if (drawn && schedule && !session.graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
     const related = relatedFor(state.doc, state.selected);
     const actions = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center, related) : NO_NODE_ACTIONS;
-    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
+    const inspectorPane: RedrawKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     const inspected = state.selected;
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, inspected === null ? null : inspect(documentIndex(state.doc), inspected, licenseTexts), actions, related, documentExtras(state.doc, changes, current), current, state.screen.mode.kind, {
+    if (!sameRedrawKey(inspectorKey, inspectorPane)) renderInspector(shell.inspector, inspected === null ? null : inspect(documentIndex(state.doc), inspected, licenseTexts), actions, related, documentExtras(state.doc, changes, current), current, state.screen.mode.kind, {
       set(key, value) {
         if (inspected !== null) edits.setValue(inspected, key, value);
       },
@@ -612,9 +612,9 @@ export function mount(options: MountOptions): Mounted {
         return;
       }
       if (event.key !== 'Escape') return;
-      if (session.tablePage?.dismiss() || !(cardOpen(state.screen) || offerShown(state.screen))) return;
+      if (session.tablePage?.dismiss() || !(popupOpen(state.screen) || offerShown(state.screen))) return;
       send({ type: 'offerClosed' });
-      if (cardOpen(state.screen)) closeCard();
+      if (popupOpen(state.screen)) closePopup();
       render();
     };
     const onBeforeUnload = (event: Event): void => {

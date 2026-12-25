@@ -23,7 +23,7 @@ export function nodeActionsKey(actions: NodeActions): { badge: number; links: st
   return { badge: actions.count, expanded: actions.expanded, links: actions.links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n') };
 }
 
-export interface PaneKey {
+export interface RedrawKey {
   root: SpdxDocument['root'];
   selected: number | null;
   lang: Lang;
@@ -35,7 +35,7 @@ export interface PaneKey {
   mode: Screen['mode']['kind'];
 }
 
-export function samePane(left: PaneKey | null, right: PaneKey): boolean {
+export function sameRedrawKey(left: RedrawKey | null, right: RedrawKey): boolean {
   return left !== null
     && left.root === right.root
     && left.selected === right.selected

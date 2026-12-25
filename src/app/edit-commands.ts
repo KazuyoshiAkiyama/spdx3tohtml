@@ -14,7 +14,7 @@ import { text } from './i18n.ts';
 import type { ConnectHooks } from './graph-binding.ts';
 import { renderChooser } from './graph-chrome.ts';
 import type { Report } from './report.ts';
-import type { Card } from './screen.ts';
+import type { PopupContent } from './screen.ts';
 import type { ShellHandle } from './shell.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, deleteQuestion } from './delete-dialog.ts';
@@ -28,7 +28,7 @@ interface EditPort {
   select(index: number): void;
   allowEdit(): boolean;
   edited(next: SpdxDocument, report?: Report | null, renames?: Renames): void;
-  adopt(picked: number[], card: Card): void;
+  adopt(picked: number[], popup: PopupContent): void;
   revealNew(): void;
   redrawInspector(report?: Report | null): void;
   render(): void;
@@ -117,9 +117,9 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
     label: (key) => text(state.lang, key),
   };
 
-  function addAndSelect(next: SpdxDocument, card: Card): void {
+  function addAndSelect(next: SpdxDocument, popup: PopupContent): void {
     edited(next);
-    adopt([graphOf(next).length - 1], card);
+    adopt([graphOf(next).length - 1], popup);
     render();
   }
 

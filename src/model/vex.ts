@@ -54,7 +54,7 @@ interface Claim {
   details: readonly string[];
 }
 
-type Product = { kind: 'element'; index: number } | { kind: 'outside'; id: string } | { kind: 'unmatched'; label: string };
+type Product = { kind: 'element'; index: number } | { kind: 'external'; id: string } | { kind: 'unmatched'; label: string };
 
 export interface Finding {
   key: string;
@@ -138,7 +138,7 @@ function nearestCves(statements: readonly VexStatement[], vulnerabilities: reado
 
 function productKey(product: Product, unlabelled: number): string {
   if (product.kind === 'element') return `e${product.index}`;
-  if (product.kind === 'outside') return `o${product.id}`;
+  if (product.kind === 'external') return `o${product.id}`;
   return product.label === '' ? `n${unlabelled}` : `u${purlKey(product.label) ?? product.label}`;
 }
 
@@ -225,7 +225,7 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
   };
   const productOf = (id: string): Product => {
     const at = byId.get(id)?.[0];
-    return at === undefined ? { kind: 'outside', id } : { kind: 'element', index: at };
+    return at === undefined ? { kind: 'external', id } : { kind: 'element', index: at };
   };
 
   for (const at of relationships) {

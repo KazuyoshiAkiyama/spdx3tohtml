@@ -622,7 +622,7 @@ describe('table keyboard access', () => {
 });
 
 describe('graph elements and card', () => {
-  function cardOf(root: ParentNode): { head: string[]; core: string[]; creation: string[]; relations: string[]; rest: string[] } {
+  function popupOf(root: ParentNode): { head: string[]; core: string[]; creation: string[]; relations: string[]; rest: string[] } {
     const popup = root.querySelector('[data-role="graph-popup"]');
     assert.ok(popup);
     const lines = (role: string): string[] => [...popup.querySelectorAll(`dl[data-role="${role}"] div`)].map((row) => {
@@ -667,8 +667,8 @@ describe('graph elements and card', () => {
   it('shows the card of a package with the names of its supplier and license, a short checksum, each identifier, the keys of its profile, its relationships, and its summary and description last', () => {
     const { root, select, nodeOf } = graphPage(fixture('minimum-elements.spdx.json'));
     select(nodeOf('enriched-app'));
-    const card = cardOf(root);
-    assert.deepEqual(card.core.filter((line) => /^(suppliedBy|hasConcludedLicense|verifiedUsing|externalIdentifier|software_packageUrl|software_primaryPurpose)=/.test(line)), [
+    const popup = popupOf(root);
+    assert.deepEqual(popup.core.filter((line) => /^(suppliedBy|hasConcludedLicense|verifiedUsing|externalIdentifier|software_packageUrl|software_primaryPurpose)=/.test(line)), [
       'suppliedBy=Example Supplier Inc. [Example Supplier Inc. (https://example.org/spdx/minimum-elements/agent/example-supplier)]',
       'hasConcludedLicense=Apache-2.0 [https://example.org/spdx/minimum-elements/license/Apache-2.0]',
       'verifiedUsing=sha256: dad6bcaca591… [sha256: dad6bcaca5911cff8d7c9b8c9c681635298dc1f89d6ca72fc711e5b780a54c17]',
@@ -677,8 +677,8 @@ describe('graph elements and card', () => {
       'software_packageUrl=pkg:generic/enriched-app@1.2.3',
       'software_primaryPurpose=application',
     ]);
-    assert.deepEqual(card.relations, ['contains → 2', 'dependsOn → 1', 'hasConcludedLicense → 1', 'hasDeclaredLicense → 1']);
-    assert.deepEqual(card.rest.map((line) => line.split('=')[0]), ['summary', 'description']);
+    assert.deepEqual(popup.relations, ['contains → 2', 'dependsOn → 1', 'hasConcludedLicense → 1', 'hasDeclaredLicense → 1']);
+    assert.deepEqual(popup.rest.map((line) => line.split('=')[0]), ['summary', 'description']);
   });
 
   it('draws each element of the minimum elements in the shape of its tier, and its CreationInfo from the SpdxDocument only', () => {
@@ -761,7 +761,7 @@ describe('graph elements and card', () => {
       ],
     }));
     select(4);
-    assert.deepEqual(cardOf(root), {
+    assert.deepEqual(popupOf(root), {
       head: ['app', 'software_Package'],
       core: [
         'spdxId=app',
@@ -780,7 +780,7 @@ describe('graph elements and card', () => {
       rest: ['summary=hello'],
     });
     select(9);
-    assert.deepEqual(cardOf(root).core, ['spdxId=f', 'verifiedUsing=sha1: abc']);
+    assert.deepEqual(popupOf(root).core, ['spdxId=f', 'verifiedUsing=sha1: abc']);
   });
 
   it('titles the card of an element without a name with its id, shortened past 28 characters', () => {
@@ -815,7 +815,7 @@ describe('graph elements and card', () => {
       ],
     }));
     select(1);
-    assert.deepEqual(cardOf(root), {
+    assert.deepEqual(popupOf(root), {
       head: ['old', 'software_Package'],
       core: [
         'spdxId=old',
@@ -831,7 +831,7 @@ describe('graph elements and card', () => {
       rest: [],
     });
     select(4);
-    assert.deepEqual(cardOf(root), { head: ['p', 'software_Package'], core: ['spdxId=p', 'suppliedBy=New [New (new)]'], creation: [], relations: [], rest: ['supplier=draft'] });
+    assert.deepEqual(popupOf(root), { head: ['p', 'software_Package'], core: ['spdxId=p', 'suppliedBy=New [New (new)]'], creation: [], relations: [], rest: ['supplier=draft'] });
   });
 
   it('draws every contains edge of a contains cycle', () => {

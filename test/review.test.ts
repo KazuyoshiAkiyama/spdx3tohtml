@@ -17,7 +17,7 @@ import { assignRelationships, createElement, createRelationship } from '../src/m
 import { documentIndex } from '../src/model/index.ts';
 import { eachReferrer, relationshipsOf } from '../src/model/links.ts';
 import { NEIGHBOR_SIDE_LIMIT, neighborElements, neighborGraph } from '../src/model/neighbor-graph.ts';
-import { popupCard, relatedOf, type RelatedKind } from '../src/model/popup.ts';
+import { popupModel, relatedOf, type RelatedKind } from '../src/model/popup.ts';
 import { DEFAULT_EDGE_COLOR, edgeColor, graphElements, legendEntries } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
 import { defaultConfigText, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
@@ -159,8 +159,8 @@ describe('inline objects', () => {
   it('reads the id of an inline endpoint and shows the inline CreationInfo on the card', () => {
     const full = graphElements(doc, ALL, { graphStyle: 'full' });
     assert.equal(full.nodes.some((node) => node.data.external === 'urn:inline'), true);
-    const card = popupCard(doc, 1);
-    assert.deepEqual(card?.creation.map((line) => `${line.key}=${line.text}`), ['created=2026-01-01T00:00:00Z', 'createdBy=Ann']);
+    const popup = popupModel(doc, 1);
+    assert.deepEqual(popup?.creation.map((line) => `${line.key}=${line.text}`), ['created=2026-01-01T00:00:00Z', 'createdBy=Ann']);
   });
 
   it('copies the inline CreationInfo onto a created element', () => {
@@ -263,7 +263,7 @@ describe('SPDX individuals', () => {
   });
 
   it('names the individual on the license row of the card', () => {
-    const row = popupCard(doc, 0)?.core.find((line) => line.key === 'hasDeclaredLicense');
+    const row = popupModel(doc, 0)?.core.find((line) => line.key === 'hasDeclaredLicense');
     assert.equal(row?.text, 'NOASSERTION');
     assert.equal(row?.title, NO_ASSERTION);
   });

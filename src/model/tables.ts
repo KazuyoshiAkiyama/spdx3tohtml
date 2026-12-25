@@ -543,7 +543,7 @@ export function withoutSource(cell: Cell): Cell {
 function productCell(lookup: NodeLookup, facts: TableFacts, product: Finding['product']): Cell {
   if (product === null) return text('');
   if (product.kind === 'unmatched') return { kind: 'link', text: product.label, target: null };
-  if (product.kind === 'outside') return { kind: 'text', text: product.id, identifier: true };
+  if (product.kind === 'external') return { kind: 'text', text: product.id, identifier: true };
   const obj = lookup.at(product.index);
   if (!obj) return text('');
   const shown = labelOf(obj, displayName(obj));

@@ -1,7 +1,7 @@
 import { graphOf, type SpdxDocument } from '../model/document.ts';
 import type { JsonObject } from '../model/json.ts';
 import type { RelationshipClassChoice } from '../model/relationship-rules.ts';
-import { popupCard, shortenId, type PopupLine } from '../model/popup.ts';
+import { popupModel, shortenId, type PopupLine } from '../model/popup.ts';
 import { edgeColor, individualLabel, legendEntries, typeLegend, type GraphElements } from '../model/presentation.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
 import { isPackageScope } from '../model/tables.ts';
@@ -241,44 +241,44 @@ export function renderPopup(
   if (!open) return;
   const owner = host.ownerDocument;
   if (externalId) {
-    const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), familyColor(owner, 'other'));
-    card.append(popupActions(owner, lang, handlers, null, NO_NODE_ACTIONS));
-    host.append(card);
+    const content = popupFrame(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), familyColor(owner, 'other'));
+    content.append(popupActions(owner, lang, handlers, null, NO_NODE_ACTIONS));
+    host.append(content);
     return;
   }
   if (index === null) return;
-  const cardModel = popupCard(doc, index);
-  if (!cardModel) return;
-  const card = popupShell(owner, cardModel.title, cardModel.type, familyColor(owner, cardModel.family));
-  card.append(...goToControl(owner, lang, 'popup', related, handlers.related));
-  appendLines(card, cardModel.core, 'popup-core');
-  appendLines(card, cardModel.creation, 'popup-creation');
-  if (cardModel.relations.length > 0) {
+  const model = popupModel(doc, index);
+  if (!model) return;
+  const content = popupFrame(owner, model.title, model.type, familyColor(owner, model.family));
+  content.append(...goToControl(owner, lang, 'popup', related, handlers.related));
+  appendLines(content, model.core, 'popup-core');
+  appendLines(content, model.creation, 'popup-creation');
+  if (model.relations.length > 0) {
     const list = el(owner, 'ul', { className: 'popup-relations' });
     list.dataset['role'] = 'popup-relations';
-    for (const relation of cardModel.relations) {
+    for (const relation of model.relations) {
       const item = el(owner, 'li', { text: relation.text });
       item.dataset['direction'] = relation.direction;
       item.dataset['type'] = relation.type;
       list.append(item);
     }
-    card.append(list);
+    content.append(list);
   }
-  appendLines(card, cardModel.rest, 'popup-rest');
-  card.append(popupActions(owner, lang, handlers, index, actions));
-  host.append(card);
+  appendLines(content, model.rest, 'popup-rest');
+  content.append(popupActions(owner, lang, handlers, index, actions));
+  host.append(content);
 }
 
-function popupShell(owner: Document, title: string, typeName: string, color: string): HTMLDivElement {
-  const card = el(owner, 'div', { className: 'graph-popup' });
-  card.dataset['role'] = 'graph-popup';
+function popupFrame(owner: Document, title: string, typeName: string, color: string): HTMLDivElement {
+  const content = el(owner, 'div', { className: 'graph-popup' });
+  content.dataset['role'] = 'graph-popup';
   const heading = el(owner, 'p', { className: 'popup-title', text: title });
   heading.dataset['role'] = 'popup-title';
   const badge = el(owner, 'p', { className: 'popup-type' });
   badge.dataset['role'] = 'popup-type';
   appendSwatch(badge, color, typeName);
-  card.append(heading, badge);
-  return card;
+  content.append(heading, badge);
+  return content;
 }
 
 function appendSwatch(parent: HTMLElement, color: string, label: string): void {
@@ -287,20 +287,20 @@ function appendSwatch(parent: HTMLElement, color: string, label: string): void {
   parent.append(swatch, el(parent.ownerDocument, 'span', { text: label }));
 }
 
-function appendLines(card: HTMLElement, lines: PopupLine[], role: string): void {
+function appendLines(content: HTMLElement, lines: PopupLine[], role: string): void {
   if (lines.length === 0) return;
-  const list = el(card.ownerDocument, 'dl');
+  const list = el(content.ownerDocument, 'dl');
   list.dataset['role'] = role;
   for (const field of lines) {
-    const row = el(card.ownerDocument, 'div');
-    row.append(el(card.ownerDocument, 'dt', { text: field.key }));
-    const value = el(card.ownerDocument, 'dd', { text: field.text });
+    const row = el(content.ownerDocument, 'div');
+    row.append(el(content.ownerDocument, 'dt', { text: field.key }));
+    const value = el(content.ownerDocument, 'dd', { text: field.text });
     value.tabIndex = 0;
     value.title = field.title;
     row.append(value);
     list.append(row);
   }
-  card.append(list);
+  content.append(list);
 }
 
 function popupActions(

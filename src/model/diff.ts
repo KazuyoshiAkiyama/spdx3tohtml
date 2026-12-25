@@ -149,7 +149,7 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
   const statuses = new Map<number, Detail[]>();
   const findingIdentity = (nameOnly: boolean) => ({ element, vulnerability, product }: Finding, side: DocumentSide): string => {
     const id = (at: number): string => canons[side](elementId(sources[side].graph[at] ?? {}) ?? '');
-    const held = product === null ? '' : product.kind === 'element' ? id(product.index) : product.kind === 'outside' ? product.id : product.label;
+    const held = product === null ? '' : product.kind === 'element' ? id(product.index) : product.kind === 'external' ? product.id : product.label;
     return `${element === null || nameOnly ? vulnerability : id(element)}\n${held}`;
   };
   const statusOf = (finding: Finding | undefined): VexStatus | null => finding?.claims.at(-1)?.status ?? null;

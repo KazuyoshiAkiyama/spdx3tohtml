@@ -5,7 +5,7 @@ export type InteractionMode = 'view' | 'edit';
 export type PageName = 'graph' | 'table';
 
 type TablePage = { readonly kind: 'table' };
-type GraphPage = { readonly kind: 'graph'; readonly card: Card };
+type GraphPage = { readonly kind: 'graph'; readonly popup: PopupContent };
 
 interface ScreenBase {
   readonly mode: { readonly kind: 'view'; readonly offer: boolean } | { readonly kind: 'edit' } | { readonly kind: 'viewOnly' };
@@ -23,16 +23,16 @@ export type Screen = ScreenBase & (
   | { readonly views: 'table'; readonly page: TablePage }
   | { readonly views: 'graph'; readonly page: GraphPage });
 
-export type Card = 'none' | 'element' | 'outside';
+export type PopupContent = 'none' | 'element' | 'external';
 
 export type ScreenEvent =
   | { readonly type: 'mode'; readonly mode: InteractionMode }
   | { readonly type: 'editAttempted' }
   | { readonly type: 'offerClosed' }
   | { readonly type: 'page'; readonly page: 'table' }
-  | { readonly type: 'page'; readonly page: 'graph'; readonly card: Card }
+  | { readonly type: 'page'; readonly page: 'graph'; readonly popup: PopupContent }
   | { readonly type: 'tab'; readonly tab: TabId }
-  | { readonly type: 'card'; readonly card: Card }
+  | { readonly type: 'popup'; readonly popup: PopupContent }
   | { readonly type: 'panelPinned'; readonly pinned: boolean }
   | { readonly type: 'panelFolded'; readonly folded: boolean }
   | { readonly type: 'panelRequested' }
@@ -48,21 +48,21 @@ export function startScreen(mode: InteractionMode | 'viewOnly', page: PageName, 
     menu: 'closed',
   };
   if (views === 'table') return { ...base, views, page: { kind: 'table' } };
-  if (views === 'graph') return { ...base, views, page: { kind: 'graph', card: 'none' } };
-  return { ...base, views, page: page === 'graph' ? { kind: 'graph', card: 'none' } : { kind: 'table' } };
+  if (views === 'graph') return { ...base, views, page: { kind: 'graph', popup: 'none' } };
+  return { ...base, views, page: page === 'graph' ? { kind: 'graph', popup: 'none' } : { kind: 'table' } };
 }
 
 export function panelShown(screen: Screen): boolean {
   return screen.panel.pinned || screen.mode.kind === 'edit' || screen.page.kind === 'table';
 }
 
-export function cardWanted(screen: Screen): Card {
-  return screen.page.kind === 'graph' ? screen.page.card : 'none';
+export function popupRequested(screen: Screen): PopupContent {
+  return screen.page.kind === 'graph' ? screen.page.popup : 'none';
 }
 
-export function cardOpen(screen: Screen): boolean {
-  const card = cardWanted(screen);
-  return card === 'outside' || (card === 'element' && !panelCoversGraph(screen));
+export function popupOpen(screen: Screen): boolean {
+  const popup = popupRequested(screen);
+  return popup === 'external' || (popup === 'element' && !panelCoversGraph(screen));
 }
 
 export function offerShown(screen: Screen): boolean {
@@ -88,12 +88,12 @@ function applied(settled: Screen, event: Exclude<ScreenEvent, { type: 'editAttem
     case 'page':
       if (settled.views !== 'both' || settled.page.kind === event.page) return settled;
       if (event.page === 'table') return { ...settled, page: { kind: 'table' } };
-      return { ...settled, page: { kind: 'graph', card: event.card } };
+      return { ...settled, page: { kind: 'graph', popup: event.popup } };
     case 'tab':
       if (settled.views === 'graph') return settled;
       return settled.tab === event.tab ? settled : { ...settled, tab: event.tab };
-    case 'card':
-      return withCard(settled, event.card);
+    case 'popup':
+      return withPopup(settled, event.popup);
     case 'panelPinned':
       return withPanel(settled, event.pinned, event.pinned ? false : settled.panel.folded);
     case 'panelFolded':
@@ -120,8 +120,8 @@ function panelCoversGraph(screen: Screen): boolean {
   return (screen.panel.pinned || screen.mode.kind === 'edit') && !screen.panel.folded;
 }
 
-function withCard(screen: Screen, card: Card): Screen {
-  if (screen.page.kind !== 'graph' || screen.page.card === card) return screen;
-  if (screen.views === 'graph') return { ...screen, page: { kind: 'graph', card } };
-  return { ...screen, views: 'both', page: { kind: 'graph', card } };
+function withPopup(screen: Screen, popup: PopupContent): Screen {
+  if (screen.page.kind !== 'graph' || screen.page.popup === popup) return screen;
+  if (screen.views === 'graph') return { ...screen, page: { kind: 'graph', popup } };
+  return { ...screen, views: 'both', page: { kind: 'graph', popup } };
 }

@@ -17,7 +17,7 @@ function nameOf(index: number, of: SpdxDocument = doc): string {
 
 function describeFinding(finding: Finding, of: SpdxDocument = doc): string {
   const { product } = finding;
-  const where = product === null ? 'no product' : product.kind === 'element' ? nameOf(product.index, of) : product.kind === 'outside' ? `outside ${product.id}` : `unmatched ${product.label}`;
+  const where = product === null ? 'no product' : product.kind === 'element' ? nameOf(product.index, of) : product.kind === 'external' ? `outside ${product.id}` : `unmatched ${product.label}`;
   const claims = finding.claims.map((claim) => `${claim.status} ${claim.source ?? 'SPDX'}`).join(', ');
   return `${finding.vulnerability} | ${where} | ${claims}${finding.assessments.length === 0 ? '' : ` | ${finding.assessments.join('; ')}`}`;
 }

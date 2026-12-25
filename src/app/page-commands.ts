@@ -15,7 +15,7 @@ import { filterRows, searchRows, shownRows } from '../model/table-view.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import type { GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
-import { cardWanted, type Card, type PageName, type Screen, type ScreenEvent } from './screen.ts';
+import { popupRequested, type PopupContent, type PageName, type Screen, type ScreenEvent } from './screen.ts';
 import type { LayoutName } from './shell.ts';
 import type { IssuePlace } from './validation-view.ts';
 import type { Report } from './report.ts';
@@ -56,7 +56,7 @@ type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expans
 
 type TableReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown };
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'graphStyle' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'graphStyle' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { popup: PopupContent };
 
 export interface Session {
   graph: GraphBinding | null;
@@ -95,19 +95,19 @@ interface CommandPort {
 }
 
 export function pageCommands({ state, session, history, base, propertyKeysOf, vex, depth, send, render, paint, onGraph, focusField, showQuery, applyTyped }: CommandPort) {
-  function setCard(card: Card): void {
-    send({ type: 'card', card });
+  function setPopup(popup: PopupContent): void {
+    send({ type: 'popup', popup });
   }
 
-  function cardOfSelection(): Card {
-    if (state.externalId !== null) return 'outside';
+  function popupOfSelection(): PopupContent {
+    if (state.externalId !== null) return 'external';
     const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
     return obj !== undefined && !isRelationship(obj) ? 'element' : 'none';
   }
 
   function snapshot(): Snapshot {
     const { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, entry, picked, externalId, renames } = state;
-    return { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, entry, picked, externalId, renames, card: cardWanted(state.screen) };
+    return { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, entry, picked, externalId, renames, popup: popupRequested(state.screen) };
   }
 
   function record(): void {
@@ -119,9 +119,9 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function restore(saved: Snapshot): void {
-    const { card, ...rest } = saved;
+    const { popup, ...rest } = saved;
     Object.assign(state, rest);
-    setCard(card);
+    setPopup(popup);
     depth.forget();
     state.report = null;
     session.savedView = null;
@@ -248,11 +248,11 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     state.expansion = NO_EXPANSION;
   }
 
-  function goPage(next: PageName, card = cardOfSelection()): void {
+  function goPage(next: PageName, popup = popupOfSelection()): void {
     if (next === 'table') {
       leavePackageGraph(true);
       send({ type: 'page', page: 'table' });
-    } else send({ type: 'page', page: 'graph', card });
+    } else send({ type: 'page', page: 'graph', popup });
     render();
     if (next === 'graph') onGraph(() => session.graph?.resize());
     else session.tablePage?.redraw();
@@ -471,7 +471,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     const elements = clearElements();
     if (elements.nodes.some((node) => node.data.index === selected)) return;
     if (elements.edges.some((edge) => edge.data.index === selected)) {
-      setCard('none');
+      setPopup('none');
       return;
     }
     clearSelection();
@@ -481,7 +481,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     state.externalId = null;
     state.selected = null;
     state.picked = [];
-    setCard('none');
+    setPopup('none');
   }
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
@@ -492,7 +492,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       state.externalId = externalId;
       state.selected = null;
       state.picked = [];
-      setCard('outside');
+      setPopup('external');
       render();
       return;
     }
@@ -508,16 +508,16 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       else next.add(index);
       state.picked = [...next].sort((left, right) => left - right);
       state.selected = state.picked.includes(index) ? index : (state.picked[0] ?? null);
-      setCard(state.selected !== null && graphOf(state.doc)[state.selected] !== undefined ? 'element' : 'none');
+      setPopup(state.selected !== null && graphOf(state.doc)[state.selected] !== undefined ? 'element' : 'none');
       render();
       return;
     }
     state.picked = [index];
     state.selected = index;
     if (origin === 'table') reveal(index);
-    if (origin === 'edge') setCard('none');
-    else if (origin === 'node') setCard('element');
-    else setCard(cardOfSelection());
+    if (origin === 'edge') setPopup('none');
+    else if (origin === 'node') setPopup('element');
+    else setPopup(popupOfSelection());
     render();
   }
 
@@ -528,7 +528,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     state.picked = unique;
     if (state.selected === null || !unique.includes(state.selected)) {
       state.selected = unique[0] ?? null;
-      setCard('none');
+      setPopup('none');
     }
     render();
   }
@@ -546,7 +546,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     state.externalId = null;
     state.selected = index;
     state.picked = [index];
-    setCard('element');
+    setPopup('element');
     render();
   }
 
@@ -559,7 +559,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     if (center !== null) {
       state.selected = center;
       state.picked = [center];
-      setCard('element');
+      setPopup('element');
       render();
       return;
     }
@@ -568,7 +568,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     if (saved !== null && graphOf(state.doc)[saved] !== undefined) {
       state.selected = saved;
       state.picked = [saved];
-      setCard(cardOfSelection());
+      setPopup(popupOfSelection());
     } else clearSelection();
     session.pendingView = session.savedView;
     session.savedView = null;
@@ -581,12 +581,12 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     session.savedView = null;
   }
 
-  function adopt(picked: number[], card: Card): void {
+  function adopt(picked: number[], popup: PopupContent): void {
     clearBreadcrumb();
     state.externalId = null;
     state.picked = picked;
     state.selected = picked[0] ?? null;
-    setCard(card);
+    setPopup(popup);
   }
 
   function clearFilter(): void {

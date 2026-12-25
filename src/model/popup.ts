@@ -21,7 +21,7 @@ export interface PopupRelation {
   text: string;
 }
 
-interface PopupCard {
+interface PopupModel {
   title: string;
   type: string;
   family: TypeFamily;
@@ -31,7 +31,7 @@ interface PopupCard {
   rest: PopupLine[];
 }
 
-export function popupCard(doc: SpdxDocument, position: number): PopupCard | undefined {
+export function popupModel(doc: SpdxDocument, position: number): PopupModel | undefined {
   const index = documentIndex(doc);
   const obj = index.graph[position];
   if (!obj) return undefined;

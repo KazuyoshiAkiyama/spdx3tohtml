@@ -3,7 +3,7 @@ import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import type { Clip } from '../model/tsv.ts';
-import type { Card } from './screen.ts';
+import type { PopupContent } from './screen.ts';
 
 export type ClipboardApi = Pick<Clipboard, 'writeText' | 'readText'> & Partial<Pick<Clipboard, 'write'>>;
 
@@ -170,7 +170,7 @@ interface ClipPort {
   board(): ClipboardApi | undefined;
   allowEdit(): boolean;
   edited(next: SpdxDocument): void;
-  adopt(picked: number[], card: Card): void;
+  adopt(picked: number[], popup: PopupContent): void;
   render(): void;
 }
 
