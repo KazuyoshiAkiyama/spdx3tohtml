@@ -1,0 +1,96 @@
+// Compares the twin and the kernel with today's code, on whole results.
+// --break changes one value of the image, and every side must then differ.
+// usage: node check.mjs [--break] <document.json>...   (without a path: the fixtures and documents.mjs)
+import { createHash } from 'node:crypto';
+import { globSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import { graphOf, indentedPieces, parseDocument } from '../src/model/document.ts';
+import { DOCUMENTS, NEEDLES } from './documents.mjs';
+import { encoder } from './encode.mjs';
+import { NONE, readImage } from './format.mjs';
+import * as kernel from './kernel-node.mjs';
+import { pack, unpack } from './pack.mjs';
+import * as today from './today.mjs';
+import * as twin from './twin.mjs';
+import { wholeExport } from './whole-export.mjs';
+
+const args = process.argv.slice(2), broken = args[0] === '--break';
+const paths = broken ? args.slice(1) : args;
+let checks = 0, failures = 0;
+
+function same(what, left, right) {
+  checks++;
+  const [a, b] = [left, right].map((value) => (ArrayBuffer.isView(value) ? Buffer.from(value.buffer, value.byteOffset, value.byteLength) : JSON.stringify(value)));
+  if (typeof a === 'string' ? a === b : a.equals(b)) return;
+  failures++;
+  if (failures < 40) console.log(`DIFFERENT ${what}\n   today ${String(left).slice(0, 200)}\n   side  ${String(right).slice(0, 200)}`);
+}
+const hashOf = (pieces) => { const hash = createHash('sha256'); for (const piece of pieces) hash.update(piece); return hash.digest('hex'); };
+const neighborText = ({ center, nodes, edges, hidden }) => JSON.stringify([center, nodes.map(({ index, side }) => [index, side]), edges.map(({ index, source, target, label }) => [index ?? null, source, target, label]), hidden]);
+
+function linksText(index, name) {
+  const hash = createHash('sha256');
+  const { start, target, code } = index;
+  const names = [];
+  for (let p = 0; p + 1 < start.length; p++) for (let edge = start[p]; edge < start[p + 1]; edge++) names.push(`${p} ${code[edge]} ${name(target[edge])}`);
+  return hash.update(names.join('\n')).digest('hex');
+}
+function incomingText(starts, items, codes, name) {
+  const lists = [];
+  for (let t = 0; t + 1 < starts.length; t++) if (starts[t] < starts[t + 1]) lists.push(`${name(t)}: ${Array.from({ length: starts[t + 1] - starts[t] }, (_, i) => `${items[starts[t] + i]}/${codes[starts[t] + i]}`)}`);
+  return createHash('sha256').update(lists.sort().join('\n')).digest('hex');
+}
+
+function compare(name, old, side, document) {
+  const o = old.index(), s = side.index();
+  const idName = (id) => (s.owner[id] === NONE ? side.textOf(((1 << 29) | id) >>> 0) : s.owner[id]);
+  same(`${name}: number of elements, counts, document`, [old.n, old.counts, old.document], [side.n, side.counts, side.document]);
+  same(`${name}: links`, linksText(o, old.targetName), linksText(s, idName));
+  same(`${name}: incoming links`, incomingText(o.incomingStart, o.incoming, o.incomingCode, old.targetName), incomingText(s.intoStart, s.into, s.intoCode, idName));
+  for (const list of ['contentStart', 'contentItems', 'ownerStart', 'ownerItems']) same(`${name}: ${list}`, o[list], s[list]);
+  same(`${name}: export`, hashOf(indentedPieces(document)), hashOf(wholeExport(side)));
+  for (const needle of NEEDLES.map((text) => text.trim().toLowerCase())) {
+    same(`${name}: search ${needle}`, old.search(needle), side.search(needle));
+    same(`${name}: search of Files ${needle}`, old.searchFiles(needle), side.searchFiles(needle));
+  }
+  same(`${name}: files and dependencies of the packages`, old.packageCounts(), side.packageCounts());
+  const step = old.n > 200 && !paths.length ? 7 : 1;
+  for (let p = 0; p < old.n; p += step) {
+    const isPackage = old.tabOf(p) === 0;
+    if (old.n > 20_000 && !isPackage && p % 97 > 0 && old.tabOf(p) !== 3) continue;
+    same(`${name}: neighbors of ${p}`, neighborText(old.neighbors(p)), neighborText(side.neighbors(p)));
+    same(`${name}: users of ${p}`, old.licenseUsers(p), side.licenseUsers(p));
+    same(`${name}: scope of ${p}`, old.scope(p), side.scope(p));
+    same(`${name}: dependencies of ${p}`, old.dependencies(p), side.dependencies(p));
+  }
+}
+
+function check(name, text) {
+  let document;
+  try { document = parseDocument(text); } catch (error) { console.log(`${name}: today refuses it (${error.message})`); return; }
+  const writer = encoder();
+  for (const element of graphOf(document)) writer.add(element);
+  const image = writer.finish(document.root), raw = readImage(image.buffer, image.byteOffset);
+  if (broken) raw.values[raw.values.length >> 1] ^= 1;
+  const packed = pack(raw);
+  const old = today.open(document), sections = unpack(packed);
+  for (const section of Object.keys(raw)) same(`${name}: ${section} after pack and unpack`, raw[section], sections[section]);
+  const before = failures;
+  compare(`${name}, twin`, old, twin.open(sections), document);
+  compare(`${name}, kernel`, old, kernel.openPacked(packed), document);
+  const encoded = kernel.encode(new TextEncoder().encode(text));
+  if (name === 'keys') same(`${name}: export of the image that the kernel writes`, hashOf(indentedPieces(document)), hashOf(wholeExport(twin.open(encoded))));
+  else for (const section of Object.keys(raw)) same(`${name}: ${section} that the kernel writes`, raw[section], encoded[section]);
+  if (failures === before && paths.length > 0) console.log(`${name}: equal`);
+}
+
+if (paths.length > 0) for (const path of paths) check(basename(path), readFileSync(path, 'utf8').replace(/^\ufeff/, ''));
+else {
+  for (const [name, text] of Object.entries(DOCUMENTS)) check(name, text);
+  for (const path of globSync('../fixtures/**/*.{json,jsonld}', { cwd: import.meta.dirname }).sort()) {
+    if (path.includes('/agl/') || path.includes('manifest.json')) continue;
+    check(path.replace('../fixtures/', ''), readFileSync(`${import.meta.dirname}/${path}`, 'utf8').replace(/^\ufeff/, ''));
+  }
+}
+console.log(`${checks} comparisons, ${failures} differences`);
+process.exitCode = failures > 0 ? 1 : 0;

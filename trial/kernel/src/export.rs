@@ -1,0 +1,157 @@
+//! The elements as JSON with an indent of 2, each element two levels deep, as indentedPieces of the source writes them.
+
+use crate::image::*;
+use crate::index::Document;
+use core::arch::wasm32::*;
+
+/// The JSON of a group: `bytes` up to the first place, the value of that place, the bytes up to the next one.
+struct Template {
+    bytes: Vec<u8>,
+    places: Vec<(u32, u32)>,
+}
+
+#[derive(Default)]
+pub struct Export {
+    templates: Vec<Option<Template>>,
+}
+
+fn new_line(out: &mut Vec<u8>, depth: usize) {
+    out.push(b'\n');
+    out.resize(out.len() + depth, b' ');
+}
+
+/// The inside of a JSON string, as JSON.stringify writes it.
+pub fn escape(out: &mut Vec<u8>, text: &[u8]) {
+    let (mut at, mut copied) = (0, 0);
+    while at < text.len() {
+        if at + 16 <= text.len() {
+            // SAFETY: the load ends at or before the end of text.
+            let block = unsafe { v128_load(text.as_ptr().add(at).cast()) };
+            let quotes = v128_or(i8x16_eq(block, i8x16_splat(b'"' as i8)), i8x16_eq(block, i8x16_splat(b'\\' as i8)));
+            let others = v128_or(u8x16_lt(block, u8x16_splat(32)), u8x16_eq(block, u8x16_splat(0xed)));
+            match i8x16_bitmask(v128_or(quotes, others)) {
+                0 => {
+                    at += 16;
+                    continue;
+                }
+                mask => at += mask.trailing_zeros() as usize,
+            }
+        }
+        let byte = text[at];
+        let lone = byte == 0xed && text[at + 1] >= 0xa0;
+        if byte >= 32 && byte != b'"' && byte != b'\\' && !lone {
+            at += 1;
+            continue;
+        }
+        out.extend_from_slice(&text[copied..at]);
+        let hex = |digit: u16| b"0123456789abcdef"[digit as usize & 15];
+        let unit = if lone { 0xd000 | (text[at + 1] as u16 & 63) << 6 | text[at + 2] as u16 & 63 } else { byte as u16 };
+        match byte {
+            b'"' | b'\\' => out.extend([b'\\', byte]),
+            8 => out.extend(b"\\b"),
+            9 => out.extend(b"\\t"),
+            10 => out.extend(b"\\n"),
+            12 => out.extend(b"\\f"),
+            13 => out.extend(b"\\r"),
+            _ => out.extend([b'\\', b'u', hex(unit >> 12), hex(unit >> 8), hex(unit >> 4), hex(unit)]),
+        }
+        at += if lone { 3 } else { 1 };
+        copied = at;
+    }
+    out.extend_from_slice(&text[copied..]);
+}
+
+impl Image {
+    fn write_string(&self, out: &mut Vec<u8>, word: u32) {
+        let at = payload(word);
+        match kind(word) {
+            ID => {
+                escape(out, self.prefixes.get(self.prefix_of[at] as usize));
+                escape(out, self.tails.get(at));
+            }
+            LITERAL => out.extend_from_slice(self.texts.get(at)),
+            _ => escape(out, self.texts.get(at)),
+        }
+    }
+
+    fn template(&self, slot: usize, depth: usize, template: &mut Template) -> usize {
+        let word = self.pattern[slot];
+        let out = &mut template.bytes;
+        match kind(word) {
+            NULL => out.extend_from_slice(b"null"),
+            OBJECT | ARRAY => {
+                let shape = if kind(word) == OBJECT { self.shape(word) } else { &[] };
+                let count = if kind(word) == OBJECT { shape.len() } else { payload(word) };
+                let [open, close] = if kind(word) == OBJECT { *b"{}" } else { *b"[]" };
+                out.push(open);
+                let mut at = slot + 1;
+                for item in 0..count {
+                    let out = &mut template.bytes;
+                    if item > 0 {
+                        out.push(b',');
+                    }
+                    new_line(out, depth + 2);
+                    if let Some(&key) = shape.get(item) {
+                        out.push(b'"');
+                        escape(out, self.keys.get(key as usize));
+                        out.extend_from_slice(b"\": ");
+                    }
+                    at = self.template(at, depth + 2, template);
+                }
+                if count > 0 {
+                    new_line(&mut template.bytes, depth);
+                }
+                template.bytes.push(close);
+                return at;
+            }
+            _ => {
+                let quoted = self.kind_at(slot) != LITERAL;
+                if quoted {
+                    out.push(b'"');
+                }
+                match kind(word) {
+                    COLUMN => template.places.push((out.len() as u32, self.column_at[payload(word)])),
+                    OWN => template.places.push((out.len() as u32, NONE)),
+                    _ => self.write_string(out, word),
+                }
+                if quoted {
+                    out.push(b'"');
+                }
+            }
+        }
+        slot + 1
+    }
+}
+
+impl Document {
+    /// Writes elements from `from` on until `out` holds `size` bytes, and gives the next element.
+    pub fn export(&self, state: &mut Export, out: &mut Vec<u8>, from: u32, size: usize) -> u32 {
+        if from == 0 {
+            state.templates = self.index.programs.iter().map(|_| None).collect();
+        }
+        out.clear();
+        let mut element = from;
+        while (element as usize) < self.len() && out.len() < size {
+            out.extend_from_slice(if element == 0 { b"\n    " } else { b",\n    " });
+            let group = self.image.group_of[element as usize] as usize;
+            let row = self.index.row_of[element as usize];
+            let template = state.templates[group].get_or_insert_with(|| {
+                let mut template = Template { bytes: Vec::new(), places: Vec::new() };
+                self.image.template(self.image.groups[group * 2] as usize, 4, &mut template);
+                template
+            });
+            let mut copied = 0;
+            for &(end, column) in &template.places {
+                out.extend_from_slice(&template.bytes[copied..end as usize]);
+                copied = end as usize;
+                self.image.write_string(out, if column == NONE { cell(ID, element) } else { self.image.values[(column + row) as usize] });
+            }
+            out.extend_from_slice(&template.bytes[copied..]);
+            if row as usize + 1 == self.rows(group).len() {
+                state.templates[group] = None;
+            }
+            element += 1;
+        }
+        element
+    }
+}
