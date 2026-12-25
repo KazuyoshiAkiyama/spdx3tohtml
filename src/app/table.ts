@@ -321,7 +321,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   let tabRow: HTMLElement | null = null;
   const shownColumns = new Set(columns.filter((column) => !column.collapsed).map((column) => column.id));
   const handle = owner.createElement('span');
-  handle.className = 'grip';
+  handle.className = 'cell-handle';
   handle.dataset['role'] = 'cell-handle';
   handle.setAttribute('aria-hidden', 'true');
   let corner: { key: string; field: string } | null = null;

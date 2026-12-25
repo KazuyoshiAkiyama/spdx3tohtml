@@ -255,9 +255,9 @@ export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null, k
 }
 
 function propertyCells(lookup: NodeLookup, tab: GridTab, obj: JsonObject, at: number, keys: readonly string[]): Cells {
-  const tableIndex = tabProperties(tab);
+  const properties = tabProperties(tab);
   return Object.fromEntries(keys.map((key) => {
-    const cell = propertyCell(obj, at, key, tableIndex.get(key), (ids, source) => chips(lookup, ids, source));
+    const cell = propertyCell(obj, at, key, properties.get(key), (ids, source) => chips(lookup, ids, source));
     return [propertyColumnId(key), key === DOWNLOAD ? withAddress(cell) : cell];
   }));
 }
@@ -679,7 +679,7 @@ interface DocumentSectionSource {
 
 const sectionsByRoot = new WeakMap<JsonObject, readonly DocumentSection[]>();
 
-export function renderDocumentTab(doc: SpdxDocument): readonly DocumentSection[] {
+export function documentTabSections(doc: SpdxDocument): readonly DocumentSection[] {
   const known = sectionsByRoot.get(doc.root);
   if (known) return known;
   const index = documentIndex(doc);

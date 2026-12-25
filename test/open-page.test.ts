@@ -11,7 +11,7 @@ import { ROOT_ID } from '../src/html/documents.ts';
 import { exportedPage, spdxWriter } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/tab-rules.ts';
-import { renderDocumentTab, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
+import { documentTabSections, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
 import { inspect } from '../src/model/inspect.ts';
 import type { JsonObject } from '../src/model/json.ts';
@@ -143,7 +143,7 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 
 const MANY_ENDS = withGraph(RICH, [{ type: 'software_Package', spdxId: 'urn:a', name: 'a' }, ...['b', 'c', 'd'].map((name) => ({ type: 'software_File', spdxId: `urn:${name}`, name })), ...Array.from({ length: 1000 }, (_, at): JsonObject => ({ type: 'Relationship', spdxId: `urn:r${at}`, from: 'urn:a', relationshipType: 'contains', to: at === 999 ? ['urn:b', 'urn:c', 'urn:d'] : ['urn:b'] }))]);
 
-const panelText = (doc: SpdxDocument): string | null => panelView(freshRoot().ownerDocument, 'en', renderDocumentTab(doc), 0, () => {}).textContent;
+const panelText = (doc: SpdxDocument): string | null => panelView(freshRoot().ownerDocument, 'en', documentTabSections(doc), 0, () => {}).textContent;
 
 describe('a page that opens its parts in workers', () => {
   it('reads the elements that the page holds, and counts the rows of each tab as the table does', async () => {
