@@ -197,4 +197,14 @@ describe('the grid of the light tests and the table of the page', () => {
     assert.deepEqual(real, [true, true], 'the table of the page');
     assert.deepEqual(test, [true, true], 'the grid of the tests');
   });
+
+  it('say how far they are scrolled from the left, which starts as the place they were mounted with', async () => {
+    const read = (page: Mounted): number[] => {
+      const from = page.grid.scrollLeft();
+      page.find('.tabulator-tableholder').scrollLeft = 120;
+      return [from, page.grid.scrollLeft()];
+    };
+    assert.deepEqual(await both(read, { scrollLeft: 300 }), { real: [300, 120], test: [300, 120] });
+    assert.deepEqual(await both(read), { real: [0, 120], test: [0, 120] });
+  });
 });

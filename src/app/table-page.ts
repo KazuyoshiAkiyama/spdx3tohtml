@@ -559,7 +559,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
 
   function rebuild(tab: GridTab): void {
     if (grid?.tab === tab) {
-      carried = (body.querySelector('.tabulator-tableholder') ?? body).scrollLeft;
+      carried = grid.grid.scrollLeft();
       grid.grid.destroy();
       grid = null;
     }

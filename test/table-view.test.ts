@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf } from '../src/model/document.ts';
+import { mountTabulator } from '../src/app/table.ts';
 import { fixture } from './fixture.ts';
 import { docOf, fire, NESTED, open, PURL_GIVEN_TWICE, rel, SAMPLE } from './support/table-page.ts';
 
@@ -817,5 +818,32 @@ describe('hiding a column from its heading', () => {
     page.fire(box, 'change');
     assert.equal(heads(page).includes('supplier'), false);
     assert.equal(strips(page).length, 0);
+  });
+
+  it('keeps the place of the table from side to side when two columns leave before Tabulator has drawn', async () => {
+    const { warn } = console;
+    // Tabulator warns once of the pinned column, which test/grid-contract.test.ts holds.
+    console.warn = () => {};
+    try {
+      const page = open(SAMPLE, { grid: mountTabulator });
+      const holder = (): HTMLElement | null => page.root.querySelector<HTMLElement>('.tabulator-tableholder');
+      const drawn = async (): Promise<HTMLElement> => {
+        for (let turn = 0; turn < 200 && page.rows().length === 0; turn += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+        // The table takes its place in the turn after its rows.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return holder() as HTMLElement;
+      };
+      (await drawn()).scrollLeft = 300;
+      page.click('[data-role="columns-open"]');
+      for (const column of ['supplier', 'cpe']) {
+        const box = page.find<HTMLInputElement>(`input[data-role="column-toggle"][data-column="${column}"]`);
+        box.checked = false;
+        page.fire(box, 'change');
+        assert.equal(holder(), null, 'Tabulator draws after a wait');
+      }
+      assert.equal((await drawn()).scrollLeft, 300);
+    } finally {
+      console.warn = warn;
+    }
   });
 });

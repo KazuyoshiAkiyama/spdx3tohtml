@@ -102,6 +102,8 @@ export interface Grid<R extends GridRow> {
   focusHead(column: string): void;
   selectColumn(column: string): void;
   rangeLinesAround(key: string, column: string): string[][] | null;
+  // How far the table is scrolled from its left edge. Until Tabulator has drawn, that is the place it was mounted with.
+  scrollLeft(): number;
   destroy(): void;
 }
 
@@ -807,6 +809,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const holds = range?.getRows().some((row) => row.getData().key === key) && range.getColumns().some((entry) => entry.getField() === `${FIELD_PREFIX}${column}`);
       return lines && (lines.length > 1 || (lines[0]?.length ?? 0) > 1) && holds ? lines : null;
     },
+    scrollLeft: () => restore ?? tableHolder()?.scrollLeft ?? 0,
     destroy() {
       owner.removeEventListener('copy', onCopy);
       table.destroy();

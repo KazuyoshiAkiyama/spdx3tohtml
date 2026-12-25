@@ -59,7 +59,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
   tableHolder.tabIndex = 0;
   const header = box('tabulator-header', 'rowgroup', headers);
   host.append(header, tableHolder);
-  if (scrollLeft > 0) tableHolder.scrollLeft = scrollLeft;
+  tableHolder.scrollLeft = scrollLeft;
   let shown: readonly R[] | null = null;
   let drawn: { row: R; element: HTMLElement }[] = [];
 
@@ -113,6 +113,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
     },
     selectColumn() {},
     rangeLinesAround: () => null,
+    scrollLeft: () => tableHolder.scrollLeft,
     destroy() {
       header.remove();
       tableHolder.remove();
