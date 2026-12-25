@@ -643,7 +643,7 @@ describe('a page that opens its parts in workers', () => {
     for (const [name, act] of Object.entries(acts)) {
       await tableIn(root, 'document', []);
       await tableIn(root, 'packages', []);
-      assert.doesNotMatch(find('.large-notice').textContent ?? '', /This view/, name);
+      assert.doesNotMatch(find('.large-notice').textContent ?? '', /This is not available/, name);
       act();
       assert.match(find('.large-notice').textContent ?? '', /^This is not available for a document of this size\.$/, name);
     }

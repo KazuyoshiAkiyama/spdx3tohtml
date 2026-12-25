@@ -93,9 +93,9 @@ describe('documents', () => {
 
 // The glossary of CONTRIBUTING.md defines the words that stay.
 const REPLACED_WORDS: readonly (readonly [RegExp, string])[] = [
-  [/\binspector\b|\bside panel\b|詳細欄/i, 'details panel, 詳細パネル'],
-  [/\b(table|graph) page\b/i, 'Table view, Graph view'],
-  [/\bsheets?\b|シート/, 'tab, タブ'],
+  [/\binspectors?\b|\bside[ -]panels?\b|詳細欄/i, 'details panel, 詳細パネル'],
+  [/\b(table|graph) pages?\b/i, 'Table view, Graph view'],
+  [/(?<!Google )\bsheets?\b|シート/i, 'tab, タブ'],
   [/\bdrill|\bdetail graph\b|詳細グラフ/i, 'show neighbors, neighbor graph, 隣接ノード'],
   [/\btrail\b/i, 'breadcrumb'],
   [/\bjump(s|ed|ing)?\b/i, 'go to'],
@@ -115,6 +115,7 @@ const REPLACED_WORDS: readonly (readonly [RegExp, string])[] = [
   [/\b(heavy|light) tier\b/i, 'heavy tests, light tests'],
   [/\bbug hunt\b/i, 'the defect search, with its date'],
   [/\bbare names?\b/i, 'the name without the profile prefix'],
+  [/\bunsaved mark\b/i, 'Not exported mark'],
   [/ドキュメント/, '文書'],
   [/部品/, 'パレット'],
   [/供給者/, 'サプライヤー'],
