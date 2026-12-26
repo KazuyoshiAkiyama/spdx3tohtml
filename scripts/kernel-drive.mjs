@@ -103,6 +103,10 @@ async function drive(browser, side, file) {
     if (await role('page-next').count()) {
       await role('page-next').click();
       await note(`${tab}: page 2`);
+      await head(sorts[0]).click({ button: 'right' });
+      await role('column-menu-select').click();
+      await keyboard.press('Control+C');
+      await note(`${tab}: copy of the column ${sorts[0]}, with the rows of all pages`, clipboard);
     }
     await page.locator('.tabulator-row .tabulator-cell').nth(1).click();
     await keyboard.press('Control+C');
