@@ -137,6 +137,16 @@ The page, the command, and the documents use one plain word for each thing, in E
   | The first list of suggestions for a name in a cell editor | 37 ms | 57 ms |
 
   The last step is slower, because the page now builds a list when you open it and not before. The computation of three rare sequences of steps that switch between the full graph, the simplified graph, and other scopes is 0.09 to 0.21 s slower on the AGL image SBOM.
+- The page opens sooner. The code of the JSON Schema validation, 38% of the start-up script, is in the page as text, and the page runs it only after the table rows are painted. Before, that code and the first part of the validation ran before the rows. So a small document says `Validating` for a moment before the result. The numbers are medians in Chromium, of 25 runs, and of 7 runs for the AGL image SBOM.
+
+  | Time from the start of the load | Before | After |
+  | --- | --- | --- |
+  | The rows of a document of 8 KB | 120 ms | 109 ms |
+  | The rows of `fixtures/rich-sample.spdx.json` | 170 ms | 145 ms |
+  | The rows of the AGL image SBOM, 83 MB | 877 ms | 786 ms |
+  | The result of the validation of the document of 8 KB | 117 ms | 122 ms |
+  | The result of the validation of the AGL image SBOM | 1,142 ms | 1,097 ms |
+
 - [REUSE.toml](REUSE.toml) gives the copyright holder and the license of each file, and the npm package contains the texts in `LICENSES/`. The dialog **Licenses** of the page and [THIRD-PARTY.md](THIRD-PARTY.md) now credit spdx3-spreadsheet under CC-BY-4.0, the cardinality rules of the SPDX 3.0.1 model, and the OpenVEX schema. The front page of the examples states the licenses of the pages.
 
 ### Fixed
