@@ -110,7 +110,7 @@ impl Tabs {
                 _ => continue,
             };
             // A blank node, or one whose class is no Element, is a value.
-            if let Some(node) = self.owner(id).filter(|node| !self.kind(u32::from(node.at())).is_element || id.to_string_lossy().starts_with("_:")) {
+            if let Some(node) = self.owner(id).filter(|node| !self.kind(u32::from(node.at())).is_element || id.to_str().starts_with("_:")) {
                 visit(node.object());
             }
         }
@@ -169,7 +169,7 @@ impl Cells {
             Reads::Text(property) => return tabs.cell(tabs.text(object, property)),
             Reads::FirstLine(property) => {
                 let Some(text) = tabs.text(object, property) else { return Cell::Nothing };
-                let whole = text.to_string_lossy();
+                let whole = text.to_str();
                 return if first_line(&whole).len() < whole.len() { Cell::FirstLine(text.id()) } else { Cell::Text(text.id()) };
             }
             Reads::Hashes => {
@@ -203,7 +203,7 @@ impl Cells {
             Reads::Notice => {
                 let holders = [row.node].into_iter().chain(tabs.contents(row.node, seen)).map(|holder| tabs.node(holder).object());
                 let said = holders.flat_map(|holder| [Property::Copyright, Property::Attribution].into_iter().flat_map(move |property| tabs.strings(holder, property)));
-                return self.list(Between::Lines, texts(distinct(said.filter(|text| !says_nothing(&text.to_string_lossy())))));
+                return self.list(Between::Lines, texts(distinct(said.filter(|text| !says_nothing(&text.to_str())))));
             }
         };
         self.list(Between::Commas, list)

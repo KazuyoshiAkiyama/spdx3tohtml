@@ -46,12 +46,12 @@ export const DOCUMENTS = {
   'type lists': document([{ type: ['Zeta', 'alpha'], spdxId: '1' }, { type: ['software_Package'], spdxId: '2' }, { type: ['software_Package', 'x_Extra'], spdxId: '3' }, { type: ['software_Package', 'Relationship'], spdxId: '4', from: '2', to: ['3'], relationshipType: 'contains' }, { spdxId: '5' }, { type: 7, spdxId: '6' }, { type: [], spdxId: '7' }, { type: 'SpdxDocument', spdxId: '8' }, { type: 'SpdxDocument', spdxId: '9' }]),
   'many relationship types': document([pack('Y'), ...Array.from({ length: 70_000 }, (_, i) => relation(`r${i}`, 'Y', ['Y'], `t${i}`))]),
   values: '{"@graph":[{"a":null,"b":false,"c":true,"n":[1e400,-0,1.0,1e21,1e-7,12345678901234567890,0.1,-1.5e-9,123456789012345678901234,5e-324,1.7976931348623157e308,100,-20,1e2],"o":{},"l":[],"s":"a\\"b\\\\c\\n\\t\\u0001\\u007f\\u2028\\/"}]}',
-  'lone surrogates': '{"@graph":[{"type":"software_File","spdxId":"u/\\ud800x","name":"A\\ud800B"},{"type":"software_File","spdxId":"v","name":"\\ud83d\\ude00 \\udc00\\ud800","\\udfff":1}]}',
+  'halves of characters': '{"@graph":[{"type":"software_File","spdxId":"u/\\ud800x","name":"A\\ud800B"},{"type":"software_File","spdxId":"v","name":"\\ud83d\\ude00 \\udc00\\ud800","\\udfff":1}]}',
   'characters outside ASCII': document([file('Ünï/Ä', { name: 'İstanbul ΟΔΟΣ K' }), file('urn:É/b', { comment: 'straße ẞ 日本語' }), relation('r', 'urn:É/b', ['Ünï/Ä'])]),
   'relationship of several ends': document([pack('a'), pack('b'), pack('c'), relation('r', ['a', 'b'], ['b', 'c']), relation('r2', ['a', 'b'], ['b', 'c'], 'dependsOn'), relation('r3', [], []), relation('r4', 'a', ['b', 'b', 'a'], 'dependsOn')]),
   'to before from': document([pack('a'), pack('b'), { type: 'Relationship', spdxId: 'r', creationInfo: '_:c', to: ['b'], from: 'a', relationshipType: 'contains' }]),
   'name equal to an id': document([pack('urn:x:a', { name: 'urn:x:b' }), { type: 'software_Package', spdxId: 'urn:x:b' }]),
-  keys: '{"x":1,"@graph":[{"b":1,"5":2,"b":3,"__proto__":{"q":1},"1":null,"4294967295":1,"01":2},{"b":"first","b":"second","a":{"b":1,"b":[{}]}}],"z":{}}',
+  keys: '{"x":1,"@graph":[{"b":1,"5":2,"__proto__":{"q":1},"1":null,"4294967295":1,"01":2},{"b":"first","a":{"b":[{}]}}],"z":{}}',
   'strings that a needle could join': document([file('f/ab', { name: 'ab', comment: 'cd' }), file('b', { name: 'c' }), file('g/\u{1f600}', { name: 'x\u{1f600} y' })]),
   'cells of Files': document([
     pack('p1', { name: 'alpha' }), pack('p2', { name: 'beta, gamma' }), file('f1', { verifiedUsing: [hash('ab12'), hash('cd34', 'md5')] }), file('f2', { software_fileKind: 'directory' }), file('f3', { verifiedUsing: ['_:h'] }),
@@ -63,6 +63,20 @@ export const DOCUMENTS = {
   'equal labels, one of them an id': document([pack('A', { name: 'X' }), { type: 'software_Package', spdxId: 'X' }, pack('p'), relation('r', 'p', ['A', 'X'], 'dependsOn')]),
   'nested relationship ends': document([pack('a'), pack('b'), { type: 'Relationship', spdxId: 'r', from: { spdxId: 'a' }, to: [{ '@id': 'b' }, { name: 'x' }, null], relationshipType: 'contains' }, { type: 'LifecycleScopedRelationship', spdxId: 'r2', from: 'a', to: 'b', relationshipType: 'dependsOn', scope: 'build' }]),
   deep: `{"@graph":[{"a":${'['.repeat(60)}${']'.repeat(60)}}]}`,
+};
+
+// Input that today's code reads and the kernel refuses, by decision: the rules and limits of the library. Each with a part of the reason.
+const many = (length, item) => Array.from({ length }, (_, i) => item(i));
+export const REFUSED = {
+  'a repeated name': ['{"@graph":[{"a":{"b":1,"b":2}}]}', 'a property twice'],
+  '101 types': [document([{ type: many(101, (i) => `t${i}`) }]), 'more than 100 types'],
+  '65 levels': [`{"@graph":[{"a":${'['.repeat(62)}${']'.repeat(62)}}]}`, 'more than 64 objects and arrays'],
+  '257 properties': [document([Object.fromEntries(many(257, (i) => [`k${i}`, i]))]), 'more than 256 properties'],
+  '4,097 names': [document(many(4097, (i) => ({ [`k${i}`]: i }))), 'more than 4096 different names'],
+  'a long name': [document([{ ['k'.repeat(1025)]: 1 }]), 'more than 1024 bytes'],
+  'a long number': [`{"@graph":[{"a":${'1'.repeat(65)}}]}`, 'more than 64 characters'],
+  'a long id': [document([{ spdxId: 'i'.repeat((32 << 10) + 1) }]), 'more than 32768 bytes'],
+  'a long string': [document([{ name: 's'.repeat((4 << 20) + 1) }]), 'more than 4194304 bytes'],
 };
 
 // Documents with a list of 50,000 items in one cell.

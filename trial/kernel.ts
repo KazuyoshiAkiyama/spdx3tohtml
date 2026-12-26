@@ -252,12 +252,23 @@ export async function open(instance: WebAssembly.Instance, stream: ReadableStrea
   };
 }
 
+// What the reader noticed: bytes that are not UTF-8, halves of characters, and numbers that JavaScript changes.
+export interface Report {
+  replaced: boolean;
+  halves: number;
+  inexactNumbers: number;
+}
+
 // Takes the bytes of a document in chunks. end() gives the image of the library.
 export function encoding(instance: WebAssembly.Instance) {
-  const { call, put, bytes, text } = caller(instance);
+  const { call, put, words, bytes, text } = caller(instance);
   const accepted = (refused: number): void => { if (refused !== 0) throw new Error(text()); };
   return {
     add(chunk: Uint8Array): void { put(chunk); accepted(call('read')); },
-    end(): Bytes { accepted(call('image')); return bytes().slice(); },
+    end(): { image: Bytes; report: Report } {
+      accepted(call('image'));
+      const found = words();
+      return { image: bytes().slice(), report: { replaced: word(found, 0) === 1, halves: word(found, 1), inexactNumbers: word(found, 2) } };
+    },
   };
 }

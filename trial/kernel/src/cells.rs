@@ -2,7 +2,7 @@
 
 use crate::columns::{Reads, Row, TABS};
 use crate::tabs::{End, Tabs};
-use spdx3_rs::{Hits, TextId};
+use spdx3_rs::{Hits, Text, TextId};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -201,7 +201,7 @@ impl Cells {
             Cell::FirstLine(text) => first_line(&string(tabs, text)).to_string().into(),
             Cell::Number(number) => number.to_string().into(),
             Cell::Given(text) => self.given.texts[text as usize].shown.as_str().into(),
-            Cell::Node(node) => tabs.label(node).map_or("".into(), |label| label.to_string_lossy()),
+            Cell::Node(node) => tabs.label(node).map_or("".into(), |label| label.to_str()),
             Cell::Hash(algorithm, value) => [string(tabs, algorithm), string(tabs, value)].join(": ").into(),
             Cell::List(list) => {
                 let List { between, items } = &*self.lists[list as usize];
@@ -231,7 +231,7 @@ impl Cells {
     }
     /// The strings of the document that a text or a hash is made of. Many cells are one, and need no copy of their text.
     pub fn parts<'a>(&self, tabs: &'a Tabs, cell: Cell) -> Option<[&'a str; 3]> {
-        let parts = |text| tabs.document.text(text)?.as_parts();
+        let parts = |text| tabs.document.text(text).map(Text::as_parts);
         match cell {
             Cell::Text(text) | Cell::Id(text) => parts(text).map(|(start, end)| [start, end, ""]),
             Cell::Hash(algorithm, value) => match (parts(algorithm)?, parts(value)?) {
@@ -294,7 +294,7 @@ impl Cells {
                 for &item in self.items(cell) {
                     let label = self.item_text(tabs, item);
                     match item {
-                        Cell::Node(node) => batch.part([&label, &tabs.node(node).id().map_or("".into(), |id| id.to_string_lossy())], node),
+                        Cell::Node(node) => batch.part([&label, &tabs.node(node).id().map_or("".into(), |id| id.to_str())], node),
                         _ => batch.part([&label, &self.text(tabs, item)], u32::MAX),
                     }
                 }
@@ -305,5 +305,5 @@ impl Cells {
 }
 
 fn string(tabs: &Tabs, text: TextId) -> Cow<'_, str> {
-    tabs.document.text(text).expect("a cell has a text of its document").to_string_lossy()
+    tabs.document.text(text).expect("a cell has a text of its document").to_str()
 }

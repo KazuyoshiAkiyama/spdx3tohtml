@@ -310,7 +310,7 @@ extern "C" fn frame() {
 #[unsafe(no_mangle)]
 extern "C" fn defined() -> u32 {
     with(|state| {
-        let id = String::from_utf8_lossy(&std::mem::take(&mut state.input)).into_owned();
+        let id = String::from_utf8(std::mem::take(&mut state.input)).expect("JS writes UTF-8");
         let tabs = &state.made().tabs;
         let (nodes, is_defined) = (tabs.document.all(&id).map(|node| node.at().into()).collect(), tabs.is_defined(&id));
         state.answer(nodes, []);
@@ -386,12 +386,13 @@ extern "C" fn read() -> u32 {
     })
 }
 
-/// The answer is the image of the document of `read`, or with 1 the reason why it is refused.
+/// The answer is what the reader noticed and the image of the document of `read`, or with 1 the reason why it is refused.
 #[unsafe(no_mangle)]
 extern "C" fn image() -> u32 {
     with(|state| match state.reader.take().unwrap_or_default().finish() {
         Ok(document) => {
-            state.answer(Vec::new(), document.to_image());
+            let report = document.report();
+            state.answer(vec![report.replaced_utf8 as u32, report.replaced_surrogates as u32, report.inexact_numbers as u32], document.to_image());
             0
         }
         Err(error) => {
