@@ -62,7 +62,7 @@
     { "match": "test/golden/default-layout.json", "categories": ["config"] },
     { "match": "test/golden/examples.sha256", "categories": ["docs"] },
     { "match": "test/{expected/**,support/{expected,today}.ts}", "categories": ["model"] },
-    { "match": "test/support/{kernel-*,not-yet}.ts", "categories": ["model", "table", "edit", "page"] },
+    { "match": "test/support/{kernel-*.ts,not-yet.{ts,txt}}", "categories": ["model", "table", "edit", "page"] },
     { "match": "test/support/diff.ts", "categories": ["diff"] },
     { "match": "test/support/validating-page.ts", "categories": ["validate", "page"] },
     { "match": "test/support/corpus-documents.ts", "categories": ["corpus"] },

@@ -242,3 +242,15 @@ extern "C" fn step(forward: u32) {
         }
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_hashes_depend_on_the_seed() {
+        let before = Seeded.hash_one("a");
+        seed(1);
+        assert_ne!(Seeded.hash_one("a"), before);
+    }
+}

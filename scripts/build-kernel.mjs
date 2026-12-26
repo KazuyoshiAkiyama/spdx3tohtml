@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,4 +22,6 @@ const names = { [process.env.CARGO_HOME ?? join(homedir(), '.cargo')]: 'cargo', 
 const flags = ['-Ctarget-feature=+simd128,+bulk-memory', ...Object.entries(names).map(([folder, name]) => `--remap-path-prefix=${folder}=${name}`)];
 // The folder of the build is named, because the settings of a machine can name another one.
 execFileSync('cargo', ['build', '--release', '--locked', '--quiet', '--target', 'wasm32-unknown-unknown', '--target-dir', 'target'], { cwd, stdio: 'inherit', env: { ...process.env, CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f') } });
-copyFileSync(join(cwd, 'target/wasm32-unknown-unknown/release/spdx3tohtml_kernel.wasm'), join(cwd, 'kernel.wasm'));
+// The tests read the module in dist/, which scripts/build.mjs makes.
+const folders = [cwd, join(cwd, '../dist')].filter(existsSync);
+for (const folder of folders) copyFileSync(join(cwd, 'target/wasm32-unknown-unknown/release/spdx3tohtml_kernel.wasm'), join(folder, 'kernel.wasm'));

@@ -1,0 +1,698 @@
+test/clipboard.test.ts: asks for the text in a dialog when the clipboard cannot be read
+test/clipboard.test.ts: checks the format of a paste before its numbers, and only the numbers of what it pastes
+test/clipboard.test.ts: copies every line and every field of a cell that shows less of its value
+test/clipboard.test.ts: copies nothing when only read-only elements are picked, and copies a Security element as a whole element
+test/clipboard.test.ts: copies the one selected node when nothing is picked, and asks for a selection when nothing is chosen
+test/clipboard.test.ts: copies the picked elements, the relationships among them, and says what it left out
+test/clipboard.test.ts: copy a string as it is, other values as JSON, and the whole element as a fragment in edit
+test/clipboard.test.ts: copy a string as it is, other values as JSON, and the whole element as a fragment in view
+test/clipboard.test.ts: cuts the targets of a copied relationship to the chosen elements, and holds the context and the blank nodes in use
+test/clipboard.test.ts: drops a reference that the target lacks and the CreationInfo where the target has none
+test/clipboard.test.ts: falls back to a selected field when the clipboard API refuses, and says so when nothing works
+test/clipboard.test.ts: ignores the click that ends the press, and takes the next one
+test/clipboard.test.ts: keeps a reference that the target defines and drops one that it lacks, counting the drop
+test/clipboard.test.ts: keeps the row menu as it was on the row and the button
+test/clipboard.test.ts: leaves out each element that loses a reference it requires, keeps one that loses only optional ones, and pastes a valid document
+test/clipboard.test.ts: names its buttons in Japanese
+test/clipboard.test.ts: never pastes a Security element
+test/clipboard.test.ts: offers Copy cell on a right click, and Paste only in Edit and on an editable cell
+test/clipboard.test.ts: offers no Paste on a cell that the details panel edits, and no Copy on an empty cell
+test/clipboard.test.ts: opens the column menu on a heading
+test/clipboard.test.ts: pastes a number into a number cell as a number, and refuses text that is not one or only a tab, with a message
+test/clipboard.test.ts: pastes into a cell through the path of the cell editor, as one step of undo
+test/clipboard.test.ts: pastes into another page with new identifiers as one step of undo and redo
+test/clipboard.test.ts: pastes the same copy twice without a clash of identifiers
+test/clipboard.test.ts: pastes with identifiers new to the target, the references among the pasted objects rewritten, and listed in the SpdxDocument
+test/clipboard.test.ts: puts a space for each line break of a paste, a leading one included, drops the trailing ones as the cell editor does, and refuses a paste that changes nothing, with a message
+test/clipboard.test.ts: reads a boolean word without its spaces and case, and refuses 'yes' with undo still disabled
+test/clipboard.test.ts: refuses 0.30000000000000001 in a number cell, which it cannot store exactly, with a message
+test/clipboard.test.ts: refuses 12345678901234567890 in a number cell, which it cannot store exactly, with a message
+test/clipboard.test.ts: refuses 1e-400 in a number cell, which it cannot store exactly, with a message
+test/clipboard.test.ts: refuses a copy that holds a number it cannot store exactly, names the number, and changes nothing
+test/clipboard.test.ts: refuses a fraction in an integer cell, with a message
+test/clipboard.test.ts: refuses text of another form, a copy with nothing to paste, and a relationship alone, and leaves out a document and a relationship that loses its source
+test/clipboard.test.ts: refuses text that is not a copy of this tool, with a message and no change
+test/clipboard.test.ts: renames a pasted blank node only where a property refers to it, and gives a nested element an identifier and the CreationInfo of the target
+test/clipboard.test.ts: says that the browser refused in the language that the page was switched to
+test/clipboard.test.ts: shows each copy, paste, and property delete as an icon with a name and a tooltip in edit
+test/clipboard.test.ts: shows each copy, paste, and property delete as an icon with a name and a tooltip in view
+test/clipboard.test.ts: takes a paste event in Edit, and in View shows the notice and changes nothing
+test/column-layout.test.ts: aligns the cells of a column that sets align, numbers included
+test/column-layout.test.ts: colors a column by its level, a property column included, and leaves a column without one uncolored
+test/column-layout.test.ts: draws the cells of a monospace column in the monospace style and no other
+test/column-layout.test.ts: lets the cells of a wrap column wrap and keeps every other column truncated
+test/column-layout.test.ts: lists the columns in the order of the file, a property column among the known ones, and leaves out the others
+test/column-layout.test.ts: offers the listed columns in the Columns picker, and the first one cannot be hidden
+test/column-layout.test.ts: pins the first column unless the table says pinned: false, and keeps pinned: false with a property column
+test/column-layout.test.ts: shows the help under the label and the level in the tooltip
+test/column-layout.test.ts: writes no configuration when the page had none
+test/column-layout.test.ts: writes the same configuration into the page
+test/connect.test.ts: creates a valid annotation about the selected element and offers the fields of its class
+test/connect.test.ts: creates an element at once, selects it, and offers its name for editing
+test/connect.test.ts: creates every class of the palette valid for the schema and the model, and offers no Security class
+test/connect.test.ts: creates nothing in View mode or for an illegal pair
+test/connect.test.ts: creates the element that is dragged from the palette and dropped on the graph, as one step
+test/connect.test.ts: creates the relationship class chosen in the chooser
+test/connect.test.ts: declares the profile of a created element in the SpdxDocument, in the spelling of the schema
+test/connect.test.ts: filters the palette by class or profile name
+test/connect.test.ts: hides the class fields in View mode
+test/connect.test.ts: lies in the namespace of the document, for an element and for a relationship
+test/connect.test.ts: lists every creatable class under its profile with the legend shapes and sits beside the graph area only in Edit mode
+test/connect.test.ts: offers a relationship type only in the direction of its rule, a general type to an unknown class, and no assessment class
+test/connect.test.ts: opens a chooser of the legal types at the drop point and adds the chosen relationship
+test/connect.test.ts: shows the handle for a selected element in Edit mode only
+test/connect.test.ts: takes the namespace that the identifiers of a urn share, and the urn form when they share none
+test/connect.test.ts: tells a legal target from an illegal one and labels the refusal
+test/delete-dialog.test.ts: asks about a CreationInfo as about any other object
+test/delete-dialog.test.ts: deletes nothing when the document changed while it asked
+test/delete-dialog.test.ts: deletes nothing when the selection moved while it asked
+test/delete-dialog.test.ts: deletes the objects that name it too, in one step of the history
+test/delete-dialog.test.ts: deletes the one object and leaves the references, as a delete did before
+test/delete-dialog.test.ts: leaves every reference alone while another object has the same identifier
+test/delete-dialog.test.ts: lists each created object at the end of the element list of the SpdxDocument, and declares its profile
+test/delete-dialog.test.ts: lists twenty objects and counts the rest, and follows the language
+test/delete-dialog.test.ts: names every property of an object that names it, and counts no relationship that goes with the set as changed
+test/delete-dialog.test.ts: opens with the objects that name the object, and deletes nothing until it is answered
+test/delete-dialog.test.ts: removes a relationship that names a removed relationship, and takes the object out of one that names another
+test/delete-dialog.test.ts: stays closed when no other object names the object in a property
+test/depth.test.ts: counts each legend type in the drawn graph and in the whole document
+test/depth.test.ts: draws a node that the document does not reach one depth below the document, and shows its row without pinning another part
+test/depth.test.ts: draws the nodes of the next depth faded while the wheel moves, with the count of each hidden subtree
+test/depth.test.ts: expands a capped count, one relationship type and direction, and collapses only the node it names
+test/depth.test.ts: follows a pointer slide between the steps and settles on the nearest depth
+test/depth.test.ts: opens a large document reduced, follows the control, expands a node, and shows a table row
+test/depth.test.ts: roots at the nodes with no incoming edge when there is no document
+test/depth.test.ts: shows at most seven numbered steps and All
+test/depth.test.ts: sizes a node by its type and its depth, never by its edge count
+test/details-panel-history.test.ts: adds no property as JSON with a number it cannot store exactly, and names the number
+test/details-panel-history.test.ts: drops the redo of an undone edit when a new edit follows
+test/details-panel-history.test.ts: keeps a JSON field as it was for a number it cannot store exactly and names the number
+test/details-panel-history.test.ts: keeps the number field as it was for 1e-400 and names the number
+test/details-panel-history.test.ts: keeps the number field as it was for 1e400 and names the number
+test/details-panel-history.test.ts: keeps the number field as it was for text that is not a number, says so, and drops the message when the field is emptied
+test/details-panel-history.test.ts: leaves the document as it was for [1, and says the text is not JSON
+test/details-panel-history.test.ts: leaves the document as it was for {bad and says the text is not JSON
+test/details-panel-history.test.ts: stores valid JSON as one step of undo, and clears the message
+test/details-panel-history.test.ts: undoes and redoes a Relate as one step
+test/details-panel-history.test.ts: undoes and redoes a field edit
+test/details-panel-history.test.ts: undoes and redoes an added property
+test/diff-page.test.ts: counts no change for a document compared with itself
+test/diff-page.test.ts: filters a removed row by its type, like the others
+test/diff-page.test.ts: has no Edit mode and no control that exports, also when Edit is asked for
+test/diff-page.test.ts: is in Japanese
+test/diff-page.test.ts: keeps the rows of the chosen changes, and all rows again when none is chosen
+test/diff-page.test.ts: keeps the total and the names of the vulnerabilities of a removed package, without links
+test/diff-page.test.ts: links a removed row only to the elements that the newer document still has
+test/diff-page.test.ts: lists the changes of a row in a popup and in the details of the element
+test/diff-page.test.ts: marks every row of the packages, with the removed ones at the end
+test/diff-page.test.ts: names the basis that matched a row after its state and a colon
+test/diff-page.test.ts: shows a removed row without a link, and a click on it marks the row and clears the details
+test/diff-page.test.ts: shows the first change of a row as signed lines, a value change as a removed and an added line
+test/download-link.test.ts: is a link in a column that a configuration adds to another table
+test/download-link.test.ts: is a link with safe attributes in the table cell and in the details
+test/download-link.test.ts: keeps its field in Edit, with the link under it
+test/download-link.test.ts: stays plain text in both places when it is not a web address
+test/drawn-graph-page.test.ts: frees the whole-document graph of a move to an element when a tab of the table builds its cells
+test/edit-off.test.ts: builds no dialog that edits, and keeps the dialog of Export as
+test/edit-off.test.ts: creates nothing from a type dropped on the graph
+test/edit-off.test.ts: has no control that leads into Edit
+test/edit-off.test.ts: has no control that leads into Edit in the graph either
+test/edit-off.test.ts: keeps what View mode shows: tabs, graph, search, language and the details panel
+test/edit-off.test.ts: leaves the document as it was read after every attempt to change it
+test/edit-off.test.ts: makes no relationship from a drag between two nodes, and offers no connect handle
+test/edit-off.test.ts: marks the HTML that Export HTML writes as view-only and writes no new CreationInfo
+test/edit-off.test.ts: shows no text that mentions Edit, Undo or the palette, in either language
+test/edit-off.test.ts: shows the properties of the selection without a way to remove or add one
+test/edit-off.test.ts: stays view-only whatever mode the page is asked to open in
+test/edit-off.test.ts: still has the way into Edit, and edits
+test/edit-off.test.ts: writes a view-only page from Export as, with the document as it was read
+test/export-as.test.ts: asks after an export under another name whether to open the file, and opens what was exported in a new tab
+test/export-as.test.ts: asks for spdx3tohtml rehash when only a package holds a verification code
+test/export-as.test.ts: clears the mark when Export as wrote the file through the picker
+test/export-as.test.ts: clears the mark when the person says the file arrived, and then tells what a top-level page tells
+test/export-as.test.ts: cuts the name to 80 characters
+test/export-as.test.ts: downloads under the same proposed name where the browser has no save picker
+test/export-as.test.ts: exports nothing and asks nothing when the person cancels the picker
+test/export-as.test.ts: falls back to spdx3tohtml when nothing is left
+test/export-as.test.ts: frees the address of the downloaded data later, not at the click that starts the download
+test/export-as.test.ts: gives a document with no CreationInfo a new one with specVersion 3.0.1, and says nothing of hashes
+test/export-as.test.ts: gives an SpdxDocument without spdxId new creation information and leaves it without an identifier
+test/export-as.test.ts: gives an element created in a document that has no SpdxDocument new creation information, and says that the identifier does not change
+test/export-as.test.ts: goes back to the plain name when Undo brings back the document that was read
+test/export-as.test.ts: hides the notice when the person says the file arrived and nothing else is left to tell
+test/export-as.test.ts: hides the notice while Undo shows the document from before the export, and shows it again on Redo
+test/export-as.test.ts: hides the notice with the mark when Undo brings back the document that was exported
+test/export-as.test.ts: keeps the Not exported mark after a download, says that the embedding page can block it, and says what the export changed
+test/export-as.test.ts: keeps the edit of a document that has no SpdxDocument, and adds no creation information, agent or tool to it
+test/export-as.test.ts: leaves a value that equals the identifier of the SpdxDocument as it is when the export renames the document
+test/export-as.test.ts: lists the agent and the tool of the export in the element list of the exported SpdxDocument
+test/export-as.test.ts: maps each new reference to another document once in the import list, and no element of the document, no individual, no term of the specification, no blank, no placeholder and no text
+test/export-as.test.ts: moves every reference to an element renamed in the details panel, keeps its creation information, and counts the moved references
+test/export-as.test.ts: moves every reference to an element whose @id changed in the details panel
+test/export-as.test.ts: offers the button only while the notice of an unconfirmed download shows
+test/export-as.test.ts: opens the exported page with the edit, the language and no Not exported mark, and exports it again with the next identifier
+test/export-as.test.ts: opens the picker every time with the name of the open file, and with .edited once the document is edited
+test/export-as.test.ts: points an element that was created in the page at the new creation information
+test/export-as.test.ts: presses for reopening after an export over the open file, and reads a local file again from the disk
+test/export-as.test.ts: proposes for an edited document the stem of the open file with .edited or its next number
+test/export-as.test.ts: runs on Ctrl+S and on Command+S in the place of the save of the browser, and not on a plain s
+test/export-as.test.ts: says so in Japanese on a Japanese page
+test/export-as.test.ts: shows the button as a toolbar icon that is always enabled, with or without a save picker
+test/export-as.test.ts: shows what was exported in a new tab after an export over the open file of a page that is not a local file
+test/export-as.test.ts: starts no element list in an SpdxDocument that has none when a palette class is created and exported
+test/export-as.test.ts: strips a leading or trailing hyphen or dot
+test/export-as.test.ts: takes the next number for a document that is already an edited one, and steps over an identifier that is taken
+test/export-as.test.ts: takes the next number from a file that is already an edited one, and the title where the location names no HTML file
+test/export-as.test.ts: turns each run of disallowed characters in the title into one hyphen
+test/export-as.test.ts: warns before the tab closes or reloads only while changes are not exported
+test/export-as.test.ts: writes a new CreationInfo and identifier for an edited document in Export JSON-LD and Export HTML too, and leaves an unedited one as it was read
+test/export-as.test.ts: writes the creation information, the agent and the tool of the export, renames the SpdxDocument and the Sbom everywhere else, and stays valid
+test/export-as.test.ts: writes the document that was read byte for byte, and an edited one with new creation information from this tool
+test/export-as.test.ts: writes the document that was read under the plain name when an edit is typed back
+test/export-as.test.ts: writes the original again after Undo brings the document back, and the new identifier again after Redo
+test/export-as.test.ts: writes the other root keys back in the order that was read, also a key before @context
+test/go-to-issue.test.ts: adds a node and a relationship that the node limit left out, and not the whole level
+test/go-to-issue.test.ts: applies a table search typed just before the move, and then takes it away
+test/go-to-issue.test.ts: brings back an element that a search or a neighbor graph hides
+test/go-to-issue.test.ts: centers the SpdxDocument on a page with only the graph, and says so when there is none
+test/go-to-issue.test.ts: centers what the graph draws and names what it does not draw
+test/go-to-issue.test.ts: centers what the graph draws and names what it does not draw, on a page with only the graph
+test/go-to-issue.test.ts: clears a search and a filter that each leave another row of one relationship
+test/go-to-issue.test.ts: focuses a property of the root that the schema does not allow, and not one of the SpdxDocument
+test/go-to-issue.test.ts: focuses the property that the issue names, and the field to add it in Edit
+test/go-to-issue.test.ts: goes from an inline element to the object that holds it, and to the property that holds it
+test/go-to-issue.test.ts: is marked done once its result is in the page
+test/go-to-issue.test.ts: keeps the graph of the shown view when it asks whether the other view draws an element
+test/go-to-issue.test.ts: lists an issue of the root once beside the issues of a member, and not their repetition at the root
+test/go-to-issue.test.ts: opens the Document tab from the graph and focuses the property
+test/go-to-issue.test.ts: shows the tab and the row of the element for every row of model-issues
+test/go-to-issue.test.ts: shows the tab and the row of the element for every row of model-issues on a page with only the table
+test/go-to-issue.test.ts: shows the tab and the row of the element for every row of schema-issues
+test/go-to-issue.test.ts: shows the tab and the row of the element for every row of schema-issues on a page with only the table
+test/go-to-issue.test.ts: takes away each search and filter that hides the row
+test/graph-copy.test.ts: Ctrl+C on the graph copies several picked nodes with the relationships among them
+test/graph-copy.test.ts: Ctrl+C on the graph copies the one picked node as a fragment that Paste takes
+test/graph-destroy-failure.test.ts: a graph that fails to update and then fails to close is replaced by a new one, and the page says so until then
+test/history.test.ts: brings back a deleted element with one undo and clears the Not exported mark
+test/history.test.ts: deletes the selection with the Backspace key in Edit mode, and not while typing in a field
+test/history.test.ts: deletes the selection with the Delete key in Edit mode
+test/history.test.ts: draws every toolbar action as an icon whose name is the tooltip, in both languages
+test/history.test.ts: keeps the last 100 steps and drops the oldest first
+test/history.test.ts: leaves Ctrl+Z to the browser while the focus is in a text field
+test/history.test.ts: locks the fields of the details panel and answers an attempt with the notice
+test/history.test.ts: records nothing for a selection, a mode switch, or a language switch
+test/history.test.ts: undoes a search, a view switch, and a neighbor graph, and redoes them
+test/keyboard.test.ts: gives each field of the details the name of its property
+test/keyboard.test.ts: goes from one matching node to the next with Enter, and back with Shift+Enter
+test/keyboard.test.ts: goes through every node without a text, and says when no node matches
+test/lazy-validation.test.ts: exports the same document before the validation ends, and says that the result was not known
+test/lazy-validation.test.ts: keeps the page of the table and the focus when the result arrives after a page turn
+test/lazy-validation.test.ts: lists the issues of the whole document once, at the indexes of the whole, after it validated in parts
+test/lazy-validation.test.ts: says nothing of the validation when it exports after the validation ends
+test/lazy-validation.test.ts: says that it prepares the graph, and draws it after that is painted
+test/lazy-validation.test.ts: shows the table first and never a result before the validation ends
+test/license-texts.test.ts: are not written by Export JSON-LD, and stay in the page of Export HTML
+test/license-texts.test.ts: hold no text of the list for a listed license that has its own
+test/license-texts.test.ts: hold no text when the page has none
+test/license-texts.test.ts: hold the text and its source, outside the properties of the element
+test/license-texts.test.ts: hold the text and its source, outside the properties of the element, in Edit mode too
+test/license-texts.test.ts: keep the license when Delete is pressed in its text
+test/nav-mount.test.ts: adds no Undo step for a move to an element that the simplified graph does not draw while an expansion exists
+test/nav-mount.test.ts: adds no Undo step for a referencing element that an expansion already shows
+test/nav-mount.test.ts: changes the screen with one Back after a delete that leaves the screen of the entry before it
+test/nav-mount.test.ts: changes the screen with one Back after an undo that selects the element of the entry before it
+test/nav-mount.test.ts: chooses one of several referencing elements by its relationship and leaves a package scope that leaves that element out, which Back restores
+test/nav-mount.test.ts: closes a dialog that is open before it goes back
+test/nav-mount.test.ts: collapses a node that Back visited while an expansion showed it, also when the node has an arrow to a drawn node, and takes the hidden nodes out of the box selection
+test/nav-mount.test.ts: collapses a node that a table row pinned and Expand opened, also over a node below it that Back visited
+test/nav-mount.test.ts: commits a draft that is typed in a field to the element that it was typed for when it goes back with no blur
+test/nav-mount.test.ts: commits a late change of a field of the screen that it left to the element that the field showed
+test/nav-mount.test.ts: does not make an entry of an edit, of its undo, or of its redo
+test/nav-mount.test.ts: drops an element of the scope or the breadcrumb that the document no longer has
+test/nav-mount.test.ts: goes back over a column filter, and forward again
+test/nav-mount.test.ts: goes back over a type filter of the graph
+test/nav-mount.test.ts: goes back over the neighbor graph of an element, and forward again
+test/nav-mount.test.ts: goes back over the package graph of a package, and forward again, with the way back to the table each time
+test/nav-mount.test.ts: goes back to the tab of the hash from a package graph that a link opens
+test/nav-mount.test.ts: goes back to the table with no scope from a package graph that a reload opened, though a scoped table opened it
+test/nav-mount.test.ts: goes to a referenced element by its icon, or by the choice of several, outside the drawn depth, as one Undo step
+test/nav-mount.test.ts: goes to a referencing element that the depth hides, pins it as one Undo step, and Back selects the referenced element again
+test/nav-mount.test.ts: keeps an edit, the Not exported mark, and the undo of the edit when it goes back
+test/nav-mount.test.ts: keeps one page for the screen of a page that has only the graph
+test/nav-mount.test.ts: keeps the scope of the table over Back, Forward, and Back from a package graph that the scoped table opened
+test/nav-mount.test.ts: keeps the way back to the table of a package graph over a reload
+test/nav-mount.test.ts: keeps the way back to the table of the graph that the name of a file opened over a reload
+test/nav-mount.test.ts: leaves a collapse as it is over Back and Forward, and Undo still brings the expansion back
+test/nav-mount.test.ts: leaves the redo of an edit as it was when it goes back over the package graph
+test/nav-mount.test.ts: lists at most 50 referencing elements and says how many more there are, in English and Japanese
+test/nav-mount.test.ts: makes an entry of a click on the background of the graph that clears the selection, and none of a pick of the box select
+test/nav-mount.test.ts: makes one entry of a move to a validation issue, and goes back to the screen before it
+test/nav-mount.test.ts: moves back and forward over a tab, a selected row, and the Table and Graph switch
+test/nav-mount.test.ts: offers Collapse after an expand, which hides what the expand by any or one relationship showed and keeps a pinned node and the expansion of another node, in English and Japanese, with Undo and Redo
+test/nav-mount.test.ts: offers no Collapse where the graph does not draw the expansion: in the full graph and under a type filter
+test/nav-mount.test.ts: opens at the start for a filter on a column that the layout does not show
+test/nav-mount.test.ts: pins the node of a move made where the depth limit is off, so the simplified graph with no filter draws it, and one Undo takes the pin away
+test/nav-mount.test.ts: puts the screen in the hash, and nothing in the hash for the start screen
+test/nav-mount.test.ts: restores the filters of the hash
+test/nav-mount.test.ts: selects the referencing element in the table view, as the move to a validation issue does
+test/nav-mount.test.ts: selects the tab of the hash in the tab strip on a reload of the graph view, and Table shows that tab
+test/nav-mount.test.ts: shows no way back to the table for a scope that the scope menu chose, and none for a scope that the document lacks
+test/nav-mount.test.ts: shows the screen of the hash, and writes the hash back as the one form of it
+test/nav-mount.test.ts: shows the start screen for a hash that is not a screen as the target of Back, and keeps the document
+test/nav-mount.test.ts: stays on the page when Back finds only the screen that is shown before it
+test/nav-mount.test.ts: stops listening when another page is mounted
+test/nav-mount.test.ts: tells apart the rows of one vulnerability that the Vulnerabilities tab shows, by the row in the hash
+test/nav-mount.test.ts: undoes a move to a referencing element in the table view that leaves the package scope back to the scope and the referenced element
+test/nav-mount.test.ts: undoes a move to a referencing element that leaves the package graph back to the scope and the referenced element
+test/nav-mount.test.ts: undoes a move to a validation issue that leaves the package scope back to the scope and the selection before it, in the graph view and the table view
+test/nav-mount.test.ts: undoes a move to a validation issue that pins a node that the depth hides in one step
+test/nav-mount.test.ts: works as before when the host is off, and when the window has no history
+test/nav-mount.test.ts: writes no entry for the arrow keys that move the focus from row to row, and puts the move in the entry of the click
+test/nav-mount.test.ts: writes no way back to the table on a page that has only the table
+test/open-page.test.ts: cuts the pages of a relationship with many ends between its rows
+test/open-page.test.ts: shows the cells of each table as the whole model does, without the columns of whole-document relationships, and says what is not available
+test/packed-page.test.ts: holds the older document of --diff in parts too, and its file name intact
+test/packed-page.test.ts: reads parts of each tab, removes them, and Export JSON-LD and Export HTML write the document in input order
+test/packed-page.test.ts: validates the document by the validator in its text, also when the browser draws no frame
+test/packed-page.test.ts: writes a page that holds the document that Export JSON-LD writes
+test/packed-page.test.ts: writes the graph code and the validator into the page of Export HTML
+test/packed-page.test.ts: writes the page of Export as
+test/popup-of-selection.test.ts: stays closed when a relationship row is chosen in the table beside the graph
+test/popup-of-selection.test.ts: stays closed when the breadcrumb goes back to a relationship that was selected before the neighbor graph
+test/property-column.test.ts: adds a missing value as text, with no candidates, for an element whose class the schema does not know
+test/property-column.test.ts: applies the settings of the column to its cells
+test/property-column.test.ts: draws a reference as a chip of the element it names, and a number as a number
+test/property-column.test.ts: edits a boolean as a checkbox, and commits nothing for Enter on a box left unchecked
+test/property-column.test.ts: edits a number as a number, writes a whole number and then a fraction, and commits nothing for the same number or for text that is not one
+test/property-column.test.ts: edits a scalar value in place, adds a missing one, and undoes it
+test/property-column.test.ts: edits nothing when the page is not in edit mode
+test/property-column.test.ts: filters by the values of a text column, offers none for a list of text, and searches its text
+test/property-column.test.ts: is headed with the full SPDX key and no level, in the order of the file, and shows the value of each element
+test/property-column.test.ts: leaves a list to the details panel, which shows the property under its key, and opens the collapsed details panel for a blank list
+test/property-column.test.ts: leaves null, and an object property that the element lacks, to the details panel
+test/property-column.test.ts: leaves the document as it was when the column only displays, sorts, filters, and hides
+test/property-column.test.ts: offers filter values for an object column but none for a list of objects
+test/property-column.test.ts: offers the elements a list of references names as filter values
+test/property-column.test.ts: refuses a fraction in an integer property and ends the edit with the old cell, takes a negative whole number, and adds nothing for text that is not a number
+test/property-column.test.ts: shows a boolean, an object, and a value whose shape the schema does not expect, and keeps an outside reference as text
+test/property-column.test.ts: shows the rows in the order of a sort after the query
+test/property-column.test.ts: sorts by the heading, and hides from its column menu like any other column
+test/read-only.test.ts: comes from the element dialog as a vulnerability, which is read-only from then on
+test/read-only.test.ts: does not come from a Security class beside another class
+test/read-only.test.ts: does not come from a change of the type of another element
+test/read-only.test.ts: does not come from the element dialog as a vulnerability with a blank name
+test/read-only.test.ts: does not come from the element dialog as security_CvssV3VulnAssessmentRelationship
+test/read-only.test.ts: does not come from the element dialog as security_EpssVulnAssessmentRelationship
+test/read-only.test.ts: does not come from the element dialog as security_ExploitCatalogVulnAssessmentRelationship
+test/read-only.test.ts: does not come from the element dialog as security_SsvcVulnAssessmentRelationship
+test/read-only.test.ts: does not come from the element dialog as security_VexAffectedVulnAssessmentRelationship
+test/read-only.test.ts: does not come from the element dialog as security_VexNotAffectedVulnAssessmentRelationship
+test/read-only.test.ts: keeps security_CvssV3VulnAssessmentRelationship when Delete is pressed or a value is written into a field
+test/read-only.test.ts: keeps security_EpssVulnAssessmentRelationship when Delete is pressed or a value is written into a field
+test/read-only.test.ts: keeps security_ExploitCatalogVulnAssessmentRelationship when Delete is pressed or a value is written into a field
+test/read-only.test.ts: keeps security_SsvcVulnAssessmentRelationship when Delete is pressed or a value is written into a field
+test/read-only.test.ts: keeps security_VexAffectedVulnAssessmentRelationship when Delete is pressed or a value is written into a field
+test/read-only.test.ts: keeps security_VexNotAffectedVulnAssessmentRelationship when Delete is pressed or a value is written into a field
+test/read-only.test.ts: keeps security_Vulnerability when Delete is pressed or a value is written into a field
+test/read-only.test.ts: shows security_CvssV3VulnAssessmentRelationship in the details panel with locked fields, no control that changes it, and the reason
+test/read-only.test.ts: shows security_EpssVulnAssessmentRelationship in the details panel with locked fields, no control that changes it, and the reason
+test/read-only.test.ts: shows security_ExploitCatalogVulnAssessmentRelationship in the details panel with locked fields, no control that changes it, and the reason
+test/read-only.test.ts: shows security_SsvcVulnAssessmentRelationship in the details panel with locked fields, no control that changes it, and the reason
+test/read-only.test.ts: shows security_VexAffectedVulnAssessmentRelationship in the details panel with locked fields, no control that changes it, and the reason
+test/read-only.test.ts: shows security_VexNotAffectedVulnAssessmentRelationship in the details panel with locked fields, no control that changes it, and the reason
+test/read-only.test.ts: shows security_Vulnerability in the details panel with locked fields, no control that changes it, and the reason
+test/read-only.test.ts: stays as it is when it stands inline in a property of another element, and the rest of that element can change
+test/read-only.test.ts: stays editable in the same page
+test/review-view.test.ts: applies a type chosen before the pause after the typed query, and undoes the two in turn
+test/review-view.test.ts: clears a selection that the simplified graph does not draw
+test/review-view.test.ts: counts the edges of a node at both ends and its links, and draws a node of the full graph in the size of its type, bigger with each edge up to 10
+test/review-view.test.ts: does not filter while an input method is composing
+test/review-view.test.ts: draws a dataset package, a snippet, a relationship, a Tool and an object of an unknown class in the shape and color of each kind
+test/review-view.test.ts: draws each element of the minimum elements in the shape of its type, and its CreationInfo from the SpdxDocument only
+test/review-view.test.ts: draws each relationship of a package document as a node in the full graph, and a license outside the document as an external node
+test/review-view.test.ts: draws every contains edge of a contains cycle
+test/review-view.test.ts: edits a multi-line string in a textarea and keeps its line breaks
+test/review-view.test.ts: filters at once on Enter and on an empty query, in search
+test/review-view.test.ts: filters at once on Enter and on an empty query, in table-search
+test/review-view.test.ts: keeps text typed into a field when Escape closes the popup
+test/review-view.test.ts: keeps the SPDX headings, and localizes the derived headings and the dialog labels
+test/review-view.test.ts: keeps the table search typed in one tab when another tab opens before the pause
+test/review-view.test.ts: keeps the table, details panel, and validation working when the graph cannot be drawn
+test/review-view.test.ts: leaves the text of an input method that composes the next word while the search of the last word is applied
+test/review-view.test.ts: lists each element once with its name and leaves out CreationInfo
+test/review-view.test.ts: lists each relationship type once in the legend, the colored types first, draws each edge in its legend color, and gives only the generatedBy edge the kind provenance
+test/review-view.test.ts: offers no delete button for type, spdxId or @id, and one for the other properties
+test/review-view.test.ts: refuses an empty identifier and a second property with an existing name
+test/review-view.test.ts: relates the elements of the latest box and nothing else
+test/review-view.test.ts: returns to all types when the filtered type leaves the document
+test/review-view.test.ts: says how many inline objects the graph leaves out
+test/review-view.test.ts: says in the count line when a long chain with long edges is drawn in depth columns
+test/review-view.test.ts: selects a focused row with Enter
+test/review-view.test.ts: shows in a popup a license outside the document by its id, each target of a relationship, an incoming relationship, and a short checksum whole
+test/review-view.test.ts: shows the draft keys of SPDX 2 in a popup when the SPDX 3 key is absent, and the SPDX 3 supplier when both are present
+test/review-view.test.ts: shows the neighbors of a file: its license, its container, its document and the agents of its CreationInfo, and not to its checksum
+test/review-view.test.ts: shows the neighbors of a package with its license in the graph and not to the license of its dependency
+test/review-view.test.ts: shows the popup of a package with the names of its supplier and license, a short checksum, each identifier, the keys of its profile, its relationships, and its summary and description last
+test/review-view.test.ts: states what a delete removes, and asks when a relationship is touched or another object names the object
+test/review-view.test.ts: stops at 300 candidates, says how many more match, and keeps a selected one beyond the limit
+test/review-view.test.ts: stores the value of the add-property form as a string, and as parsed JSON only when the JSON box is checked
+test/review-view.test.ts: titles the popup of an element without a name with its id, shortened past 28 characters
+test/review-view.test.ts: undoes a query typed just before Ctrl+Z as its own step, and keeps Redo
+test/review-view.test.ts: waits for typing to pause before it filters, in search
+test/review-view.test.ts: waits for typing to pause before it filters, in table-search
+test/root-dialog.test.ts: leaves rootElement empty when it is closed, and the model check reports it
+test/root-dialog.test.ts: narrows a long list with the search, keeps what is chosen, and follows the language
+test/root-dialog.test.ts: opens after the delete is done, with the members that can be a root
+test/root-dialog.test.ts: sets the chosen members as the roots, in a step of the history after the delete
+test/root-dialog.test.ts: stays closed when the collection keeps a root, or keeps no member
+test/screen.test.ts: closes the menu when one of its entries is chosen
+test/screen.test.ts: closes the menu when the header is collapsed
+test/screen.test.ts: closes the notice when a tab is chosen
+test/screen.test.ts: closes the notice when another row is selected
+test/screen.test.ts: closes the notice when the document is searched
+test/screen.test.ts: closes the notice when the graph is opened
+test/screen.test.ts: closes the notice when the header is collapsed
+test/screen.test.ts: closes the notice when the menu is opened
+test/screen.test.ts: closes the notice when the panel is collapsed
+test/screen.test.ts: closes the notice with Escape
+test/screen.test.ts: closes the notice with its Close control
+test/screen.test.ts: closes the popup with Escape
+test/screen.test.ts: closes the popup with its control and keeps it closed through Edit
+test/screen.test.ts: does not bring the notice back with View
+test/screen.test.ts: does the same after the notice led to Edit
+test/screen.test.ts: enters Edit from the header, without the notice
+test/screen.test.ts: enters Edit from the notice, without the notice
+test/screen.test.ts: fits the graph to a page that is already drawn
+test/screen.test.ts: keeps a collapsed header when the panel collapses
+test/screen.test.ts: keeps a collapsed panel through the modes and the views
+test/screen.test.ts: keeps the notice closed on the way back to the table
+test/screen.test.ts: keeps the notice closed when the menu is closed again
+test/screen.test.ts: keeps the notice through a second attempt
+test/screen.test.ts: keeps the popup closed beside a panel that the person asked for
+test/screen.test.ts: keeps the tab of the table while the graph is shown
+test/screen.test.ts: offers Edit after a Delete in View
+test/screen.test.ts: offers Edit after a double click on a cell in View
+test/screen.test.ts: opens in View on the table
+test/screen.test.ts: opens the graph in Edit beside the panel
+test/screen.test.ts: opens the graph in Edit without a popup over the selection that the panel shows
+test/screen.test.ts: opens the popup again when Edit ends
+test/screen.test.ts: opens the popup from Show in graph in View
+test/screen.test.ts: opens the popup in Edit when the panel is collapsed
+test/screen.test.ts: opens the popup in View, where the graph has no panel
+test/screen.test.ts: opens the popup of a node chosen in Edit when Edit ends
+test/screen.test.ts: opens the popup that waited behind the panel when Edit ends
+test/screen.test.ts: opens the popup that waited behind the panel when the panel is collapsed
+test/screen.test.ts: opens the popup that waited behind the panel when the panel is taken away
+test/screen.test.ts: presses one mode and one view, the ones that are shown
+test/screen.test.ts: returns from Edit on the graph to View on the table
+test/screen.test.ts: shows no notice in Edit
+test/screen.test.ts: shows no popup and no back on the table
+test/screen.test.ts: shows the notice over an open menu after an attempt
+test/screen.test.ts: shows the panel alone when Edit begins over an open popup
+test/screen.test.ts: shows the panel alone when a node is chosen in Edit
+test/screen.test.ts: shows the panel alone when it is pinned over an open popup
+test/screen.test.ts: shows the popup of an element outside the document beside the panel, which cannot show it
+test/screen.test.ts: takes the panel from the graph when Edit ends
+test/screen.test.ts: view-only closes the menu when one of its entries is chosen
+test/screen.test.ts: view-only closes the popup with Escape
+test/screen.test.ts: view-only closes the popup with its control
+test/screen.test.ts: view-only collapses the header and the panel
+test/screen.test.ts: view-only keeps the tab and the search
+test/screen.test.ts: view-only opens on the table
+test/screen.test.ts: view-only opens the menu over the page
+test/screen.test.ts: view-only opens the popup from Show in graph
+test/screen.test.ts: view-only opens the popup in the graph as View does
+test/screen.test.ts: view-only shows no notice after a Delete
+test/screen.test.ts: view-only shows no notice after a Delete in the graph
+test/screen.test.ts: view-only shows no notice after a double click on a cell
+test/screen.test.ts: view-only shows the panel alone when it is pinned over an open popup
+test/suggest.test.ts: marks as a combobox each text that the document or the class has a candidate for, in View mode too, and no other
+test/suggest.test.ts: opens no list in View mode, and in Edit mode lists the values of the document as they are after an edit
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: comes up in the table and in the graph without a console error or warning
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
+test/table-edit.test.ts: commits when the editor loses the focus, an emptied text included, and refreshes the validation
+test/table-edit.test.ts: counts a reference once for each element that stores it, each value of a list, and the class of each element
+test/table-edit.test.ts: edits the source and leaves the target to the details panel on the row of each target of a relationship
+test/table-edit.test.ts: edits the statement of an annotation and the identifier of a blank node in the Other tab, opens no editor for an empty summary, and offers the stored values for a class outside the schema
+test/table-edit.test.ts: edits the type of a relationship with its vocabulary, counted in the document, and the source as a reference, and leaves the targets to the details panel
+test/table-edit.test.ts: is a checkbox that stores its state in Edit, as one step of undo
+test/table-edit.test.ts: keeps a clicked candidate that is already stored in the details panel field
+test/table-edit.test.ts: keeps a number cell as it was for 0.30000000000000001 and says why
+test/table-edit.test.ts: keeps a number cell as it was for 0x10 and says why
+test/table-edit.test.ts: keeps a number cell as it was for 12345678901234567890 and says why
+test/table-edit.test.ts: keeps a number cell as it was for 1e-400 and says why
+test/table-edit.test.ts: keeps a number cell as it was for abc and says why
+test/table-edit.test.ts: keeps the vocabulary closed and the value unchanged in View
+test/table-edit.test.ts: leaves Enter, the arrow keys and Escape to a field of several lines while its list is closed
+test/table-edit.test.ts: leaves a supplier stored as an inline object to the details panel and keeps it
+test/table-edit.test.ts: names the list for a screen reader and says whether it is open
+test/table-edit.test.ts: offers each class its own candidates for a key that two classes store
+test/table-edit.test.ts: offers no candidates for an identifier, keeps one that would be empty or that another object has, and takes a new one
+test/table-edit.test.ts: offers no stored text that is empty, long, or of several lines, no value that is not text, and no value of a nested object
+test/table-edit.test.ts: offers the same vocabulary in the details panel, keeps it open on a scroll, closes it on Enter and on a lost focus, and opens it again on an arrow key with nothing highlighted
+test/table-edit.test.ts: offers the stored values the most frequent first, counts the vocabulary, lists a value outside it last, and offers the values stored in lists but no vocabulary for a list property held as text
+test/table-edit.test.ts: offers the values that the document stores under a text property, in the cell and in the details panel
+test/table-edit.test.ts: opens an editor with the stored value on a double click, marks the cell, keeps the editor through clicks on it, and commits on Enter as one history step even when the focus then leaves
+test/table-edit.test.ts: opens no editor and keeps the details panel collapsed for a derived cell or a name, and opens no editor for the row menu
+test/table-edit.test.ts: opens no editor for the name or the used-by cell of a license
+test/table-edit.test.ts: opens no editor in View and shows the notice
+test/table-edit.test.ts: puts the stored values that start with the text first, whatever their case and the case of the text
+test/table-edit.test.ts: refuses a click in View and shows the notice
+test/table-edit.test.ts: says nothing when an integer cell that holds a fraction is left untouched
+test/table-edit.test.ts: selects the row again when a chip of the cell took the clicks
+test/table-edit.test.ts: selects the row and leaves a list, a cell with more values than it shows, and a text of several lines to the details panel, on the field of their property
+test/table-edit.test.ts: shows the first hundred stored values and says how many more match the text
+test/table-edit.test.ts: takes text outside the vocabulary in the details panel, and restores the stored value on Escape
+test/table-edit.test.ts: takes the arrow keys, Enter on a highlighted candidate and Escape while the list of a field of several lines is open, stores the candidate, and leaves Enter to the field when nothing is highlighted
+test/table-edit.test.ts: takes the double click that the popup of a cell with more values than it shows received
+test/table-graph.test.ts: answers a press on the text of a name link and not on its first or last pixels
+test/table-graph.test.ts: brings back the earlier scope on every way back to the table, and keeps the selection of the graph on the page switch
+test/table-graph.test.ts: counts the depth from the package of the scope in a large document
+test/table-graph.test.ts: draws a nested package with its own contents, its dependencies at any distance, and its neighbors, in both views
+test/table-graph.test.ts: ends the scope of the package graph when the selection of the graph is shown in the table
+test/table-graph.test.ts: gives the camera under a neighbor graph back after the graph of another package and the return
+test/table-graph.test.ts: keeps the camera of the graph behind the table when a second link is opened before that graph is shown
+test/table-graph.test.ts: leaves no narrowed tab after the name of a package opened the graph, by the page switch and by a tab of the header
+test/table-graph.test.ts: leaves no scope chip on the table after the name of a license opened the graph, by the return button and by the page switch
+test/table-graph.test.ts: names the SPDX 2.3 field under a property of the details panel, and nothing where SPDX 2.3 has none
+test/table-graph.test.ts: opens the graph of the package that is already the scope without the earlier neighbor graph, by Open graph of the row menu
+test/table-graph.test.ts: opens the graph of the package that is already the scope without the earlier neighbor graph, by the name link
+test/table-graph.test.ts: opens the graph scoped to a file from its name on the Files tab
+test/table-graph.test.ts: opens the graph scoped to a license from its name on the Licenses tab
+test/table-graph.test.ts: opens the graph scoped to the package from its name and from the row menu
+test/table-graph.test.ts: returns in one press from a link to the table and the tab of the link, with the earlier graph behind it: its scope, its selection, and its camera
+test/table-graph.test.ts: shows the license relationships of a package in the details panel, each with its comment, and opens one
+test/table-graph.test.ts: shows the selection of the graph in the tab that holds it, and clears a scope that hides it
+test/table-graph.test.ts: undoes in one step the graph of the package that is already the scope, back to the earlier neighbor graph
+test/table-return-after-edit.test.ts: Back to the table after a delete in the opened graph shows the table, its tab and its scope, and selects nothing
+test/table-rows.test.ts: adds a vulnerability on the Vulnerabilities tab: the row shows and is selected, and Undo takes it away
+test/table-rows.test.ts: are Add row and Delete row after the existing items, each with an icon, in Edit mode
+test/table-rows.test.ts: are absent in View mode and on a page made with --edit off
+test/table-rows.test.ts: asks how many rows go before it asks about the relationships, in Japanese on a Japanese page
+test/table-rows.test.ts: asks in Japanese on a Japanese page
+test/table-rows.test.ts: asks in a dialog of the page, deletes on Delete, and undo brings the element back
+test/table-rows.test.ts: asks no question of rows in the graph view, where no row is in view
+test/table-rows.test.ts: asks nothing about an element of the Security profile, which the page does not delete
+test/table-rows.test.ts: asks nothing in View, where the key deletes nothing
+test/table-rows.test.ts: asks the question of the row menu, keeps every row when it is refused, and deletes them all on Delete
+test/table-rows.test.ts: counts the rows of the whole tab, so a search that shows one of them does not promise one row
+test/table-rows.test.ts: deletes a relationship of one row at once, as before
+test/table-rows.test.ts: deletes a row that nothing names without a question, and undo brings it back
+test/table-rows.test.ts: does nothing on a second press while the question is open
+test/table-rows.test.ts: goes through the cascade dialog when other objects name the element, and undo restores all of it in one step
+test/table-rows.test.ts: is absent on Document, in View mode, on a page made with --edit off, and in a comparison
+test/table-rows.test.ts: is labelled and asked in Japanese on a Japanese page
+test/table-rows.test.ts: is on every tab of the table in Edit mode, when the tab has no row and when a search hides every row
+test/table-rows.test.ts: keeps the document when the dialog is cancelled or closed with Escape
+test/table-rows.test.ts: keeps the references when the dialog is answered so
+test/table-rows.test.ts: keeps the single-row case as it was: the label, no question, and one step of Undo
+test/table-rows.test.ts: lands on the new relationship when the relationship dialog makes it
+test/table-rows.test.ts: lands on the new row when the dialog that Add row opened makes it
+test/table-rows.test.ts: leaves no type behind when its dialog is cancelled, so Create Element of the menu starts empty
+test/table-rows.test.ts: offer Add row on every tab of the table and Delete row on all but Vulnerabilities, in the row menu
+test/table-rows.test.ts: opens the dialogs on the tabs that list no one type
+test/table-rows.test.ts: opens the element dialog on the license type from Licenses and on no type from Other, and shows the element it makes
+test/table-rows.test.ts: opens the relationship dialog from Relationships
+test/table-rows.test.ts: returns to the row when Delete row is cancelled in the cascade dialog
+test/table-rows.test.ts: returns to the row when the dialog that Add row opens is cancelled
+test/table-rows.test.ts: says how many rows go in the item and in the question, and keeps every row when it is refused
+test/table-rows.test.ts: takes the type of the deleted row out of the type filter, and undo and redo follow
+test/table-view.test.ts: collapses to a bar that names the selection, stays collapsed on a selection, and opens from the bar
+test/table-view.test.ts: collapses to a bar with the control that opens it, stays collapsed across views and selections, and opens again
+test/table-view.test.ts: moves past the edge of a page with the arrow keys onto the next and the previous page
+test/table-view.test.ts: opens for a request that names the panel: a cell that the details panel edits, the Menu entry, and the Menu switch
+test/table-view.test.ts: opens on the Packages tab and leaves the graph undrawn until its page is shown
+test/table-view.test.ts: opens on the graph when the caller asks for it
+test/table-view.test.ts: opens the row menu from the button, a right click, and the context menu key
+test/table-view.test.ts: scopes Files and Relationships to a package, marks its row, and clears with the chip or Undo
+test/table-view.test.ts: searches inside the shown tab only, beside the column filters, and leaves the search of the document alone
+test/table-view.test.ts: shows an element of two unrelated classes as the same one of them, in whatever order the document lists them
+test/table-view.test.ts: shows only the profiles and the roots on the Document tab of a file without an SpdxDocument
+test/table-view.test.ts: shows the element of a selected row, of a focused row, and of a clicked chip in the details panel below
+test/table-view.test.ts: shows the end of an identifier first and keeps the whole of it in the title
+test/table-view.test.ts: shows the rows of each tab and the document as a panel
+test/table-view.test.ts: splits a nested document over the tabs, summarizes each package, and names the owner of each file
+test/table-view.test.ts: splits the incomplete sample over the tabs and shows its missing properties as empty cells
+test/table-view.test.ts: stays collapsed across the two views and a selection in the graph
+test/theme.test.ts: shows the icon beside the title in the header, and no image without one
+test/vex-page.test.ts: filters the rows by status, the rows with no claim too, together with the filter of another column
+test/vex-page.test.ts: finds the packages of a vulnerability with the search and the filter of the column
+test/vex-page.test.ts: is absent by default, and draws one badge for each status of a package when a configuration names it
+test/vex-page.test.ts: is named 脆弱性 in Japanese
+test/vex-page.test.ts: keeps its links in Japanese and in Edit
+test/vex-page.test.ts: keeps the statements in the HTML that it writes
+test/vex-page.test.ts: leads from every entry of every package to its own row
+test/vex-page.test.ts: leads from every entry of every package to its own row on a page with only the table
+test/vex-page.test.ts: marks a product that matches no package as text, and a product that does as a link
+test/vex-page.test.ts: marks no row of another tab for a row that only OpenVEX names
+test/vex-page.test.ts: marks the chosen row again after undo and redo, and no row that was not chosen after the selection moves on
+test/vex-page.test.ts: names each vulnerability of a package with its status, the most severe first, and one that has no status
+test/vex-page.test.ts: narrows the tab to the package from a badge, and goes to the first row with that status
+test/vex-page.test.ts: offers the vulnerabilities of the packages as the values of the filter, and keeps the packages that have a chosen one
+test/vex-page.test.ts: opens no editor for a double click in Edit mode
+test/vex-page.test.ts: opens the graph of the package from its product
+test/vex-page.test.ts: selects nothing, and opens no menu, for a row that only OpenVEX names
+test/vex-page.test.ts: selects the package in the details panel on a page that has the tables only
+test/vex-page.test.ts: shows a row for each pair, and the status written out
+test/vex-page.test.ts: shows every vulnerability of the package from a badge, whatever the tab was narrowed to
+test/vex-page.test.ts: shows the end of the identifier of a vulnerability first and keeps the whole of it in the title
+test/vex-page.test.ts: shows three vulnerabilities of a package and leads from the count of the others to all of them
+test/vex-page.test.ts: stands after the dependencies, and a configuration can leave it out or move it
+test/vex-page.test.ts: stands right after Packages, with its count, and is there when no statement or vulnerability exists
+test/vex-page.test.ts: takes away the scope, the search and the filter that hide the row
+test/vex-page.test.ts: writes no element for the statements when the page has none
+test/vex-page.test.ts: writes the document with no OpenVEX data and no new identifier, and leaves the page unedited
+test/view-option.test.ts: deletes the selected element with the Delete key in Edit mode
+test/view-option.test.ts: drops the tab of a restored address and keeps its element
+test/view-option.test.ts: has neither graph entry points nor edit controls with --edit off
+test/view-option.test.ts: has the edit controls of the graph with --edit on and none with --edit off
+test/view-option.test.ts: keeps the layout select and the switch of the details panel
+test/view-option.test.ts: offers no tab in the menu
+test/view-option.test.ts: opens on the graph and has no entry point into the tables
+test/view-option.test.ts: reaches the document with an edit made in the details panel with --edit on
+test/view-option.test.ts: shows the details panel and a popup without a table button for a selected node
+test/view-option.test.ts: shows the selected row in the details panel
+test/view-option.test.ts: shows the shortcuts in the menu of the page the reader sees
+test/view-option.test.ts: still has every entry point of the graph and of the tables
+test/view-option.test.ts: writes an exported page that keeps its view
+test/view-option.test.ts: writes an exported page that keeps its view
+test/view.test.ts: closes a popup of the full graph that the simplified graph cannot draw as a node
+test/view.test.ts: creates one relationship for each selected row and reports the skip
+test/view.test.ts: does not inject markup from a property value
+test/view.test.ts: draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename
+test/view.test.ts: draws an edge from each end of an array from, and keeps the shapes of from and to after an edit of the relationship
+test/view.test.ts: draws each class of a Zephyr build in its shape and color, shows the popup of the build, and points the schema issues at generatedFrom
+test/view.test.ts: gives every drawn class of the rich sample a family color, and draws and names an object of two types by its more specific type
+test/view.test.ts: gives every relationship type of the schema its own color
+test/view.test.ts: gives the graph the whole width until a panel is asked for
+test/view.test.ts: judges each object by the bounds of its most specific class and its ancestors, and skips an unknown class
+test/view.test.ts: keeps a breadcrumb through two neighbor graphs and restores the overview camera
+test/view.test.ts: lists the drawn element types with a shape and a count, and filters the graph and the table by a clicked type, keeping the package that holds the chosen files
+test/view.test.ts: lists what the model requires beyond the schema apart from the schema issues
+test/view.test.ts: names no SPDX 2.3 field for a class or a property named like a member of every object
+test/view.test.ts: names the filter that matches nothing and clears it
+test/view.test.ts: navigates from the menu and closes the panel behind each entry
+test/view.test.ts: opens a popup, shows the neighbors of the element, and restores the main graph
+test/view.test.ts: puts Menu first and keeps the primary controls out of it
+test/view.test.ts: refuses an identifier that another object has
+test/view.test.ts: says that a document without objects is empty
+test/view.test.ts: selects the object named by a validation path
+test/view.test.ts: shows markup as text in the cells of a table, in the cell popup and in the Document tab
+test/view.test.ts: starts in view mode and keeps an edit when the mode changes back
+test/view.test.ts: switches the interface language without changing the SPDX document
