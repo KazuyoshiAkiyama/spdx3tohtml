@@ -213,7 +213,7 @@ impl View {
             .for_each(|(column, made)| sheet.columns[column].cells = Some(made));
     }
 
-    /// Sets the rows whose cell passes the test. Each list is tested once.
+    /// Sets the rows whose cell passes the test. Each list and each node is tested once.
     fn test(
         &mut self,
         tabs: &Tabs,
@@ -223,14 +223,16 @@ impl View {
     ) {
         self.make_columns(tabs, self.tab, [column]);
         let cells = self.open().columns[column].cells.iter().flatten();
-        let mut known = vec![None; self.cells.list_count()];
-        for (found, &cell) in found.iter_mut().zip(cells) {
-            *found |= match cell {
-                Cell::List(list) => {
-                    *known[list as usize].get_or_insert_with(|| test(&self.cells, cell))
-                }
-                _ => test(&self.cells, cell),
+        let lists = self.cells.list_count();
+        let mut known = vec![None; lists + tabs.node_end()];
+        for (found, &cell) in found.iter_mut().zip(cells).filter(|(found, _)| !**found) {
+            let mut other = None;
+            let known = match cell {
+                Cell::List(list) => &mut known[list as usize],
+                Cell::Node(node) => &mut known[lists + node as usize],
+                _ => &mut other,
             };
+            *found = *known.get_or_insert_with(|| test(&self.cells, cell));
         }
     }
 
@@ -257,6 +259,9 @@ impl View {
         } else {
             vec![false; hit.len()]
         };
+        if !found.contains(&false) {
+            return found;
+        }
         self.make_columns(tabs, self.tab, others.iter().copied());
         for column in others {
             self.test(tabs, column, &mut found, |cells, cell| {
