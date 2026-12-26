@@ -2,7 +2,7 @@
 //! A node has a key: the number of an element, or one from `Tabs::node_end` on for what a relationship names without an element.
 
 use crate::labels::{CREATION_INFO, Labels, ROOT_ELEMENT, SUBJECT};
-use crate::scope::{ids, nodes_with};
+use crate::scope::{first_with, ids, nodes_with};
 use crate::state::Seeded;
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{NodeId, Text, TextId};
@@ -127,20 +127,16 @@ impl Graph {
         for member in tabs.scope_members(scope) {
             is_inside[member as usize] = true;
         }
-        let holds = |id: Text| {
-            nodes_with(id)
-                .next()
-                .is_some_and(|node| is_inside[node as usize])
-        };
+        let holds = |&id: &Text| first_with(id).is_some_and(|node| is_inside[node as usize]);
         let joining: Vec<u32> = self
             .elements(tabs)
             .filter(|&key| tabs.kind(key).is_relationship)
             .filter(|&key| {
                 let object = tabs.node(key).object();
-                let mut from = ids(tabs, object, Property::From).map(holds).peekable();
-                from.peek().is_some()
-                    && from.all(|is_held| is_held)
-                    && ids(tabs, object, Property::To).any(holds)
+                let from = ids(tabs, object, Property::From);
+                !from.is_empty()
+                    && from.iter().all(holds)
+                    && ids(tabs, object, Property::To).iter().any(holds)
             })
             .collect();
         for key in joining {
@@ -299,16 +295,18 @@ impl Whole {
         self.once.round += 1;
         let (mut found, mut nones, mut has) = (Vec::new(), Vec::new(), [false; 2]);
         for id in ids(tabs, tabs.node(node).object(), property) {
-            let mut nodes = nodes_with(id).peekable();
-            if nodes.peek().is_none()
+            let nodes = nodes_with(id);
+            if nodes.is_empty()
                 && let Some(asserts) = individual(&id.to_str())
                 && !replace(&mut has[usize::from(asserts)], true)
             {
                 nones.push(id.id());
             }
-            found.extend(
-                nodes.filter(|&node| !tabs.kind(node).is_relationship && self.once.is_new(node)),
-            );
+            for node in nodes {
+                if !tabs.kind(node).is_relationship && self.once.is_new(node) {
+                    found.push(node);
+                }
+            }
         }
         (found, nones)
     }
@@ -334,10 +332,10 @@ impl Whole {
         let mut next = 0;
         while let Some(&from) = documents.get(next) {
             next += 1;
-            for to in ids(tabs, tabs.node(from).object(), Property::CreationInfo)
-                .flat_map(nodes_with)
-                .filter(|&to| to != from && !tabs.kind(to).is_relationship)
-            {
+            for to in tabs.named(from, Property::CreationInfo) {
+                if to == from || tabs.kind(to).is_relationship {
+                    continue;
+                }
                 if !replace(&mut is_seen[to as usize], true) {
                     keys.push(to);
                     if labels.is_document(tabs, tabs.node(to)) {

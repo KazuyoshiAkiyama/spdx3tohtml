@@ -3,9 +3,9 @@
 use crate::full::references;
 use crate::graph::{Edge, NONE};
 use crate::labels::{CREATION_INFO, Labels};
-use crate::scope::{ids, nodes_with};
+use crate::scope::nodes_with;
 use crate::tabs::{Property, Tabs, distinct};
-use spdx3_rs::{LinkKey, Text};
+use spdx3_rs::LinkKey;
 use std::mem::replace;
 
 /// NEIGHBOR_SIDE_LIMIT.
@@ -67,9 +67,8 @@ impl Tabs {
             .filter(|link| matches!(link.key, LinkKey::From | LinkKey::To))
             .map(|link| link.from.at().into())
     }
-    fn ends(&self, relationship: u32) -> [Vec<Text<'_>>; 2] {
-        let object = self.node(relationship).object();
-        [Property::From, Property::To].map(|end| ids(self, object, end).collect())
+    fn ends(&self, relationship: u32) -> [Vec<u32>; 2] {
+        [Property::From, Property::To].map(|end| self.named(relationship, end))
     }
 }
 
@@ -90,31 +89,33 @@ impl Neighbors {
             is_read[center as usize] = true;
             let label = labels.relationship(tabs, node);
             let [from, to] = tabs.ends(center);
-            for source in from.into_iter().flat_map(nodes_with) {
+            for source in from {
                 found.join_from(source, label, center);
             }
-            for target in to.into_iter().flat_map(nodes_with) {
+            for target in to {
                 found.join_to(target, label, center);
             }
         }
         for relationship in tabs.relationships(center) {
             let [from, to] = tabs.ends(relationship);
-            let [is_from, is_to] = [&from, &to].map(|end| end.iter().any(|&end| Some(end) == id));
+            let [is_from, is_to] = [&from, &to].map(|end| end.contains(&center));
             if !(is_from || is_to) || replace(&mut is_read[relationship as usize], true) {
                 continue;
             }
             let label = labels.relationship(tabs, tabs.node(relationship));
-            for target in to.into_iter().filter(|_| is_from).flat_map(nodes_with) {
+            for target in to.into_iter().filter(|_| is_from) {
                 found.join_to(target, label, relationship);
             }
-            for source in from.into_iter().filter(|_| is_to).flat_map(nodes_with) {
+            for source in from.into_iter().filter(|_| is_to) {
                 found.join_from(source, label, relationship);
             }
         }
 
         references(node.object(), &mut |key, id| {
             let label = labels.edges.place(key);
-            nodes_with(id).for_each(|target| found.join_to(target, label, NONE));
+            for target in nodes_with(id) {
+                found.join_to(target, label, NONE);
+            }
         });
         let mut last = None;
         for link in id
@@ -144,7 +145,7 @@ impl Neighbors {
         for info in distinct(infos) {
             for property in [Property::CreatedBy, Property::CreatedUsing] {
                 let label = labels.edges.place(property.name());
-                for agent in ids(tabs, tabs.node(info).object(), property).flat_map(nodes_with) {
+                for agent in tabs.named(info, property) {
                     found.place(agent, OUT);
                     found.add(info, agent, label, NONE);
                 }
@@ -176,15 +177,16 @@ impl Neighbors {
                 let label = labels.relationship(tabs, tabs.node(relationship));
                 let [from, to] = tabs
                     .ends(relationship)
-                    .map(|end| end.into_iter().flat_map(nodes_with).filter(is_kept));
-                let to = distinct(to);
-                for from in distinct(from) {
-                    edges.extend(to.iter().filter(|&&to| to != from).map(|&to| Edge {
-                        from,
-                        to,
-                        label,
-                        relationship,
-                    }));
+                    .map(|end| distinct(end.into_iter().filter(is_kept)));
+                for from in from {
+                    for &to in to.iter().filter(|&&to| to != from) {
+                        edges.push(Edge {
+                            from,
+                            to,
+                            label,
+                            relationship,
+                        });
+                    }
                 }
             }
         }

@@ -7,17 +7,17 @@ use spdx3_rs::{LinkKey, Object, Text, Value};
 use std::mem::replace;
 
 /// refIds of src/model/document.ts: the ids of the items of a value that can be a list.
-pub fn ids<'a>(
-    tabs: &Tabs,
-    object: Object<'a>,
-    property: Property,
-) -> impl Iterator<Item = Text<'a>> + use<'a> {
-    tabs.items(object, property).filter_map(id_of)
+pub fn ids<'a>(tabs: &Tabs, object: Object<'a>, property: Property) -> Vec<Text<'a>> {
+    tabs.items(object, property).filter_map(id_of).collect()
 }
 
 /// The nodes that have an id.
-pub fn nodes_with<'a>(id: Text<'a>) -> impl Iterator<Item = u32> + use<'a> {
-    id.nodes().map(|node| node.at().into())
+pub fn nodes_with(id: Text) -> Vec<u32> {
+    id.nodes().map(|node| node.at().into()).collect()
+}
+
+pub fn first_with(id: Text) -> Option<u32> {
+    id.nodes().next().map(|node| node.at().into())
 }
 
 /// The id that an item names, itself or as an object with it.
@@ -30,12 +30,20 @@ pub fn id_of(item: Value<'_>) -> Option<Text<'_>> {
 }
 
 impl Tabs {
+    /// The nodes that a property names, with repeats.
+    pub fn named(&self, node: u32, property: Property) -> Vec<u32> {
+        let mut found = Vec::new();
+        for id in ids(self, self.node(node).object(), property) {
+            found.extend(id.nodes().map(|node| u32::from(node.at())));
+        }
+        found
+    }
+
     /// The element, its contents, all that it depends on, also through others, and what its relationships join to it, in ascending order.
     pub fn scope_members(&self, scope: u32) -> Vec<u32> {
         let mut is_member = vec![false; self.node_end()];
         // A relationship of many elements is read once.
         let mut is_read = vec![false; self.node_end()];
-        let first_with = |id: Text| nodes_with(id).next();
         is_member[scope as usize] = true;
         let mut queue = vec![scope];
         while let Some(node) = queue.pop() {
@@ -47,11 +55,13 @@ impl Tabs {
                         .string(relationship, Property::RelationshipType)
                         .is_some_and(|kind| kind == "dependsOn")
                 {
-                    queue.extend(
-                        ids(self, relationship, Property::To)
-                            .filter_map(first_with)
-                            .filter(|&target| !replace(&mut is_member[target as usize], true)),
-                    );
+                    for target in ids(self, relationship, Property::To) {
+                        if let Some(target) = first_with(target)
+                            && !replace(&mut is_member[target as usize], true)
+                        {
+                            queue.push(target);
+                        }
+                    }
                 }
             }
         }
@@ -73,10 +83,12 @@ impl Tabs {
                 (Property::From, Property::To),
                 (Property::To, Property::From),
             ] {
-                if ids(self, relationship, near).any(|end| Some(end) == id) {
-                    ids(self, relationship, far)
-                        .filter_map(first_with)
-                        .for_each(|end| is_member[end as usize] = true);
+                if id.is_some_and(|id| ids(self, relationship, near).contains(&id)) {
+                    for end in ids(self, relationship, far) {
+                        if let Some(end) = first_with(end) {
+                            is_member[end as usize] = true;
+                        }
+                    }
                 }
             }
         }

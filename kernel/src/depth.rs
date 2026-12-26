@@ -276,8 +276,11 @@ impl Depth {
             depth => depth,
         };
         let parent_links = ParentLinks::new(graph, self, key_end, label_count);
-        let mut by_depth: Vec<u32> = graph.points.iter().map(|point| point.key).collect();
-        by_depth.sort_by_key(|&key| depth_of(key));
+        let mut by_depth = vec![Vec::new(); self.levels.len().max(2)];
+        for point in &graph.points {
+            by_depth[depth_of(point.key) as usize].push(point.key);
+        }
+        let by_depth = by_depth.concat();
 
         let mut limited = Limited {
             states: vec![0; key_end],

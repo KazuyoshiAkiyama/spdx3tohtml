@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::mem::replace;
 
 /// propertyRefs of src/model/links.ts: the ids that properties name, also in objects inside the object. The library refuses more than 64 levels.
-pub fn references<'a>(object: Object<'a>, visit: &mut impl FnMut(&'a str, Text<'a>)) {
+pub fn references<'a>(object: Object<'a>, visit: &mut dyn FnMut(&'a str, Text<'a>)) {
     for (key, value) in object.iter() {
         if matches!(value, Value::Text(_) | Value::Object(_) | Value::Array(_))
             && is_reference(key)
@@ -22,7 +22,7 @@ pub fn references<'a>(object: Object<'a>, visit: &mut impl FnMut(&'a str, Text<'
     }
 }
 
-fn references_in<'a>(value: Value<'a>, key: &'a str, visit: &mut impl FnMut(&'a str, Text<'a>)) {
+fn references_in<'a>(value: Value<'a>, key: &'a str, visit: &mut dyn FnMut(&'a str, Text<'a>)) {
     if let Value::Array(items) = value {
         items
             .iter()
@@ -118,39 +118,37 @@ impl Building {
             return;
         };
         let object = node.object();
-        let ends = || {
-            [Property::From, Property::To]
-                .into_iter()
-                .flat_map(|end| ids(tabs, object, end))
-        };
+        let ends = [Property::From, Property::To];
         if !tabs.kind(relationship).is_relationship
             || !self.matches[relationship as usize]
-                && !ends()
-                    .flat_map(nodes_with)
-                    .any(|node| self.matches[node as usize])
+                && !ends.iter().any(|&end| {
+                    let named = tabs.named(relationship, end);
+                    named.iter().any(|&node| self.matches[node as usize])
+                })
         {
             return;
         }
         self.see(relationship);
         let label = labels.relationship(tabs, node);
-        for end in [Property::From, Property::To] {
+        for end in ends {
             let mut keys = Vec::new();
-            ids(tabs, object, end).for_each(|id| self.resolve(id, &mut keys));
-            self.edges.extend(
-                distinct(keys.into_iter())
-                    .into_iter()
-                    .filter(|&key| key != relationship)
-                    .map(|key| match end {
-                        Property::From => (key, relationship),
-                        _ => (relationship, key),
-                    })
-                    .map(|(from, to)| Edge {
+            for id in ids(tabs, object, end) {
+                self.resolve(id, &mut keys);
+            }
+            for key in distinct(keys.into_iter()) {
+                let (from, to) = match end {
+                    Property::From => (key, relationship),
+                    _ => (relationship, key),
+                };
+                if from != to {
+                    self.edges.push(Edge {
                         from,
                         to,
                         label,
                         relationship,
-                    }),
-            );
+                    });
+                }
+            }
         }
     }
 
@@ -163,17 +161,16 @@ impl Building {
             let label = labels.edges.place(key);
             found.extend(keys.iter().map(|&to| (to, label)));
         });
-        self.edges.extend(
-            distinct(found.into_iter())
-                .into_iter()
-                .filter(|&(to, _)| to != from)
-                .map(|(to, label)| Edge {
+        for (to, label) in distinct(found.into_iter()) {
+            if to != from {
+                self.edges.push(Edge {
                     from,
                     to,
                     label,
                     relationship: NONE,
-                }),
-        );
+                });
+            }
+        }
     }
 
     pub fn graph(self, tabs: &Tabs, labels: &mut Labels) -> Graph {
