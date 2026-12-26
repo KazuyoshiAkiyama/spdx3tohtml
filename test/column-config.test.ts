@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
+import { loadAssets } from '../src/assets.ts';
 import { CORE_SCHEMA, load } from 'js-yaml';
 import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import type { ColumnConfig } from '../src/config/schema.ts';
@@ -11,12 +12,11 @@ import { COLUMN_PROPERTY, type TableLayout } from '../src/model/tables.ts';
 import { GRID_TABS, tabOfClass } from '../src/model/tabs.ts';
 import { pageHead, pageTail } from '../src/html/page.ts';
 import { run } from '../src/cli/run.ts';
-import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
-import { kernel } from './support/kernel-asset.ts';
+import { defaultConfigText, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 
-const assets = { css: 'body{}', js: 'globalThis.X = 1;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts, kernel };
+const assets = { ...loadAssets(repoPath('dist')), css: 'body{}', js: 'globalThis.X = 1;', graph: '', validator: '' };
 
 const INPUT = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',

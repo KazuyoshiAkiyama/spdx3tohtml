@@ -82,7 +82,7 @@ function kernelPagePlugin(): Plugin {
     name: 'spdx3tohtml-kernel-page',
     async transformIndexHtml(html) {
       const { encode } = await import('./src/kernel/node.ts');
-      const data = { [KERNEL_ID]: readFileSync('dist/kernel.wasm.gz'), [IMAGE_ID.main]: gzipSync(encode([readFileSync('fixtures/minimum-elements.spdx.json')]).image) };
+      const data = { [KERNEL_ID]: gzipSync(readFileSync('kernel/kernel.wasm')), [IMAGE_ID.main]: gzipSync(encode([readFileSync('fixtures/minimum-elements.spdx.json')]).image) };
       const tags = Object.entries(data).map(([id, bytes]) => ({ tag: 'script', attrs: { type: 'text/plain', id }, children: bytes.toString('base64'), injectTo: 'body-prepend' as const }));
       return { html: withoutParts(html).replace('/src/app/main.ts', '/src/app/start.ts'), tags };
     },

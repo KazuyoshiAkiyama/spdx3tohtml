@@ -5,7 +5,8 @@ use crate::collate::Weights;
 use crate::tabs::Tabs;
 use crate::view::View;
 use spdx3_rs::{
-    Change, Document, ImagePieces, ImageReader, JsonPieces, NodeId, Reader, Undo, set_hash_seed,
+    Change, Document, ImagePieces, ImageReader, JsonPieces, Key, NodeId, Reader, Undo,
+    set_hash_seed,
 };
 use std::cell::RefCell;
 use std::hash::{BuildHasher, DefaultHasher, Hasher};
@@ -62,6 +63,8 @@ pub struct State {
     pub read: Document,
     /// The elements of `read` that were asked for and not given yet.
     pub wanted: std::vec::IntoIter<NodeId>,
+    /// The properties that they are given with.
+    pub wanted_keys: Vec<(String, Key)>,
     pub image_pieces: Option<ImagePieces>,
 }
 

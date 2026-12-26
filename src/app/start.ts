@@ -1,4 +1,4 @@
-// The start of the page on the kernel, which is in the page that src/convert/kernel-stream.ts writes. The page of today starts in main.ts.
+// The start of the page on the kernel. The page of today starts in main.ts.
 import { parseNotices } from '../notice/notices.ts';
 import { initialLang, text } from './i18n.ts';
 import { messageOf, openKernel, turn } from './open-kernel.ts';

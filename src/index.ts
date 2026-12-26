@@ -83,8 +83,6 @@ export async function convert(input: Chunks, write: (piece: string) => void | Pr
     throw error;
   };
   const put = async (piece: string): Promise<void> => {
-    // A stream of Node.js takes a thrown undefined for no error.
-    if (own !== undefined) throw own.error;
     try {
       await write(piece);
     } catch (error) {

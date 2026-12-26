@@ -8,6 +8,8 @@ import { pageHead, pageTail, spdxWriter, type PageInput } from '../html/page.ts'
 import { gzipBase64PackLevel9 } from '../parts/node.ts';
 import { inputWarnings, readDocument, reading, readInput, StreamError, writing, type ChunkSource, type InputProblems, type Put } from './input.ts';
 
+export { CONTENT_SECURITY_POLICY as PAGE_POLICY } from '../html/page.ts';
+
 export type StreamAssets = Pick<Assets, 'kernel' | 'licenseTexts'>;
 
 export type Base = { name: string; document: SpdxDocument };

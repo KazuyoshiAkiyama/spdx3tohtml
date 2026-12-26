@@ -15,8 +15,7 @@ import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/do
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { withNewCreationInfo } from '../src/model/edited-export.ts';
 import { loadAssets } from '../src/assets.ts';
-import { embeddedJson, fixture, indented, licenseTexts, repoPath } from './fixture.ts';
-import { kernel } from './support/kernel-asset.ts';
+import { embeddedJson, fixture, indented, repoPath } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -79,7 +78,7 @@ async function downloads(act: () => void, count: number): Promise<string[]> {
 
 async function written(json: string, options: { partCharacters?: number; lang?: 'ja' } = {}): Promise<string> {
   let out = '';
-  await streamPage({ source: [json], page: pageParts({ title: 'rich', ...(options.lang ? { lang: options.lang } : {}) }), assets: { kernel, licenseTexts }, licenseTexts: false, vex: [], put: (text) => { out += text; }, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
+  await streamPage({ source: [json], page: pageParts({ title: 'rich', ...(options.lang ? { lang: options.lang } : {}) }), assets, licenseTexts: false, vex: [], put: (text) => { out += text; }, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
   return out;
 }
 

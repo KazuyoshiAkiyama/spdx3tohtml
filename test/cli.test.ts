@@ -5,18 +5,17 @@ import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 import { describe, it } from 'node:test';
+import { loadAssets } from '../src/assets.ts';
 import { parseHTML } from 'linkedom';
 import { parseCli } from '../src/cli/args.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { run } from '../src/cli/run.ts';
-import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
 import packageJson from '../package.json' with { type: 'json' };
-import { defaultConfigText, embeddedJson, licenseTexts, noticesJson, repoPath } from './fixture.ts';
-import { kernel } from './support/kernel-asset.ts';
+import { embeddedJson, repoPath } from './fixture.ts';
 import { streams } from './support/cli.ts';
 import { tempDir } from './support/temp.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts, kernel };
+const assets = { ...loadAssets(repoPath('dist')), css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '' };
 
 describe('run', () => {
   it('writes help and version without reading an input', async () => {
@@ -157,8 +156,8 @@ describe('run', () => {
       const url = await waitForUrl(io.out);
       const ok = await fetch(url);
       assert.equal(ok.status, 200);
-      assert.equal(ok.headers.get('content-security-policy'), CONTENT_SECURITY_POLICY);
       const body = await ok.text();
+      assert.equal(ok.headers.get('content-security-policy'), parseHTML(body).document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'));
       assert.equal(body, await readFile(join(cwd, 'doc.html'), 'utf8'));
       assert.match(await embeddedJson(body), /urn:p/);
       const missing = await fetch(new URL('/missing', url));
@@ -182,6 +181,20 @@ describe('run', () => {
     const code = await run(['--diff', 'base.json', '-o', 'out.html'], { stdin: new PassThrough(), stdout: new PassThrough(), stderr: signalAtFirstWarning, cwd, stdinIsTTY: false, signal: controller.signal }, assets);
     assert.equal(code, 130);
     assert.deepEqual(await readdir(cwd), ['base.json']);
+  });
+
+  it('writes nothing more after a signal', async () => {
+    const cwd = tempDir('spdx3-signal-'), controller = new AbortController(), kernel = assets.kernel(), { exports } = kernel.start(), io = streams();
+    let images = 0;
+    // Only the conversion on the kernel makes an image, and it makes it while it writes.
+    const image = (): void => { images += 1; (exports['image'] as () => void)(); };
+    const counting = { ...assets, kernel: () => ({ ...kernel, start: () => ({ exports: { ...exports, image } }) as WebAssembly.Instance }) };
+    async function* stdin(): AsyncGenerator<string> {
+      yield '{"@graph":[]}';
+      controller.abort('SIGINT');
+    }
+    const code = await run([], { stdin: stdin(), stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false, signal: controller.signal }, counting);
+    assert.deepEqual([code, images, await readdir(cwd)], [130, 0, []]);
   });
 
   it('keeps the written page and reports a serve failure when it cannot read the page back to serve it', async (t) => {

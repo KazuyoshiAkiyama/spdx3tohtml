@@ -1,10 +1,9 @@
-// The kernel in Node.js, for the tests and the scripts.
+// The kernel in Node.js, for the tests, the scripts and the dev server.
 import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { encoding, exportPieces, opening, type Report } from './document.ts';
 import { seedHashes, type Kernel } from './kernel.ts';
 
-const compiled = new WebAssembly.Module(readFileSync(new URL('../../dist/kernel.wasm', import.meta.url)));
+const compiled = new WebAssembly.Module(readFileSync(new URL('../../kernel/kernel.wasm', import.meta.url)));
 
 export function newInstance(): WebAssembly.Instance {
   const instance = new WebAssembly.Instance(compiled);
@@ -36,8 +35,4 @@ export function openText(text: string): Kernel & { report: Report } {
   return { ...openImage(image), report };
 }
 
-// The JSON of a document that a page on the kernel contains in the script with this id, or null if it has none.
-export function jsonInPage(html: string, id: string): string | null {
-  const packed = new RegExp(`<script type="text/plain" id="${id}"[^>]*>([^<]*)<`).exec(html)?.[1];
-  return packed === undefined ? null : Buffer.concat([...exportPieces(openImage(gunzipSync(Buffer.from(packed, 'base64'))))]).toString();
-}
+export const jsonOf = (image: Uint8Array): string => Buffer.concat([...exportPieces(openImage(image))]).toString();

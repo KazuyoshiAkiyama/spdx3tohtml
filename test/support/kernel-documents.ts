@@ -87,9 +87,6 @@ export const REFUSED: Readonly<Record<string, readonly [text: string, reason: st
 // The names of DOCUMENTS that take too long for the light tests.
 export const HEAVY: readonly string[] = ['texts in ASCII', 'names in Japanese', 'every string outside ASCII', 'many relationship types'];
 
-// Fixtures whose root is itself the one element. The library reads them, and today's code refuses them.
-export const ONE_ELEMENT = ['corpus/spdx-3-model/agent1.json', 'corpus/synthetic/single-element.json'];
-
 // Documents with a list of 50,000 items in one cell.
 const LONG = 50_000;
 const packs = Array.from({ length: LONG }, (_, i) => pack(`p/${i}`)), ids = packs.map(({ spdxId }) => spdxId);

@@ -8,7 +8,8 @@ export const CONTENT_SECURITY_POLICY =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 // The page on the kernel compiles a module, and has no workers.
-export const KERNEL_SECURITY_POLICY = CONTENT_SECURITY_POLICY.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'").replace(' worker-src blob:;', '');
+export const KERNEL_SECURITY_POLICY =
+  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 export const GRAPH_SCRIPT = { file: 'graph.js', global: 'Spdx3ToHtmlGraph', id: 'graph-script' } as const;
 export const VALIDATOR_SCRIPT = { file: 'validator.js', global: 'Spdx3ToHtmlValidator', id: 'validator-script' } as const;

@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { partsInHtml, readParts, withoutParts } from '../src/parts/index.ts';
-import { IMAGE_ID, KERNEL_ID, ROOT_ID } from '../src/html/documents.ts';
-import { jsonInPage } from '../src/kernel/node.ts';
+import { dataStart, IMAGE_ID, KERNEL_ID, ROOT_ID } from '../src/html/documents.ts';
+import { jsonInPage } from '../test/support/page-json.ts';
 
 // An empty script does not match, so a page that lost its code still differs.
 const CODE = /(<script [^>]*?id="(?:app|graph|validator)-script">)(?!<\/script>)[\s\S]*?(<\/script>)/g;
 
-const KERNEL_DATA = new RegExp(`(<script type="text/plain" id="(?:${[KERNEL_ID, ...Object.values(IMAGE_ID)].join('|')})"[^>]*>)[^<]*(</script>)`, 'g');
+const KERNEL_DATA = new RegExp(`(${dataStart(`(?:${[KERNEL_ID, ...Object.values(IMAGE_ID)].join('|')})`, '[^>]*')})[^<]*(</script>)`, 'g');
 
 async function comparable(html) {
   const documents = Object.values(IMAGE_ID).flatMap((id) => jsonInPage(html, id) ?? []), isOnKernel = documents.length > 0;

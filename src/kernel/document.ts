@@ -22,15 +22,14 @@ export function opening(instance: WebAssembly.Instance, length: number, onTrap?:
   };
 }
 
-// What the reader noticed: bytes that are not UTF-8, halves of characters, numbers that JavaScript changes, and a root that is itself the one element.
+// `inexactNumbers` are those that JavaScript changes.
 export interface Report {
   replaced: boolean;
   halves: number;
   inexactNumbers: number;
-  isOneElement: boolean;
 }
 
-// Takes the bytes of a document in chunks. After end(), elements() gives those of a class, and image() the image of the library, in steps: some of its pieces are empty, and the document is gone with it. An instance reads one document at a time: a new start drops the one before.
+// Reads one document at a time: a new start drops the one before. elements() gives only these properties. Some pieces of image() are empty, and the document is gone after it.
 export function encoding(instance: WebAssembly.Instance) {
   const { call, put, words, bytes, text, accepted } = callsOf(instance);
   call('start_reading');
@@ -39,13 +38,13 @@ export function encoding(instance: WebAssembly.Instance) {
     end(): Report {
       accepted(call('end_reading'));
       const found = words();
-      return { replaced: word(found, 0) === 1, halves: word(found, 1), inexactNumbers: word(found, 2), isOneElement: word(found, 3) === 1 };
+      return { replaced: word(found, 0) === 1, halves: word(found, 1), inexactNumbers: word(found, 2) };
     },
-    *elements(type: string, size = 1 << 16): Generator<JsonObject[]> {
-      put(new TextEncoder().encode(type));
+    *elements(type: string, properties: readonly string[]): Generator<JsonObject[]> {
+      put(new TextEncoder().encode([type, ...properties].join('\n')));
       call('elements_of');
       for (;;) {
-        call('elements_of_next', size);
+        accepted(call('elements_of_next'));
         const found = JSON.parse(text()) as JsonObject[];
         if (found.length === 0) return;
         yield found;

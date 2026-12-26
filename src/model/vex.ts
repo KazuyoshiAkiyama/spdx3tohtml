@@ -316,6 +316,12 @@ export interface UnmatchedProduct {
   label: string;
 }
 
+// What unmatchedProducts reads, the identifiers before the packages that refer to them.
+export const PACKAGES_READ = {
+  classes: ['ExternalIdentifier', 'software_Package'],
+  properties: ['type', 'spdxId', '@id', 'externalIdentifierType', 'identifier', 'externalIdentifier', 'software_packageUrl'],
+} as const;
+
 export function unmatchedProducts(statements: readonly VexStatement[]): { add(obj: JsonObject): void; products(): UnmatchedProduct[] } {
   const named = new Set(statements.flatMap(({ products }) => products.flatMap(({ purls }) => purls.flatMap((purl) => purlKey(purl) ?? []))));
   const found = new Set<string>();

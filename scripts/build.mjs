@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { COMMAND_NOT_BUNDLED } from '../src/notice/declared.ts';
 import { collectNotices } from '../src/notice/collect.ts';
-import { packKernel } from './pack-kernel.mjs';
 import { bundle, COMMAND, noticeFiles, slashed } from './bundle.ts';
 
 const { metafile } = bundle({ ...COMMAND, entryPoints: ['src/cli/main.ts'], outfile: 'dist/cli.js', banner: { js: '#!/usr/bin/env node' } });
@@ -21,8 +21,7 @@ try {
 copyFileSync('docs/config-reference.yaml', 'dist/default-columns.yaml');
 copyFileSync('src/cli/license-texts.json.br', 'dist/license-texts.json.br');
 if (!existsSync('kernel/kernel.wasm')) throw new Error('kernel/kernel.wasm is missing: run npm run build:kernel. "Build the kernel" in CONTRIBUTING.md says where to get it without Rust');
-copyFileSync('kernel/kernel.wasm', 'dist/kernel.wasm');
-packKernel();
+writeFileSync('dist/kernel.wasm.gz', gzipSync(readFileSync('kernel/kernel.wasm'), { level: 9 }));
 
 const root = slashed('.');
 const commandNotices = collectNotices({

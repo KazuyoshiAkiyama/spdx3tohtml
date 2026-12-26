@@ -20,9 +20,9 @@ const ASSETS = 'src/assets.ts';
 
 const LAYERS: readonly Layer[] = [
   { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
-  { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ASSETS, ...CORE, PARTS_ENTRY, 'src/parts/node.ts', KERNEL_ENTRY], node: ['node:buffer', 'node:stream/promises', 'node:string_decoder', 'node:zlib'] },
+  { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ASSETS, ...CORE, PARTS_ENTRY, 'src/parts/node.ts', KERNEL_ENTRY], node: ['node:buffer', 'node:stream', 'node:string_decoder', 'node:util/types', 'node:zlib'] },
   { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY, KERNEL_ENTRY], node: [] },
-  { name: 'the kernel', folders: ['src/kernel/'], mayImport: ['src/kernel/', 'src/model/', 'src/config/'], node: ['node:fs', 'node:zlib'] },
+  { name: 'the kernel', folders: ['src/kernel/'], mayImport: ['src/kernel/', 'src/model/', 'src/config/'], node: ['node:fs'] },
   { name: 'the assets', folders: [ASSETS], mayImport: CORE, node: ['node:fs', 'node:path', 'node:zlib'] },
   { name: 'the API', folders: ['src/index.ts'], mayImport: [CONVERT, ASSETS, ...CORE], node: ['node:path', 'node:url'] },
   { name: 'the parts', folders: ['src/parts/'], mayImport: ['src/parts/'], node: ['node:zlib'] },

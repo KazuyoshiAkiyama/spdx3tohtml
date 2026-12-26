@@ -1,7 +1,7 @@
 import { brotliDecompressSync } from 'node:zlib';
 import type { LicenseTexts } from '../src/model/license-texts.ts';
 import { partsInHtml, readParts } from '../src/parts/index.ts';
-import { jsonInPage } from '../src/kernel/node.ts';
+import { jsonInPage } from './support/page-json.ts';
 import { IMAGE_ID, ROOT_ID, type DocumentRole } from '../src/html/documents.ts';
 import { indentedPieces, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { readFileSync } from 'node:fs';

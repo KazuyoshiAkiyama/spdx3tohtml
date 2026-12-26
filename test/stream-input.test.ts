@@ -4,14 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, createWriteStream, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { after, before, describe, it, type TestContext } from 'node:test';
+import { loadAssets } from '../src/assets.ts';
 import { readDocument } from '../src/convert/input.ts';
 import { parseJsonText } from '../src/model/json.ts';
-import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
-import { kernel } from './support/kernel-asset.ts';
+import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts, kernel };
+const assets = { ...loadAssets(repoPath('dist')), css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '' };
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 
 let cwd = '';

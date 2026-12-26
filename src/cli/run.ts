@@ -12,7 +12,7 @@ import { ServeError, startServer } from './serve.ts';
 import { inputWarnings, readDocument, StreamError, writing, type ChunkSource, type Put } from '../convert/input.ts';
 import { iconType, isRefusal, NOT_AN_ICON, OptionError, pageOptions, writePage, type PageOptions } from '../convert/page.ts';
 import { openOutput, OutputError, type Output } from './output.ts';
-import type { Assets } from '../assets.ts';
+import { StartError, type Assets } from '../assets.ts';
 
 const HELP = `Usage: spdx3tohtml [input file] [options]
 
@@ -230,7 +230,7 @@ async function writeAtomically<T extends object | void>(io: CliIo, destination: 
     return value;
   } catch (error) {
     await output.abort();
-    return await stopped(io) ?? (error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output'));
+    return await stopped(io) ?? (error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, error instanceof StartError ? error.message : 'Cannot write the output'));
   }
 }
 

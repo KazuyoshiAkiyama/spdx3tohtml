@@ -3,8 +3,15 @@
 use crate::columns::TABS;
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
-use spdx3_rs::{ImageReader, JsonForm, Limit, Node, ReadError, Reader, WriteOptions};
+use spdx3_rs::{ImageReader, JsonForm, Limit, Node, ReadError, Reader, WriteOptions, limits};
+use std::fmt::Write;
 use std::rc::Rc;
+
+/// About how many bytes of elements an answer has.
+const ELEMENTS_BYTES: usize = 1 << 16;
+
+/// The longest string of JavaScript in Node.js, `buffer.constants.MAX_STRING_LENGTH`.
+const JS_STRING: usize = (1 << 29) - 24;
 
 /// Starts an opening, and drops one that was not finished. The answer is room for an image of `length` bytes, which stays in its place until the first `open_image`.
 #[unsafe(no_mangle)]
@@ -65,85 +72,126 @@ extern "C" fn start_reading() {
     with(|state| state.reader = Reader::default());
 }
 
-/// The input is the next bytes of the document. 1 if it is refused, and the answer is the reason.
+/// The input is the next bytes of the document. 1 if it is refused, and the answer is what to tell the user.
 #[unsafe(no_mangle)]
 extern "C" fn read_bytes() -> u32 {
     with(|state| {
-        let result = state.reader.push(&state.input);
-        let refused = result.err().map(|error| reason(&error));
-        state.answer([], refused.clone().unwrap_or_default());
+        let refused = state.reader.push(&state.input).err();
+        state.answer([], refused.as_ref().map_or_else(String::new, refusal));
         refused.is_some() as u32
     })
 }
 
-/// Ends the reading. The answer is what the reader noticed, or with 1 the reason why the document is refused.
+/// Ends the reading. The answer is what the reader noticed, or with 1 what to tell the user about the refusal.
 #[unsafe(no_mangle)]
 extern "C" fn end_reading() -> u32 {
-    with(|state| match std::mem::take(&mut state.reader).finish() {
-        Ok(document) => {
-            let report = document.report();
-            let noticed = vec![
-                report.replaced_utf8 as u32,
-                report.replaced_surrogates as u32,
-                report.inexact_numbers as u32,
-                document.root_json().is_none() as u32,
-            ];
-            state.answer([noticed], []);
-            state.read = document;
-            0
-        }
-        Err(error) => {
-            state.answer([], reason(&error));
-            1
+    with(|state| {
+        let read = std::mem::take(&mut state.reader).finish();
+        // spdx3tohtml reads no document that is itself its one element.
+        match read.and_then(|document| match document.root_json() {
+            Some(_) => Ok(document),
+            None => Err(ReadError::GraphNotArray),
+        }) {
+            Ok(document) => {
+                let report = document.report();
+                let noticed = vec![
+                    report.replaced_utf8 as u32,
+                    report.replaced_surrogates as u32,
+                    report.inexact_numbers as u32,
+                ];
+                state.answer([noticed], []);
+                state.read = document;
+                0
+            }
+            Err(error) => {
+                state.answer([], refusal(&error));
+                1
+            }
         }
     })
 }
 
-/// What to say about an error, then the text of the library.
-fn reason(error: &ReadError) -> String {
-    let kind = match error {
-        ReadError::Syntax { .. } => "syntax",
-        ReadError::RootNotObject => "root",
-        ReadError::GraphNotArray | ReadError::NoGraphOrType => "graph",
-        ReadError::NodeNotObject { .. } => "node",
-        ReadError::RepeatedName { .. } => "repeated",
-        ReadError::TooLarge { limit, .. } => match limit {
-            Limit::Properties => "properties",
-            Limit::Names | Limit::Nodes | Limit::Strings | Limit::TextBytes | Limit::Values => {
-                "document"
-            }
-            _ => "part",
-        },
-        _ => "other",
+/// What is wrong with the input, where, and what to do.
+fn refusal(error: &ReadError) -> String {
+    const ONCE: &str = "Keep only one of the two";
+    const CONTEXT: &str = "If the object is the @context, replace it with the URL of the context. Otherwise report it to the maker of the program that wrote the input, because no SBOM needs this many";
+    const REPORT: &str =
+        "No SBOM needs this much, so report it to the maker of the program that wrote the input";
+    const DIVIDE: &str = "Divide the document into smaller ones";
+    let (what, advice) = match error {
+        ReadError::Syntax { offset } => {
+            return format!(
+                "The input is not JSON, at byte {offset}. Correct it there, or write the file again if it is not complete"
+            );
+        }
+        ReadError::RootNotObject => return "The root must be an object".into(),
+        ReadError::GraphNotArray | ReadError::NoGraphOrType => {
+            return "@graph must be an array".into();
+        }
+        ReadError::NodeNotObject { position } => {
+            return format!(
+                "Each item of @graph must be an object, and item {} is not",
+                position + 1
+            );
+        }
+        ReadError::RepeatedName { .. } => (error.to_string(), ONCE),
+        ReadError::TooLarge { limit, offset } => {
+            let (what, advice) = match limit {
+                Limit::Nodes => (format!("more than {} elements", limits::NODES), DIVIDE),
+                Limit::Values => (
+                    format!("more than {} values of properties", limits::VALUES),
+                    DIVIDE,
+                ),
+                Limit::TextBytes => ("more than 4 GB of text".into(), DIVIDE),
+                Limit::Strings => (limit.to_string(), DIVIDE),
+                Limit::Properties => (limit.to_string(), CONTEXT),
+                _ => (limit.to_string(), REPORT),
+            };
+            (format!("{what}, at byte {offset}"), advice)
+        }
+        _ => (error.to_string(), REPORT),
     };
-    format!("{kind}: {error}")
+    format!("The input is refused: {what}. {advice}")
 }
 
-/// The input is the name of a class. Starts to give the elements of it, and of the classes that inherit from it, of the document that was read.
+/// The input is the name of a class, then the names of properties, each on a line. Starts to give the elements of the class, and of those that inherit from it, of the document that was read, with only these properties.
 #[unsafe(no_mangle)]
 extern "C" fn elements_of() {
     with(|state| {
-        let class = str::from_utf8(&state.input).expect("a name of the schema");
+        let input = str::from_utf8(&state.input).expect("names of the schema");
+        let (class, names) = input.split_once('\n').expect("a class and properties");
+        let key = |name: &str| Some((name.into(), state.read.key(name)?));
+        state.wanted_keys = names.split('\n').filter_map(key).collect();
         let found: Vec<_> = state.read.of_class(class).map(Node::at).collect();
         state.wanted = found.into_iter();
     })
 }
 
-/// The answer is a JSON array of the next elements, about `size` bytes long, and empty after the last one.
+/// The answer is a JSON array of the next elements, and empty after the last one. 1 if an element is too long for JavaScript, and the answer is what to tell the user.
 #[unsafe(no_mangle)]
-extern "C" fn elements_of_next(size: usize) {
+extern "C" fn elements_of_next() -> u32 {
     with(|state| {
         let mut array = String::from("[");
-        while array.len() < size
+        while array.len() < ELEMENTS_BYTES
             && let Some(node) = state.wanted.next().and_then(|at| state.read.node(at))
         {
-            if array.len() > 1 {
-                array.push(',');
+            array.push_str(if array.len() > 1 { ",{" } else { "{" });
+            let object = node.object();
+            let values = (state.wanted_keys.iter())
+                .filter_map(|(name, key)| Some((name, object.value(*key)?)));
+            for (i, (name, value)) in values.enumerate() {
+                let comma = if i > 0 { "," } else { "" };
+                write!(array, "{comma}\"{name}\":{value}").expect("a string takes all");
             }
-            array += &node.object().to_string();
+            array.push('}');
         }
         array.push(']');
+        let is_too_long = array.len() > JS_STRING;
+        if is_too_long {
+            array = "The input is refused: the license or the package URLs of one element have more than 512 MB. No SBOM needs this much, so report it to the maker of the program that wrote the input".into();
+        }
         state.answer([], array);
+        is_too_long as u32
     })
 }
 

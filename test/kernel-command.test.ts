@@ -2,43 +2,48 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { loadAssets, StartError } from '../src/assets.ts';
 import { StreamError, inputWarnings, type ChunkSource } from '../src/convert/input.ts';
 import { readBase, streamPage } from '../src/convert/kernel-stream.ts';
 import { encoding } from '../src/kernel/index.ts';
 import { newInstance } from '../src/kernel/node.ts';
-import { embeddedJson, fixture, indentedByJsonParse, licenseTexts } from './fixture.ts';
-import { kernel } from './support/kernel-asset.ts';
+import { LICENSES_READ } from '../src/model/license-texts.ts';
+import { embeddedJson, fixture, indentedByJsonParse, repoPath } from './fixture.ts';
 import { REFUSED } from './support/kernel-documents.ts';
 
-const asset = kernel(), list = licenseTexts(), assets = { kernel: () => asset, licenseTexts: () => list };
+const assets = loadAssets(repoPath('dist')), kernel = assets.kernel();
 const page = { title: 'T', css: '', js: '', graph: '', validator: '', notices: '{}' };
 const bytesOf = (text: string): Buffer => Buffer.from(text);
 
-async function converted(source: ChunkSource): Promise<{ html: string; warnings: string[] }> {
+async function converted(source: ChunkSource, given = assets): Promise<{ html: string; warnings: string[] }> {
   let html = '';
-  const { problems } = await streamPage({ source, page, assets, licenseTexts: true, vex: [], put: (text) => { html += text; } });
+  const { problems } = await streamPage({ source, page, assets: given, licenseTexts: true, vex: [], put: (text) => { html += text; } });
   return { html, warnings: inputWarnings(problems, 'the page', '') };
 }
 
 // The message of a refused input, of which nothing was written.
-async function refusal(source: ChunkSource): Promise<string> {
+async function refusal(source: ChunkSource, given = assets): Promise<string> {
   let writes = 0;
-  const error: unknown = await streamPage({ source, page, assets, licenseTexts: true, vex: [], put: () => { writes += 1; } }).then(() => null, (thrown: unknown) => thrown);
+  const error: unknown = await streamPage({ source, page, assets: given, licenseTexts: true, vex: [], put: () => { writes += 1; } }).then(() => null, (thrown: unknown) => thrown);
   assert.ok(error instanceof StreamError, String(error));
   assert.equal(writes, 0);
   return error.message;
 }
 
+// The kernel with other functions in the place of some of its own.
+const changed = (exports: Record<string, unknown>): typeof assets => ({ ...assets, kernel: () => ({ ...kernel, start: () => ({ exports: { ...kernel.start().exports, ...exports } }) as WebAssembly.Instance }) });
+
+const notJson = (at: number): string => `The input is not JSON, at byte ${at}. Correct it there, or write the file again if it is not complete`;
 const refused = (text: string, advice: string): string => `The input is refused: ${text}. ${advice}`;
-const PART = 'Check the program that wrote the input, because an SBOM needs less';
-const PROPERTIES = 'If the object is the @context, write the URL of the context in its place. Else check the program that wrote the input, because an SBOM needs fewer';
-// What is too much, the last start of the text that the place is of, and what to do.
+const PART = 'No SBOM needs this much, so report it to the maker of the program that wrote the input';
+const PROPERTIES = 'If the object is the @context, replace it with the URL of the context. Otherwise report it to the maker of the program that wrote the input, because no SBOM needs this many';
+// `place`: the message gives the byte of its last occurrence.
 const MESSAGES: Readonly<Record<string, readonly [text: string, place: string, advice: string]>> = {
   'a repeated name': ['an object has a property twice', '"b"', 'Keep only one of the two'],
   '101 types': ['more than 100 types of an object', '"t100"', PART],
   '65 levels': ['more than 64 objects and arrays inside each other', '[', PART],
   '257 properties': ['more than 256 properties in an object', '"k256"', PROPERTIES],
-  '4,097 names': ['more than 4096 different names of properties', '"k4094"', 'Divide the document into smaller ones'],
+  '4,097 names': ['more than 4096 different names of properties', '"k4094"', PART],
   'a long name': ['more than 1024 bytes in the name of a property', '"kk', PART],
   'a long number': ['more than 64 characters in a number', ':1', PART],
   'a long id': ['more than 32768 bytes in an id', '"ii', PART],
@@ -59,16 +64,30 @@ describe('the conversion with the kernel refuses an input, says where and what t
 
   it('an input that ends in the middle, is not JSON, has no list of elements, or cannot be read', async () => {
     const cases: [ChunkSource, string][] = [
-      [[], 'The input is not JSON'],
-      [['{"@graph":[{"a":1},{"b":'], 'The input is not JSON'],
-      [['{"@graph":[]} x'], 'The input is not JSON'],
+      [[], notJson(0)],
+      [['{"@graph":[{"a":1},{"b":'], notJson(24)],
+      [['{"@graph":[]} x'], notJson(14)],
+      [['\uFEFF\uFEFF{"@graph":[]}'], notJson(3)],
       [['[]'], 'The root must be an object'],
       [['{"a":1}'], '@graph must be an array'],
       [['{"type":"Person","spdxId":"urn:p"}'], '@graph must be an array'],
-      [['{"@graph":[{},1]}'], 'Each item of @graph must be an object'],
+      [['{"@graph":[{},1]}'], 'Each item of @graph must be an object, and item 2 is not'],
+      [[new Uint8Array(8).buffer as unknown as Uint8Array], 'A piece of the input is neither a Uint8Array nor a string. Give each piece as one of the two'],
       [(async function* () { yield '{"@graph":['; throw new Error('the disk is gone'); })(), 'Cannot read the input'],
     ];
     for (const [source, message] of cases) assert.equal(await refusal(source), message);
+  });
+
+  it('a kernel that stops because its memory is full or it has a fault', async () => {
+    const stopping = changed({ image_next: () => { throw new WebAssembly.RuntimeError('unreachable'); } });
+    await assert.rejects(converted(['{"@graph":[]}'], stopping), (error: Error) => error instanceof StreamError && error.message.startsWith('The conversion stopped. '));
+  });
+
+  it('a Node.js in which WebAssembly cannot start', async (t) => {
+    const { Instance } = WebAssembly;
+    t.after(() => { WebAssembly.Instance = Instance; });
+    WebAssembly.Instance = class { constructor() { throw new RangeError('Cannot allocate Wasm memory'); } } as unknown as typeof Instance;
+    await assert.rejects(converted(['{"@graph":[]}']), StartError);
   });
 
   it('an older document, with its name before the message', async () => {
@@ -94,12 +113,22 @@ describe('the conversion with the kernel', () => {
     assert.deepEqual(warnings, ['the input contained 2 characters of which only one half was written (a lone surrogate such as \\ud800), replaced with U+FFFD']);
   });
 
-  it('keeps a character of two halves whole in a string of more than one piece', async () => {
-    for (const before of [0, 1]) {
-      const text = `{"@graph":[{"a":"${'x'.repeat(before)}${'😀'.repeat(600_000)}"}]}`;
-      const { html, warnings } = await converted([text]);
-      assert.deepEqual([warnings, await embeddedJson(html) === indentedByJsonParse(bytesOf(text))], [[], true]);
+  it('moves a whole-number key of the root to the front, as JSON.parse does', async () => {
+    assert.equal(await embeddedJson((await converted(['{"b":1,"7":2,"@graph":[]}'])).html), `${JSON.stringify({ 7: 2, b: 1, '@graph': [] }, null, 2)}\n`);
+  });
+
+  it('gives its hashes another random number for each document, before it reads', async () => {
+    const seeds: unknown[] = [];
+    let isRead = false;
+    for (let i = 0; i < 2; i += 1) {
+      const { seed, start_reading } = kernel.start().exports as Record<string, (value?: unknown) => unknown>;
+      isRead = false;
+      await converted(['{"@graph":[]}'], changed({
+        seed: (value: unknown) => { assert.ok(!isRead); seeds.push(value); return seed!(value); },
+        start_reading: () => { isRead = true; return start_reading!(); },
+      }));
     }
+    assert.equal(new Set(seeds).size, 2);
   });
 
   it('writes the module, the document and the older one before the program, under a policy that lets the module run', async () => {
@@ -137,22 +166,34 @@ describe('the conversion with the kernel', () => {
 
   const many = (count: number): string => JSON.stringify({ '@graph': Array.from({ length: count }, (_, i) => ({ type: 'software_File', spdxId: `urn:f/${i}`, name: `file ${i * 7919}` })) });
 
-  it('lets other work run between its steps, also for an input in one piece', async () => {
-    let turns = 0, isOver = false;
-    const count = (): void => { turns += 1; if (!isOver) setImmediate(count); };
-    setImmediate(count);
-    await converted([many(200_000)]);
-    isOver = true;
-    assert.ok(turns > 5, `${turns} turns`);
+  it('lets other work run after each step that ends late, also while it reads an input in one piece', async (t) => {
+    const text = `${' '.repeat(20 << 20)}${many(20_000)}`, reading = encoding(newInstance());
+    reading.add(bytesOf(text));
+    reading.end();
+    const steps = [...reading.image()].length;
+    let now = 0, turnsOfReading = 0;
+    t.mock.method(performance, 'now', () => (now += 10));
+    const { mock } = t.mock.method(globalThis, 'setImmediate');
+    await streamPage({ source: [text], page, assets, licenseTexts: false, vex: [], put: () => { turnsOfReading ||= mock.callCount(); } });
+    // The program reads 1 MiB in a step.
+    assert.deepEqual([turnsOfReading, mock.callCount() - turnsOfReading], [Math.ceil(text.length / (1 << 20)), steps]);
+    assert.ok(steps > 1);
   });
 
   it('gives the image and the elements in small steps', () => {
     const reading = encoding(newInstance());
     reading.add(bytesOf(many(200_000)));
     reading.end();
-    const elements = [...reading.elements('software_File')], pieces = [...reading.image()].map(({ length }) => length);
+    const elements = [...reading.elements('software_File', ['spdxId', 'name'])], pieces = [...reading.image()].map(({ length }) => length);
     assert.deepEqual([elements.flat().length, Math.max(...elements.map((some) => JSON.stringify(some).length)) < 70_000], [200_000, true]);
     assert.ok(Math.max(...pieces) <= 2 << 20 && pieces.length > 5, `${pieces.length} pieces of at most ${Math.max(...pieces)} bytes`);
+  });
+
+  it('reads only the named properties of an element', () => {
+    const reading = encoding(newInstance()), license = { type: 'simplelicensing_LicenseExpression', simplelicensing_licenseExpression: 'MIT' };
+    reading.add(bytesOf(JSON.stringify({ '@graph': [{ comment: 'x', ...license }, {}, { type: license.type }] })));
+    reading.end();
+    assert.deepEqual([...reading.elements(license.type, LICENSES_READ.properties)], [[license, { type: license.type }]]);
   });
 
   it('frees its memory', async () => {

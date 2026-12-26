@@ -1,8 +1,10 @@
-// Stops the kernel in a later click, and where WebAssembly is off at the start, and makes an edit that it refuses, and checks that the page says so. Also checks that the hashes get their random number first.
+// Stops the kernel in a later click, and where WebAssembly is off at the start, and makes an edit that it refuses, and checks that the page says so. Also checks that the hashes get their random number first, and that a page of --serve opens.
 // usage: node scripts/kernel-trap.mjs <kernel.html>
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { trackPending, waitForRender } from './wait-for-render.mjs';
 
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('playwright');
@@ -61,6 +63,15 @@ const appText = (page) => page.locator('#app').innerText();
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#app').innerText.startsWith('This page needs'));
   expect('a browser without WebAssembly', 'This page needs WebAssembly, and it is not available here. Open the page in a newer browser, or turn WebAssembly on. If the page is part of a website, ask its operator to allow WebAssembly', await appText(page));
+}
+{
+  const page = await browser.newPage(), fromRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+  const command = spawn(process.execPath, [fromRoot('dist-kernel/cli.js'), fromRoot('fixtures/rich-sample.spdx.json'), '-o', `${resolve(process.argv[2])}.served.html`, '--serve', '-p', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const [served] = await once(command.stdout, 'data');
+  await page.goto(String(served).trim());
+  await page.waitForFunction(() => document.querySelector('.tabulator-row') || document.querySelector('#app').innerText.startsWith('This page needs'));
+  expect('a page of --serve', 'opens', await page.locator('.tabulator-row').count() > 0 ? 'opens' : await appText(page));
+  command.kill();
 }
 await browser.close();
 process.exitCode = failures > 0 ? 1 : 0;

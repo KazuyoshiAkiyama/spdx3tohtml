@@ -70,7 +70,7 @@ const HALF = /(?<=(?<!\\)(?:\\\\)*)(?:\\ud[89ab]..(?!\\ud[c-f])|(?<!\\ud[89ab]..
 export function compareDocument(name: string, text: string): void {
   let inexactNumbers = 0;
   const document = parseDocument(text.replace(HALF, '\ufffd'), { onInexactNumber: () => inexactNumbers++ }), side = openText(text), kernel = answersOfKernel(side);
-  same(`${name}: warnings`, { replaced: false, halves: text.match(HALF)?.length ?? 0, inexactNumbers, isOneElement: false }, side.report);
+  same(`${name}: warnings`, { replaced: false, halves: text.match(HALF)?.length ?? 0, inexactNumbers }, side.report);
   compareViews(name, answersOf(document), kernel, graphOf(document).length > 20_000 ? undefined : NEEDLES);
   const { counts, document: at } = tableIndexOf(document), facts = side.facts();
   same(`${name}: counts and document`, [counts, at], [facts.counts, facts.document]);

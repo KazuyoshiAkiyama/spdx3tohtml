@@ -4,17 +4,29 @@ import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from './html/page.ts';
 import type { LicenseTexts } from './model/license-texts.ts';
 
-// The module to run, and as the page contains it.
-export interface KernelAsset {
-  module: WebAssembly.Module;
+export class StartError extends Error {}
+
+interface KernelAsset {
+  start: () => WebAssembly.Instance;
+  // As the page contains it.
   packed: string;
 }
 
 export type Assets = { css: string; js: string; graph: string; validator: string; notices: string; defaultConfig: string; licenseTexts: () => LicenseTexts; kernel: () => KernelAsset };
 
-export function kernelAsset(path: string): KernelAsset {
-  const packed = readFileSync(path);
-  return { module: new WebAssembly.Module(gunzipSync(packed)), packed: packed.toString('base64') };
+function kernelAsset(path: string): KernelAsset {
+  const packed = readFileSync(path), bytes = gunzipSync(packed);
+  let module: WebAssembly.Module | undefined;
+  return {
+    packed: packed.toString('base64'),
+    start() {
+      try {
+        return new WebAssembly.Instance(module ??= new WebAssembly.Module(bytes));
+      } catch {
+        throw new StartError('WebAssembly cannot start in this Node.js. Start Node.js without --jitless, and allow 12 GB of addresses for each conversion that runs at the same time (ulimit -v). They are not memory');
+      }
+    },
+  };
 }
 
 export function loadAssets(folder: string): Assets {

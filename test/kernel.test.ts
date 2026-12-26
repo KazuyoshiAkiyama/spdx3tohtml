@@ -143,7 +143,7 @@ describe('the kernel', () => {
   });
 
   it('names no folder of the machine that built it', () => {
-    const module = readFileSync(repoPath('dist', 'kernel.wasm'));
+    const module = readFileSync(repoPath('kernel', 'kernel.wasm'));
     assert.deepEqual([homedir(), repoPath('.')].filter((path) => module.includes(path)), []);
   });
 });

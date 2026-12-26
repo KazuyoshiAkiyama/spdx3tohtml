@@ -3,13 +3,13 @@ import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
+import { loadAssets } from '../src/assets.ts';
 import { run } from '../src/cli/run.ts';
 import { SAMPLES } from './corpus.ts';
-import { defaultConfigText, embeddedJson, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
-import { kernel } from './support/kernel-asset.ts';
+import { embeddedJson, indentedByJsonParse, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts, kernel };
+const assets = { ...loadAssets(repoPath('dist')), css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '' };
 
 let cwd = '';
 before(() => { cwd = tempDir('spdx3-stream-'); });
