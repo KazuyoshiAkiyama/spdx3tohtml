@@ -8,6 +8,7 @@ mod columns;
 mod document;
 mod edits;
 mod packages;
+mod scope;
 mod security;
 mod state;
 mod tabs;

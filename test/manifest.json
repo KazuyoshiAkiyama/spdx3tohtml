@@ -142,6 +142,7 @@
     "test/kernel.heavy.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel-answers.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
+    "test/kernel-graph.test.ts": { "categories": ["model", "table", "graph", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel-page.test.ts": { "categories": ["table", "page"] },
     "test/keyboard.test.ts": { "categories": ["page"] },
     "test/labels.test.ts": { "categories": ["graph", "table"] },
