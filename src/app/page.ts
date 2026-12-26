@@ -21,7 +21,7 @@ import { elementId } from '../model/document.ts';
 import { ADD_ROW, activeColumns, layoutPropertyKeys, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
 import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Notices } from '../notice/notices.ts';
-import { classesOf, countIn, documentTab, editing, elementAt, exportPieces, facetsOf, findRow, nodeOfId, Refused, SCOPE_TABS, shownNodes, type Findings, type Kernel } from '../kernel/index.ts';
+import { classesOf, countIn, documentTab, editing, elementAt, exportPieces, facetsOf, findRow, nodeOfId, Refused, SCOPE_TABS, showProperties, shownNodes, type Findings, type Kernel } from '../kernel/index.ts';
 import { kernelRows, type Question } from './kernel-rows.ts';
 import { turn } from './open-kernel.ts';
 
@@ -58,7 +58,7 @@ export interface PageOptions {
 
 export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid: mountGrid, clipboard, layout = DEFAULT_LAYOUT, nav: navHost, searchDelay = SEARCH_DELAY }: PageOptions): { unmount: () => void } {
   const edits = editing(side, findings);
-  side.showProperties(layoutPropertyKeys(layout));
+  showProperties(side, layoutPropertyKeys(layout));
   const state: View & { lang: Lang; screen: Screen; sorts: Partial<Record<TabId, TableSort>>; filters: Partial<Record<TabId, ColumnFilters>>; within: Partial<Record<TabId, string>> } = {
     query: '', type: '', scope: null, selected: null, selectedRow: null,
     lang, screen: startScreen(mode, 'table', 'table'), sorts: {}, filters: {}, within: {},

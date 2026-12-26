@@ -110,7 +110,7 @@ const LIBRARIES: [name: string, holder: string][] = [
   ['ajv', 'Evgeny Poberezkin'],
 ];
 
-// The code of Rust in dist/kernel.wasm. Not each has the MIT license.
+// The code of Rust in the kernel. Not each has the MIT license.
 const RUST: [name: string, holder: string][] = [
   ['spdx3-rs', 'Kazuyoshi Akiyama'],
   ['Rust standard library', 'The Rust Project Developers'],
@@ -245,7 +245,7 @@ describe('the notices of the code that Rust puts into the kernel', () => {
   const stale = 'write the notices again, as "Build the kernel" in CONTRIBUTING.md says';
 
   it('name each crate that the module names', () => {
-    const crates = [...new Set([...readFileSync(repoPath('dist/kernel.wasm'), 'latin1').matchAll(/\/([\w-]+)-(\d+\.\d+\.\d+)\/src\//g)].map(([, name, version]) => `${name} ${version}`))].sort();
+    const crates = [...new Set([...readFileSync(repoPath('kernel/kernel.wasm'), 'latin1').matchAll(/\/([\w-]+)-(\d+\.\d+\.\d+)\/src\//g)].map(([, name, version]) => `${name} ${version}`))].sort();
     const noticed = RUST_NOTICES.map(({ name, version }) => `${name} ${version}`);
     assert.ok(crates.length > 0);
     assert.deepEqual(crates.filter((crate) => !noticed.includes(crate)), [], stale);

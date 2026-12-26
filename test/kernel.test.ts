@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
 import { kernelRows, type Question } from '../src/app/kernel-rows.ts';
 import { fromBase64 } from '../src/app/open-kernel.ts';
-import { askView, change, editing, encoding, exportPieces, facetsOf, giveCells, opening, perVersion, readFindings, shownNodes, type Kernel } from '../src/kernel/index.ts';
+import { askView, change, editing, encoding, exportPieces, facetsOf, giveCells, opening, perVersion, readFindings, showProperties, shownNodes, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { createElement, setProperty } from '../src/model/edit.ts';
@@ -55,7 +55,7 @@ describe('the kernel', () => {
   it('sorts the numbers of a column by their value before its texts, and rows without a value last', () => {
     const key = 'security_score', column = propertyColumnId(key), values = ['b', 10, '1', undefined, 9, 'a'];
     const side = openText(JSON.stringify({ '@graph': values.map((value, i) => ({ type: 'security_CvssV3VulnAssessmentRelationship', spdxId: `r${i}`, from: 'v', to: ['p'], [key]: value })) }));
-    side.showProperties({ packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [key], other: [] });
+    showProperties(side, { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [key], other: [] });
     const sorted = (direction: 'asc' | 'desc'): unknown[] => { askView(side, { tab: 'relationships', sort: { column, direction } }); return [...shownNodes(side)].map((node) => values[node]); };
     assert.deepEqual([sorted('asc'), sorted('desc')], [[9, 10, '1', 'a', 'b', undefined], ['b', 'a', '1', 10, 9, undefined]]);
   });
@@ -112,14 +112,18 @@ describe('the kernel', () => {
     assert.ok(step > 3);
   });
 
-  it('reads a document after one that was dropped and after one that was refused', () => {
+  it('reads a document after one that was dropped, one that was refused, and one that was dropped at its end', () => {
     const instance = newInstance();
     encoding(instance).add(bytesOf('{"@graph":[{"type":'));
     const refused = encoding(instance);
     assert.throws(() => refused.add(bytesOf('{]')));
+    const ending = encoding(instance);
+    ending.add(bytesOf(JSON.stringify({ '@graph': Array(200_000).fill({ type: 'Person' }) })));
+    assert.equal(ending.end().next().value, undefined, 'more than one step');
     const reading = encoding(instance);
     reading.add(bytesOf(PAIR));
-    assert.equal(exported(openImage(reading.end().image)), indented(parseDocument(PAIR)));
+    [...reading.end()];
+    assert.equal(exported(openImage(Buffer.concat([...reading.image()]))), indented(parseDocument(PAIR)));
   });
 
   it('finds a CreationInfo and an id that only an object inside an element has, as the code of today does', () => {
@@ -178,7 +182,7 @@ describe('the kernel', () => {
   });
 
   it('names no folder of the machine that built it', () => {
-    const module = readFileSync(repoPath('dist', 'kernel.wasm'));
+    const module = readFileSync(repoPath('kernel', 'kernel.wasm'));
     assert.deepEqual([homedir(), repoPath('.')].filter((path) => module.includes(path)), []);
   });
 });
@@ -211,7 +215,7 @@ it('shares the cells of properties between the rows of a relationship that names
   const to = Array.from({ length: 20_000 }, (_, i) => `f/${i}`);
   const side = openText(JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Relationship', spdxId: 'r', from: 'p', to, relationshipType: 'contains' }] }));
   const edits = editingOf(side), { rowsFor } = kernelRows(side, edits.given), start = performance.now();
-  side.showProperties({ packages: [], vulnerabilities: [], files: [], licenses: [], relationships: ['to'], other: [] });
+  showProperties(side, { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: ['to'], other: [] });
   const rows = rowsFor({ tab: 'relationships', scope: null, type: '', sort: { column: propertyColumnId('to'), direction: 'asc' }, query: 'f/7', within: '', filters: NO_FILTERS }).slice(0, 1000, () => {}) as readonly Row[];
   assert.deepEqual([...new Set(rows.slice(0, 100).map((row) => cellText(row.cells()[propertyColumnId('to')]).split(', ').length))], [20_000]);
   assert.ok(performance.now() - start < 2000);

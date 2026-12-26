@@ -5,7 +5,7 @@ import { classAssignment } from '../model/classify.ts';
 import type { Json, JsonObject } from '../model/json.ts';
 import { otherOrder } from '../model/tab-rules.ts';
 import { TAB_IDS, type TabId } from '../model/tabs.ts';
-import { activeColumns, cellText, isPropertyColumn, type ColumnFilters, type ColumnId, type Facet, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellText, isPropertyColumn, propertyColumnId, tabProperties, type ColumnFilters, type ColumnId, type Facet, type PropertyKeys, type TableSort } from '../model/tables.ts';
 import { argument, NONE, word, wordsAsBytes, type Kernel } from './kernel.ts';
 
 export interface ViewAsk {
@@ -126,6 +126,11 @@ function makeProperty(kernel: Kernel, tab: TabId, at: number): void {
     return shown === '' ? [] : [word(rows, i), cell.kind === 'number' ? NUMBER : TEXT, shown];
   })));
   call('set_property', place(tab), at);
+}
+
+// The tables have a column for each of the properties, after their others.
+export function showProperties(kernel: Kernel, keys: PropertyKeys): void {
+  kernel.addColumns(TAB_IDS.map((tab) => (tab === 'document' ? [] : [...new Set(keys[tab])].sort().map((key) => ({ name: propertyColumnId(key), property: key, fact: tabProperties(tab).get(key) })))));
 }
 
 // Gives the number of rows. The functions below are about the rows of the last question.

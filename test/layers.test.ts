@@ -20,7 +20,7 @@ const ASSETS = 'src/assets.ts';
 
 const LAYERS: readonly Layer[] = [
   { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
-  { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ...CORE, PARTS_ENTRY, 'src/parts/node.ts'], node: ['node:buffer'] },
+  { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ASSETS, ...CORE, PARTS_ENTRY, 'src/parts/node.ts', KERNEL_ENTRY], node: ['node:buffer', 'node:stream', 'node:string_decoder', 'node:util/types', 'node:zlib'] },
   { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY, KERNEL_ENTRY], node: [] },
   { name: 'the kernel', folders: ['src/kernel/'], mayImport: ['src/kernel/', 'src/model/', 'src/config/'], node: ['node:fs'] },
   { name: 'the assets', folders: [ASSETS], mayImport: CORE, node: ['node:fs', 'node:path', 'node:zlib'] },

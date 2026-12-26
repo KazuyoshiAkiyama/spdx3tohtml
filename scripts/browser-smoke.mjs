@@ -25,7 +25,7 @@ if (!target) {
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const mode = process.argv[4] ?? '';
-// With PAGE=kernel the file is one of scripts/kernel-page.mjs, and only the steps about tables run. WAITING_SMOKE of test/support/not-yet.ts names the others.
+// With PAGE=kernel the file is one of dist-kernel/cli.js, and only the steps about tables run. WAITING_SMOKE of test/support/not-yet.ts names the others.
 const onKernel = process.env.PAGE === 'kernel';
 if (!['', 'interact', 'jump', 'keyboard', 'diff', 'vex'].includes(mode)) {
   console.error(`unknown mode: ${mode}`);
@@ -3333,10 +3333,9 @@ async function largeView(page, name, shotPrefix) {
   const source = `${shotPrefix}-large.json`;
   const html = `${shotPrefix}-large.html`;
   execFileSync(process.execPath, [fileURLToPath(new URL('./gen-large-fixture.mjs', import.meta.url)), source], { stdio: 'inherit' });
-  execFileSync(process.execPath, [fileURLToPath(new URL('../dist/cli.js', import.meta.url)), source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
-  if (onKernel) execFileSync(process.execPath, [fileURLToPath(new URL('./kernel-page.mjs', import.meta.url)), html, source, html], { stdio: 'inherit' });
+  execFileSync(process.execPath, [fileURLToPath(new URL(onKernel ? '../dist-kernel/cli.js' : '../dist/cli.js', import.meta.url)), source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
   // The page reads the limit when it opens.
-  else await page.addInitScript(() => Object.defineProperty(performance, 'memory', { get: () => ({ jsHeapSizeLimit: 1 }) }));
+  if (!onKernel) await page.addInitScript(() => Object.defineProperty(performance, 'memory', { get: () => ({ jsHeapSizeLimit: 1 }) }));
   await page.goto(pathToFileURL(html).href);
   await waitForRender(page);
   if (!onKernel && (await page.locator('.large-view').count()) !== 1) return fail('a document past the heap limit did not open the view of a large document');

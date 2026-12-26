@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import { CONTENT_SECURITY_POLICY } from '../html/page.ts';
+import { PAGE_POLICY } from '../convert/stream.ts';
 
 export class ServeError extends Error {}
 
@@ -21,14 +21,14 @@ export async function startServer(html: string | Uint8Array, port: number): Prom
     if (request.method === 'GET' && (path === '/' || path === '/index.html')) {
       response.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
-        'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+        'Content-Security-Policy': PAGE_POLICY,
       });
       response.end(html);
       return;
     }
     response.writeHead(404, {
       'Content-Type': 'text/plain; charset=utf-8',
-      'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+      'Content-Security-Policy': PAGE_POLICY,
     });
     response.end('Not found');
   });

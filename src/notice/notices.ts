@@ -117,7 +117,7 @@ function cell(value: string): string {
 function basisSentence(basis: NoticeBasis): string {
   if (basis.kind === 'inlined') return `${basis.host} contains this package, and the generated page bundles ${basis.host}.`;
   if (basis.kind === 'generated') return `This package generated \`${basis.file}\`, and the generated page bundles that file.`;
-  if (basis.kind === 'compiled') return 'The WebAssembly module of spdx3tohtml, dist/kernel.wasm, contains code of this package.';
+  if (basis.kind === 'compiled') return 'The WebAssembly module of spdx3tohtml, dist/kernel.wasm.gz, contains code of this package.';
   return 'The generated page bundles this package.';
 }
 
@@ -138,7 +138,7 @@ export function renderThirdPartyMarkdown(notices: Notices, command: readonly Pac
     out.push('## Bundled in the command line tool', '', 'The command line tool, `dist/cli.js`, bundles these packages. The generated page does not.', '');
     for (const entry of command) out.push(...library(entry, 'The command line tool bundles this package.'));
   }
-  out.push('## Licenses of the dependencies', '', 'A package that this project installs, for the build and the tests too, has one of these licenses. So has the code that Rust puts into `dist/kernel.wasm`. `node scripts/check-licenses.mjs` and the tests fail on any other license.', '');
+  out.push('## Licenses of the dependencies', '', 'A package that this project installs, for the build and the tests too, has one of these licenses. So has the code that Rust puts into `dist/kernel.wasm.gz`. `node scripts/check-licenses.mjs` and the tests fail on any other license.', '');
   out.push(...ACCEPTED_LICENSES.map((license) => `- ${license}`), '');
   out.push('The licenses of the next list are accepted for development only. Another development dependency or the browser smoke installs each package of the list. The package is present only in a `node_modules` folder of the repository, and the published package does not contain it. The published package holds `dist`, `schema`, `LICENSES`, `README.md`, `LICENSE`, `THIRD-PARTY.md`, and `package.json`.', '');
   out.push(...BUILD_ONLY_LICENSES.map((entry) => `- ${entry.license}: \`${entry.package}\`, which \`${entry.installedBy}\` installs`), '');

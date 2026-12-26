@@ -1,4 +1,4 @@
-import { askView, classesOf, countIn, documentTab, elementAt, exportPieces, facetsOf, nodeOfId, NONE, readFindings, Refused, rowsOf, shownKeys, shownNodes, type Given, type Kernel } from '../../src/kernel/index.ts';
+import { askView, classesOf, countIn, documentTab, elementAt, exportPieces, facetsOf, nodeOfId, NONE, readFindings, Refused, rowsOf, showProperties, shownKeys, shownNodes, type Given, type Kernel } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { elementId } from '../../src/model/document.ts';
 import type { PropertyKeys } from '../../src/model/tables.ts';
@@ -23,7 +23,7 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
   const nodeAt = (place: number): number => { let node = place; while (placeOf(node) !== place) node += 1; return node; };
   const viewOf = (tab: GridTab, { keys: _, sort = null, ...asked }: Omit<TableAsk, 'sort'> & { sort?: TableAsk['sort'] | null }): number => askView(side, { tab, sort, ...asked, ...(asked.scope !== undefined && { scope: nodeAt(asked.scope) }) });
   const ask = (tab: GridTab, asked: Parameters<typeof viewOf>[1]): number => {
-    side.showProperties({ ...NO_KEYS, [tab]: asked.keys ?? [] });
+    showProperties(side, { ...NO_KEYS, [tab]: asked.keys ?? [] });
     return viewOf(tab, asked);
   };
   const shown = (tab: GridTab): string[] => shownKeys(side, tab, placeOf);

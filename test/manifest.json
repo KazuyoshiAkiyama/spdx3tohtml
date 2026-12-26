@@ -19,7 +19,7 @@
   },
   "sources": [
     { "match": "fixtures/corpus/**", "categories": ["corpus", "stream"] },
-    { "match": "{package.json,package-lock.json,src/model/version.ts,tsconfig.json,vite.config.ts,scripts/{build.mjs,bundle.ts},test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs,support/replaced.ts},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/kernel/**,kernel/**,scripts/build-kernel.mjs,src/html/documents.ts,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,links,catalog,part-index,element-columns,tabs}.ts}", "categories": ["all"] },
+    { "match": "{package.json,package-lock.json,src/model/version.ts,tsconfig.json,vite.config.ts,scripts/{build.mjs,bundle.ts},test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs,support/{page-json,replaced}.ts},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/kernel/**,kernel/**,scripts/build-kernel.mjs,src/html/documents.ts,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,links,catalog,part-index,element-columns,tabs}.ts}", "categories": ["all"] },
     { "match": "src/model/{openvex,validate-openvex.generated}.*", "categories": ["vex", "cli"] },
     { "match": "src/model/validate*", "categories": ["validate", "model", "page"] },
     { "match": "src/model/{edit,integrity}.ts", "categories": ["edit", "model", "page"] },
@@ -142,6 +142,7 @@
     "test/kernel.heavy.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel-answers.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
+    "test/kernel-command.test.ts": { "categories": ["cli", "stream", "page"] },
     "test/kernel-page.test.ts": { "categories": ["table", "page"] },
     "test/keyboard.test.ts": { "categories": ["page"] },
     "test/labels.test.ts": { "categories": ["graph", "table"] },

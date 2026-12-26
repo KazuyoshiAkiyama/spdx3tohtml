@@ -1,11 +1,24 @@
 // Opens the kernel that the page contains, in tasks that end soon.
+import { IMAGE_ID, KERNEL_ID } from '../html/documents.ts';
 import { opening, readFindings, seedHashes, type Findings, type Kernel } from '../kernel/index.ts';
 import { base64Bytes, inflated } from '../parts/index.ts';
 
-function takeText(id: string): { text: string; length: number } {
+function takeText(id: string): string {
   const script = document.getElementById(id)!;
   script.remove();
-  return { text: script.textContent, length: Number(script.dataset['length']) };
+  return script.textContent;
+}
+
+// The last four bytes of gzip are the length of what it holds.
+function lengthInside(gzipText: string): number {
+  const end = base64Bytes(gzipText.slice(-8));
+  return new DataView(end.buffer).getUint32(end.length - 4, true);
+}
+
+export function messageOf(error: unknown): 'noWebAssembly' | 'stopped' | 'unreadable' {
+  // A content security policy without 'wasm-unsafe-eval', and a browser that does not know it, refuse the module as a CompileError.
+  if (typeof WebAssembly === 'undefined' || error instanceof WebAssembly.CompileError) return 'noWebAssembly';
+  return error instanceof WebAssembly.RuntimeError ? 'stopped' : 'unreadable';
 }
 
 // Ends the task, so that the browser can draw and answer. A timer in a long chain of timers waits at least 4 ms.
@@ -37,9 +50,9 @@ export function fromBase64(text: string): ReadableStream<Uint8Array<ArrayBuffer>
 }
 
 export async function openKernel(onTrap: (error: unknown) => void): Promise<{ side: Kernel; findings: Findings }> {
-  const { instance } = await WebAssembly.instantiate(await inflated(base64Bytes(takeText('kernel').text))), { text, length } = takeText('image');
+  const { instance } = await WebAssembly.instantiate(await inflated(base64Bytes(takeText(KERNEL_ID)))), text = takeText(IMAGE_ID.main);
   seedHashes(instance);
-  const image = opening(instance, length, onTrap), reader = fromBase64(text).pipeThrough(new DecompressionStream('gzip')).getReader();
+  const image = opening(instance, lengthInside(text), onTrap), reader = fromBase64(text).pipeThrough(new DecompressionStream('gzip')).getReader();
   for (let read; !(read = await reader.read()).done;) image.add(read.value);
   await turn();
   const side = await inTurns(image.steps());

@@ -4,7 +4,10 @@ use crate::cells::Given;
 use crate::collate::Weights;
 use crate::tabs::{Tabs, VULNERABILITIES};
 use crate::view::{Properties, View};
-use spdx3_rs::{Change, Document, ImageReader, JsonPieces, Reader, Undo, set_hash_seed};
+use spdx3_rs::{
+    Change, Document, FinishSteps, ImagePieces, ImageReader, JsonPieces, Key, NodeId, Reader, Undo,
+    set_hash_seed,
+};
 use std::cell::RefCell;
 use std::hash::{BuildHasher, DefaultHasher, Hasher};
 use std::rc::Rc;
@@ -57,6 +60,14 @@ pub struct State {
     pub pieces: Option<JsonPieces>,
     pub reader: Reader,
     pub properties: Properties,
+    pub finishing: Option<FinishSteps>,
+    /// The document of `reader`, which is not shown.
+    pub read: Document,
+    /// The elements of `read` that were asked for and not given yet.
+    pub wanted: std::vec::IntoIter<NodeId>,
+    /// The properties that they are given with.
+    pub wanted_keys: Vec<(String, Key)>,
+    pub image_pieces: Option<ImagePieces>,
 }
 
 thread_local! {
