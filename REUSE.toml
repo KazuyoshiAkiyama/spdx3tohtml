@@ -44,7 +44,7 @@ path = ["THIRD-PARTY.md", "src/notice/rust-notices.generated.ts"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>"
 SPDX-License-Identifier = "MIT"
-SPDX-FileComment = "Reproduces the notices of the packages in the generated page and in the command. Each notice names its license."
+SPDX-FileComment = "Reproduces the notices of the packages in the generated page, in the command, and in dist/kernel.wasm. Each notice names its license."
 
 [[annotations]]
 path = "src/config/validate-config.generated.js"

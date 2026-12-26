@@ -242,7 +242,7 @@ describe('the licenses entry of Menu', () => {
 
 describe('the notices of the code that Rust puts into the kernel', () => {
   const read = (path: string): string => readFileSync(repoPath(path), 'utf8');
-  const stale = 'run npm run build, node scripts/generate-rust-notices.mjs, npm run build, and npm run generate-third-party';
+  const stale = 'write the notices again, as "Build the kernel" in CONTRIBUTING.md says';
 
   it('name each crate that the module names', () => {
     const crates = [...new Set([...readFileSync(repoPath('dist/kernel.wasm'), 'latin1').matchAll(/\/([\w-]+)-(\d+\.\d+\.\d+)\/src\//g)].map(([, name, version]) => `${name} ${version}`))].sort();

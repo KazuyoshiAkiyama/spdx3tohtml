@@ -112,7 +112,7 @@ import { convert } from 'spdx3tohtml';
 [CONTRIBUTING.md](CONTRIBUTING.md) contains the working method, the compatibility policy, the procedures for a theme, an SPDX profile, and a corpus entry, and a [glossary](CONTRIBUTING.md#glossary) of the project's own terms.
 
 ```sh
-npm ci
+npm ci                           # the build also needs rustup, or the file that "Build the kernel" in CONTRIBUTING.md names
 npm test                         # builds, then runs the light tests and the check of test/manifest.json
 npm run test:changed             # runs only the tests that the changed files select
 npm run test:heavy               # runs the slow tests, which the release workflow runs
