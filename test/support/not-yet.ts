@@ -1,6 +1,4 @@
-// What the kernel, and the page on it, cannot do yet, by the step of the move that brings it. A number that is no longer true fails the tests.
-
-// The questions of expected.ts.
+// The questions of expected.ts that the kernel cannot answer yet, by the step of the move that brings the answer. A question that it answers fails test/kernel-answers.test.ts.
 export const WAITING_QUESTIONS: Readonly<Record<string, string>> = {
   rows: '2',
   'document-tab': '2',

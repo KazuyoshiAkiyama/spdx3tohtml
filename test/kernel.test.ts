@@ -97,14 +97,18 @@ describe('the kernel', () => {
     assert.ok(step > 3);
   });
 
-  it('reads a document after one that was dropped and after one that was refused', () => {
+  it('reads a document after one that was dropped, one that was refused, and one that was dropped at its end', () => {
     const instance = newInstance();
     encoding(instance).add(bytesOf('{"@graph":[{"type":'));
     const refused = encoding(instance);
     assert.throws(() => refused.add(bytesOf('{]')));
+    const ending = encoding(instance);
+    ending.add(bytesOf(JSON.stringify({ '@graph': Array(200_000).fill({ type: 'Person' }) })));
+    assert.equal(ending.end().next().value, undefined, 'more than one step');
     const reading = encoding(instance);
     reading.add(bytesOf(PAIR));
-    assert.equal(exported(openImage(reading.end().image)), indented(parseDocument(PAIR)));
+    [...reading.end()];
+    assert.equal(exported(openImage(Buffer.concat([...reading.image()]))), indented(parseDocument(PAIR)));
   });
 
   it('finds a CreationInfo and an id that only an object inside an element has, as the code of today does', () => {
@@ -142,7 +146,7 @@ describe('the kernel', () => {
   });
 
   it('names no folder of the machine that built it', () => {
-    const module = readFileSync(repoPath('dist', 'kernel.wasm'));
+    const module = readFileSync(repoPath('kernel', 'kernel.wasm'));
     assert.deepEqual([homedir(), repoPath('.')].filter((path) => module.includes(path)), []);
   });
 });

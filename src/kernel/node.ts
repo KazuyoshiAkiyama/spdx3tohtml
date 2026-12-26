@@ -1,9 +1,9 @@
-// The kernel in Node.js.
+// The kernel in Node.js, for the tests, the scripts and the dev server.
 import { readFileSync } from 'node:fs';
-import { encoding, opening, type Report } from './document.ts';
+import { encoding, exportPieces, opening, type Report } from './document.ts';
 import { seedHashes, type Kernel } from './kernel.ts';
 
-const compiled = new WebAssembly.Module(readFileSync(new URL('../../dist/kernel.wasm', import.meta.url)));
+const compiled = new WebAssembly.Module(readFileSync(new URL('../../kernel/kernel.wasm', import.meta.url)));
 
 export function newInstance(): WebAssembly.Instance {
   const instance = new WebAssembly.Instance(compiled);
@@ -17,10 +17,11 @@ export function runThrough<T>(steps: Generator<void, T>): T {
   return step.value;
 }
 
-export function encode(chunks: Iterable<Uint8Array>): ReturnType<ReturnType<typeof encoding>['end']> {
+export function encode(chunks: Iterable<Uint8Array>): { image: Uint8Array; report: Report } {
   const reading = encoding(newInstance());
   for (const chunk of chunks) reading.add(chunk);
-  return reading.end();
+  const report = [...reading.end()].pop()!;
+  return { report, image: Buffer.concat([...reading.image()]) };
 }
 
 export function openImage(image: Uint8Array, instance = newInstance()): Kernel {
@@ -33,3 +34,5 @@ export function openText(text: string): Kernel & { report: Report } {
   const { image, report } = encode([new TextEncoder().encode(text)]);
   return { ...openImage(image), report };
 }
+
+export const jsonOf = (image: Uint8Array): string => Buffer.concat([...exportPieces(openImage(image))]).toString();

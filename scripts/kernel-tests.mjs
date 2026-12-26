@@ -1,5 +1,6 @@
 // Runs the light tests that reach a module of test/support/replaced.ts, also through the command or the API, with the module that replaces it. test/support/not-yet.txt names the cases that fail until a later step.
 // usage: node scripts/kernel-tests.mjs [test files], after npm run build. --write writes the list again, and takes no test files.
+import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { run } from 'node:test';
@@ -20,6 +21,7 @@ const replace = {
   }),
 };
 cpSync(resolve(root, 'dist'), resolve(root, 'dist-kernel'), { recursive: true });
+execFileSync(process.execPath, [resolve(root, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit', env: { ...process.env, PAGE: 'kernel' } });
 await esbuild.build({ ...COMMAND, absWorkingDir: root, entryPoints: BUILT, outdir: 'dist-kernel', plugins: [replace] });
 await esbuild.stop();
 
