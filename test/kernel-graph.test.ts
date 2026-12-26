@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { askGraph, change, scopeMembers, type GraphAsk } from '../src/kernel/index.ts';
+import { ancestorsIn, askGraph, change, scopeMembers, type GraphAsk } from '../src/kernel/index.ts';
 import { openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
@@ -83,6 +83,16 @@ describe('a limit of the number of nodes', () => {
     assert.equal(ask({ style: 'full', most: 10 }).nodes.length, 10);
     assert.deepEqual(ask({ most: 20_002 }), ask({}));
   });
+});
+
+it('a question between two steps of another one does not change its answer', () => {
+  const side = openText(MADE['a tangle, seed 1']!), ask: GraphAsk = { scope: 3, query: 'n1', depth: 2 }, wanted = runThrough(askGraph(openText(MADE['a tangle, seed 1']!), ask));
+  const steps = askGraph(side, ask);
+  for (let at = 0; at < 3; at += 1) {
+    assert.equal(steps.next().done, false);
+    runThrough(ancestorsIn(side, 5, 'n6'));
+  }
+  assert.deepEqual(runThrough(steps), wanted);
 });
 
 describe('the members of a scope in the kernel are those of today', () => {

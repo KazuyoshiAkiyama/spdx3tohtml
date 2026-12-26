@@ -361,14 +361,17 @@ struct Batch {
     nodes: Vec<u32>,
     outsides: Vec<u32>,
     edges: Vec<u32>,
+    /// The ends of the texts, in the units of a string of JavaScript.
     ends: Vec<u32>,
+    end: u32,
     texts: String,
 }
 
 impl Batch {
     fn text(&mut self, text: &str) {
         self.texts.push_str(text);
-        self.ends.push(self.texts.len() as u32);
+        self.end += text.encode_utf16().count() as u32;
+        self.ends.push(self.end);
     }
 
     fn element(&mut self, tabs: &Tabs, labels: &mut Labels, point: Point, words: [u32; 4]) {
@@ -431,20 +434,13 @@ impl State {
     }
 }
 
-/// The input is the question: the center or NONE, the scope or NONE, 1 for the full graph, the query and the class. Then the depth, the end of the fading ones, the most nodes, the number of expansions, those, and what is pinned.
-/// The functions below are about the last question, once `make_graph` gave 0 after it. With a center, only `graph` and `draws` are.
-#[unsafe(no_mangle)]
-extern "C" fn ask_graph() {
-    with(|state| {
-        let (made, question) = (state.made().number, take(&mut state.input));
-        state.graphs.ask(made, &question);
-    })
-}
-
-/// Makes a part of what the answers need. 1 if more can be left.
+/// Makes a part of what the answers to a question need. 1 if more can be left. The functions below are about the last question, after a 0. With a center, only `graph` and `draws` are.
+/// The input is the center or NONE, the scope or NONE, 1 for the full graph, the query and the class. Then the depth, the end of the fading ones, the most nodes, the number of expansions, those, and what is pinned.
 #[unsafe(no_mangle)]
 extern "C" fn make_graph() -> u32 {
     with(|state| {
+        let (made, question) = (state.made().number, take(&mut state.input));
+        state.graphs.ask(made, &question);
         let (tabs, graphs) = state.graph_parts();
         graphs.make(tabs).into()
     })

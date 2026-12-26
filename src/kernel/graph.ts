@@ -3,7 +3,7 @@ import { primaryType, typeFamily } from '../model/classify.ts';
 import { NO_EXPANSION, withDepth, type CollapsedLink, type Expansion } from '../model/depth.ts';
 import type { Json } from '../model/json.ts';
 import { edgeRecord, FAMILY_COLOR, individualLabel, nodeShape, nodeSize, type GraphElements, type GraphNodeData, type GraphStyle } from '../model/presentation.ts';
-import { argument, NONE, utf8, word, type Kernel } from './kernel.ts';
+import { argument, NONE, word, type Kernel } from './kernel.ts';
 
 export interface GraphAsk {
   style?: GraphStyle;
@@ -48,11 +48,14 @@ function questionOf({ style = 'simplified', scope = null, center = null, query =
 }
 
 // Each turn makes a part of what the answers to the question need. The kernel keeps it for the next question.
+// The question goes with each turn, so that another one between two turns only costs time. Of two that take turns with each other, none would end: drop the older one.
 function* asked<T>({ calls }: Kernel, ask: GraphAsk, answer: () => T): Generator<void, T> {
-  calls.put(argument(questionOf(ask)));
-  calls.call('ask_graph');
-  while (calls.call('make_graph') === 1) yield;
-  return answer();
+  const question = argument(questionOf(ask));
+  for (;;) {
+    calls.put(question);
+    if (calls.call('make_graph') === 0) return answer();
+    yield;
+  }
 }
 
 // The lists of `Graphs::batch` in kernel/src/drawing.rs, and its texts.
@@ -63,7 +66,7 @@ interface GraphBatch {
   outsides: Uint32Array;
   // 4 for each edge: the places of its nodes, label, relationship or NONE.
   edges: Uint32Array;
-  // The ends of the texts: name and id of each node, then the labels, then the JSON of the classes.
+  // The ends in `text`: name and id of each node, then the labels, then the JSON of the classes.
   ends: Uint32Array;
   labelCount: number;
   // The neighbors that are left out at each side.
@@ -73,15 +76,15 @@ interface GraphBatch {
   levels: Uint32Array;
   // Pairs of a class and its count.
   totals: Uint32Array;
-  bytes: Uint8Array;
+  text: string;
 }
 const NODE_WORDS = 9;
 const FADING = 2, ADDED = 4, EXPANDED = 8;
 const SIDES = [undefined, 'in', 'out', 'center'] as const;
 
-function batchOf({ calls: { call, list, bytes } }: Kernel): GraphBatch {
+function batchOf({ calls: { call, list, text } }: Kernel): GraphBatch {
   call('graph');
-  return { nodes: list(0), outsides: list(1), edges: list(2), ends: list(3), labelCount: word(list(4), 0), leftOut: list(5), links: list(6), levels: list(7), totals: list(8), bytes: bytes() };
+  return { nodes: list(0), outsides: list(1), edges: list(2), ends: list(3), labelCount: word(list(4), 0), leftOut: list(5), links: list(6), levels: list(7), totals: list(8), text: text() };
 }
 
 function collapsedLinks(links: Uint32Array, labels: readonly string[]): Map<number, CollapsedLink[]> {
@@ -96,12 +99,12 @@ function collapsedLinks(links: Uint32Array, labels: readonly string[]): Map<numb
 }
 
 // Those of a neighbor graph come in no order and with repeats, because only JS has localeCompare.
-function neighborEdges(edges: Uint32Array, labels: readonly string[]): number[][] {
+function neighborEdges(edges: Uint32Array, labels: readonly string[]): number[] {
   const all = Array.from({ length: edges.length / 4 }, (_, at) => [...edges.subarray(4 * at, 4 * at + 4)] as [number, number, number, number]);
   const indexOf = (relationship: number): number => (relationship === NONE ? -1 : relationship);
   all.sort((a, b) => a[0] - b[0] || a[1] - b[1] || labels[a[2]]!.localeCompare(labels[b[2]]!) || indexOf(a[3]) - indexOf(b[3]));
   const seen = new Set<string>();
-  return all.filter((edge) => { const key = edge.join(); return !seen.has(key) && seen.add(key); });
+  return all.filter((edge) => { const key = edge.join(); return !seen.has(key) && seen.add(key); }).flat();
 }
 
 type Look = Pick<GraphNodeData, 'color' | 'shape' | 'size'>;
@@ -116,38 +119,56 @@ function lookOf(type: string | undefined, degree: number, depth: number | undefi
 
 const FIRST_OUTSIDE = 1_000_000;
 
+function typeCounts(totals: Uint32Array, types: readonly string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (let at = 0; at < totals.length; at += 2) {
+    const type = types[totals[at]!]!;
+    counts.set(type, (counts.get(type) ?? 0) + totals[at + 1]!);
+  }
+  return counts;
+}
+
+// The nodes for what is left out at the two sides of the center.
+function moreNodes(leftOut: Uint32Array, nodes: GraphElements['nodes']): GraphElements['nodes'] {
+  const center = nodes.find(({ data }) => data.side === 'center')?.data.key;
+  return (['in', 'out'] as const).flatMap((side, at) => (leftOut[at]! === 0 ? [] : [{ data: { id: `more-${side}`, key: `${center}\0more-${side}`, label: `+${leftOut[at]!}`, color: FAMILY_COLOR.other, shape: 'round-rectangle', size: nodeSize('external', 10), index: -1, degree: 0, order: 2_000_000, side } }]));
+}
+
 function drawnGraph(kernel: Kernel, { center = null, style = 'simplified' }: GraphAsk): DrawnGraph {
-  const { nodes, outsides, edges, ends, labelCount, leftOut, links, levels, totals, bytes } = batchOf(kernel);
-  const textAt = (at: number): string => utf8.decode(bytes.subarray(at === 0 ? 0 : word(ends, at - 1), word(ends, at)));
+  const { nodes, outsides, edges, ends, labelCount, leftOut, links, levels, totals, text } = batchOf(kernel);
+  const textAt = (at: number): string => text.slice(at === 0 ? 0 : ends[at - 1], ends[at]);
   const count = nodes.length / NODE_WORDS, names = Array.from({ length: ends.length - 2 * count }, (_, at) => textAt(2 * count + at));
   const labels = names.slice(0, labelCount), types = names.slice(labelCount).map((type) => primaryType({ type: JSON.parse(type) as Json }));
-  const collapsed = collapsedLinks(links, labels), looks = new Map<string, Look>();
-  const joined = center === null ? Array.from({ length: edges.length / 4 }, (_, at) => edges.subarray(4 * at, 4 * at + 4)) : neighborEdges(edges, labels);
+  const isNeighbors = center !== null, isFull = !isNeighbors && style === 'full';
+  const collapsed = collapsedLinks(links, labels), joined = isNeighbors ? neighborEdges(edges, labels) : edges;
   const degrees = new Uint32Array(count);
-  if (center !== null) for (const [from, to] of joined) { degrees[from!]! += 1; degrees[to!]! += 1; }
+  if (isNeighbors) for (let at = 0; at < joined.length; at += 4) { degrees[joined[at]!]! += 1; degrees[joined[at + 1]!]! += 1; }
+  const looks = new Map<string, Look>();
+  const look = (type: string | undefined, degree: number, depth: number | undefined): Look => {
+    const key = `${type}\0${depth ?? `degree ${Math.min(degree, 10)}`}`, known = looks.get(key) ?? lookOf(type, degree, depth);
+    looks.set(key, known);
+    return known;
+  };
 
   const elements: GraphElements = { nodes: [], edges: [] };
-  let outside = 0;
-  for (let place = 0; place < count; place += 1) {
-    const [index, order, ownDegree, type, hasId, state, level, badge, hidden] = nodes.subarray(place * NODE_WORDS, (place + 1) * NODE_WORDS) as unknown as [number, number, number, number, number, number, number, number, number];
-    const degree = center === null ? ownDegree : degrees[place]!, depth = level === NONE ? undefined : level;
-    const name = textAt(2 * place), id = hasId === 1 ? textAt(2 * place + 1) : undefined;
-    const look = (type?: string): Look => {
-      const key = `${type}\0${depth ?? `degree ${Math.min(degree, 10)}`}`, known = looks.get(key) ?? lookOf(type, degree, depth);
-      looks.set(key, known);
-      return known;
-    };
+  for (let place = 0, outside = 0; place < count; place += 1) {
+    // Read in place: a view for each node is slow.
+    const at = place * NODE_WORDS, index = nodes[at]!, order = nodes[at + 1]!, state = nodes[at + 5]!, level = nodes[at + 6]!, badge = nodes[at + 7]!, hidden = nodes[at + 8]!;
+    const degree = isNeighbors ? degrees[place]! : nodes[at + 2]!, depth = level === NONE ? undefined : level;
+    const name = textAt(2 * place), id = nodes[at + 4] === 1 ? textAt(2 * place + 1) : undefined;
     let data: GraphNodeData;
     if (index === NONE) {
-      const external = id!, isTo = outsides[outside + 2] === 1;
-      data = { external, label: individualLabel(external) ?? external, index: -1, degree, order, ...look(), ...(style === 'full' ? { id: `x${order - FIRST_OUTSIDE}`, key: external } : { id: idOf(outsides, outside), key: [name, isTo ? 'to' : 'from', external].join('\0') }) };
+      const external = id!, end = outsides[outside + 2] === 1 ? 'to' : 'from';
+      const named = isFull ? { id: `x${order - FIRST_OUTSIDE}`, key: external } : { id: idOf(outsides, outside), key: [name, end, external].join('\0') };
+      data = { ...named, label: individualLabel(external) ?? external, external, index: -1, degree, order, ...look(undefined, degree, depth) };
       outside += 4;
     } else {
-      data = { id: `n${index}`, key: id ?? `n${index}`, label: name || (id ?? types[type]!), index, degree, order, type: types[type]!, ...look(types[type]!) };
+      const type = types[nodes[at + 3]!]!;
+      data = { id: `n${index}`, key: id ?? `n${index}`, label: name || (id ?? type), index, degree, order, type, ...look(type, degree, depth) };
     }
     if (depth !== undefined) data.depth = depth;
     if (badge > 0) data.badge = badge;
-    if (center !== null) data.side = SIDES[state]!;
+    if (isNeighbors) data.side = SIDES[state]!;
     else if ((state & FADING) !== 0) data.zone = 'fading';
     else {
       if (hidden > 0) Object.assign(data, { collapsed: hidden, collapsedBy: collapsed.get(place) ?? [] });
@@ -158,24 +179,19 @@ function drawnGraph(kernel: Kernel, { center = null, style = 'simplified' }: Gra
   }
 
   const idAt = (place: number): string => elements.nodes[place]!.data.id;
-  for (const [from, to, at, relationship] of joined as Iterable<ArrayLike<number> & Iterable<number>>) {
-    const source = idAt(from!), target = idAt(to!), label = labels[at!]!;
-    if (relationship === NONE) {
-      elements.edges.push({ data: edgeRecord(`p-${label}-${source}-${target}`, source, target, label, undefined, center === null && label !== 'creationInfo' ? 'property' : undefined) });
-      continue;
-    }
-    const areElements = source.startsWith('n') && target.startsWith('n');
-    const ends = center === null && style === 'full' ? (source === `n${relationship}` ? `t-${target}` : `f-${source}`) : center === null && areElements ? `${source.slice(1)}-${target.slice(1)}` : `${source}-${target}`;
-    elements.edges.push({ data: edgeRecord(`e${relationship}-${ends}`, source, target, label, relationship) });
+  // The ids are those of src/model/presentation.ts and neighbor-graph.ts.
+  const endsOf = (source: string, target: string, relationship: number): string => {
+    if (isFull) return source === `n${relationship}` ? `t-${target}` : `f-${source}`;
+    return isNeighbors || !source.startsWith('n') || !target.startsWith('n') ? `${source}-${target}` : `${source.slice(1)}-${target.slice(1)}`;
+  };
+  for (let at = 0; at < joined.length; at += 4) {
+    const source = idAt(joined[at]!), target = idAt(joined[at + 1]!), label = labels[joined[at + 2]!]!, relationship = joined[at + 3]!;
+    elements.edges.push({ data: relationship === NONE
+      ? edgeRecord(`p-${label}-${source}-${target}`, source, target, label, undefined, isNeighbors || label === 'creationInfo' ? undefined : 'property')
+      : edgeRecord(`e${relationship}-${endsOf(source, target, relationship)}`, source, target, label, relationship) });
   }
-  for (const [at, side] of (['in', 'out'] as const).entries()) {
-    const more = leftOut[at] ?? 0;
-    if (more > 0) elements.nodes.push({ data: { id: `more-${side}`, key: `${elements.nodes.find(({ data }) => data.side === 'center')!.data.key}\0more-${side}`, label: `+${more}`, color: FAMILY_COLOR.other, shape: 'round-rectangle', size: nodeSize('external', 10), index: -1, degree: 0, order: 2_000_000, side } });
-  }
-
-  const byType = new Map<string, number>();
-  for (let at = 0; at < totals.length; at += 2) byType.set(types[totals[at]!]!, (byType.get(types[totals[at]!]!) ?? 0) + totals[at + 1]!);
-  return { elements, levels: [...levels], types: byType };
+  if (isNeighbors) elements.nodes.push(...moreNodes(leftOut, elements.nodes));
+  return { elements, levels: [...levels], types: typeCounts(totals, types) };
 }
 
 // These four take turns: a caller can end the task between two of them, or run them through.

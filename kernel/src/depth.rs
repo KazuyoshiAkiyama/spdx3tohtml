@@ -1,6 +1,6 @@
 //! How far each node is from the document, and which nodes a depth leaves, with the rules of depthOf and limitDepth in src/model/depth.ts.
 
-use crate::graph::{Edge, Graph, NONE};
+use crate::graph::{Edge, Graph, NONE, Point};
 use crate::state::Seeded;
 use std::collections::{HashMap, HashSet};
 use std::mem::{replace, take};
@@ -116,14 +116,12 @@ impl Depth {
             of: self,
             levels: Vec::new(),
         };
-        for point in &graph.points {
-            if if has_documents {
-                point.order == 0
-            } else {
-                !has_incoming[point.key as usize]
-            } {
-                walk.reach(point.key, 0, NONE);
-            }
+        let is_root = |point: &&Point| match has_documents {
+            true => point.order == 0,
+            false => !has_incoming[point.key as usize],
+        };
+        for point in graph.points.iter().filter(is_root) {
+            walk.reach(point.key, 0, NONE);
         }
         walk.spread(0, false);
         for level in 0..walk.levels.len() {
@@ -168,6 +166,22 @@ pub struct Limit {
     /// How many children more a node shows, of all links or of one.
     pub counts: HashMap<(u32, Option<u32>), u32, Seeded>,
     pub pinned: HashSet<u32, Seeded>,
+}
+
+impl Limit {
+    /// Counts a child of these links, if one more is asked for.
+    fn takes(&mut self, parent: u32, links: &[u32]) -> bool {
+        [None]
+            .into_iter()
+            .chain(links.iter().copied().map(Some))
+            .any(|link| match self.counts.get_mut(&(parent, link)) {
+                Some(left) if *left > 0 => {
+                    *left -= 1;
+                    true
+                }
+                _ => false,
+            })
+    }
 }
 
 // The bits of `Limited::states`.
@@ -289,18 +303,8 @@ impl Depth {
             let links = parent_links.of(key);
             // The parent, if it is drawn and does not fade.
             let shown = parent.filter(|&parent| above == Some(parent));
-            let expanded = shown.filter(|&parent| {
-                !limited.is_fading(parent) && !limit.counts.is_empty() && {
-                    let mut wanted = [None].into_iter().chain(links.iter().copied().map(Some));
-                    wanted.any(|link| {
-                        let left = limit
-                            .counts
-                            .get_mut(&(parent, link))
-                            .filter(|left| **left > 0);
-                        left.map(|left| *left -= 1).is_some()
-                    })
-                }
-            });
+            let expanded =
+                shown.filter(|&parent| !limited.is_fading(parent) && limit.takes(parent, links));
             if let Some(parent) = expanded {
                 limited.states[parent as usize] |= EXPANDED;
             }
