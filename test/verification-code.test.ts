@@ -216,6 +216,7 @@ describe('spdx3tohtml rehash', () => {
     assert.deepEqual(await codes(holding(...others, hash(A), hash(B))), { values: [CODE_A], skipped: [] });
     assert.deepEqual(await codes([...holding('_:h', hash(B)), hash(A, { '@id': '_:h' })]), { values: [CODE_A], skipped: [] });
     assert.deepEqual(await codes(holding(...others)), { values: [STALE], skipped: ['Warning: skipped p: 1 of 1 files have no SHA-1 hash, the first is a.c'] });
+    assert.deepEqual((await codes([pkg('urn:p', 'p', code(STALE)), file('urn:a', '', null), contains('urn:r', 'urn:p', ['urn:a'])])).skipped, ['Warning: skipped p: 1 of 1 files have no SHA-1 hash, the first is urn:a']);
   });
 
   it('computes each code of a package from the files that it does not exclude, and names the first file without a hash in document order', async () => {
@@ -242,11 +243,12 @@ describe('spdx3tohtml rehash', () => {
       file('urn:a', 'a.c', A), file('urn:a', 'other.c', B), pkg('urn:p', 'p', code(STALE)), contains('urn:r', 'urn:p', ['urn:a']), pkg('urn:p', 'again', code(STALE)),
       { type: 'software_Package', name: 'no id', verifiedUsing: [code(STALE), '_:gone', '_:code'] },
       { type: 'software_Package', spdxId: 'urn:q', verifiedUsing: [{ '@id': '_:code' }] },
+      { ...pkg('urn:both', 'a file first', code(STALE)), type: ['software_File', 'software_Package'] },
       shared,
     ];
     const reference = 'the code is a reference to _:code, and only a code written in the package is computed';
     assert.deepEqual(await codes(graph), {
-      values: [CODE_A, CODE_A, STALE],
+      values: [CODE_A, CODE_A, STALE, STALE],
       skipped: ['Warning: skipped no id: the package contains no file to compute the code from', `Warning: skipped no id: ${reference}`, `Warning: skipped urn:q: ${reference}`],
     });
   });
