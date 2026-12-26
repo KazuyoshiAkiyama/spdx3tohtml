@@ -38,12 +38,12 @@ const NO_KEYS = Object.fromEntries(GRID_TABS.map((tab) => [tab, []])) as unknown
 const NODE = 'spdx3tohtmlNode';
 
 // The nodes that a removal leaves. A mark goes with each element, because the removal also rewrites elements.
-function nodesLeft(doc: SpdxDocument, edit: Edit & { do: 'delete' }, nodes: readonly number[]): number[] {
+export function nodesLeft(doc: SpdxDocument, at: number, withReferrers: boolean, nodes: readonly number[]): number[] {
   const marked = withGraph(doc, graphOf(doc).map((obj, at) => ({ ...obj, [NODE]: at })));
-  return graphOf(removeElementCascade(marked, edit.at, edit.withReferrers).document).map((obj) => nodes[Number(obj[NODE])] ?? -1);
+  return graphOf(removeElementCascade(marked, at, withReferrers).document).map((obj) => nodes[Number(obj[NODE])] ?? -1);
 }
 
-function answersOf(first: SpdxDocument, extra: Extra = {}): Today {
+export function answersOf(first: SpdxDocument, extra: Extra = {}): Today {
   const vex = extra.vex?.flatMap((file) => parseOpenVex(file.text, file.name)) ?? NO_VEX;
   const base = extra.before === undefined ? null : { name: 'before', doc: parseDocument(extra.before) };
   const start: State = { doc: first, renames: new Map(), nodes: graphOf(first).map((_, at) => at) };
@@ -130,7 +130,7 @@ function answersOf(first: SpdxDocument, extra: Extra = {}): Today {
       if (edit.do !== 'paste') assert.deepEqual(edit.nodes, placesOf(edit).map((at) => nodes[at]), 'the nodes are those of the places');
       const next = edited(edit);
       if (next === null || next.doc === doc) return false;
-      const left = edit.do === 'delete' ? nodesLeft(doc, edit, nodes) : nodes;
+      const left = edit.do === 'delete' ? nodesLeft(doc, edit.at, edit.withReferrers, nodes) : nodes;
       const added = Array.from({ length: graphOf(next.doc).length - left.length }, () => known++);
       states.splice(now + 1, Infinity, { renames, ...next, nodes: [...left, ...added] });
       now += 1;

@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { openText } from '../src/kernel/node.ts';
+import { parseDocument } from '../src/model/document.ts';
+import { removeElementCascade } from '../src/model/edit.ts';
+import { indented } from './fixture.ts';
+import { aglDocument, documents } from './support/expected.ts';
+import { answersOf as answersOfKernel } from './support/kernel-answers.ts';
+import { DOCUMENTS, HEAVY, LONG_LISTS, NESTED, ONE_ELEMENT } from './support/kernel-documents.ts';
+import { compareEdits } from './support/kernel-edits.ts';
+import { compareDocument, compareViews } from './support/kernel-views.ts';
+import { answersOf, openToday } from './support/today.ts';
+
+describe('the kernel gives what the code of today gives', () => {
+  for (const name of HEAVY) it(`for ${name}`, () => compareDocument(name, DOCUMENTS[name]!));
+
+  for (const [name, text] of Object.entries({ ...NESTED, ...LONG_LISTS })) it(`for ${name}`, () => compareViews(name, answersOf(parseDocument(text)), answersOfKernel(openText(text))));
+
+  const fixtures = documents().filter(({ name, before, vex }) => !ONE_ELEMENT.includes(name) && !before && !vex);
+  for (const { name, text } of fixtures) {
+    it(`for ${name}, and after random edits`, async () => {
+      if (!await openToday(text)) return;
+      compareDocument(name, text);
+      for (const seed of [1, 2]) compareEdits(name, text, { steps: 100, every: 25, seed });
+    });
+  }
+
+  it('for the AGL image, and after random edits', (t) => {
+    const agl = aglDocument();
+    if (!agl) return t.skip('fixtures/external/agl holds no image. scripts/measure-samples.json says where it comes from');
+    compareDocument(agl.name, agl.text);
+    compareEdits(agl.name, agl.text, { steps: 6, every: 3, seed: 1 });
+  });
+
+  it('for the removal of a package with 8,000 relationships, in less than half a second', () => {
+    const files = Array.from({ length: 8000 }, (_, i) => `f/${i}`);
+    const graph = [{ type: 'software_Package', spdxId: 'p' }, ...files.flatMap((spdxId) => [{ type: 'software_File', spdxId }, { type: 'Relationship', spdxId: `r/${spdxId}`, from: 'p', to: [spdxId], relationshipType: 'contains' }])];
+    const text = JSON.stringify({ '@graph': [...graph, { type: 'software_Sbom', spdxId: 's', element: graph.map(({ spdxId }) => spdxId) }] });
+    const side = openText(text), start = performance.now();
+    side.remove(0);
+    assert.ok(performance.now() - start < 500);
+    assert.equal(answersOfKernel(side).exported(), indented(removeElementCascade(parseDocument(text), 0).document));
+  });
+});

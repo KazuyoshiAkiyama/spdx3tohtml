@@ -508,13 +508,13 @@ async function textOf(lines: Iterable<string> | AsyncIterable<string>): Promise<
   return text;
 }
 
-async function* answers(open: Open, document: ExpectedDocument, choose?: Choose): AsyncGenerator<{ question: string; now: string }> {
+async function* answers(open: Open, document: ExpectedDocument, choose?: Choose, questions: readonly string[] = questionsOf(document)): AsyncGenerator<{ question: string; now: string }> {
   const doc = await open(document.text, document);
   if (!doc) {
     yield { question: 'open', now: 'refused' };
     return;
   }
-  for (const question of questionsOf(document)) {
+  for (const question of questions) {
     const readable = readableFile(document.name, question) !== null;
     const ask = QUESTIONS[question];
     if (ask && !readable) yield { question, now: sha(ask(doc)) };
@@ -557,10 +557,10 @@ function firstDifference(was: string, now: string): string {
   return `line ${first + 1}${step ? ` in the step ${step.slice(2)}` : ''}: was ${JSON.stringify(before[first])}, is ${JSON.stringify(after[first])}`;
 }
 
-export async function differences(open: Open, document: ExpectedDocument): Promise<string[]> {
+export async function differences(open: Open, document: ExpectedDocument, questions?: readonly string[]): Promise<string[]> {
   const found: string[] = [];
-  const unasked = new Set(keptOf(document).keys());
-  for await (const { question, now } of answers(open, document)) {
+  const unasked = new Set(questions ? [] : keptOf(document).keys());
+  for await (const { question, now } of answers(open, document, undefined, questions)) {
     unasked.delete(question);
     const was = keptOf(document).get(question);
     if (now === was) continue;

@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { describe, it } from 'node:test';
+import { fromBase64 } from '../src/app/open-kernel.ts';
+import { editing, perVersion, readFindings, type Kernel } from '../src/kernel/index.ts';
+import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
+import { parseDocument } from '../src/model/document.ts';
+import type { GridTab } from '../src/model/tabs.ts';
+import { fixture, indented, repoPath } from './fixture.ts';
+import { answersOf } from './support/kernel-answers.ts';
+import { DOCUMENTS, HEAVY, REFUSED } from './support/kernel-documents.ts';
+import { compareEdits } from './support/kernel-edits.ts';
+import { compareDocument } from './support/kernel-views.ts';
+
+const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
+const exported = (side: Kernel): string => Buffer.concat([...side.exportPieces()]).toString();
+const editingOf = (side: Kernel) => editing(side, runThrough(readFindings(side)));
+const setName = (side: Kernel, name: string): void => void side.edit([{ do: 'set', node: 0, key: 'name', text: JSON.stringify(name) }]);
+const PAIR = DOCUMENTS['order of X and Y']!;
+
+describe('the kernel gives what the code of today gives', () => {
+  for (const [name, text] of Object.entries(DOCUMENTS).filter(([name]) => !HEAVY.includes(name))) it(`for ${name}`, () => compareDocument(name, text));
+
+  for (const name of ['rich-sample.spdx.json', 'vex/sbom.spdx.json']) it(`for ${name}`, () => compareDocument(name, fixture(name)));
+
+  for (const name of ['minimum-elements.spdx.json', 'incomplete-sample.spdx.json']) it(`after random edits of ${name}`, () => compareEdits(name, fixture(name), { steps: 60, every: 20, seed: 1 }));
+});
+
+describe('the kernel refuses, by the rules of the library, what the code of today reads', () => {
+  for (const [name, [text, reason]] of Object.entries(REFUSED)) {
+    it(name, () => {
+      parseDocument(text);
+      assert.throws(() => openText(text), (error: Error) => error.message.includes(reason));
+    });
+  }
+});
+
+describe('the kernel', () => {
+  it('sorts texts that share many bytes, for which a sort that calls itself has no stack', () => {
+    const count = 2800;
+    const side = openText(JSON.stringify({ '@graph': Array.from({ length: count }, (_, i) => ({ type: 'software_File', spdxId: `${'a'.repeat(8 * (count - 1 - i))}1` })) }));
+    side.view({ tab: 'files', sort: { column: 'id', direction: 'asc' } });
+    assert.deepEqual(side.shown(), Uint32Array.from({ length: count }, (_, i) => count - 1 - i));
+  });
+
+  it('puts cells that JS gives again in the place of the ones before, also in a column that was read', () => {
+    const side = openText(PAIR), column = 'vulnerabilities', tab = 'packages';
+    for (const value of ['zzz', 'aaa']) {
+      side.give([{ tab, column, element: 0, items: [{ shown: value, value }] }]);
+      const found = ['aaa', 'zzz'].filter((contains) => side.view({ tab, sort: { column, direction: 'asc' }, filters: { [column]: { contains, values: null } } }).shown === 1);
+      assert.deepEqual([found, side.facets(tab, column).map((facet) => facet.value)], [[value], [value, '']]);
+    }
+  });
+
+  it('gives the values of a filter after an undo that leads to a version whose last question was for another tab', () => {
+    const answers = answersOf(openText(DOCUMENTS['cells of Files']!)), side = openText(DOCUMENTS['cells of Files']!), edits = editingOf(side);
+    side.view({ tab: 'packages' });
+    edits.set({ index: 0, key: 'name' }, 'another');
+    side.view({ tab: 'packages' });
+    side.view({ tab: 'files' });
+    edits.undo();
+    for (const column of ['concluded', 'supplier', 'files'] as const) assert.deepEqual(side.facets('packages', column), answers.facets('packages' satisfies GridTab, {}, column));
+  });
+
+  it('keeps the shown version and 100 before it, and what is kept for versions goes with them', () => {
+    const side = openText(PAIR), kept = new Map<number, number>(), numbers = perVersion(side, kept);
+    const change = (i: number): void => { setName(side, `${i}`); numbers.set(i); };
+    for (let i = 0; i < 130; i++) change(i);
+    assert.deepEqual([side.facts().versions.length, kept.size], [101, 101]);
+    for (let i = 0; i < 60; i++) side.step(false);
+    assert.equal(numbers.get(), 69);
+    change(-1);
+    assert.deepEqual([side.facts().versions.length, kept.size, side.facts().canRedo], [42, 42, false]);
+  });
+
+  it('opens a second document after a damaged one and after an edited one, with nothing of them', () => {
+    const instance = newInstance(), opened = (text: string): Kernel => openImage(encode([bytesOf(text)]).image, instance);
+    assert.throws(() => openImage(new Uint8Array(9), instance), /cannot be read/);
+    setName(opened(DOCUMENTS['vulnerabilities']!), 'x');
+    const side = opened(PAIR), { versions, canUndo } = side.facts();
+    side.step(false);
+    assert.deepEqual([versions.length, canUndo, exported(side)], [1, false, indented(parseDocument(PAIR))]);
+  });
+
+  it('renames also in references that are objects, which is a decided difference from the code of today', () => {
+    const graph = (id: string): string => JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: id }, { type: 'Relationship', spdxId: 'r', from: { '@id': id, name: 'x' }, to: [{ '@id': 'b' }, { '@id': id }, { spdxId: id }, { spdxId: id, name: 'x' }, id], relationshipType: 'contains' }] });
+    const side = openText(graph('a')), edits = editingOf(side);
+    edits.set({ index: 0, key: 'spdxId' }, 'new');
+    assert.equal(exported(side), indented(parseDocument(graph('new'))));
+    edits.undo();
+    assert.equal(exported(side), indented(parseDocument(graph('a'))));
+  });
+
+  it('writes one image, whatever the seed of its hashes and the chunks of the input are', () => {
+    const bytes = bytesOf(DOCUMENTS['cells of Files']!);
+    // Each call takes a new instance with a seed of its own.
+    assert.deepEqual(encode([bytes]).image, encode(Array.from(bytes, (byte) => Uint8Array.of(byte))).image);
+  });
+
+  it('gives pieces of the export that stay as they are while its memory grows', () => {
+    const side = openText(fixture('minimum-elements.spdx.json')), pieces = [];
+    for (const piece of side.exportPieces(1 << 10)) {
+      pieces.push(piece);
+      if (pieces.length === 2) side.passage.put(new Uint8Array(8 << 20));
+    }
+    assert.ok(pieces.length > 2);
+    assert.equal(Buffer.concat(pieces).toString(), exported(side));
+  });
+
+  it('names no folder of the machine that built it', () => {
+    const module = readFileSync(repoPath('dist', 'kernel.wasm'));
+    assert.deepEqual([homedir(), repoPath('.')].filter((path) => module.includes(path)), []);
+  });
+});
+
+describe('the image in the page', () => {
+  it('comes back from base64 with each number of bytes at the end of a block, and in several pieces', async () => {
+    const bytes = Uint8Array.from({ length: 250_000 }, (_, i) => i * 167);
+    for (const length of [...Array(65).keys(), bytes.length]) {
+      const part = bytes.subarray(0, length);
+      assert.deepEqual(new Uint8Array(await new Response(fromBase64(Buffer.from(part).toString('base64'))).arrayBuffer()), new Uint8Array(part));
+    }
+  });
+});
