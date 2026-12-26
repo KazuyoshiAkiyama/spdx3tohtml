@@ -1,7 +1,6 @@
 // The document as it comes in and goes out, which is kernel/src/document.rs.
 import type { Json, JsonObject } from '../model/json.ts';
-import { operationsArgument, type Operation } from './edits.ts';
-import { argument, callsOf, kernelOf, Refused, word, type Bytes, type Column, type Kernel } from './kernel.ts';
+import { argument, callsOf, kernelOf, operationsArgument, Refused, word, type Bytes, type Column, type Kernel, type Operation } from './kernel.ts';
 
 // Takes an image of the library of `length` bytes in chunks. A new start drops an opening that did not end. steps() opens it: the caller ends the task between two steps, or runs them through.
 export function opening(instance: WebAssembly.Instance, length: number, onTrap?: (error: unknown) => void) {

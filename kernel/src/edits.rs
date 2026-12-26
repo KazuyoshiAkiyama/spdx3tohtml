@@ -6,7 +6,7 @@ use crate::tabs::{Property, Tabs};
 use spdx3_rs::{Change, LinkKey, NodeId, Object, Text, Value};
 use std::collections::BTreeSet;
 
-/// The operations: the place of its name in OPERATIONS of src/kernel/edits.ts, the node, the property and the JSON of each.
+/// The operations: the place of its name in OPERATIONS of src/kernel/kernel.ts, the node, the property and the JSON of each.
 pub fn change_of(mut operations: Argument) -> Change {
     let mut change = Change::new();
     while !operations.is_empty() {

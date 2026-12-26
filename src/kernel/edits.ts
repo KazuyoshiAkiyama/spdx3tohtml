@@ -5,17 +5,8 @@ import { isReadOnly } from '../model/classify.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../model/document.ts';
 import { changesReadOnly, createElement, setProperty } from '../model/edit.ts';
 import { referenceIds } from '../model/integrity.ts';
-import { argument, wordsAsBytes, type Bytes, type Kernel } from './kernel.ts';
+import { operationsArgument, wordsAsBytes, type Kernel, type Operation } from './kernel.ts';
 import { findingsAfter, type Findings, type Given } from './rows.ts';
-
-// The names have the order of `change_of` in kernel/src/edits.rs. `text` is JSON, or the id of a rename.
-const OPERATIONS = ['append', 'set', 'unset', 'rename'] as const;
-export interface Operation {
-  do: typeof OPERATIONS[number];
-  node?: number;
-  key?: string;
-  text?: string;
-}
 
 function elements({ calls }: Kernel, nodes: Iterable<number>): string {
   calls.put(wordsAsBytes(nodes));
@@ -33,8 +24,6 @@ function defined({ calls }: Kernel, id: string): { nodes: Uint32Array; isDefined
   calls.put(new TextEncoder().encode(id));
   return { isDefined: calls.call('defined') === 1, nodes: calls.words() };
 }
-
-export const operationsArgument = (operations: readonly Operation[]): Bytes => argument(operations.flatMap(({ do: name, node = 0, key = '', text = '' }) => [OPERATIONS.indexOf(name), node, key, text]));
 
 // Gives the nodes that the operations were for.
 export function change({ calls }: Kernel, operations: readonly Operation[]): Uint32Array {
