@@ -138,7 +138,7 @@ export const drawsElement = (kernel: Kernel, ask: GraphAsk, node: number): Gener
 
 const names = ({ calls }: Kernel): string[] => calls.text().split('\n').slice(0, -1);
 
-// The nodes to pin so that the element is drawn: itself or the ends of the relationship, and those above, as far as the question does not draw them.
+// The nodes to pin so that the element is drawn: itself or the ends of the relationship, and those above, as far as the question does not draw them. For the simplified graph only.
 export const pinsFor = (kernel: Kernel, ask: GraphAsk, node: number): Generator<void, string[]> => asked(kernel, ask, () => { kernel.calls.call('pins', node); return names(kernel); });
 
 // The nodes above a node in the simplified graph of the scope, the nearest one first.

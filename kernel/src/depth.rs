@@ -159,12 +159,19 @@ impl Depth {
     pub fn of(&self, key: u32) -> u32 {
         self.depth.get(key as usize).copied().unwrap_or(NONE)
     }
+    /// Those above, the nearest one first.
+    pub fn ancestors(&self, mut key: u32) -> Vec<u32> {
+        let mut above = Vec::new();
+        while let Some(parent) = self.parent(key) {
+            above.push(parent);
+            key = parent;
+        }
+        above
+    }
+
     fn parent(&self, key: u32) -> Option<u32> {
         let parent = self.parent.get(key as usize);
         parent.copied().filter(|&parent| parent != NONE)
-    }
-    pub fn ancestors(&self, key: u32) -> impl Iterator<Item = u32> {
-        std::iter::successors(self.parent(key), |&key| self.parent(key))
     }
 }
 

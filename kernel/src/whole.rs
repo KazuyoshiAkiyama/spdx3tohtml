@@ -329,24 +329,27 @@ impl Whole {
         let mut edges = Vec::new();
         for of_one in own.chunk_by(|one, next| one.relationship == next.relationship) {
             let relationship = of_one[0].relationship;
-            let ends = || of_one.iter().flat_map(|edge| [edge.from, edge.to]);
-            if [relationship]
-                .into_iter()
-                .chain(ends())
-                .any(|key| matches.get(key as usize) == Some(&true))
+            let is_match = |key: u32| matches.get(key as usize) == Some(&true);
+            if is_match(relationship)
+                || of_one
+                    .iter()
+                    .any(|edge| is_match(edge.from) || is_match(edge.to))
             {
                 see(&mut keys, relationship);
-                ends().for_each(|key| see(&mut keys, key));
-                edges.extend(of_one);
+                for edge in of_one {
+                    see(&mut keys, edge.from);
+                    see(&mut keys, edge.to);
+                    edges.push(*edge);
+                }
             }
         }
         for place in 0..keys.len() {
             let from = keys[place];
             let start = properties.partition_point(|edge| edge.from < from);
-            for edge in properties[start..]
-                .iter()
-                .take_while(|edge| edge.from == from)
-            {
+            for edge in &properties[start..] {
+                if edge.from != from {
+                    break;
+                }
                 see(&mut keys, edge.to);
                 edges.push(*edge);
             }

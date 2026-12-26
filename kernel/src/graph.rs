@@ -53,15 +53,19 @@ pub fn individual(id: &str) -> Option<&'static str> {
     let rest = id
         .strip_prefix("https://spdx.org/rdf/")
         .or_else(|| id.strip_prefix("http://spdx.org/rdf/"))?;
-    let (version, rest) = rest.split_once('/')?;
-    let (profile, name) = rest.strip_prefix("terms/")?.split_once('/')?;
-    let is_profile = !profile.is_empty() && profile.bytes().all(|byte| byte.is_ascii_alphabetic());
-    match name {
-        _ if version.is_empty() || !is_profile => None,
-        "NoneElement" | "NoneLicense" => Some("NONE"),
-        "NoAssertionElement" | "NoAssertionLicense" => Some("NOASSERTION"),
-        _ => None,
-    }
+    let parts: Vec<&str> = rest.split('/').collect();
+    let [version, "terms", profile, name] = parts[..] else {
+        return None;
+    };
+    let label = match name {
+        "NoneElement" | "NoneLicense" => "NONE",
+        "NoAssertionElement" | "NoAssertionLicense" => "NOASSERTION",
+        _ => return None,
+    };
+    let is_profile = !version.is_empty()
+        && !profile.is_empty()
+        && profile.bytes().all(|byte| byte.is_ascii_alphabetic());
+    is_profile.then_some(label)
 }
 
 impl Graph {

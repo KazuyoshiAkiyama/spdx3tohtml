@@ -99,9 +99,10 @@ describe('a limit of the number of nodes', () => {
 });
 
 describe('an element that is not there', () => {
-  const side = openText(document([element('SpdxDocument', 'doc', { rootElement: 'a' }), ...packages(['a', 'b']), relation('r', 'a', 'b', 'contains')]));
-  removeNode(side, 2);
-  for (const [name, gone] of [['was removed', 2], ['never was', 99]] as const) {
+  const side = openText(document([element('SpdxDocument', 'doc', { rootElement: 'a' }), ...packages(['a']), relation('r', 'a', 'b', 'contains'), relation('none', 'a', 'https://spdx.org/rdf/3.0.1/terms/Core/NoneElement', 'hasTestCase'), ...packages(['b'])]));
+  // The last one, because the nodes without an element are numbered after it.
+  removeNode(side, 4);
+  for (const [name, gone] of [['was removed', 4], ['never was', 99]] as const) {
     it(`gives empty answers if it ${name}, and the kernel goes on`, () => {
       const nothing = { elements: { nodes: [], edges: [] }, total: 0, levels: [], types: new Map() };
       assert.deepEqual(neighborsOf(side, gone), nothing);
@@ -110,7 +111,7 @@ describe('an element that is not there', () => {
       assert.equal(runThrough(drawsElement(side, {}, gone)), false);
       assert.deepEqual(runThrough(pinsFor(side, { depth: 0 }, gone)), []);
       for (const id of [`n${gone}`, 'x0', '', `i${gone}-0-t-NONE`]) assert.deepEqual(runThrough(ancestorsIn(side, null, id)), []);
-      assert.equal(runThrough(askGraph(side, {})).elements.nodes.length, 2);
+      assert.equal(runThrough(askGraph(side, {})).elements.nodes.length, 3);
     });
   }
 });
@@ -128,6 +129,11 @@ it('a fading node is not expanded, and a relationship without from is in no scop
     const wanted = elementsToDraw({ doc, scope: null, graphStyle: 'simplified', center: null, filter: { query: '', type: '' }, depth: null, expansion, ...ask, ...('style' in ask && { graphStyle: ask.style }) });
     assert.deepEqual(runThrough(askGraph(side, ask)).elements, wanted);
   }
+});
+
+it('the same query gets the graph of the style it asks for', () => {
+  const text = MADE['a random document, seed 1']!, side = openText(text);
+  for (const style of ['simplified', 'full', 'simplified'] as const) assert.deepEqual(runThrough(askGraph(side, { style, query: 'n1' })), runThrough(askGraph(openText(text), { style, query: 'n1' })));
 });
 
 it('a question between two steps of another one does not change its answer', () => {

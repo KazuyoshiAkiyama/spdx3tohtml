@@ -2,7 +2,7 @@
 
 use crate::argument::Argument;
 use crate::depth::{Depth, Limit, Limited};
-use crate::graph::{Edge, Graph, NONE, OUTSIDE_ORDER, Outside, individual};
+use crate::graph::{Graph, NONE, OUTSIDE_ORDER, Outside, individual};
 use crate::labels::Labels;
 use crate::neighbors::neighbors_of;
 use crate::state::{Made, State, with};
@@ -240,28 +240,27 @@ impl Graphs {
 
     /// What pinElement of src/app/page-commands.ts pins to show an element: itself, or the ends of the relationship, and all above, as far as it is not drawn.
     fn pins(&self, tabs: &Tabs, node: u32) -> Vec<u32> {
-        let (graph, depth) = (self.simplified.graph(), self.depth());
-        let limited = self.limited(tabs, graph, depth);
-        let own = |edge: &&Edge| !depth.has(node) && edge.relationship == node;
-        let mut pairs = graph
-            .edges
-            .iter()
-            .filter(own)
-            .map(|edge| [edge.from, edge.to]);
-        let first = pairs.next();
-        if first
-            .into_iter()
-            .chain(pairs)
-            .any(|pair| pair.iter().all(|&key| limited.is_drawn(key)))
-        {
+        if tabs.document.node(node.into()).is_none() {
             return Vec::new();
         }
-        first
-            .map_or(vec![node], Vec::from)
-            .into_iter()
-            .flat_map(|key| [key].into_iter().chain(depth.ancestors(key)))
-            .filter(|&key| depth.has(key) && !limited.is_drawn(key))
-            .collect()
+        let (graph, depth) = (self.simplified.graph(), self.depth());
+        let limited = self.limited(tabs, graph, depth);
+        let mut ends = None;
+        if !depth.has(node) {
+            for edge in graph.edges.iter().filter(|edge| edge.relationship == node) {
+                if limited.is_drawn(edge.from) && limited.is_drawn(edge.to) {
+                    return Vec::new();
+                }
+                ends.get_or_insert([edge.from, edge.to]);
+            }
+        }
+        let mut pins = Vec::new();
+        for key in ends.map_or(vec![node], Vec::from) {
+            pins.push(key);
+            pins.extend(depth.ancestors(key));
+        }
+        pins.retain(|&key| depth.has(key) && !limited.is_drawn(key));
+        pins
     }
 
     /// The answer to a question about nodes: their names, each with a line end.
@@ -350,8 +349,11 @@ fn batch(
     labels.into_iter().flatten().for_each(|name| add_text(name));
     let counts = vec![labels[0].len() as u32, graph.points.len() as u32];
     let same = limited.links.chunk_by(|one, next| one == next);
-    let links = same.flat_map(|of| [place_of[of[0].0 as usize], of[0].1, of.len() as u32]);
-    (vec![nodes, edges, ends, counts, links.collect()], texts)
+    let mut links = Vec::new();
+    for of in same {
+        links.extend([place_of[of[0].0 as usize], of[0].1, of.len() as u32]);
+    }
+    (vec![nodes, edges, ends, counts, links], texts)
 }
 
 impl State {
@@ -430,12 +432,13 @@ extern "C" fn draws(node: u32) -> u32 {
     with(|state| {
         let (tabs, graphs) = state.graph_parts();
         let (graph, _, limited) = graphs.drawn(tabs);
-        let is_drawn = limited.is_drawn(node)
-            || graph.edges.iter().any(|edge| {
-                edge.relationship == node
-                    && limited.is_drawn(edge.from)
-                    && limited.is_drawn(edge.to)
-            });
+        let is_drawn = tabs.document.node(node.into()).is_some()
+            && (limited.is_drawn(node)
+                || graph.edges.iter().any(|edge| {
+                    edge.relationship == node
+                        && limited.is_drawn(edge.from)
+                        && limited.is_drawn(edge.to)
+                }));
         is_drawn.into()
     })
 }
@@ -457,9 +460,7 @@ extern "C" fn ancestors() {
         let input = take(&mut state.input);
         let (tabs, graphs) = state.graph_parts();
         let key = key_of(tabs, graphs.outsides(), Argument(&input).text());
-        let above = key
-            .into_iter()
-            .flat_map(|key| graphs.depth().ancestors(key));
+        let above = key.map_or(Vec::new(), |key| graphs.depth().ancestors(key));
         let names = graphs.names(tabs, above);
         state.answer([], names);
     })
