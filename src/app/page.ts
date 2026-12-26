@@ -35,7 +35,7 @@ export interface PageOptions {
   title: string;
   notices: Notices;
   lang: Lang;
-  mode?: InteractionMode;
+  mode?: InteractionMode | 'viewOnly';
   grid: GridMount;
   clipboard: () => ClipboardApi | undefined;
   hash?: string;

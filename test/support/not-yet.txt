@@ -115,7 +115,6 @@ test/download-link.test.ts: stays plain text in both places when it is not a web
 test/drawn-graph-page.test.ts: frees the whole-document graph of a move to an element when a tab of the table builds its cells
 test/edit-off.test.ts: builds no dialog that edits, and keeps the dialog of Export as
 test/edit-off.test.ts: creates nothing from a type dropped on the graph
-test/edit-off.test.ts: has no control that leads into Edit
 test/edit-off.test.ts: has no control that leads into Edit in the graph either
 test/edit-off.test.ts: keeps what View mode shows: tabs, graph, search, language and the details panel
 test/edit-off.test.ts: leaves the document as it was read after every attempt to change it
@@ -123,7 +122,6 @@ test/edit-off.test.ts: makes no relationship from a drag between two nodes, and 
 test/edit-off.test.ts: marks the HTML that Export HTML writes as view-only and writes no new CreationInfo
 test/edit-off.test.ts: shows no text that mentions Edit, Undo or the palette, in either language
 test/edit-off.test.ts: shows the properties of the selection without a way to remove or add one
-test/edit-off.test.ts: stays view-only whatever mode the page is asked to open in
 test/edit-off.test.ts: still has the way into Edit, and edits
 test/edit-off.test.ts: writes a view-only page from Export as, with the document as it was read
 test/export-as.test.ts: asks after an export under another name whether to open the file, and opens what was exported in a new tab
@@ -660,7 +658,6 @@ test/vex-page.test.ts: writes no element for the statements when the page has no
 test/vex-page.test.ts: writes the document with no OpenVEX data and no new identifier, and leaves the page unedited
 test/view-option.test.ts: deletes the selected element with the Delete key in Edit mode
 test/view-option.test.ts: drops the tab of a restored address and keeps its element
-test/view-option.test.ts: has neither graph entry points nor edit controls with --edit off
 test/view-option.test.ts: has the edit controls of the graph with --edit on and none with --edit off
 test/view-option.test.ts: keeps the layout select and the switch of the details panel
 test/view-option.test.ts: offers no tab in the menu

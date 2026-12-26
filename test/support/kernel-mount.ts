@@ -15,7 +15,7 @@ export function mount({ root, document, parts, lang = 'en', mode = 'view', grid,
   page?.unmount();
   const side = openText(indented(document)), read = perVersion<SpdxDocument>(side);
   page = mountPage({
-    root, side, findings: runThrough(readFindings(side)), title: parts.title, notices: parseNotices(parts.notices), lang, mode, grid,
+    root, side, findings: runThrough(readFindings(side)), title: parts.title, notices: parseNotices(parts.notices), lang, mode: parts.edit === false ? 'viewOnly' : mode, grid,
     clipboard: () => clipboard ?? undefined, ...(searchDelay !== undefined && { searchDelay }),
   });
   read.set(document);

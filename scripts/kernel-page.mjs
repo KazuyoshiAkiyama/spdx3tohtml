@@ -1,5 +1,5 @@
 // Writes the page on the kernel from today's page of the same document: the style, the notices and the license texts stay; the content security policy, the data and the app script change.
-// usage: node scripts/kernel-page.mjs <page of dist/cli.js with --view table --edit off> <document.json> <output.html>
+// usage: node scripts/kernel-page.mjs <page of dist/cli.js with --view table> <document.json> <output.html>
 import vue from '@vitejs/plugin-vue';
 import { createReadStream, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

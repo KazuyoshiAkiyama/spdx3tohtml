@@ -18,7 +18,7 @@ async function start(root: HTMLElement): Promise<void> {
     await turn();
     const opened = await openKernel(say);
     await turn();
-    mount({ root, ...opened, title: document.title, notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, grid: mountTabulator, clipboard: () => navigator.clipboard, hash: location.hash });
+    mount({ root, ...opened, title: document.title, notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), grid: mountTabulator, clipboard: () => navigator.clipboard, hash: location.hash });
   } catch (error) {
     console.error(error);
     say(error);

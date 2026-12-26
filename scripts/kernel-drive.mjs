@@ -11,18 +11,22 @@ const { chromium } = createRequire(new URL('./browser/package.json', import.meta
 const [today, onKernel, shots, query = 'lib', within = 'e'] = process.argv.slice(2);
 mkdirSync(shots, { recursive: true });
 
-// The rows at the top and the last 12 at the bottom, with titles and links of their cells.
+// The rows on the screen at the top and at the bottom, with titles and links of their cells.
 async function shown(page) {
   const box = page.locator('.tabulator-tableholder'), rows = [];
   if (await box.count()) {
     const scrolled = async (toEnd) => { await box.evaluate((element, toEnd) => { element.scrollTop = toEnd ? element.scrollHeight : 0; }, toEnd); await waitForRender(page); return page.evaluate(drawnRows); };
-    rows.push(await scrolled(false), (await scrolled(true)).slice(-12));
+    rows.push(await scrolled(false), await scrolled(true));
     await scrolled(false);
   }
   return { rows, ...await page.evaluate(around) };
 }
 
-const drawnRows = () => [...document.querySelectorAll('.tabulator-row')].map((row) => [...row.querySelectorAll('.tabulator-cell')].map((cell) => `${cell.innerText}|${cell.title || ''}|${cell.querySelectorAll('a,button').length}`).join('\t'));
+// The grid keeps rows above and below the screen, and how many depends on the scrolls before.
+const drawnRows = () => [...document.querySelectorAll('.tabulator-row')].filter((row) => {
+  const box = row.closest('.tabulator-tableholder').getBoundingClientRect(), { top, bottom } = row.getBoundingClientRect();
+  return bottom > box.top && top < box.bottom;
+}).map((row) => [...row.querySelectorAll('.tabulator-cell')].map((cell) => `${cell.innerText}|${cell.title || ''}|${cell.querySelectorAll('a,button').length}`).join('\t'));
 
 function around() {
   return {
