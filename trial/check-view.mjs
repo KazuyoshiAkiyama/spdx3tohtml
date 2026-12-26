@@ -3,12 +3,13 @@ import { columnFacets, filterRows, viewRows } from '../src/model/table-view.ts';
 import { offersValues, tabRows, TAB_CELL_KINDS } from '../src/model/tables.ts';
 import { NEEDLES } from './documents.mjs';
 import { readFindings, rowsOf } from './rows.ts';
+import { same } from './same.mjs';
 
 const PAGE = 1000;
 const sorted = (cells) => JSON.stringify(Object.entries(cells).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, cell]) => [id, Object.entries(cell).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
 // Each question has a second. `positionOf` gives the place in the document of a node, which edits move. `findings` are the given cells that the kernel has, if it has them.
-export async function compareViews(name, document, side, same, isLarge, positionOf = (node) => node, findings = null) {
+export async function compareViews(name, document, side, isLarge, positionOf = (node) => node, findings = null) {
   const placed = (cells) => JSON.parse(JSON.stringify(cells), (key, value) => (key === 'index' && value !== null ? positionOf(value) : value));
   const timed = (what, ask) => { const start = performance.now(), answer = ask(), took = performance.now() - start; if (took > 1000) same(`${what}: ms, at most 1000`, 1000, took); return answer; };
   const given = findings ?? (await readFindings(side)).given;
@@ -23,12 +24,9 @@ export async function compareViews(name, document, side, same, isLarge, position
     same(`${name}: ${tab}, rows with equal cells`, all.length, shown);
 
     const compare = (what, { sort = null, query = '', within = '', filters = {} }) => {
-      const old = viewRows(document, all, { query, type: '', sort: sort && { column: sort[0], direction: sort[1] }, within, filters });
+      const question = { query, sort: sort && { column: sort[0], direction: sort[1] }, within, filters }, old = viewRows(document, all, { ...question, type: '' });
       const label = `${name}: ${tab}, ${what}`;
-      const counts = timed(label, () => side.view({
-        tab, sort: sort && { column: sort[0], descending: sort[1] === 'desc' }, query: query.trim().toLowerCase(), within: within.trim().toLowerCase(),
-        filters: Object.entries(filters).map(([id, { contains, values }]) => ({ column: id, contains: contains.trim().toLowerCase(), values })),
-      }));
+      const counts = timed(label, () => side.view({ tab, ...question }));
       same(`${label}: number of rows`, [old.searched.length, old.rows.length], [counts.searched, counts.shown]);
       same(label, Uint32Array.from(old.rows, ({ index }) => index), side.shown().map(positionOf));
       return old;
@@ -36,7 +34,7 @@ export async function compareViews(name, document, side, same, isLarge, position
     const facets = (what, old, filters, id) => {
       const values = columnFacets(filterRows(old.searched, filters, id), id);
       const label = `${name}: ${tab}, values of ${id} ${what}`;
-      same(label, values, timed(label, () => side.facets(id)));
+      same(label, values, timed(label, () => side.facets(tab, id)));
       return values;
     };
 

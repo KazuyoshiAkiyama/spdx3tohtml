@@ -52,6 +52,8 @@ export const DOCUMENTS = {
   'to before from': document([pack('a'), pack('b'), { type: 'Relationship', spdxId: 'r', creationInfo: '_:c', to: ['b'], from: 'a', relationshipType: 'contains' }]),
   'name equal to an id': document([pack('urn:x:a', { name: 'urn:x:b' }), { type: 'software_Package', spdxId: 'urn:x:b' }]),
   keys: '{"x":1,"@graph":[{"b":1,"5":2,"__proto__":{"q":1},"1":null,"4294967295":1,"01":2},{"b":"first","a":{"b":[{}]}}],"z":{}}',
+  'an algorithm with a colon': document([file('f', { verifiedUsing: [hash('ab12', 'x:y')] }), file('g', { verifiedUsing: [hash('y: ab', 'x')] }), file('h', { verifiedUsing: [hash('ab', 'x')] })]),
+  'a backslash before what looks like a half': document([file('C:\\ud800x', { name: '\\\\udc00' })]),
   'strings that a needle could join': document([file('f/ab', { name: 'ab', comment: 'cd' }), file('b', { name: 'c' }), file('g/\u{1f600}', { name: 'x\u{1f600} y' })]),
   'cells of Files': document([
     pack('p1', { name: 'alpha' }), pack('p2', { name: 'beta, gamma' }), file('f1', { verifiedUsing: [hash('ab12'), hash('cd34', 'md5')] }), file('f2', { software_fileKind: 'directory' }), file('f3', { verifiedUsing: ['_:h'] }),
@@ -79,6 +81,9 @@ export const REFUSED = {
   'a long string': [document([{ name: 's'.repeat((4 << 20) + 1) }]), 'more than 4194304 bytes'],
 };
 
+// Fixtures whose root is itself the one element. The library reads them, and today's code refuses them.
+export const ONE_ELEMENT = ['corpus/spdx-3-model/agent1.json', 'corpus/synthetic/single-element.json'];
+
 // Documents with a list of 50,000 items in one cell.
 const LONG = 50_000;
 const packs = Array.from({ length: LONG }, (_, i) => pack(`p/${i}`)), ids = packs.map(({ spdxId }) => spdxId);
@@ -97,4 +102,4 @@ export const NESTED = Object.fromEntries(Object.entries(SHAPES).flatMap(([shape,
   [`${shape} in a collection that names each file`, nested({ type: 'software_Sbom', spdxId: 'B', element: Array.from({ length: HELD }, (_, i) => `f/${i}`) }, parentOf)],
 ]));
 
-export const NEEDLES = ['', 'σας', 'ａｂｃ部', '語の資料1', 'файл/ä', 'openembedded', 'zzqx', 'e', '/file/1', 'package/libabsl-base2601_0_0/file', 'creation', 'sha256', '00', 'cve-2026-25068', 'apache', 'license/', 'b5868', 'file', 'directory', 'snippet', 'noassertion', 'mit', 'sha256: ab', 'sha512: e', 'a256: a', ': e', 'sha256:', 'sha256:a', 'alpha, beta', ', gamma', 'gamma, ', 'false', 'null', 'NULL', '1e+21', 'true', 'İ', 'k', 'σ', 'ς', 'ß', '日本', 'é/b', 'gone/lic', 'libabsl', '#', '/', 'x', 'a"b', '\\', 'spdx.org', ':', ',', 'relationship', 'software_f', 'b\0c', '\0', '\0ω'];
+export const NEEDLES = ['', 'σας', 'ａｂｃ部', '語の資料1', 'файл/ä', 'openembedded', 'zzqx', 'e', '/file/1', 'package/libabsl-base2601_0_0/file', 'creation', 'sha256', '00', 'cve-2026-25068', 'apache', 'license/', 'b5868', 'file', 'directory', 'snippet', 'noassertion', 'mit', 'sha256: ab', 'sha512: e', 'a256: a', ': e', 'sha256:', 'sha256:a', 'alpha, beta', ', gamma', 'gamma, ', 'false', 'null', 'NULL', '1e+21', 'true', 'İ', 'k', 'σ', 'ς', 'ß', '日本', 'é/b', 'gone/lic', 'libabsl', '#', '/', 'x', 'a"b', '\\', 'spdx.org', ':', ',', 'relationship', 'software_f', 'b\0c', '\0', '\0ω', 'x:y: a'];

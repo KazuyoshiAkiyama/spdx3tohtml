@@ -1,12 +1,11 @@
 // Compares random series of edits, undo and redo with today's code: the exported JSON and the counts after each step, and all views after some steps.
 // usage: node check-edits.mjs [--steps 200] [--views 25] [--seed 1] <document.json>...
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import { PROTECTED } from '../src/model/cell-edit.ts';
 import { isReadOnly, primaryType } from '../src/model/classify.ts';
-import { elementId, graphOf, indentedPieces, parseDocument } from '../src/model/document.ts';
+import { elementId, graphOf, indentedPieces, parseDocument, withGraph } from '../src/model/document.ts';
 import { changesReadOnly, createElement, removeElementCascade, renameElement, setProperty } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
 import { tableIndexOf } from '../src/model/table-index.ts';
@@ -14,25 +13,33 @@ import { compareViews } from './check-view.mjs';
 import { editing } from './edits.ts';
 import { openText } from './kernel-node.mjs';
 import { readFindings } from './rows.ts';
+import { differences, finish, hashOf, same } from './same.mjs';
 
 const { values, positionals: paths } = parseArgs({ allowPositionals: true, options: { steps: { type: 'string', default: '200' }, views: { type: 'string', default: '25' }, seed: { type: 'string', default: '1' } } });
 const steps = Number(values.steps), every = Number(values.views);
-let seed = Number(values.seed), checks = 0, failures = 0;
+let seed = Number(values.seed);
 const random = (below) => { seed = (seed * 48_271) % 2_147_483_647; return seed % below; };
 const pick = (list) => list[random(list.length)];
-const hashOf = (pieces) => { const hash = createHash('sha256'); for (const piece of pieces) hash.update(piece); return hash.digest('hex'); };
-function same(what, left, right) {
-  checks++;
-  const [a, b] = [left, right].map((value) => JSON.stringify(ArrayBuffer.isView(value) ? Array.from(value) : value));
-  if (a === b) return;
-  failures++;
-  if (failures < 20) console.log(`DIFFERENT ${what}\n   today ${a.slice(0, 300)}\n   side  ${b.slice(0, 300)}`);
+
+// By decision, a rename also changes the references of the form {"@id": "a"}, which today's code leaves as they are.
+function renameToday(document, index, key, id) {
+  const former = graphOf(document)[index][key], { document: next } = renameElement(document, index, key, id, new Map());
+  if (former === undefined || (documentIndex(document).byId.get(former) ?? []).some((at) => at !== index)) return next;
+  const follow = (value) => {
+    if (value === null || typeof value !== 'object') return value;
+    if (Array.isArray(value)) return value.map(follow);
+    const isReference = value['@id'] === former && Object.keys(value).length === 1;
+    return isReference ? { '@id': id } : Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, follow(inner)]));
+  };
+  // An element without such a reference stays the same object, because today's code compares elements by identity.
+  const graph = graphOf(next).map((element) => { const changed = follow(element); return JSON.stringify(changed) === JSON.stringify(element) ? element : changed; });
+  return withGraph(next, graph);
 }
 
 // Today's side of an edit of a cell, as editCell and setValue of src/app/edit-commands.ts. Null if it is refused.
 function setToday(document, index, key, value) {
   if (PROTECTED.has(key) && (value.trim() === '' || (documentIndex(document).byId.get(value) ?? []).some((at) => at !== index))) return null;
-  const next = key === 'spdxId' || key === '@id' ? renameElement(document, index, key, value, new Map()).document : setProperty(document, index, key, value);
+  const next = key === 'spdxId' || key === '@id' ? renameToday(document, index, key, value) : setProperty(document, index, key, value);
   return changesReadOnly(document, next, index) ? null : next;
 }
 
@@ -81,13 +88,12 @@ async function check(name, text) {
     same(`${label}: counts, document, undo and redo`, [counts, at === null ? null : today.nodes[at], now > 0, now < states.length - 1], [facts.counts, facts.document, facts.canUndo, facts.canRedo]);
     if (step % every === every - 1) {
       const positions = new Map(today.nodes.map((node, at) => [node, at]));
-      await compareViews(label, today.document, side, same, true, (node) => positions.get(node) ?? -1, edits.given());
+      await compareViews(label, today.document, side, true, (node) => positions.get(node) ?? -1, edits.given());
     }
-    if (failures > 0) break;
+    if (differences() > 0) break;
   }
   console.log(name, JSON.stringify(done));
 }
 
 for (const path of paths) await check(basename(path), readFileSync(path, 'utf8').replace(/^\ufeff/, ''));
-console.log(`${checks} comparisons, ${failures} differences`);
-process.exitCode = failures > 0 ? 1 : 0;
+finish();

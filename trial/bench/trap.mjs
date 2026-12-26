@@ -1,4 +1,4 @@
-// Stops the kernel in a later click, and where WebAssembly is off at the start, and checks that the page says so.
+// Stops the kernel in a later click, and where WebAssembly is off at the start, and makes an edit that it refuses, and checks that the page says so. Also checks that the hashes get their random number first.
 // usage: node trap.mjs <kernel.html>
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -17,15 +17,34 @@ const appText = (page) => page.locator('#app').innerText();
     // The kernel gets ranks for a column that it does not have, which is a trap of its own code.
     WebAssembly.instantiate = async (...args) => {
       const { instance, module } = await instantiate(...args), { exports } = instance;
-      return { module, instance: { exports: { ...exports, view: () => (window.isBroken ? exports.set_ranks(0, 999) : exports.view()) } } };
+      window.called = [];
+      const seen = Object.fromEntries(Object.entries(exports).map(([name, value]) => [name, typeof value === 'function' ? (...given) => { window.called.push(name); return value(...given); } : value]));
+      return { module, instance: { exports: { ...seen, view: () => (window.isBroken ? exports.set_ranks(0, 999) : exports.view()) } } };
     };
   });
   await page.goto(url);
   await page.waitForSelector('.tabulator-row');
+  expect('the first call', 'seed', await page.evaluate(() => window.called[0]));
   await page.evaluate(() => { window.isBroken = true; });
   await page.locator('[tabulator-field="c-name"] .column-title').click();
   await page.waitForTimeout(300);
   expect('a trap in a sort', 'Cannot read the input', await appText(page));
+}
+{
+  const page = await browser.newPage(), cell = page.locator('.tabulator-row').first().locator('[tabulator-field="c-id"]');
+  await page.goto(url);
+  await page.locator('[data-role="mode-edit"]').click();
+  await cell.scrollIntoViewIfNeeded();
+  const before = await cell.innerText();
+  await cell.dblclick();
+  await page.keyboard.press('Control+A');
+  await page.evaluate(() => document.execCommand('insertText', false, 'i'.repeat(40_000)));
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  expect('a refused edit', 'The change was refused: operation 0: more than 32768 bytes in an id', await page.locator('[data-role="clip-status"]').innerText());
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  expect('the cell after it', before, await cell.innerText());
 }
 {
   const page = await browser.newPage();
