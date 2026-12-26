@@ -11,7 +11,7 @@ describe('the answers of the kernel', () => {
   for (const question of questions) {
     const having = asked.filter((document) => questionsOf(document).includes(question));
     if (Object.hasOwn(WAITING_QUESTIONS, question)) {
-      it(`wait for step ${WAITING_QUESTIONS[question]}: ${question}`, async () => {
+      it(`wait for ${WAITING_QUESTIONS[question]}: ${question}`, async () => {
         for (const document of having) if ((await differences(openKernel, document, [question]).catch(() => ['not yet'])).length > 0) return;
         assert.fail(`the kernel answers "${question}" now: take it out of test/support/not-yet.ts`);
       });
@@ -22,7 +22,7 @@ describe('the answers of the kernel', () => {
     }
   }
 
-  it(`wait for step ${WAITING_EXTRAS}: documents with --vex or --diff`, async () => {
+  it(`wait for ${WAITING_EXTRAS}: documents with --vex or --diff`, async () => {
     for (const document of extras) if ((await differences(openKernel, document, ['rows'])).length === 0) assert.fail('the kernel reads them now: take WAITING_EXTRAS out of test/support/not-yet.ts');
   });
 });

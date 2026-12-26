@@ -25,7 +25,7 @@ if (!target) {
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const mode = process.argv[4] ?? '';
-// With PAGE=kernel the file is one of dist-kernel/cli.js, and only the steps about tables run. WAITING_SMOKE of test/support/not-yet.ts names the others.
+// With PAGE=kernel the file is one of dist-kernel/cli.js, and only some steps run. WAITING_SMOKE of test/support/not-yet.ts names the others.
 const onKernel = process.env.PAGE === 'kernel';
 if (!['', 'interact', 'jump', 'keyboard', 'diff', 'vex'].includes(mode)) {
   console.error(`unknown mode: ${mode}`);
@@ -983,21 +983,21 @@ async function vulnerabilityTab(page, name, shotPrefix) {
   await page.click('[data-role="filters-clear"]');
   await waitForRender(page);
   const link = page.locator('.tabulator-cell[tabulator-field="c-product"] [data-role="package-graph"]').first();
-  if (onKernel) {
-    // The page on the kernel has no graph yet.
-  } else if ((await link.count()) === 0) {
-    fail('no product of the vulnerabilities tab is a link to its package');
-  } else {
-    const label = await link.textContent();
-    await link.click();
-    await waitForRender(page);
-    await page.waitForSelector('canvas');
-    const landed = await page.evaluate(() => ({ page: document.querySelector('.shell')?.getAttribute('data-shown-view'), chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null }));
-    if (landed.page !== 'graph' || !landed.chip?.includes(label ?? '\u0000')) fail(`following ${label} did not open its graph: ${JSON.stringify(landed)}`);
-    await page.click('#graph-view [data-role="scope-clear"]');
-    await page.click('[data-role="table-view"]');
-    await page.waitForSelector('.tabulator-row');
-    await waitForRender(page);
+  if (!onKernel) {
+    if ((await link.count()) === 0) {
+      fail('no product of the vulnerabilities tab is a link to its package');
+    } else {
+      const label = await link.textContent();
+      await link.click();
+      await waitForRender(page);
+      await page.waitForSelector('canvas');
+      const landed = await page.evaluate(() => ({ page: document.querySelector('.shell')?.getAttribute('data-shown-view'), chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null }));
+      if (landed.page !== 'graph' || !landed.chip?.includes(label ?? '\u0000')) fail(`following ${label} did not open its graph: ${JSON.stringify(landed)}`);
+      await page.click('#graph-view [data-role="scope-clear"]');
+      await page.click('[data-role="table-view"]');
+      await page.waitForSelector('.tabulator-row');
+      await waitForRender(page);
+    }
   }
   await page.click('[data-role="tab"][data-tab="packages"]');
   await waitForRender(page);

@@ -30,9 +30,8 @@ function timed<T>(what: string, ask: () => T): T {
   return answer;
 }
 
-// Compares cells, order, search, filters and their values of each tab.
 export function compareViews(name: string, document: SpdxDocument, kernel: Answers, needles: readonly string[] = NEEDLES.filter((_, i) => i % 6 === 1)): void {
-  // Today's code keeps what it made for a document and its elements, and that of all tabs of the AGL image does not fit in the memory, so each tab gets new ones.
+  // src/model/ keeps what it made for a document and its elements, and that of all tabs of a large document does not fit in the memory, so each tab gets new ones.
   const openToday = (): Answers => answersOf(withGraph(document, graphOf(document).map((element) => ({ ...element }))));
   let today = openToday();
   // A large document gets fewer needles, filters and columns of properties.
@@ -51,7 +50,7 @@ export function compareViews(name: string, document: SpdxDocument, kernel: Answe
       let last: number | null = null;
       for (let row = rows.pop(), i = 0; row; row = rows.pop(), i++) {
         const before = old.pop()!;
-        // Today's code keeps each cell that it made, and those of a large document do not fit in the memory.
+        // src/model/ keeps each cell that it made, and those of a large document do not fit in the memory.
         if (!isSmall && i % 5 > 0) continue;
         // The rows of a relationship share its properties, which can name as many elements as it has rows.
         if (keys.length > 0 && i > 0 && row.index === last) continue;
@@ -75,7 +74,7 @@ export function compareViews(name: string, document: SpdxDocument, kernel: Answe
     for (const type of ['software_Package', 'software_File', 'Relationship', 'alpha', 'no such type']) compare({ type });
     const keys = [...tabProperties(tab).keys()].filter((_, i) => i % (isSmall ? 5 : 25) === 0), last = keys.at(-1);
     compareCells(keys);
-    // Today's code makes a text for each row, which in a large document do not fit in the memory.
+    // src/model/ makes a text for each row, which in a large document do not fit in the memory.
     if (last !== undefined && isSmall) {
       compare({ keys, query: 'a', sort: { column: propertyColumnId(last), direction: 'desc' } });
       facets({ keys }, propertyColumnId(last));
