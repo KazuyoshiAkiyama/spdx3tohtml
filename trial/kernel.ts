@@ -1,10 +1,11 @@
 // The glue of the kernel. It counts the calls and the bytes that cross, without the calls of result().
 import { TAB_IDS, type TabId } from '../src/model/tabs.ts';
+import { base64Bytes } from '../src/parts/codec.ts';
 import { activeColumns, type ColumnFilters, type Facet, type TableSort } from '../src/model/tables.ts';
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
-type Exported = 'input' | 'result' | 'decode_base64' | 'image_room' | 'open_image' | 'open_tabs' | 'facts' | 'view' | 'shown' | 'rows' | 'rank' | 'set_ranks' | 'facets' | 'give' | 'security'
+type Exported = 'input' | 'result' | 'image_room' | 'open_image' | 'open_tabs' | 'facts' | 'view' | 'shown' | 'rows' | 'rank' | 'set_ranks' | 'facets' | 'give' | 'security'
   | 'elements' | 'frame' | 'defined' | 'edit' | 'remove' | 'step' | 'export' | 'export_next' | 'read' | 'image';
 
 export interface ViewAsk {
@@ -152,17 +153,15 @@ export function seedHashes(instance: WebAssembly.Instance): void {
   (instance.exports.seed as (seed: bigint) => void)(crypto.getRandomValues(new BigUint64Array(1))[0]!);
 }
 
-// The bytes of a base64 text. The kernel decodes them, because Uint8Array.fromBase64 is new and atob is slow.
-export function fromBase64(instance: WebAssembly.Instance, text: string, { onTrap }: OpenOptions = {}): ReadableStream<Bytes> {
-  const { call, put, bytes } = caller(instance, onTrap), PIECE = 1 << 18;
+// The bytes of a base64 text, in pieces with a turn between them.
+export function fromBase64(text: string): ReadableStream<Bytes> {
+  const PIECE = 1 << 18;
   let at = 0;
   return new ReadableStream({
     async pull(controller) {
       await turn();
-      if (at >= text.length) return controller.close();
-      put(encoder.encode(text.slice(at, at += PIECE)));
-      call('decode_base64');
-      controller.enqueue(bytes().slice());
+      if (at >= text.length) controller.close();
+      else controller.enqueue(base64Bytes(text.slice(at, at += PIECE)));
     },
   });
 }

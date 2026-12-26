@@ -1,6 +1,5 @@
 //! The kernel: one document in linear memory, with the states that its edits lead to. JS writes an argument into `input(length)`, calls, and reads the answer that `result()` leads to.
 
-mod base64;
 mod cells;
 mod collate;
 mod columns;
@@ -48,16 +47,6 @@ extern "C" fn image_room(length: usize) -> *mut u8 {
 #[unsafe(no_mangle)]
 extern "C" fn result() -> *const u32 {
     with(|state| state.result.as_ptr())
-}
-
-/// The input is base64, whole groups of 4 characters. The answer is its bytes.
-#[unsafe(no_mangle)]
-extern "C" fn decode_base64() {
-    with(|state| {
-        base64::decode(&mut state.input);
-        let bytes = std::mem::take(&mut state.input);
-        state.answer([], bytes);
-    })
 }
 
 /// Opens a part of the image in its room. 2 if more is left, and 1 if it cannot be read.

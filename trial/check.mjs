@@ -32,7 +32,7 @@ async function checkBase64() {
   const bytes = Uint8Array.from({ length: 1000 }, (_, i) => (i * 167) ^ (i >> 3));
   for (let length = 0; length <= 64; length++) for (const part of [bytes.subarray(0, length), bytes.subarray(length)]) {
     const text = Buffer.from(part).toString('base64');
-    same(`base64 of ${part.length} bytes`, part.slice(), new Uint8Array(await new Response(fromBase64(node.instance(), text)).arrayBuffer()));
+    same(`base64 of ${part.length} bytes`, part.slice(), new Uint8Array(await new Response(fromBase64(text)).arrayBuffer()));
   }
 }
 

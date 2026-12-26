@@ -38,7 +38,7 @@ function takeText(id: string): { text: string; length: number } {
 async function openKernel(onTrap: (error: unknown) => void): Promise<Kernel> {
   const { instance } = await WebAssembly.instantiate(await inflated(base64Bytes(takeText('kernel').text))), { text, length } = takeText('image');
   seedHashes(instance);
-  return open(instance, fromBase64(instance, text, { onTrap }).pipeThrough(new DecompressionStream('gzip')), length, { onTrap });
+  return open(instance, fromBase64(text).pipeThrough(new DecompressionStream('gzip')), length, { onTrap });
 }
 
 // The rule of fileStem in src/app/export-as.ts, which it does not export.
