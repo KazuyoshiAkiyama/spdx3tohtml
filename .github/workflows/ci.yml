@@ -18,6 +18,9 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
+      - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
+        run: rustup toolchain install --no-self-update
+        working-directory: kernel
       - run: npm ci
       - name: Licenses of the files of the repository
         run: pipx run reuse==6.3.0 lint
@@ -26,6 +29,68 @@ jobs:
       - run: npm run build
       - name: npm test, the light tests with the help snapshots, the reproducibility test, the size limit, and the check of test/manifest.json
         run: npm test
+
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
+        run: rustup toolchain install --no-self-update
+        working-directory: kernel
+      - run: cargo fmt --check
+        working-directory: kernel
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: kernel
+      - run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+        working-directory: kernel
+      - run: cargo test --locked
+        working-directory: kernel
+      - run: node scripts/build-kernel.mjs
+      - name: A build in another folder gives the same bytes
+        run: |
+          git worktree add "$RUNNER_TEMP/another-folder"
+          node "$RUNNER_TEMP/another-folder/scripts/build-kernel.mjs"
+          cmp dist/kernel.wasm "$RUNNER_TEMP/another-folder/dist/kernel.wasm"
+      - name: The kernel for contributors without Rust
+        uses: actions/upload-artifact@v7
+        with:
+          name: kernel.wasm
+          path: dist/kernel.wasm
+          if-no-files-found: error
+
+  page-on-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            scripts/browser/package-lock.json
+      - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
+        run: rustup toolchain install --no-self-update
+        working-directory: kernel
+      - run: npm ci
+      - run: npm ci --prefix scripts/browser
+      - run: npx --prefix scripts/browser playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      - name: The light tests of the page, on the page on the kernel
+        run: npm run test:kernel
+      - name: Both pages of the rich sample in a browser, with the same mouse and keys
+        run: |
+          node dist/cli.js fixtures/rich-sample.spdx.json --lang en --view table -o "$RUNNER_TEMP/today.html"
+          node dist/cli.js fixtures/rich-sample.spdx.json --lang en --view table --edit off -o "$RUNNER_TEMP/off.html"
+          node scripts/kernel-page.mjs "$RUNNER_TEMP/off.html" fixtures/rich-sample.spdx.json "$RUNNER_TEMP/kernel.html"
+          node scripts/kernel-drive.mjs "$RUNNER_TEMP/today.html" "$RUNNER_TEMP/kernel.html" "$RUNNER_TEMP/kernel-shots"
+          node scripts/kernel-trap.mjs "$RUNNER_TEMP/kernel.html"
 
   browser-smoke:
     runs-on: ubuntu-latest
@@ -39,6 +104,9 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             scripts/browser/package-lock.json
+      - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
+        run: rustup toolchain install --no-self-update
+        working-directory: kernel
       - run: npm ci
       - run: npm ci --prefix scripts/browser
       - run: npx --prefix scripts/browser playwright install --with-deps --only-shell chromium
@@ -89,6 +157,9 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             scripts/browser/package-lock.json
+      - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
+        run: rustup toolchain install --no-self-update
+        working-directory: kernel
       - run: npm ci
       - run: npm ci --prefix scripts/browser
       - run: npx --prefix scripts/browser playwright install --with-deps --only-shell chromium

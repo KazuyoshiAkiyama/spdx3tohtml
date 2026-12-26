@@ -22,7 +22,7 @@ Run every command from the repository root.
 
 ```sh
 npm ci                # once per checkout
-npm run build         # vite build, bundle dist/cli.js, typecheck; ready when it exits 0
+npm run build         # the kernel (needs rustup, see CONTRIBUTING.md), vite build, bundle dist/cli.js, typecheck; ready when it exits 0
 export VERIFY_DIR="${TMPDIR:-/tmp}/spdx3tohtml-verify/$(date +%Y%m%dT%H%M%S)-$$"
 mkdir -p "$VERIFY_DIR"
 node dist/cli.js fixtures/rich-sample.spdx.json --lang en -o "$VERIFY_DIR/rich.html"

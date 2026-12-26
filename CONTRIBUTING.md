@@ -41,6 +41,31 @@ Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replace
 
 **Check.** `test/examples.test.ts` writes `rich-sample.en.html` again and compares its SHA-256 with that file.
 
+## Build the kernel
+
+`kernel/` is a Rust crate that reads an SPDX document and answers the questions of the page. Its build is the WebAssembly module `dist/kernel.wasm`. `src/kernel/` holds the TypeScript that calls it. The page and the command move onto the kernel step by step. Until the last step, users get the page and the command without it.
+
+`npm run build` and `npm test` build the kernel first. They need [rustup](https://rustup.rs), which installs the version of Rust that `kernel/rust-toolchain.toml` names, with its WebAssembly target. The first build fetches [spdx3-rs](https://github.com/KazuyoshiAkiyama/spdx3-rs) at the commit that `kernel/Cargo.toml` names.
+
+**Without Rust.** You can change and test everything except `kernel/`:
+
+1. Download the artifact `kernel.wasm` of the job `kernel` from the last [CI run of `main`](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml?query=branch%3Amain), and unpack it to `dist/kernel.wasm`.
+2. Run `npm run build:page` in place of `npm run build`, and `node scripts/tests.mjs` in place of `npm test`.
+
+**Move a part of the page.** `npm run test:kernel` runs the light tests that mount the page, on the page on the kernel. `test/support/not-yet.ts` lists the tests and the answers that wait for a later step. An entry that passes is an error, so take it out in the change that makes it pass. To run one file, use `PAGE=kernel node scripts/tests.mjs test/<name>.test.ts`.
+
+**Change Rust or spdx3-rs.** The module contains code of the Rust standard library and of other packages. When you change the version of Rust or of spdx3-rs, write their notices again:
+
+```sh
+npm run build
+node scripts/generate-rust-notices.mjs
+npm run build
+npm run generate-third-party
+node scripts/gen-examples.mjs
+```
+
+**Check.** In `kernel/`, `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked` pass. `npm test` and `npm run test:kernel` pass.
+
 ## Run the tests
 
 `npm test` builds the command and the page, and then runs the light tests. The heavy tests are each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. When a file or a group of tests takes 2 s or more together, the light tests keep one case for each behavior, and the heavy tests cover the rest. For example, `test/edit-property.test.ts` runs seeds 1 and 2, and `test/edit-property.heavy.test.ts` runs seeds 3 to 8. A heavy test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tests.
