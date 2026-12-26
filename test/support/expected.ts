@@ -548,6 +548,15 @@ export async function answerText(open: Open, document: ExpectedDocument, questio
 
 const MOST_LINES = 40;
 
+/** The place, because `changedLines` does not show a changed order. Of an edit, also the step. */
+function firstDifference(was: string, now: string): string {
+  const [before, after] = [was.split('\n'), now.split('\n')];
+  const at = after.findIndex((line, index) => line !== before[index]);
+  const first = at < 0 ? after.length : at;
+  const step = after.slice(0, first + 1).filter((line) => line.startsWith('> ')).at(-1);
+  return `line ${first + 1}${step ? ` in the step ${step.slice(2)}` : ''}: was ${JSON.stringify(before[first])}, is ${JSON.stringify(after[first])}`;
+}
+
 export async function differences(open: Open, document: ExpectedDocument): Promise<string[]> {
   const found: string[] = [];
   const unasked = new Set(keptOf(document).keys());
@@ -559,7 +568,7 @@ export async function differences(open: Open, document: ExpectedDocument): Promi
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, await answerText(open, document, question));
     const what = was === undefined ? `no answer to "${question}" is kept` : `the answer to "${question}" is not the kept one`;
-    const lines = was?.includes('\n') ? changedLines(was, now) : [];
+    const lines = was?.includes('\n') ? [firstDifference(was, now), ...changedLines(was, now)] : [];
     found.push([`${document.name}: ${what}. The new answer is in ${file}`, ...lines.slice(0, MOST_LINES), ...(lines.length > MOST_LINES ? [`and ${lines.length - MOST_LINES} more lines`] : [])].join('\n'));
   }
   return [...found, ...[...unasked].map((question) => `${document.name}: nothing asked the kept question "${question}"`)];
