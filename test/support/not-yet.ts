@@ -19,3 +19,12 @@ export const WAITING_QUESTIONS: Readonly<Record<string, string>> = {
 
 // The answers about documents that were read with --vex or --diff.
 export const WAITING_EXTRAS = '7';
+
+// The functions of scripts/browser-smoke.mjs that PAGE=kernel leaves out.
+export const WAITING_SMOKE: Readonly<Record<string, readonly string[]>> = {
+  '4': ['largeDetails', 'detailsLayout'],
+  '1b': ['tablePage', 'labels', 'graphPopup', 'goToRelated', 'labelPriority', 'backForward'],
+  '5': ['palette', 'phonePaste', 'focusReturn', 'graphGestures', 'graphDrag', 'tableRows', 'rowsOnEmptyTabs', 'interactions'],
+  '6': ['goToIssue', 'keyboard', 'packageFindings'],
+  '7': ['diff'],
+};

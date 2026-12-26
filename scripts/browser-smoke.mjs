@@ -25,6 +25,8 @@ if (!target) {
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const mode = process.argv[4] ?? '';
+// With PAGE=kernel the file is one of scripts/kernel-page.mjs, and only the steps about tables run. WAITING_SMOKE of test/support/not-yet.ts names the others.
+const onKernel = process.env.PAGE === 'kernel';
 if (!['', 'interact', 'jump', 'keyboard', 'diff', 'vex'].includes(mode)) {
   console.error(`unknown mode: ${mode}`);
   process.exit(2);
@@ -981,7 +983,9 @@ async function vulnerabilityTab(page, name, shotPrefix) {
   await page.click('[data-role="filters-clear"]');
   await waitForRender(page);
   const link = page.locator('.tabulator-cell[tabulator-field="c-product"] [data-role="package-graph"]').first();
-  if ((await link.count()) === 0) {
+  if (onKernel) {
+    // The page on the kernel has no graph yet.
+  } else if ((await link.count()) === 0) {
     fail('no product of the vulnerabilities tab is a link to its package');
   } else {
     const label = await link.textContent();
@@ -1039,7 +1043,7 @@ async function cellEdit(page, name, shotPrefix) {
   const after = await cell.innerText();
   const stored = await page.evaluate(() => document.querySelector('#details-panel [data-key="software_primaryPurpose"]')?.value);
   console.log(name, 'cell edit:', JSON.stringify({ before, offered: offered.length, narrowed, after, stored }));
-  if (after !== wanted || stored !== wanted) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the details panel`);
+  if (after !== wanted || (!onKernel && stored !== wanted)) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the details panel`);
   if ((await page.locator('[data-role="combobox-list"]').count()) !== 0) fail('the candidate list stayed after the edit');
   await page.click('[data-role="undo"]');
   await waitForRender(page);
@@ -1209,12 +1213,14 @@ async function copyByMenu(page, fail, role, said) {
 
 async function tabToUnrenderedRow(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
+  // The page on the kernel has no details yet, and its address names the element.
+  const selected = () => (onKernel ? page.evaluate(() => location.hash) : page.inputValue('#details-panel [data-key="name"]'));
   await page.click('[data-role="tab"][data-tab="files"]');
   await waitForRender(page);
   await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]');
   await page.locator('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]').first().click();
   await waitForRender(page);
-  const before = await page.inputValue('#details-panel [data-key="name"]');
+  const before = await selected();
   await page.evaluate(() => {
     const holder = document.querySelector('.tabulator-tableholder');
     holder.scrollTop = holder.scrollHeight;
@@ -1224,7 +1230,7 @@ async function tabToUnrenderedRow(page, name) {
   if (unrendered) {
     await page.keyboard.press('Tab');
     await waitForRender(page);
-    const after = await page.inputValue('#details-panel [data-key="name"]');
+    const after = await selected();
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
     console.log(name, 'Tab to a row that is scrolled away:', JSON.stringify({ before, after, focused }));
     if (after !== before) fail(`Tab with the details panel row scrolled away moved the details panel from "${before}" to "${after}"`);
@@ -1358,7 +1364,7 @@ async function rangeCopy(page, name, shotPrefix) {
   await waitForRender(page);
   await page.waitForSelector('.tabulator-row');
 
-  await page.locator('#details-panel h2, #details-panel h3, #details-panel label').first().click({ clickCount: 3 });
+  await page.locator(onKernel ? '#details-panel' : '#details-panel h2, #details-panel h3, #details-panel label').first().click({ clickCount: 3 });
   await waitForRender(page);
   if (await page.evaluate(() => getSelection().isCollapsed)) fail('not tested: a triple click in the details panel selected no text before Select column');
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
@@ -3292,6 +3298,35 @@ async function largeDetails(page, fail) {
   return { file, relative, quick };
 }
 
+// A search, a sort and a filter of the Files tab of the large document.
+async function largeQuestions(page, fail) {
+  const names = () => page.locator('.tabulator-row .tabulator-cell[tabulator-field="c-name"]').allTextContents();
+  const count = async () => Number((await page.textContent('[data-role="table-shown"]')).replace(/,(?=\d{3})/g, '').match(/\d+/)[0]);
+  const all = await count(), before = await names(), needle = before[0];
+  await page.fill('[data-role="table-search"]', needle);
+  await page.keyboard.press('Enter');
+  await waitForRender(page);
+  const found = await names();
+  if (found.length < 1 || found.some((text) => !text.includes(needle)) || (await count()) >= all) fail(`the search for "${needle}" shows ${JSON.stringify(found.slice(0, 3))}`);
+  await page.keyboard.press('Escape');
+  await waitForRender(page);
+  if ((await count()) !== all) fail('the cleared search did not bring every row back');
+  const title = page.locator('.tabulator-col[tabulator-field="c-name"] .column-title');
+  await title.click();
+  await waitForRender(page);
+  const ascending = await names();
+  await title.click();
+  await waitForRender(page);
+  const descending = await names(), order = new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare;
+  if (ascending.length < 2 || ascending.some((text, at) => at > 0 && order(ascending[at - 1], text) > 0) || order(ascending[0], descending[0]) >= 0) fail(`a sort by name shows ${JSON.stringify([ascending.slice(0, 3), descending.slice(0, 3)])}`);
+  await page.click('[data-role="column-filter"][data-filter-column="name"]');
+  await page.locator('[data-role="filter-contains"]').fill(needle);
+  await page.click('[data-role="filter-apply"]');
+  await waitForRender(page);
+  const filtered = await names();
+  if (filtered.length < 1 || filtered.some((text) => !text.includes(needle)) || (await count()) >= all) fail(`the filter "${needle}" shows ${JSON.stringify(filtered.slice(0, 3))}`);
+}
+
 async function largeView(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] largeView: ${message}`);
   const errors = problems.length;
@@ -3299,12 +3334,13 @@ async function largeView(page, name, shotPrefix) {
   const html = `${shotPrefix}-large.html`;
   execFileSync(process.execPath, [fileURLToPath(new URL('./gen-large-fixture.mjs', import.meta.url)), source], { stdio: 'inherit' });
   execFileSync(process.execPath, [fileURLToPath(new URL('../dist/cli.js', import.meta.url)), source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
+  if (onKernel) execFileSync(process.execPath, [fileURLToPath(new URL('./kernel-page.mjs', import.meta.url)), html, source, html], { stdio: 'inherit' });
   // The page reads the limit when it opens.
-  await page.addInitScript(() => Object.defineProperty(performance, 'memory', { get: () => ({ jsHeapSizeLimit: 1 }) }));
+  else await page.addInitScript(() => Object.defineProperty(performance, 'memory', { get: () => ({ jsHeapSizeLimit: 1 }) }));
   await page.goto(pathToFileURL(html).href);
   await waitForRender(page);
-  if ((await page.locator('.large-view').count()) !== 1) return fail('a document past the heap limit did not open the view of a large document');
-  const notice = () => page.textContent('.large-notice');
+  if (!onKernel && (await page.locator('.large-view').count()) !== 1) return fail('a document past the heap limit did not open the view of a large document');
+  const notice = async () => (onKernel ? '' : page.textContent('.large-notice'));
   const firstRow = () => page.evaluate(() => document.querySelector('.tabulator-row')?.dataset.key ?? null);
   const rowsOfPage = (number, not) => page.waitForFunction(([wanted, old]) => {
     const key = document.querySelector('.tabulator-row')?.dataset.key;
@@ -3319,7 +3355,7 @@ async function largeView(page, name, shotPrefix) {
   if (trip.left === 0 || trip.leftAfter !== trip.left) fail(`the round trip moved the table sideways: ${JSON.stringify(trip)}`);
   if (trip.worst > 1) fail(`rows of unequal height left ${trip.worst}px of the table blank on the way down and back up`);
   const standing = await notice();
-  if (!standing.includes('are not available for a document of this size')) fail(`the Files tab says "${standing}" and not what a document of this size lacks`);
+  if (!onKernel && !standing.includes('are not available for a document of this size')) fail(`the Files tab says "${standing}" and not what a document of this size lacks`);
   const first = await firstRow();
   await page.click('[data-role="page-next"]');
   if (!(await rowsOfPage('2', first))) fail('the next page button did not show other rows as page 2');
@@ -3338,6 +3374,11 @@ async function largeView(page, name, shotPrefix) {
     await page.context().clearPermissions();
   }
 
+  if (onKernel) {
+    await largeQuestions(page, fail);
+    console.log(name, 'largeView:', JSON.stringify({ trip, first, second: await firstRow(), wanted }));
+    return;
+  }
   const details = await largeDetails(page, fail);
 
   const rows = await page.locator('.tabulator-row').count();
@@ -3380,6 +3421,20 @@ for (const view of [
   await reloadPage(page);
   const laidOut = await page.evaluate(() => window.innerWidth);
   if (laidOut !== view.width) problems.push(`[${view.name}] the page is laid out ${laidOut}px wide in a ${view.width}px viewport`);
+  if (onKernel) {
+    await page.waitForSelector('.tabulator-row');
+    if ((await page.locator('[data-tab="vulnerabilities"] .tab-count').textContent()) !== '0') await vulnerabilityTab(page, view.name, shotPrefix);
+    if (view.name === 'desktop') {
+      await rangeCopy(page, view.name, shotPrefix);
+      await cellHandleMouse(page, view.name, shotPrefix);
+      await rangeMenuCopy(page, view.name);
+    } else await cellHandleTouch(page, view.name, shotPrefix);
+    await columnFilter(page, view.name, shotPrefix);
+    await cellEdit(page, view.name, shotPrefix);
+    if (view.name === 'desktop') await largeView(page, view.name, shotPrefix);
+    await page.close();
+    continue;
+  }
   const validation = await page.evaluate(() => ({
     schema: document.querySelectorAll('#validation [data-role="schema-issues"]').length,
     model: document.querySelectorAll('#validation [data-role="model-issues"]').length,
