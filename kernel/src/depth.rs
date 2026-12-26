@@ -2,8 +2,8 @@
 
 use crate::graph::{Graph, NONE, Point};
 use crate::state::Seeded;
-use crate::tabs::distinct;
 use std::collections::{HashMap, HashSet};
+use std::mem::replace;
 
 /// Marks a neighbor that an edge leads to, and not from.
 const OUT: u32 = 1 << 31;
@@ -204,7 +204,8 @@ const FADING: u8 = 2;
 const ADDED: u8 = 4;
 const EXPANDED: u8 = 8;
 
-/// What a limit leaves of a graph, by key.
+/// What a limit leaves of a graph, by key. The two counts are empty for neighbors, which have none.
+#[derive(Default)]
 pub struct Limited {
     pub states: Vec<u8>,
     /// How many nodes below it are not drawn.
@@ -216,14 +217,6 @@ pub struct Limited {
 }
 
 impl Limited {
-    pub fn new(states: Vec<u8>) -> Limited {
-        Limited {
-            badges: vec![0; states.len()],
-            collapsed: vec![0; states.len()],
-            links: Vec::new(),
-            states,
-        }
-    }
     pub fn is_drawn(&self, key: u32) -> bool {
         let state = self.states.get(key as usize);
         state.is_some_and(|state| state & DRAWN != 0)
@@ -250,13 +243,22 @@ impl Depth {
             }
         });
         let parent_links = Groups::new(key_end, links);
+        let link_end = parent_links.numbers.iter().max().map_or(0, |link| link + 1);
+        // By link, the last node that has it. One list for all nodes, because one for each is slow.
+        let mut met = vec![NONE; link_end as usize];
+        let mut links = Vec::new();
         let mut by_depth = vec![Vec::new(); self.levels.len().max(2)];
         for point in &graph.points {
             by_depth[depth_of(point.key) as usize].push(point.key);
         }
         let by_depth = by_depth.concat();
 
-        let mut limited = Limited::new(vec![0; key_end]);
+        let mut limited = Limited {
+            states: vec![0; key_end],
+            badges: vec![0; key_end],
+            collapsed: vec![0; key_end],
+            links: Vec::new(),
+        };
         // The nearest node above that is drawn, or the node itself.
         let mut drawn_above = vec![NONE; key_end];
         let mut room = limit.most;
@@ -273,10 +275,11 @@ impl Depth {
                 continue;
             }
             let drawn_parent = parent.filter(|&parent| above == Some(parent));
-            let links = match drawn_parent {
-                Some(_) => distinct(parent_links.of(key).iter().copied()),
-                None => Vec::new(),
-            };
+            links.clear();
+            if drawn_parent.is_some() {
+                let all = parent_links.of(key).iter().copied();
+                links.extend(all.filter(|&link| replace(&mut met[link as usize], key) != key));
+            }
             let expanded = drawn_parent
                 .filter(|&parent| !limited.is_fading(parent) && limit.takes(parent, &links));
             if let Some(parent) = expanded {
@@ -291,8 +294,9 @@ impl Depth {
             drawn_above[key as usize] = above;
             if let Some(parent) = drawn_parent {
                 limited.collapsed[parent as usize] += 1;
-                let links = links.into_iter().map(|link| (parent, link));
-                limited.links.extend(links);
+                limited
+                    .links
+                    .extend(links.iter().map(|&link| (parent, link)));
             }
             if !is_within && depth_of(key) <= limit.frontier && room > 0 {
                 room -= 1;

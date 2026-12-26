@@ -327,6 +327,7 @@ fn batch(
                 (point.key, label.is_some())
             }
         };
+        let count = |counts: &[u32]| counts.get(key).copied().unwrap_or(0);
         nodes.extend([
             index,
             point.order,
@@ -335,8 +336,8 @@ fn batch(
             is_labeled.into(),
             limited.states[key].into(),
             depth.of(point.key),
-            limited.badges[key],
-            limited.collapsed[key],
+            count(&limited.badges),
+            count(&limited.collapsed),
         ]);
     }
     for edge in &graph.edges {
@@ -401,7 +402,10 @@ extern "C" fn neighbors(center: u32) {
     with(|state| {
         let (tabs, graphs) = state.graph_parts();
         let (graph, sides, left_out) = neighbors_of(tabs, &mut graphs.labels, center);
-        let limited = Limited::new(sides);
+        let limited = Limited {
+            states: sides,
+            ..Limited::default()
+        };
         let (mut lists, texts) = batch(tabs, &graphs.labels, &graph, &graphs.no_depth, limited);
         lists.push(left_out.into());
         state.answer(lists, texts);
