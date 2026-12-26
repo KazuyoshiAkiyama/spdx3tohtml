@@ -67,6 +67,7 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
       return { searched, shown: filters ? shownKeys(viewOf(tab, { ...asked, filters }), placeOf) : searched };
     },
     facets: (tab, asked, column) => viewOf(tab, asked).facets(column),
+    texts: (tab, asked, column) => viewOf(tab, asked).texts(column),
     documentTab: () => placed(documentTab(side)),
     details: notYet,
     suggestions: notYet,

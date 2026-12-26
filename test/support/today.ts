@@ -14,7 +14,7 @@ import { parseOpenVex } from '../../src/model/openvex.ts';
 import { popupModel, relatedOf } from '../../src/model/popup.ts';
 import { propertyCandidates } from '../../src/model/suggest.ts';
 import { columnFacets, filterRows, viewRows } from '../../src/model/table-view.ts';
-import { documentTabSections, NO_FILTERS, scopeIndex, tabCounts, tabRows, type PropertyKeys } from '../../src/model/tables.ts';
+import { documentTabSections, NO_FILTERS, scopeIndex, tabCounts, tabRows, wholeText, type PropertyKeys } from '../../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../../src/model/tabs.ts';
 import { NO_VEX, unmatchedProducts } from '../../src/model/vex.ts';
 import { indented } from '../fixture.ts';
@@ -95,6 +95,7 @@ export function answersOf(first: SpdxDocument, extra: Extra = {}): Today {
       return { searched: searched.map((row) => row.key), shown: shown.map((row) => row.key) };
     },
     facets: (tab, ask, column) => columnFacets(filterRows(seen(tab, ask).searched, ask.filters ?? NO_FILTERS, column), column),
+    texts: (tab, ask, column) => seen(tab, ask).rows.map((row) => wholeText(row.cells()[column])),
     documentTab: () => documentTabSections(state().doc),
     details(at) {
       const { doc } = state();

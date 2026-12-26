@@ -28,6 +28,15 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     assert.deepEqual(seen(), searched);
   });
 
+  it('has nothing to redo after a change that follows undo', () => {
+    const page = open(undefined, { searchDelay: 0 }), redoDisabled = (): boolean => page.find<HTMLButtonElement>('button[data-role="redo"]').disabled;
+    page.search('firmware');
+    page.click('button[data-role="undo"]');
+    assert.equal(redoDisabled(), false);
+    page.search('library');
+    assert.equal(redoDisabled(), true);
+  });
+
   it('gives the copy of a column the rows of all pages', () => {
     let copied: readonly string[] = [];
     const page = open(docOf(Array.from({ length: 2400 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:p${i}`, name: `p${i}` }))), {

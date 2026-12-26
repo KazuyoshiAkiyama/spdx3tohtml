@@ -69,13 +69,16 @@ export function compareViews(name: string, document: SpdxDocument, kernel: Answe
       same(label, values, timed(label, () => kernel.facets(tab, ask, column)));
       return values.map(({ value }) => value);
     };
+    const texts = (ask: TableAsk, column: ColumnId): void => same(`${name}: ${tab}, copy of ${column}, ${JSON.stringify(ask)}`, today.texts(tab, ask, column), kernel.texts(tab, ask, column));
     const kinds = Object.entries(TAB_CELL_KINDS[tab]).map(([id, kind]) => ({ id: id as ColumnId, kind }));
     for (const { id: column } of kinds) for (const direction of ['asc', 'desc'] as const) compare({ sort: { column, direction } });
+    for (const { id } of kinds) texts({}, id);
     for (const type of ['software_Package', 'software_File', 'Relationship', 'alpha', 'no such type']) compare({ type });
     const keys = [...tabProperties(tab).keys()].filter((_, i) => i % (isSmall ? 5 : 25) === 0), last = keys.at(-1);
     compareCells(keys);
     // src/model/ makes a text for each row, which in a large document do not fit in the memory.
     if (last !== undefined && isSmall) {
+      for (const key of keys) texts({ keys }, propertyColumnId(key));
       compare({ keys, query: 'a', sort: { column: propertyColumnId(last), direction: 'desc' } });
       facets({ keys }, propertyColumnId(last));
     }

@@ -84,6 +84,8 @@ export interface Answers {
   view(tab: GridTab, ask: TableAsk): { searched: readonly string[]; shown: readonly string[] };
   // The values of a column in the rows that the filters of the other columns leave.
   facets(tab: GridTab, ask: TableAsk, column: ColumnId): readonly Facet[];
+  // What a copy of the column has.
+  texts(tab: GridTab, ask: TableAsk, column: ColumnId): readonly string[];
   documentTab(): readonly DocumentSection[];
   details(at: number): Details;
   suggestions(type: string, key: string): readonly Candidate[];
