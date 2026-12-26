@@ -10,7 +10,14 @@ function partWorkerSource() {
   return readFileSync(PART_WORKER_BUNDLE, 'utf8');
 }
 
-export const resolve = (specifier, context, nextResolve) => (specifier === PART_WORKER ? { url: PART_WORKER, shortCircuit: true } : nextResolve(specifier, context));
+// With PAGE=kernel the tests of the page mount the page on the kernel.
+const MOUNTS = process.env.PAGE === 'kernel' ? { [new URL('../src/app/mount.ts', import.meta.url).href]: new URL('support/kernel-mount.ts', import.meta.url).href } : {};
+
+export function resolve(specifier, context, nextResolve) {
+  if (specifier === PART_WORKER) return { url: PART_WORKER, shortCircuit: true };
+  const found = nextResolve(specifier, context);
+  return { ...found, url: MOUNTS[found.url] ?? found.url };
+}
 
 const require = createRequire(import.meta.url);
 

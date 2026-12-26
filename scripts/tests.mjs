@@ -135,10 +135,12 @@ export function testFileArgs(args) {
 const MAX_PROCESSES = 4;
 const HEAP_MB = 2048;
 
+export const CONCURRENCY = Math.max(1, Math.min(MAX_PROCESSES, availableParallelism() - 1));
+export const NODE_ARGS = [`--max-old-space-size=${HEAP_MB}`, '--import', './test/register-vue.mjs'];
+
 // node takes the last of a repeated flag, so a --test-concurrency in args overrides the limit.
 function runTests(files, args) {
-  const concurrency = Math.max(1, Math.min(MAX_PROCESSES, availableParallelism() - 1));
-  return spawnSync(process.execPath, [`--max-old-space-size=${HEAP_MB}`, '--import', './test/register-vue.mjs', '--test', `--test-concurrency=${concurrency}`, ...args, ...files], { cwd: ROOT, stdio: 'inherit' }).status ?? 1;
+  return spawnSync(process.execPath, [...NODE_ARGS, '--test', `--test-concurrency=${CONCURRENCY}`, ...args, ...files], { cwd: ROOT, stdio: 'inherit' }).status ?? 1;
 }
 
 function runChanged(args) {

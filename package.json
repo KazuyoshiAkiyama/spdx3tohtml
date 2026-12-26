@@ -40,6 +40,7 @@
     "pretest": "npm run build:kernel && vite build && node scripts/build.mjs",
     "test": "node scripts/tests.mjs",
     "pretest:heavy": "npm run pretest",
+    "test:kernel": "node scripts/kernel-tests.mjs",
     "test:heavy": "node scripts/tests.mjs heavy",
     "pretest:all": "npm run pretest",
     "test:all": "node scripts/tests.mjs all",
