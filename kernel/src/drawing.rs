@@ -6,7 +6,7 @@ use crate::full::Building;
 use crate::graph::{Edge, Graph, NONE, Outside, Point, Whole, individual};
 use crate::labels::Labels;
 use crate::neighbors::Neighbors;
-use crate::state::{State, with};
+use crate::state::{Made, State, with};
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::Text;
 use std::mem::take;
@@ -44,7 +44,6 @@ impl Filter {
 pub struct Graphs {
     /// The number of the `Made` that all is of.
     made: u32,
-    center: Option<u32>,
     filter: Filter,
     /// What `Graphs::limit` reads.
     limit: Vec<u8>,
@@ -101,24 +100,16 @@ impl Tabs {
 
 impl Graphs {
     /// Keeps what holds for the new question too.
-    fn ask(&mut self, made: u32, question: &[u8]) {
-        if self.made != made {
-            *self = Graphs {
-                made,
-                ..Graphs::default()
-            };
-        }
+    fn ask(&mut self, question: &[u8]) {
         let mut read = Argument(question);
-        let [center, scope] =
-            [read.word(), read.word()].map(|node| Some(node).filter(|&node| node != NONE));
         let filter = Filter {
-            scope,
+            scope: Some(read.word()).filter(|&node| node != NONE),
             is_full: read.word() == 1,
             query: read.text().into(),
             class: read.text().into(),
         };
-        (self.center, self.limit) = (center, read.0.into());
-        if center.is_some() || filter == self.filter {
+        self.limit = read.0.into();
+        if filter == self.filter {
             return;
         }
         let is_of_scope = filter.scope == self.filter.scope;
@@ -135,7 +126,6 @@ impl Graphs {
     /// Makes a part of what the answers need. False if nothing was left.
     fn make(&mut self, tabs: &Tabs) -> bool {
         let Graphs {
-            center,
             filter,
             labels,
             whole,
@@ -147,9 +137,6 @@ impl Graphs {
             totals,
             ..
         } = self;
-        if center.is_some() {
-            return false;
-        }
         let whole = whole.get_or_insert_with(|| Whole::new(tabs));
         let Some(graph) = &whole.graph else {
             whole.read(tabs, labels);
@@ -275,16 +262,19 @@ impl Graphs {
             .collect()
     }
 
-    fn batch(&mut self, tabs: &Tabs) -> (Vec<Vec<u32>>, String) {
+    /// The answer of `graph`, or with a center that of `neighbors`.
+    fn batch(&mut self, tabs: &Tabs, center: Option<u32>) -> (Vec<Vec<u32>>, String) {
         let mut labels = take(&mut self.labels);
         let mut batch = Batch::default();
         let mut others = Vec::new();
-        if let Some(center) = self.center {
+        let total;
+        if let Some(center) = center {
             let Neighbors {
                 nodes,
                 edges,
                 left_out,
             } = Neighbors::new(tabs, &mut labels, center);
+            total = nodes.len() as u32 + left_out.iter().sum::<u32>();
             let mut place_of = vec![NONE; tabs.node_end()];
             for (place, (key, side)) in (0..).zip(nodes) {
                 place_of[key as usize] = place;
@@ -300,6 +290,7 @@ impl Graphs {
             others.extend([left_out.into(), Vec::new(), Vec::new(), Vec::new()]);
         } else {
             let (graph, limited) = self.drawn(tabs, &labels);
+            total = graph.points.len() as u32;
             let mut place_of = vec![NONE; graph.key_end(tabs)];
             let drawn = graph
                 .points
@@ -348,7 +339,7 @@ impl Graphs {
             batch.outsides,
             batch.edges,
             batch.ends,
-            vec![label_count],
+            vec![label_count, total],
         ];
         lists.extend(others);
         (lists, batch.texts)
@@ -417,7 +408,14 @@ impl State {
     /// The document that is shown, and what was made for its graph.
     fn graph_parts(&mut self) -> (&Tabs, &mut Graphs) {
         let made = self.versions[self.now].made.as_ref();
-        (&made.expect("`show` made it").tabs, &mut self.graphs)
+        let Made { number, tabs, .. } = made.expect("`show` made it");
+        if self.graphs.made != *number {
+            self.graphs = Graphs {
+                made: *number,
+                ..Graphs::default()
+            };
+        }
+        (tabs, &mut self.graphs)
     }
 
     fn answer_keys(&mut self, keys: Vec<u32>) {
@@ -434,14 +432,14 @@ impl State {
     }
 }
 
-/// Makes a part of what the answers to a question need. 1 if more can be left. The functions below are about the last question, after a 0. With a center, only `graph` and `draws` are.
-/// The input is the center or NONE, the scope or NONE, 1 for the full graph, the query and the class. Then the depth, the end of the fading ones, the most nodes, the number of expansions, those, and what is pinned.
+/// Makes a part of what the answers to a question need. 1 if more can be left. `graph`, `matches`, `draws`, `pins` and `ancestors` are about the last question, after this gave 0.
+/// The input is the scope or NONE, 1 for the full graph, the query and the class. Then the depth, the end of the fading ones, the most nodes, the number of expansions, those, and what is pinned.
 #[unsafe(no_mangle)]
 extern "C" fn make_graph() -> u32 {
     with(|state| {
-        let (made, question) = (state.made().number, take(&mut state.input));
-        state.graphs.ask(made, &question);
+        let question = take(&mut state.input);
         let (tabs, graphs) = state.graph_parts();
+        graphs.ask(&question);
         graphs.make(tabs).into()
     })
 }
@@ -451,7 +449,17 @@ extern "C" fn make_graph() -> u32 {
 extern "C" fn graph() {
     with(|state| {
         let (tabs, graphs) = state.graph_parts();
-        let (lists, texts) = graphs.batch(tabs);
+        let (lists, texts) = graphs.batch(tabs, None);
+        state.answer(lists, texts);
+    })
+}
+
+/// The answer is as that of `graph`, of an element and what is next to it. It needs no question.
+#[unsafe(no_mangle)]
+extern "C" fn neighbors(center: u32) {
+    with(|state| {
+        let (tabs, graphs) = state.graph_parts();
+        let (lists, texts) = graphs.batch(tabs, Some(center));
         state.answer(lists, texts);
     })
 }
@@ -473,19 +481,13 @@ extern "C" fn matches() {
 extern "C" fn draws(node: u32) -> u32 {
     with(|state| {
         let (tabs, graphs) = state.graph_parts();
-        let is_drawn = if let Some(center) = graphs.center {
-            let neighbors = Neighbors::new(tabs, &mut graphs.labels, center);
-            neighbors.nodes.iter().any(|&(key, _)| key == node)
-                || neighbors.edges.iter().any(|edge| edge.relationship == node)
-        } else {
-            let (graph, limited) = graphs.drawn(tabs, &graphs.labels);
-            limited.is_drawn(node)
-                || graph.edges.iter().any(|edge| {
-                    edge.relationship == node
-                        && limited.is_drawn(edge.from)
-                        && limited.is_drawn(edge.to)
-                })
-        };
+        let (graph, limited) = graphs.drawn(tabs, &graphs.labels);
+        let is_drawn = limited.is_drawn(node)
+            || graph.edges.iter().any(|edge| {
+                edge.relationship == node
+                    && limited.is_drawn(edge.from)
+                    && limited.is_drawn(edge.to)
+            });
         is_drawn.into()
     })
 }
@@ -506,7 +508,9 @@ extern "C" fn ancestors() {
     with(|state| {
         let input = take(&mut state.input);
         let (tabs, graphs) = state.graph_parts();
-        let key = read_key(&mut Argument(&input), tabs, &graphs.simplified().outsides);
+        let outsides = &graphs.simplified().outsides;
+        let key = Some(Argument(&input)).filter(|input| !input.is_empty());
+        let key = key.and_then(|mut input| read_key(&mut input, tabs, outsides));
         let keys = key.map_or_else(Vec::new, |key| graphs.depth().ancestors(key).collect());
         state.answer_keys(keys);
     })

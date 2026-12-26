@@ -204,7 +204,8 @@ pub struct Limited {
 
 impl Limited {
     pub fn is_drawn(&self, key: u32) -> bool {
-        self.states[key as usize] & DRAWN != 0
+        let state = self.states.get(key as usize);
+        state.is_some_and(|state| state & DRAWN != 0)
     }
     pub fn is_fading(&self, key: u32) -> bool {
         self.states[key as usize] & FADING != 0

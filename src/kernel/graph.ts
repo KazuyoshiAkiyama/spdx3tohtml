@@ -8,18 +8,18 @@ import { argument, NONE, word, type Kernel } from './kernel.ts';
 export interface GraphAsk {
   style?: GraphStyle;
   scope?: number | null;
-  // The element of a neighbor graph. Nothing else then counts.
-  center?: number | null;
   query?: string;
   type?: string;
   depth?: number | null;
-  // The most nodes that the depth gives. Those left out are in the badges and counts of the nodes above them.
+  // The most nodes that the depth gives. One that is left out is in the badge of the nearest drawn node above it, if there is one, and else only in `total`.
   most?: number;
   expansion?: Expansion;
 }
 
 export interface DrawnGraph {
   elements: GraphElements;
+  // The number of nodes before the depth and `most` leave some out.
+  total: number;
   // The numbers of nodes in the scope by depth, drawn or not.
   levels: readonly number[];
   // The numbers of nodes in the scope by type, without the query.
@@ -38,12 +38,12 @@ function nodeWords(id: string): NodeWords[] {
 
 const idOf = (words: Uint32Array, at: number): string => (word(words, at + 1) === NONE ? `n${words[at]}` : `i${words[at]}-${words[at + 1]}-${words[at + 2] === 1 ? 't' : 'f'}-${words[at + 3] === 1 ? 'NOASSERTION' : 'NONE'}`);
 
-function questionOf({ style = 'simplified', scope = null, center = null, query = '', type = '', depth = null, most = NONE, expansion = NO_EXPANSION }: GraphAsk): (number | string)[] {
+function questionOf({ style = 'simplified', scope = null, query = '', type = '', depth = null, most = NONE, expansion = NO_EXPANSION }: GraphAsk): (number | string)[] {
   const counts = [...expansion.counts].flatMap(([key, count]) => {
     const [id = '', direction, link = ''] = key.split('\0');
     return nodeWords(id).map((node) => [...node, Number(direction !== undefined), Number(direction === 'out'), link, count]);
   });
-  return [center ?? NONE, scope ?? NONE, Number(style === 'full'), query.trim().toLowerCase(), type,
+  return [scope ?? NONE, Number(style === 'full'), query.trim().toLowerCase(), type,
     ...(depth === null ? [NONE, NONE] : [Math.floor(depth), Math.ceil(depth)]), most, counts.length, ...counts.flat(), ...[...expansion.pinned].flatMap(nodeWords).flat()];
 }
 
@@ -69,6 +69,7 @@ interface GraphBatch {
   // The ends in `text`: name and id of each node, then the labels, then the JSON of the classes.
   ends: Uint32Array;
   labelCount: number;
+  total: number;
   // The neighbors that are left out at each side.
   leftOut: Uint32Array;
   // 3 for each link to nodes that are collapsed: place of the node, label x 2 and 1 more if it leads to them, count.
@@ -82,9 +83,8 @@ const NODE_WORDS = 9;
 const FADING = 2, ADDED = 4, EXPANDED = 8;
 const SIDES = [undefined, 'in', 'out', 'center'] as const;
 
-function batchOf({ calls: { call, list, text } }: Kernel): GraphBatch {
-  call('graph');
-  return { nodes: list(0), outsides: list(1), edges: list(2), ends: list(3), labelCount: word(list(4), 0), leftOut: list(5), links: list(6), levels: list(7), totals: list(8), text: text() };
+function batchOf({ calls: { list, text } }: Kernel): GraphBatch {
+  return { nodes: list(0), outsides: list(1), edges: list(2), ends: list(3), labelCount: word(list(4), 0), total: word(list(4), 1), leftOut: list(5), links: list(6), levels: list(7), totals: list(8), text: text() };
 }
 
 function collapsedLinks(links: Uint32Array, labels: readonly string[]): Map<number, CollapsedLink[]> {
@@ -134,12 +134,12 @@ function moreNodes(leftOut: Uint32Array, nodes: GraphElements['nodes']): GraphEl
   return (['in', 'out'] as const).flatMap((side, at) => (leftOut[at]! === 0 ? [] : [{ data: { id: `more-${side}`, key: `${center}\0more-${side}`, label: `+${leftOut[at]!}`, color: FAMILY_COLOR.other, shape: 'round-rectangle', size: nodeSize('external', 10), index: -1, degree: 0, order: 2_000_000, side } }]));
 }
 
-function drawnGraph(kernel: Kernel, { center = null, style = 'simplified' }: GraphAsk): DrawnGraph {
-  const { nodes, outsides, edges, ends, labelCount, leftOut, links, levels, totals, text } = batchOf(kernel);
+function drawnGraph(kernel: Kernel, kind: GraphStyle | 'neighbors'): DrawnGraph {
+  const { nodes, outsides, edges, ends, labelCount, total, leftOut, links, levels, totals, text } = batchOf(kernel);
   const textAt = (at: number): string => text.slice(at === 0 ? 0 : ends[at - 1], ends[at]);
   const count = nodes.length / NODE_WORDS, names = Array.from({ length: ends.length - 2 * count }, (_, at) => textAt(2 * count + at));
   const labels = names.slice(0, labelCount), types = names.slice(labelCount).map((type) => primaryType({ type: JSON.parse(type) as Json }));
-  const isNeighbors = center !== null, isFull = !isNeighbors && style === 'full';
+  const isNeighbors = kind === 'neighbors', isFull = kind === 'full';
   const collapsed = collapsedLinks(links, labels), joined = isNeighbors ? neighborEdges(edges, labels) : edges;
   const degrees = new Uint32Array(count);
   if (isNeighbors) for (let at = 0; at < joined.length; at += 4) { degrees[joined[at]!]! += 1; degrees[joined[at + 1]!]! += 1; }
@@ -191,11 +191,17 @@ function drawnGraph(kernel: Kernel, { center = null, style = 'simplified' }: Gra
       : edgeRecord(`e${relationship}-${endsOf(source, target, relationship)}`, source, target, label, relationship) });
   }
   if (isNeighbors) elements.nodes.push(...moreNodes(leftOut, elements.nodes));
-  return { elements, levels: [...levels], types: typeCounts(totals, types) };
+  return { elements, total, levels: [...levels], types: typeCounts(totals, types) };
 }
 
 // These take turns: a caller can end the task between two of them, or run them through.
-export const askGraph = (kernel: Kernel, ask: GraphAsk): Generator<void, DrawnGraph> => asked(kernel, ask, () => drawnGraph(kernel, ask));
+export const askGraph = (kernel: Kernel, ask: GraphAsk): Generator<void, DrawnGraph> => asked(kernel, ask, () => { kernel.calls.call('graph'); return drawnGraph(kernel, ask.style ?? 'simplified'); });
+
+// An element with what is next to it. Without nodes if the element is not there.
+export function neighborsOf(kernel: Kernel, center: number): DrawnGraph {
+  kernel.calls.call('neighbors', center);
+  return drawnGraph(kernel, 'neighbors');
+}
 
 // The elements in the scope that match the query, drawn or not.
 export const matchesOf = (kernel: Kernel, ask: GraphAsk): Generator<void, Uint32Array> => asked(kernel, ask, () => { kernel.calls.call('matches'); return kernel.calls.words(); });

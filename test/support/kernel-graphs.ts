@@ -1,4 +1,4 @@
-import { ancestorsIn, askGraph, drawsNode, matchesOf, pinsFor, type GraphAsk, type Kernel } from '../../src/kernel/index.ts';
+import { ancestorsIn, askGraph, drawsNode, matchesOf, neighborsOf, pinsFor, type GraphAsk, type Kernel } from '../../src/kernel/index.ts';
 import { runThrough } from '../../src/kernel/node.ts';
 import { ancestorsOf, drawnAt, NO_EXPANSION, type Expansion } from '../../src/model/depth.ts';
 import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
@@ -58,7 +58,6 @@ export function compareGraphs(name: string, doc: SpdxDocument, side: Kernel, nod
     if (depth !== null && Number.isInteger(depth) && depth > 0) same(`${label}, pins for ${one}`, pinsToday(doc, scope, depth, expansion, one), runThrough(pinsFor(side, ask, nodes[one]!)).map(toPlaces));
     if (ids.length > 0) { const id = pick(ids); same(`${label}, above ${id}`, ancestorsOf(info, id), runThrough(ancestorsIn(side, nodeOf(scope), toNodes(id))).map(toPlaces)); }
     const center = int(graph.length), next = elementsToDraw({ doc, scope, graphStyle: style, center, filter, depth, expansion });
-    same(`${name}: neighbors of ${center}`, next, placed(runThrough(askGraph(side, { ...ask, center: nodes[center]! })).elements));
-    same(`${name}: is ${one} next to ${center}`, draws(next, one), runThrough(drawsNode(side, { center: nodes[center]! }, nodes[one]!)));
+    same(`${name}: neighbors of ${center}`, next, placed(neighborsOf(side, nodes[center]!).elements));
   }
 }

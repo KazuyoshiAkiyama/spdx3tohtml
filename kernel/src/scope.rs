@@ -39,8 +39,11 @@ impl Tabs {
         found
     }
 
-    /// The element, its contents, all that it depends on, also through others, and what its relationships join to it, in ascending order.
+    /// The element, its contents, all that it depends on, also through others, and what its relationships join to it, in ascending order. Nothing if it is not there.
     pub fn scope_members(&self, scope: u32) -> Vec<u32> {
+        if self.document.node(scope.into()).is_none() {
+            return Vec::new();
+        }
         let mut is_member = vec![false; self.node_end()];
         // A relationship of many elements is read once.
         let mut is_read = vec![false; self.node_end()];

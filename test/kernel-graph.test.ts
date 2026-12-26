@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ancestorsIn, askGraph, change, scopeMembers, type GraphAsk } from '../src/kernel/index.ts';
+import { ancestorsIn, askGraph, change, drawsNode, matchesOf, neighborsOf, pinsFor, removeNode, scopeMembers, type GraphAsk } from '../src/kernel/index.ts';
 import { openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
+import { elementsToDraw } from '../src/model/drawn-graph.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { scopeMembers as membersToday } from '../src/model/scope.ts';
 import { makeRandom } from './random-edits.ts';
@@ -83,6 +84,57 @@ describe('a limit of the number of nodes', () => {
     assert.equal(ask({ style: 'full', most: 10 }).nodes.length, 10);
     assert.deepEqual(ask({ most: 20_002 }), ask({}));
   });
+
+  it('holds for the fading nodes, which come last', () => {
+    const { nodes } = ask({ most: 1000, depth: 1.5 });
+    assert.equal(nodes.length, 1000);
+    assert.equal(nodes.filter(({ data }) => data.zone === 'fading').length, 998);
+  });
+
+  it('gives the total, so that a caller can count what no badge does', () => {
+    const loose = openText(document([element('SpdxDocument', 'doc', { rootElement: 'd0' }), ...packages(DEEP)]));
+    const counts = (more: GraphAsk): number[] => {
+      const { elements: { nodes }, total } = runThrough(askGraph(loose, { most: 1000, ...more }));
+      return [nodes.length, nodes.reduce((sum, { data }) => sum + (data.badge ?? 0), 0), total];
+    };
+    assert.deepEqual(counts({}), [1000, 0, 5001]);
+    assert.deepEqual(counts({ style: 'full' }), [1000, 0, 5001]);
+    assert.deepEqual(counts({ query: 'd499' }), [11, 0, 11]);
+    // The center, the relationship and the document, and 50 of the children.
+    assert.equal(neighborsOf(side, 1).total, 20_002);
+  });
+});
+
+describe('an element that is not there', () => {
+  const side = openText(document([element('SpdxDocument', 'doc', { rootElement: 'a' }), ...packages(['a', 'b']), relation('r', 'a', 'b', 'contains')]));
+  removeNode(side, 2);
+  for (const [name, gone] of [['was removed', 2], ['never was', 99]] as const) {
+    it(`gives empty answers if it ${name}, and the kernel goes on`, () => {
+      const nothing = { elements: { nodes: [], edges: [] }, total: 0, levels: [], types: new Map() };
+      assert.deepEqual(neighborsOf(side, gone), nothing);
+      for (const style of ['simplified', 'full'] as const) assert.deepEqual(runThrough(askGraph(side, { style, scope: gone })), nothing);
+      assert.deepEqual([...runThrough(matchesOf(side, { scope: gone }))], []);
+      assert.equal(runThrough(drawsNode(side, {}, gone)), false);
+      assert.deepEqual(runThrough(pinsFor(side, { depth: 0 }, gone)), []);
+      for (const id of [`n${gone}`, 'x0', '', `i${gone}-0-t-NONE`]) assert.deepEqual(runThrough(ancestorsIn(side, null, id)), []);
+      assert.equal(runThrough(askGraph(side, {})).elements.nodes.length, 2);
+    });
+  }
+});
+
+it('the neighbors take no more time if a relationship names the element 40,000 times', () => {
+  const side = openText(document([...packages(['a', 'b']), relation('r', list(40_000, () => 'a'), 'b', 'contains')])), start = performance.now();
+  assert.equal(neighborsOf(side, 0).elements.edges.length, 1);
+  assert.ok(performance.now() - start < 1000);
+});
+
+it('a fading node is not expanded, and a relationship without from is in no scope', () => {
+  const chain = ['a', 'b', 'c', 'd'], text = document([element('SpdxDocument', 'doc', { rootElement: 'a' }), ...packages(chain), ...chain.slice(1).map((id, at) => relation(`r${at}`, chain[at]!, id, 'contains')), { type: 'Relationship', spdxId: 'none', to: ['a'], relationshipType: 'contains' }]);
+  const side = openText(text), doc = parseDocument(text), expansion = { counts: new Map([['n2', 5]]), pinned: new Set<string>() };
+  for (const ask of [{ depth: 1.5, expansion }, { style: 'full', scope: 1 }] as const) {
+    const wanted = elementsToDraw({ doc, scope: null, graphStyle: 'simplified', center: null, filter: { query: '', type: '' }, depth: null, expansion, ...ask, ...('style' in ask && { graphStyle: ask.style }) });
+    assert.deepEqual(runThrough(askGraph(side, ask)).elements, wanted);
+  }
 });
 
 it('a question between two steps of another one does not change its answer', () => {

@@ -16,6 +16,7 @@ const IN: u32 = 1;
 const OUT: u32 = 2;
 const CENTER: u32 = 3;
 
+#[derive(Default)]
 pub struct Neighbors {
     /// Nodes and their sides, ascending.
     pub nodes: Vec<(u32, u32)>,
@@ -73,9 +74,11 @@ impl Tabs {
 }
 
 impl Neighbors {
-    /// Reads each reference in the document a fixed number of times.
+    /// Nothing if the center is not there. Reads each reference in the document a fixed number of times.
     pub fn new(tabs: &Tabs, labels: &mut Labels, center: u32) -> Neighbors {
-        let node = tabs.node(center);
+        let Some(node) = tabs.document.node(center.into()) else {
+            return Neighbors::default();
+        };
         let id = node.id();
         let mut found = Found {
             center,
@@ -97,11 +100,11 @@ impl Neighbors {
             }
         }
         for relationship in tabs.relationships(center) {
-            let [from, to] = tabs.ends(relationship);
-            let [is_from, is_to] = [&from, &to].map(|end| end.contains(&center));
-            if !(is_from || is_to) || replace(&mut is_read[relationship as usize], true) {
+            if replace(&mut is_read[relationship as usize], true) {
                 continue;
             }
+            let [from, to] = tabs.ends(relationship);
+            let [is_from, is_to] = [&from, &to].map(|end| end.contains(&center));
             let label = labels.relationship(tabs, tabs.node(relationship));
             for target in to.into_iter().filter(|_| is_from) {
                 found.join_to(target, label, relationship);
