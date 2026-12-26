@@ -52,6 +52,17 @@ export const argument = (values: readonly (number | string)[]): Bytes => joined(
   return [wordsAsBytes([text.length]), text];
 }));
 
+// The names have the order of `change_of` in kernel/src/edits.rs. `text` is JSON, or the id of a rename.
+const OPERATIONS = ['append', 'set', 'unset', 'rename'] as const;
+export interface Operation {
+  do: typeof OPERATIONS[number];
+  node?: number;
+  key?: string;
+  text?: string;
+}
+
+export const operationsArgument = (operations: readonly Operation[]): Bytes => argument(operations.flatMap(({ do: name, node = 0, key = '', text = '' }) => [OPERATIONS.indexOf(name), node, key, text]));
+
 // `onTrap` takes the error that stopped the kernel. Its state is lost then, and each later call fails too.
 export function callsOf(instance: WebAssembly.Instance, onTrap: (error: unknown) => void = () => {}) {
   const exports = instance.exports as Record<string, (...args: number[]) => number>, memory = instance.exports['memory'] as WebAssembly.Memory;

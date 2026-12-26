@@ -185,6 +185,81 @@ describe('spdx3tohtml rehash', () => {
     assert.deepEqual(JSON.parse(result.out)['@graph'][0].verifiedUsing, code(CODE_A));
   });
 
+  // The hash value of each code in the output, and the messages before the last line.
+  async function codes(graph: Obj[]): Promise<{ values: unknown[]; skipped: string[] }> {
+    const result = await call(['rehash', '-o', '-'], [JSON.stringify({ '@graph': graph })], false);
+    assert.equal(result.code, 0, result.err);
+    const methods = (JSON.parse(result.out)['@graph'] as Obj[]).flatMap(({ verifiedUsing }) => verifiedUsing as Obj[] ?? []);
+    return { values: methods.filter((method) => method?.['type'] === 'PackageVerificationCode').map(({ hashValue }) => hashValue), skipped: result.err.split('\n').slice(0, -2) };
+  }
+  const directory = (id: string): Obj => file(id, id, null, { software_fileKind: 'directory' });
+
+  it('counts each file once: in directories that contain each other, named twice, and in several packages', async () => {
+    const graph = [
+      pkg('urn:p', 'p', code(STALE)), pkg('urn:q', 'q', code(STALE)), directory('urn:d'), directory('urn:e'),
+      file('urn:a', 'a.c', A), file('urn:b', 'b.c', B), file('urn:c', 'c.c', C),
+      contains('urn:r1', 'urn:p', ['urn:d', 'urn:a', 'urn:a', 'urn:gone']),
+      contains('urn:r2', 'urn:d', ['urn:e', 'urn:a']),
+      { ...contains('urn:r3', '', ['urn:d', 'urn:b']), type: 'LifecycleScopedRelationship', from: ['urn:gone', { spdxId: 'urn:e' }] },
+      contains('urn:r4', 'urn:q', ['urn:a']),
+      pkg('urn:s', 's', code(STALE)), contains('urn:r7', 'urn:s', ['urn:e', 'urn:c']),
+      { ...contains('urn:r5', 'urn:q', ['urn:c']), relationshipType: 'dependsOn' },
+      { ...contains('urn:r6', 'urn:q', ['urn:c']), type: 'Annotation' },
+    ];
+    assert.deepEqual(await codes(graph), { values: [CODE_AB, CODE_A, CODE_ABC], skipped: [] });
+  });
+
+  it('takes the first SHA-1 of 40 hexadecimal digits from a Hash, also through a reference', async () => {
+    const hash = (hashValue: unknown, extra: Obj = {}): Obj => ({ type: 'Hash', algorithm: 'sha1', hashValue, ...extra });
+    const holding = (...verifiedUsing: unknown[]): Obj[] => [pkg('urn:p', 'p', code(STALE)), { type: 'software_File', spdxId: 'urn:a', name: 'a.c', verifiedUsing }, contains('urn:r', 'urn:p', ['urn:a'])];
+    const others = [null, 3, 'urn:gone', [hash(B)], hash(A.slice(1)), hash(`${A}0`), hash(`${'g'.repeat(40)}`), hash(5), hash(B, { type: 'x_Hash' }), hash(B, { algorithm: 'sha256' })];
+    assert.deepEqual(await codes(holding(...others, hash(A), hash(B))), { values: [CODE_A], skipped: [] });
+    assert.deepEqual(await codes([...holding('_:h', hash(B)), hash(A, { '@id': '_:h' })]), { values: [CODE_A], skipped: [] });
+    assert.deepEqual(await codes([...holding('urn:h', hash(B)), hash(A, { spdxId: 'urn:h' })]), { values: [CODE_A], skipped: [] });
+    assert.deepEqual(await codes([pkg('urn:p', 'p', code(STALE)), { type: 'software_File', spdxId: 'urn:a', verifiedUsing: [hash(A)] }, contains('urn:r', 'urn:p', ['urn:a'])]), { values: [CODE_A], skipped: [] }, 'a file without a name');
+    assert.deepEqual(await codes(holding(...others)), { values: [STALE], skipped: ['Warning: skipped p: 1 of 1 files have no SHA-1 hash, the first is a.c'] });
+    assert.deepEqual((await codes([pkg('urn:p', 'p', code(STALE)), file('urn:a', '', null), contains('urn:r', 'urn:p', ['urn:a'])])).skipped, ['Warning: skipped p: 1 of 1 files have no SHA-1 hash, the first is urn:a']);
+  });
+
+  it('computes each code of a package from the files that it does not exclude, and names the first file without a hash in document order', async () => {
+    const excluding = (...names: unknown[]): Obj => code(STALE, { packageVerificationCodeExcludedFile: names });
+    const graph = [
+      { type: 'software_Package', spdxId: 'urn:p', name: '', verifiedUsing: [excluding('b.c', 'x', './y', 3), code(STALE, { algorithm: 'md5' }), excluding('./y', 'x'), code(STALE), excluding('./a.c', 'b.c', 'x', 'y')] },
+      file('urn:y', 'y', null), file('urn:x', './x', null), file('urn:a', 'a.c', A), file('urn:b', './b.c', B),
+      contains('urn:r1', 'urn:p', ['urn:x', 'urn:a']),
+      contains('urn:r2', 'urn:p', ['urn:y', 'urn:b']),
+    ];
+    assert.deepEqual(await codes(graph), {
+      values: [CODE_A, STALE, CODE_AB, STALE, STALE],
+      skipped: [
+        'Warning: skipped urn:p: the code uses md5, and only a sha1 code is computed',
+        'Warning: skipped urn:p: 2 of 4 files have no SHA-1 hash, the first is ./x',
+        'Warning: skipped urn:p: the package contains no file to compute the code from',
+      ],
+    });
+  });
+
+  it('means the first element where several have one id, and names a code that two packages refer to for each of them', async () => {
+    const shared = { ...code(STALE), '@id': '_:code' };
+    const graph = [
+      file('urn:a', 'a.c', A), file('urn:a', 'other.c', B), pkg('urn:p', 'p', code(STALE)), contains('urn:r', 'urn:p', ['urn:a']), pkg('urn:p', 'again', code(STALE)),
+      { type: 'software_Package', name: 'no id', verifiedUsing: [code(STALE), '_:gone', '_:code', [code(STALE)]] },
+      { type: 'software_Package', spdxId: 'urn:q', verifiedUsing: [{ '@id': '_:code' }] },
+      shared,
+    ];
+    const reference = 'the code is a reference to _:code, and only a code written in the package is computed';
+    assert.deepEqual(await codes(graph), {
+      values: [CODE_A, CODE_A, STALE],
+      skipped: ['Warning: skipped no id: the package contains no file to compute the code from', `Warning: skipped no id: ${reference}`, `Warning: skipped urn:q: ${reference}`],
+    });
+  });
+
+  it('writes numbers and keys as JSON.stringify does, also beside a code that changes', async () => {
+    const text = (value: string): string => `{"z":1.0,"@graph":[{"b":1e2,"type":"software_Package","verifiedUsing":[{"n":-0,"7":0.10,"type":"PackageVerificationCode","hashValue":"${value}","algorithm":"sha1","m":[1e400,12345678901234567890,"\\u00e9"]}],"spdxId":"urn:p","1":[]},${JSON.stringify(file('urn:a', 'a.c', A))},${JSON.stringify(contains('urn:r', 'urn:p', ['urn:a']))}],"y":{}}`;
+    const result = await call(['rehash', '-o', '-'], [text(STALE)], false);
+    assert.equal(result.out, `${JSON.stringify(JSON.parse(text(CODE_A)), null, 2)}\n`);
+  });
+
   it('reports a missing input, a wrong option, and its own help as the command without a subcommand does', async () => {
     assert.equal((await call(['rehash', 'missing.json'])).code, 2);
     const option = await call(['rehash', '--lang', 'ja', 'in.spdx.json']);

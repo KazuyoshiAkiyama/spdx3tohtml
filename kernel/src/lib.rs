@@ -17,5 +17,6 @@ mod scope;
 mod security;
 mod state;
 mod tabs;
+mod verification;
 mod view;
 mod whole;

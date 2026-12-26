@@ -8,7 +8,7 @@ import { oneLine } from '../model/one-line.ts';
 
 export interface Output {
   temporary: string;
-  put(text: string): Promise<void>;
+  put(piece: string | Uint8Array): Promise<void>;
   end(): Promise<void>;
   commit(): Promise<void>;
   abort(): Promise<void>;
@@ -47,7 +47,7 @@ export async function openOutput(destination: string | null, stdout: NodeJS.Writ
   sink.on('error', () => {});
   return {
     temporary,
-    put: (text) => new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); }),
+    put: (piece) => new Promise((resolve, reject) => { sink.write(piece, (error) => (error ? reject(error) : resolve())); }),
     async end() {
       sink.end();
       await finished(sink);
