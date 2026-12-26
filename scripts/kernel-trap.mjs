@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { trackPending, waitForRender } from './wait-for-render.mjs';
 
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('playwright');
 const url = pathToFileURL(resolve(process.argv[2])).href, browser = await chromium.launch();
@@ -27,11 +28,12 @@ const appText = (page) => page.locator('#app').innerText();
   expect('the first call', 'seed', await page.evaluate(() => window.called[0]));
   await page.evaluate(() => { window.isBroken = true; });
   await page.locator('[tabulator-field="c-name"] .column-title').click();
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !document.querySelector('.tabulator-row'));
   expect('a trap in a sort', 'Cannot read the input', await appText(page));
 }
 {
   const page = await browser.newPage(), cell = page.locator('.tabulator-row').first().locator('[tabulator-field="c-id"]');
+  await page.addInitScript(trackPending);
   await page.goto(url);
   await page.locator('[data-role="mode-edit"]').click();
   await cell.scrollIntoViewIfNeeded();
@@ -40,10 +42,10 @@ const appText = (page) => page.locator('#app').innerText();
   await page.keyboard.press('Control+A');
   await page.evaluate(() => document.execCommand('insertText', false, 'i'.repeat(40_000)));
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(300);
+  await waitForRender(page);
   expect('a refused edit', 'The change was refused: operation 0: more than 32768 bytes in an id', await page.locator('[data-role="clip-status"]').innerText());
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
+  await waitForRender(page);
   expect('the cell after it', before, await cell.innerText());
 }
 {

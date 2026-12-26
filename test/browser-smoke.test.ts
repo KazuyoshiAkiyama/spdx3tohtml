@@ -16,6 +16,6 @@ describe('the scripts that drive a browser', () => {
     assert.ok(scripts.includes(join('scripts', 'browser-smoke.mjs')), 'the search for browser scripts missed scripts/browser-smoke.mjs');
     const waits = scripts.flatMap((path) => readFileSync(repoPath(path), 'utf8').split('\n')
       .flatMap((line, at) => (FIXED_WAIT.test(line) ? [`${path}:${at + 1}: ${line.trim()}`] : [])));
-    assert.deepEqual(waits, [], 'a fixed wait is too short on a loaded machine; call settle(page) instead');
+    assert.deepEqual(waits, [], 'a fixed wait is too short on a loaded machine; call waitForRender(page) of scripts/wait-for-render.mjs instead');
   });
 });

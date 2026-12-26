@@ -5,25 +5,28 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { trackPending, waitForRender } from './wait-for-render.mjs';
 
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('playwright');
 const [today, onKernel, shots, query = 'lib', within = 'e'] = process.argv.slice(2);
 mkdirSync(shots, { recursive: true });
 
 // The rows at the top and the last 12 at the bottom, with titles and links of their cells.
-async function shown() {
-  const box = document.querySelector('.tabulator-tableholder'), rows = [];
-  const read = () => [...document.querySelectorAll('.tabulator-row')].map((row) => [...row.querySelectorAll('.tabulator-cell')].map((cell) => `${cell.innerText}|${cell.title || ''}|${cell.querySelectorAll('a,button').length}`).join('\t'));
-  const scroll = async (top) => { box.scrollTop = top; for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30))); };
-  if (box) {
-    await scroll(0);
-    rows.push(read());
-    await scroll(box.scrollHeight);
-    rows.push(read().slice(-12));
-    await scroll(0);
+async function shown(page) {
+  const box = page.locator('.tabulator-tableholder'), rows = [];
+  if (await box.count()) {
+    const scrolled = async (toEnd) => { await box.evaluate((element, toEnd) => { element.scrollTop = toEnd ? element.scrollHeight : 0; }, toEnd); await waitForRender(page); return page.evaluate(drawnRows); };
+    rows.push(await scrolled(false), (await scrolled(true)).slice(-12));
+    await scrolled(false);
   }
+  return { rows, ...await page.evaluate(around) };
+}
+
+const drawnRows = () => [...document.querySelectorAll('.tabulator-row')].map((row) => [...row.querySelectorAll('.tabulator-cell')].map((cell) => `${cell.innerText}|${cell.title || ''}|${cell.querySelectorAll('a,button').length}`).join('\t'));
+
+function around() {
   return {
-    status: document.querySelector('[data-role="table-shown"]')?.innerText, rows,
+    status: document.querySelector('[data-role="table-shown"]')?.innerText,
     // The kernel page does not count vulnerabilities.
     tabs: [...document.querySelectorAll('[role=tab]')].map((tab) => (tab.dataset.tab === 'vulnerabilities' ? '' : tab.innerText)),
     heads: [...document.querySelectorAll('.tabulator-col')].map((head) => [head.innerText, head.getAttribute('aria-sort')]),
@@ -35,17 +38,16 @@ async function drive(browser, side, file) {
   const page = await context.newPage(), log = [], errors = [], { keyboard } = page;
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
-  const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 60))));
+  await page.addInitScript(trackPending);
   const role = (name) => page.locator(`[data-role="${name}"]:visible`).first();
   const head = (id) => page.locator(`.tabulator-col[tabulator-field="c-${id}"]`);
   const popup = () => page.evaluate(() => document.querySelector('.table-floating')?.innerText);
   const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
   const shot = (name) => page.screenshot({ path: `${shots}/${side}-${name}.png` });
-  const note = async (what, read = () => page.evaluate(shown)) => { await settle(); log.push([what, await read()]); };
+  const note = async (what, read = () => shown(page)) => { await waitForRender(page); log.push([what, await read()]); };
 
   await page.goto(pathToFileURL(resolve(file)).href);
   await page.waitForSelector('.tabulator-row');
-  await page.waitForTimeout(1500);
   for (const tab of ['packages', 'files']) {
     await page.locator(`[data-tab="${tab}"]`).click();
     await note(tab);
@@ -56,7 +58,6 @@ async function drive(browser, side, file) {
     }
     await role('search').click();
     await keyboard.type(query);
-    await page.waitForTimeout(400);
     await note(`${tab}: search`);
     await keyboard.press('Control+A');
     await keyboard.press('Delete');
@@ -78,7 +79,7 @@ async function drive(browser, side, file) {
         await note(`${tab}: filter by value of ${id}`);
       }
       await keyboard.press('Escape');
-      await settle();
+      await waitForRender(page);
       if (await role('filters-clear').count()) await role('filters-clear').click();
       await note(`${tab}: filter of ${id} cleared`);
     }
