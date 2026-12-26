@@ -7,7 +7,7 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import { collectNotices, legalComments, NoticeError, type Declared, type FileSource } from '../src/notice/collect.ts';
 import { readFileSync } from 'node:fs';
 import { parseNotices, parsePackageNotices, renderThirdPartyMarkdown, type Notices } from '../src/notice/notices.ts';
-import { BUILD_ONLY_LICENSES } from '../src/notice/declared.ts';
+import { ACCEPTED_LICENSES, BUILD_ONLY_LICENSES } from '../src/notice/declared.ts';
 import { RUST_NOTICES } from '../src/notice/rust-notices.generated.ts';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { noticesJson, repoPath } from './fixture.ts';
@@ -256,6 +256,16 @@ describe('the notices of the code that Rust puts into the kernel', () => {
     const locked = [...read('kernel/Cargo.lock').matchAll(/^name = "(.*)"\nversion = "(.*)"$/gm)].map(([, name, version]) => [name, version]);
     assert.deepEqual(locked, [['spdx3-rs', versionOf('spdx3-rs')], ['spdx3tohtml-kernel', '0.0.0']], `a new package of kernel/Cargo.lock needs a notice; ${stale}`);
     assert.equal(/^channel = "(.*)"$/m.exec(read('kernel/rust-toolchain.toml'))?.[1], versionOf('Rust standard library'), stale);
+  });
+});
+
+describe('the licenses of the code that Rust puts into the kernel', () => {
+  it('are accepted: of each choice, one license is', () => {
+    const isAccepted = (license: string): boolean => ACCEPTED_LICENSES.includes(license);
+    for (const { name, license } of RUST_NOTICES) {
+      const needed = license.split(' AND ').map((part) => part.replace(/^\(|\)$/g, '').split(/ OR |\//));
+      assert.ok(needed.every((choice) => choice.some(isAccepted)), `${name}: ${license}. Ask the owner to accept it in src/notice/declared.ts`);
+    }
   });
 });
 

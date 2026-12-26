@@ -653,13 +653,15 @@ The source of this package also holds these legal notices:
 
 ## Licenses of the dependencies
 
-A package that this project installs, for the build and the tests too, has one of these licenses. `node scripts/check-licenses.mjs` fails on any other license.
+A package that this project installs, for the build and the tests too, has one of these licenses. So has the code that Rust puts into `dist/kernel.wasm`. `node scripts/check-licenses.mjs` and the tests fail on any other license.
 
 - Apache-2.0
+- Apache-2.0 WITH LLVM-exception
 - BSD-2-Clause
 - BSD-3-Clause
 - ISC
 - MIT
+- Unicode-3.0
 
 The licenses of the next list are accepted for development only. Another development dependency or the browser smoke installs each package of the list. The package is present only in a `node_modules` folder of the repository, and the published package does not contain it. The published package holds `dist`, `schema`, `LICENSES`, `README.md`, `LICENSE`, `THIRD-PARTY.md`, and `package.json`.
 

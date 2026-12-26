@@ -34,7 +34,7 @@ export const COMMAND_NOT_BUNDLED: Readonly<Record<string, readonly string[]>> = 
   'js-yaml': ['argparse'],
 };
 
-export const ACCEPTED_LICENSES: readonly string[] = ['Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'MIT'];
+export const ACCEPTED_LICENSES: readonly string[] = ['Apache-2.0', 'Apache-2.0 WITH LLVM-exception', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'MIT', 'Unicode-3.0'];
 
 interface BuildOnlyLicense {
   license: string;
