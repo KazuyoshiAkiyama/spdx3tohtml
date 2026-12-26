@@ -8,6 +8,7 @@ import { collectNotices, legalComments, NoticeError, type Declared, type FileSou
 import { readFileSync } from 'node:fs';
 import { parseNotices, parsePackageNotices, renderThirdPartyMarkdown, type Notices } from '../src/notice/notices.ts';
 import { BUILD_ONLY_LICENSES } from '../src/notice/declared.ts';
+import { RUST_NOTICES } from '../src/notice/rust-notices.generated.ts';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { noticesJson, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -37,7 +38,7 @@ function library(name: string, extra: { dependencies?: Record<string, string>; l
   return files;
 }
 
-const NONE: Declared = { inlined: [], generated: [], notBundled: {} };
+const NONE: Declared = { inlined: [], generated: [], notBundled: {}, compiled: [] };
 
 function collect(files: Files, ids: string[], declared: Declared = NONE) {
   const all: Files = {
@@ -109,6 +110,16 @@ const LIBRARIES: [name: string, holder: string][] = [
   ['ajv', 'Evgeny Poberezkin'],
 ];
 
+// The code of Rust in dist/kernel.wasm. Not each has the MIT license.
+const RUST: [name: string, holder: string][] = [
+  ['spdx3-rs', 'Kazuyoshi Akiyama'],
+  ['Rust standard library', 'The Rust Project Developers'],
+  ['Rust compiler-builtins', 'University of Illinois'],
+  ['Unicode data of the Rust standard library', 'Unicode, Inc.'],
+  ['dlmalloc', 'Alex Crichton'],
+  ['hashbrown', 'Amanieu d\'Antras'],
+];
+
 const MODES: [label: string, args: string[]][] = [
   ['the default page', []],
   ['--edit off', ['--edit', 'off']],
@@ -135,6 +146,7 @@ describe('the notices inside the generated page', () => {
         assert.ok(found.text.includes(holder), `${name} names ${holder}`);
         assert.ok(found.text.includes(GRANT), `${name} carries the MIT grant`);
       }
+      for (const [name, holder] of RUST) assert.ok(notices.packages.find((entry) => entry.name === name)?.text.includes(holder), `${name} names ${holder}`);
       assert.ok(notices.product.text.includes('Kazuyoshi Akiyama'));
       assert.ok(notices.product.text.includes(GRANT));
       const sigma = notices.packages.find((entry) => entry.name === 'sigma');
@@ -202,7 +214,7 @@ describe('the licenses entry of Menu', () => {
       assert.equal(page.dialog.hasAttribute('open'), true);
       const shown = page.dialog.textContent ?? '';
       assert.ok(shown.includes('Kazuyoshi Akiyama'));
-      for (const [name] of LIBRARIES) assert.ok(shown.includes(name), name);
+      for (const [name] of [...LIBRARIES, ...RUST]) assert.ok(shown.includes(name), name);
       assert.ok(shown.includes('Permission is hereby granted, free of charge'));
       assert.ok(shown.includes('THE SOFTWARE IS PROVIDED "AS IS"'));
       assert.ok(shown.includes('Ethan Schoonover'));
@@ -225,6 +237,25 @@ describe('the licenses entry of Menu', () => {
   it('holds no link and no way to fetch anything', () => {
     const page = mountPage({});
     assert.equal(page.dialog.querySelector('a, [href], [src], form'), null);
+  });
+});
+
+describe('the notices of the code that Rust puts into the kernel', () => {
+  const read = (path: string): string => readFileSync(repoPath(path), 'utf8');
+  const stale = 'run npm run build, node scripts/generate-rust-notices.mjs, npm run build, and npm run generate-third-party';
+
+  it('name each crate that the module names', () => {
+    const crates = [...new Set([...readFileSync(repoPath('dist/kernel.wasm'), 'latin1').matchAll(/\/([\w-]+)-(\d+\.\d+\.\d+)\/src\//g)].map(([, name, version]) => `${name} ${version}`))].sort();
+    const noticed = RUST_NOTICES.map(({ name, version }) => `${name} ${version}`);
+    assert.ok(crates.length > 0);
+    assert.deepEqual(crates.filter((crate) => !noticed.includes(crate)), [], stale);
+  });
+
+  it('are of the toolchain and of the only library that the kernel uses', () => {
+    const versionOf = (name: string): string | undefined => RUST_NOTICES.find((entry) => entry.name === name)?.version;
+    const locked = [...read('kernel/Cargo.lock').matchAll(/^name = "(.*)"\nversion = "(.*)"$/gm)].map(([, name, version]) => [name, version]);
+    assert.deepEqual(locked, [['spdx3-rs', versionOf('spdx3-rs')], ['spdx3tohtml-kernel', '0.0.0']], `a new package of kernel/Cargo.lock needs a notice; ${stale}`);
+    assert.equal(/^channel = "(.*)"$/m.exec(read('kernel/rust-toolchain.toml'))?.[1], versionOf('Rust standard library'), stale);
   });
 });
 
@@ -259,7 +290,7 @@ describe('THIRD-PARTY.md', () => {
   });
 
   it('holds the full license text of every library, the color theme credits, and the data credit', () => {
-    for (const [name, holder] of LIBRARIES) {
+    for (const [name, holder] of [...LIBRARIES, ...RUST]) {
       assert.ok(committed.includes(`### ${name} `), name);
       assert.ok(committed.includes(holder), holder);
     }

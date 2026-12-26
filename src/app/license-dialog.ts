@@ -32,6 +32,7 @@ export function buildLicenseDialog(owner: Document, lang: () => Lang, notices: N
   const basisText = (basis: NoticeBasis): string => {
     if (basis.kind === 'inlined') return text(lang(), 'licensesBasisInlined', { host: basis.host });
     if (basis.kind === 'generated') return text(lang(), 'licensesBasisGenerated', { file: basis.file });
+    if (basis.kind === 'compiled') return text(lang(), 'licensesBasisCompiled');
     return text(lang(), 'licensesBasisBundled');
   };
   const library = (entry: PackageNotice): HTMLElement => {

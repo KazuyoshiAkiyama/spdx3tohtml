@@ -26,6 +26,6 @@ const commandNotices = collectNotices({
   moduleIds: [...new Set([...Object.keys(metafile.inputs), ...Object.keys(api.inputs)])].map((input) => `${root}/${input}`),
   root,
   source: noticeFiles,
-  declared: { inlined: [], generated: [], notBundled: COMMAND_NOT_BUNDLED },
+  declared: { inlined: [], generated: [], notBundled: COMMAND_NOT_BUNDLED, compiled: [] },
 });
 writeFileSync('dist/command-notices.json', JSON.stringify(commandNotices.packages));

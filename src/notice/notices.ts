@@ -3,7 +3,8 @@ import { ACCEPTED_LICENSES, BUILD_ONLY_LICENSES, THEME_INTRO, THEME_OUTRO, type 
 export type NoticeBasis =
   | { kind: 'bundled' }
   | { kind: 'inlined'; host: string }
-  | { kind: 'generated'; file: string };
+  | { kind: 'generated'; file: string }
+  | { kind: 'compiled' };
 
 export interface PackageNotice {
   name: string;
@@ -42,7 +43,7 @@ function string(shape: Shape, key: string, where: string): string {
 function basis(value: unknown, where: string): NoticeBasis {
   const shape = record(value, where);
   const kind = string(shape, 'kind', where);
-  if (kind === 'bundled') return { kind };
+  if (kind === 'bundled' || kind === 'compiled') return { kind };
   if (kind === 'inlined') return { kind, host: string(shape, 'host', where) };
   if (kind === 'generated') return { kind, file: string(shape, 'file', where) };
   throw new Error(`Notices: ${where}.kind is not a known basis`);
@@ -116,6 +117,7 @@ function cell(value: string): string {
 function basisSentence(basis: NoticeBasis): string {
   if (basis.kind === 'inlined') return `${basis.host} contains this package, and the generated page bundles ${basis.host}.`;
   if (basis.kind === 'generated') return `This package generated \`${basis.file}\`, and the generated page bundles that file.`;
+  if (basis.kind === 'compiled') return 'The WebAssembly module of spdx3tohtml, dist/kernel.wasm, contains code of this package.';
   return 'The generated page bundles this package.';
 }
 

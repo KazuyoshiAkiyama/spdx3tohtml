@@ -1,5 +1,6 @@
 import { DATA_CREDITS, GENERATED, INLINED, NOT_BUNDLED, THEME_CREDITS, type GeneratedPackage, type InlinedPackage } from './declared.ts';
 import type { Notices, PackageNotice } from './notices.ts';
+import { RUST_NOTICES } from './rust-notices.generated.ts';
 
 export interface FileSource {
   read(path: string): string | undefined;
@@ -10,6 +11,7 @@ export interface Declared {
   inlined: readonly InlinedPackage[];
   generated: readonly GeneratedPackage[];
   notBundled: Readonly<Record<string, readonly string[]>>;
+  compiled: readonly PackageNotice[];
 }
 
 interface CollectInput {
@@ -61,7 +63,7 @@ interface Manifest {
 
 export function collectNotices(input: CollectInput): Notices {
   const { source, root } = input;
-  const declared = input.declared ?? { inlined: INLINED, generated: GENERATED, notBundled: NOT_BUNDLED };
+  const declared = input.declared ?? { inlined: INLINED, generated: GENERATED, notBundled: NOT_BUNDLED, compiled: RUST_NOTICES };
   const problems: string[] = [];
   const ids = [...new Set(input.moduleIds.map(clean))].sort();
   const graph = new Map<string, { dir: string; files: string[] }>();
@@ -98,7 +100,7 @@ export function collectNotices(input: CollectInput): Notices {
     return text;
   };
 
-  const packages: PackageNotice[] = [];
+  const packages: PackageNotice[] = [...declared.compiled];
   const checked: { name: string; dependencies: readonly string[] }[] = [];
 
   const add = (name: string, dir: string, basis: PackageNotice['basis'], preserved: readonly string[]): void => {
