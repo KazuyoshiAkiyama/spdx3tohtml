@@ -21,7 +21,7 @@ import type { Lang } from '../html/page.ts';
 import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { Notices } from '../notice/notices.ts';
-import { classesOf, editing, exportPieces, firstNodeOfId, prepareUsers, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
+import { classesOf, countIn, editing, exportPieces, firstNodeOfId, NONE, prepareUsers, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
 import { turn } from './open-kernel.ts';
 
 const SEARCH_DELAY = 200;
@@ -147,7 +147,13 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     const { made } = side.facts();
     if (made === preparedFor) return;
     preparedFor = made;
-    afterPaint?.(() => prepareUsers(side));
+    afterPaint?.(prepare);
+  }
+
+  // Makes what the first use of the tables of licenses and relationships would wait for, in tasks that end soon.
+  async function prepare(): Promise<void> {
+    while (prepareUsers(side)) await turn();
+    countIn(side, 'relationships', NONE);
   }
 
   function applyLabels(): void {
