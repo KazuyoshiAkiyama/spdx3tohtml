@@ -14,9 +14,11 @@ mod view;
 use cells::Given;
 use collate::Weights;
 use passage::Argument;
-use spdx3_rs::{Change, Document, JsonForm, JsonPieces, Reader, Undo, WriteOptions};
+use spdx3_rs::{Change, Document, ImageError, JsonForm, JsonPieces, Reader, Undo, WriteOptions};
 use std::cell::RefCell;
+use std::pin::Pin;
 use std::rc::Rc;
+use std::task::{Context, Poll, Waker};
 use tabs::Tabs;
 use view::View;
 
@@ -46,6 +48,8 @@ struct Made {
 struct State {
     input: Vec<u8>,
     image: Vec<u8>,
+    /// The document of `image` while it is read.
+    reading: Option<Pin<Box<dyn Future<Output = Result<Document, ImageError>>>>>,
     words: Vec<u32>,
     bytes: Vec<u8>,
     result: [u32; 4],
@@ -140,7 +144,7 @@ extern "C" fn input(length: usize) -> *mut u8 {
     })
 }
 
-/// Room for an image of `length` bytes, which stays in its place until `open_image`.
+/// Room for an image of `length` bytes, which stays in its place until the first `open_image`.
 #[unsafe(no_mangle)]
 extern "C" fn image_room(length: usize) -> *mut u8 {
     with(|state| {
@@ -165,11 +169,16 @@ extern "C" fn decode_base64() {
     })
 }
 
-/// Opens the image in its room. 1 if it cannot be read.
+/// Opens a part of the image in its room. 2 if more is left, and 1 if it cannot be read.
 #[unsafe(no_mangle)]
 extern "C" fn open_image() -> u32 {
     with(|state| {
-        let read = Document::from_image(&std::mem::take(&mut state.image));
+        let reading = state.reading.get_or_insert_with(|| {
+            let image = std::mem::take(&mut state.image);
+            Box::pin(async move { Document::from_image_in_steps(&image).await })
+        });
+        let Poll::Ready(read) = reading.as_mut().poll(&mut Context::from_waker(Waker::noop())) else { return 2 };
+        state.reading = None;
         read.map(|document| state.document = document).is_err() as u32
     })
 }

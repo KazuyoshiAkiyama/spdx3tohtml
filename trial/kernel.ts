@@ -151,7 +151,9 @@ export async function open(instance: WebAssembly.Instance, stream: ReadableStrea
   }
   await turn();
   lap('read');
-  if (call('open_image') !== 0) throw new Error('The data of the page cannot be read');
+  let left;
+  while ((left = call('open_image')) === 2) await turn();
+  if (left !== 0) throw new Error('The data of the page cannot be read');
   await turn();
   lap('image');
   while (call('open_tabs') === 1) await turn();

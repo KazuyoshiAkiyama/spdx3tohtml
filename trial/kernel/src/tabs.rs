@@ -205,7 +205,8 @@ impl Tabs {
         *next = nodes.end;
         let mut last = None;
         for node in nodes.filter_map(|position| document.nth(position)) {
-            let one = keys[Property::Type as usize].and_then(|key| node.object().value(key)?.as_text()).map(Text::id);
+            let object = node.object();
+            let one = keys[Property::Type as usize].and_then(|key| object.value(key)?.as_text()).map(Text::id);
             let known_kind = one.and_then(|id| match last {
                 Some((last, kind)) if last == id => Some(kind),
                 _ => known.get(&id).copied(),
@@ -226,7 +227,7 @@ impl Tabs {
             kind_of.push(kind_at);
             let kind = &kinds[kind_at as usize];
             counts[kind.tab as usize] += if kind.is_relationship {
-                let kind = keys[Property::RelationshipType as usize].and_then(|key| node.object().value(key)?.as_text());
+                let kind = keys[Property::RelationshipType as usize].and_then(|key| object.value(key)?.as_text());
                 if kind.is_some_and(|kind| kind == "hasAssociatedVulnerability") {
                     vulnerability_links.push(number);
                 }
