@@ -97,14 +97,17 @@ describe('the kernel', () => {
     assert.ok(step > 3);
   });
 
-  it('reads a document after one that was dropped and after one that was refused', () => {
+  it('reads a document after one that was dropped, one that was refused, and one that was dropped at its end', () => {
     const instance = newInstance();
     encoding(instance).add(bytesOf('{"@graph":[{"type":'));
     const refused = encoding(instance);
     assert.throws(() => refused.add(bytesOf('{]')));
+    const ending = encoding(instance);
+    ending.add(bytesOf(JSON.stringify({ '@graph': Array(200_000).fill({ type: 'Person' }) })));
+    assert.equal(ending.end().next().value, undefined, 'more than one step');
     const reading = encoding(instance);
     reading.add(bytesOf(PAIR));
-    reading.end();
+    [...reading.end()];
     assert.equal(exported(openImage(Buffer.concat([...reading.image()]))), indented(parseDocument(PAIR)));
   });
 

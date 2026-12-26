@@ -81,6 +81,7 @@ describe('the conversion with the kernel refuses an input, says where and what t
   it('a kernel that stops because its memory is full or it has a fault', async () => {
     const stopping = changed({ image_next: () => { throw new WebAssembly.RuntimeError('unreachable'); } });
     await assert.rejects(converted(['{"@graph":[]}'], stopping), (error: Error) => error instanceof StreamError && error.message.startsWith('The conversion stopped. '));
+    await assert.rejects(readBase('old.json', ['{"@graph":[]}'], stopping), /^Error: old\.json: The conversion stopped\. /);
   });
 
   it('a Node.js in which WebAssembly cannot start', async (t) => {
@@ -169,21 +170,20 @@ describe('the conversion with the kernel', () => {
   it('lets other work run after each step that ends late, also while it reads an input in one piece', async (t) => {
     const text = `${' '.repeat(20 << 20)}${many(20_000)}`, reading = encoding(newInstance());
     reading.add(bytesOf(text));
-    reading.end();
-    const steps = [...reading.image()].length;
+    const steps = [reading.end(), reading.image()].map((some) => [...some].length);
     let now = 0, turnsOfReading = 0;
     t.mock.method(performance, 'now', () => (now += 10));
     const { mock } = t.mock.method(globalThis, 'setImmediate');
     await streamPage({ source: [text], page, assets, licenseTexts: false, vex: [], put: () => { turnsOfReading ||= mock.callCount(); } });
     // The program reads 1 MiB in a step.
-    assert.deepEqual([turnsOfReading, mock.callCount() - turnsOfReading], [Math.ceil(text.length / (1 << 20)), steps]);
-    assert.ok(steps > 1);
+    assert.deepEqual([turnsOfReading, mock.callCount() - turnsOfReading], [Math.ceil(text.length / (1 << 20)) + steps[0]!, steps[1]]);
+    assert.ok(steps.every((count) => count > 1), String(steps));
   });
 
   it('gives the image and the elements in small steps', () => {
     const reading = encoding(newInstance());
     reading.add(bytesOf(many(200_000)));
-    reading.end();
+    [...reading.end()];
     const elements = [...reading.elements('software_File', ['spdxId', 'name'])], pieces = [...reading.image()].map(({ length }) => length);
     assert.deepEqual([elements.flat().length, Math.max(...elements.map((some) => JSON.stringify(some).length)) < 70_000], [200_000, true]);
     assert.ok(Math.max(...pieces) <= 2 << 20 && pieces.length > 5, `${pieces.length} pieces of at most ${Math.max(...pieces)} bytes`);
@@ -192,7 +192,7 @@ describe('the conversion with the kernel', () => {
   it('reads only the named properties of an element', () => {
     const reading = encoding(newInstance()), license = { type: 'simplelicensing_LicenseExpression', simplelicensing_licenseExpression: 'MIT' };
     reading.add(bytesOf(JSON.stringify({ '@graph': [{ comment: 'x', ...license }, {}, { type: license.type }] })));
-    reading.end();
+    [...reading.end()];
     assert.deepEqual([...reading.elements(license.type, LICENSES_READ.properties)], [[license, { type: license.type }]]);
   });
 

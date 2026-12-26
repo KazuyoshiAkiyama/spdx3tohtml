@@ -5,7 +5,7 @@ import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 import { describe, it } from 'node:test';
-import { loadAssets } from '../src/assets.ts';
+import { loadAssets, StartError } from '../src/assets.ts';
 import { parseHTML } from 'linkedom';
 import { parseCli } from '../src/cli/args.ts';
 import { startServer } from '../src/cli/serve.ts';
@@ -195,6 +195,15 @@ describe('run', () => {
     }
     const code = await run([], { stdin: stdin(), stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false, signal: controller.signal }, counting);
     assert.deepEqual([code, images, await readdir(cwd)], [130, 0, []]);
+  });
+
+  it('says why WebAssembly cannot start, with exit code 3', async () => {
+    const cwd = tempDir('spdx3-start-'), io = streams();
+    // Only the conversion on the kernel starts it. The other one fails at the license texts.
+    const failing = (): never => { throw new StartError('Start Node.js without --jitless'); };
+    const text = JSON.stringify({ '@graph': [{ type: 'simplelicensing_LicenseExpression', simplelicensing_licenseExpression: 'MIT' }] });
+    const code = await run(['-o', 'out.html'], { stdin: [text], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false }, { ...assets, kernel: failing, licenseTexts: failing });
+    assert.deepEqual([code, io.err(), await readdir(cwd)], [3, 'Start Node.js without --jitless\n', []]);
   });
 
   it('keeps the written page and reports a serve failure when it cannot read the page back to serve it', async (t) => {

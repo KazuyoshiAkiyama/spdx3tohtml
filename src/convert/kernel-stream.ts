@@ -73,8 +73,9 @@ async function read(source: ChunkSource, instance: WebAssembly.Instance): Promis
   seedHashes(instance);
   const reading = encoding(instance);
   for await (const chunk of paced(chunksOf(source))) reading.add(chunk);
-  // shortcut: one long step for a large document, until spdx3-rs ends its reading in steps.
-  return { reading, problems: reading.end() };
+  let report;
+  for await (report of paced(reading.end()));
+  return { reading, problems: report! };
 }
 
 async function* packed(reading: Reading): AsyncGenerator<string> {

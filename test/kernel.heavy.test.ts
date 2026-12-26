@@ -37,7 +37,7 @@ describe('the kernel gives what the code of today gives', () => {
     const elements = (start: string, properties: readonly string[]): unknown[] => {
       const reading = encoding(newInstance());
       for (const bytes of [Buffer.from(start), ...Array<Buffer>(17).fill(piece), last]) reading.add(bytes);
-      reading.end();
+      [...reading.end()];
       return [...reading.elements('software_Package', properties)].flat();
     };
     const start = '{"@graph":[{"type":"software_Package","externalIdentifier":[';

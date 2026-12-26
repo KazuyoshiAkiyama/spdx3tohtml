@@ -69,7 +69,10 @@ extern "C" fn open_tabs() -> u32 {
 /// Starts to read a document, and drops one that was not finished or was refused.
 #[unsafe(no_mangle)]
 extern "C" fn start_reading() {
-    with(|state| state.reader = Reader::default());
+    with(|state| {
+        state.reader = Reader::default();
+        state.finishing = None;
+    });
 }
 
 /// The input is the next bytes of the document. 1 if it is refused, and the answer is what to tell the user.
@@ -82,11 +85,15 @@ extern "C" fn read_bytes() -> u32 {
     })
 }
 
-/// Ends the reading. The answer is what the reader noticed, or with 1 what to tell the user about the refusal.
+/// Does a part of the end of the reading. 2 if more is left. Else the answer is what the reader noticed, or with 1 what to tell the user about the refusal.
 #[unsafe(no_mangle)]
 extern "C" fn end_reading() -> u32 {
     with(|state| {
-        let read = std::mem::take(&mut state.reader).finish();
+        let steps = state
+            .finishing
+            .get_or_insert_with(|| std::mem::take(&mut state.reader).into_finish_steps());
+        let Some(read) = steps.step() else { return 2 };
+        state.finishing = None;
         // spdx3tohtml reads no document that is itself its one element.
         match read.and_then(|document| match document.root_json() {
             Some(_) => Ok(document),

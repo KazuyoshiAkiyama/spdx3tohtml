@@ -29,16 +29,18 @@ export interface Report {
   inexactNumbers: number;
 }
 
-// Reads one document at a time: a new start drops the one before. elements() gives only these properties. Some pieces of image() are empty, and the document is gone after it.
+// Reads one document at a time: a new start drops the one before. elements() gives only these properties. The last item of end() is the report. Some pieces of image() are empty, and the document is gone after it.
 export function encoding(instance: WebAssembly.Instance) {
   const { call, put, words, bytes, text, accepted } = callsOf(instance);
   call('start_reading');
   return {
     add(chunk: Uint8Array): void { put(chunk); accepted(call('read_bytes')); },
-    end(): Report {
-      accepted(call('end_reading'));
+    *end(): Generator<Report | undefined> {
+      let left;
+      while ((left = call('end_reading')) === 2) yield undefined;
+      accepted(left);
       const found = words();
-      return { replaced: word(found, 0) === 1, halves: word(found, 1), inexactNumbers: word(found, 2) };
+      yield { replaced: word(found, 0) === 1, halves: word(found, 1), inexactNumbers: word(found, 2) };
     },
     *elements(type: string, properties: readonly string[]): Generator<JsonObject[]> {
       put(new TextEncoder().encode([type, ...properties].join('\n')));

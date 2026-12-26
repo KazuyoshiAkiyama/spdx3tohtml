@@ -20,7 +20,7 @@ export function runThrough<T>(steps: Generator<void, T>): T {
 export function encode(chunks: Iterable<Uint8Array>): { image: Uint8Array; report: Report } {
   const reading = encoding(newInstance());
   for (const chunk of chunks) reading.add(chunk);
-  const report = reading.end();
+  const report = [...reading.end()].pop()!;
   return { report, image: Buffer.concat([...reading.image()]) };
 }
 

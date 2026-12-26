@@ -5,7 +5,7 @@ use crate::collate::Weights;
 use crate::tabs::Tabs;
 use crate::view::View;
 use spdx3_rs::{
-    Change, Document, ImagePieces, ImageReader, JsonPieces, Key, NodeId, Reader, Undo,
+    Change, Document, FinishSteps, ImagePieces, ImageReader, JsonPieces, Key, NodeId, Reader, Undo,
     set_hash_seed,
 };
 use std::cell::RefCell;
@@ -59,6 +59,7 @@ pub struct State {
     pub made_count: u32,
     pub pieces: Option<JsonPieces>,
     pub reader: Reader,
+    pub finishing: Option<FinishSteps>,
     /// The document of `reader`, which is not shown.
     pub read: Document,
     /// The elements of `read` that were asked for and not given yet.
