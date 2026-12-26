@@ -54,7 +54,8 @@ extern "C" fn result() -> *const u32 {
 extern "C" fn open_image() -> u32 {
     with(|state| {
         let reader = state.image_reader.get_or_insert_with(|| ImageReader::new(std::mem::take(&mut state.image)));
-        let Some(read) = reader.next() else { return 2 };
+        let Some(read) = reader.step() else { return 2 };
+        state.image_reader = None;
         // Nothing of a document that was open before is left.
         read.map(|document| *state = State { document, ..State::default() }).is_err() as u32
     })

@@ -21,15 +21,14 @@ let seed = Number(values.seed);
 const random = (below) => { seed = (seed * 48_271) % 2_147_483_647; return seed % below; };
 const pick = (list) => list[random(list.length)];
 
-// By decision, a rename also changes the references of the form {"@id": "a"}, which today's code leaves as they are.
+// By decision, a rename also changes the id in each object inside an element, as in {"@id": "a"} or {"spdxId": "a", "name": "x"}, which today's code leaves as it is.
 function renameToday(document, index, key, id) {
   const former = graphOf(document)[index][key], { document: next } = renameElement(document, index, key, id, new Map());
   if (former === undefined || (documentIndex(document).byId.get(former) ?? []).some((at) => at !== index)) return next;
   const follow = (value) => {
     if (value === null || typeof value !== 'object') return value;
     if (Array.isArray(value)) return value.map(follow);
-    const isReference = value['@id'] === former && Object.keys(value).length === 1;
-    return isReference ? { '@id': id } : Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, follow(inner)]));
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, (key === '@id' || key === 'spdxId') && inner === former ? id : follow(inner)]));
   };
   // An element without such a reference stays the same object, because today's code compares elements by identity.
   const graph = graphOf(next).map((element) => { const changed = follow(element); return JSON.stringify(changed) === JSON.stringify(element) ? element : changed; });

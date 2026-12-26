@@ -18,7 +18,7 @@ export interface ViewAsk {
 
 export interface Column {
   name: string;
-  // The property that its cells show and edit, or ''.
+  // The property that its cells are made of and edit, or ''. The Id cell has '' too: its key comes with the cell.
   property: string;
 }
 
@@ -62,7 +62,7 @@ export interface Operation {
   text?: string;
 }
 
-// The kernel refuses what was asked for, and stays as it was.
+// The kernel refuses what was asked for. A refused edit leaves the document as it was.
 export class Refused extends Error {}
 
 interface OpenOptions {
@@ -141,14 +141,14 @@ function caller(instance: WebAssembly.Instance, onTrap: (error: unknown) => void
   return { crossed, call, view, put, list, words, bytes, text, accepted };
 }
 
-// Ends the task, so that the browser can draw and answer. A timer in a chain of timers waits at least 4 ms.
+// Ends the task, so that the browser can draw and answer. A timer in a long chain of timers waits at least 4 ms.
 export const turn = (): Promise<void> => new Promise((done) => {
   const { port1, port2 } = new MessageChannel();
   port1.onmessage = () => { port1.close(); done(); };
   port2.postMessage(null);
 });
 
-// Whoever knows the hashes can write a document that takes very long to open. So a random number goes into them, before a document is opened or read.
+// Whoever knows the hashes can write a document that takes very long to open. So a random number goes into those of the library, before a document is opened or read. The few tables of the kernel itself keep fixed hashes.
 export function seedHashes(instance: WebAssembly.Instance): void {
   (instance.exports.seed as (seed: bigint) => void)(crypto.getRandomValues(new BigUint64Array(1))[0]!);
 }

@@ -84,6 +84,7 @@ async function checkVersions() {
 async function checkSecondOpen() {
   const instance = node.instance(), opened = (text) => { const { image } = node.encode(new TextEncoder().encode(text)); return open(instance, new Blob([image]).stream(), image.length); };
   const text = DOCUMENTS['order of X and Y'];
+  same('a damaged image is refused', 'refused', await open(instance, new Blob([new Uint8Array(9)]).stream(), 9).then(() => 'read', () => 'refused'));
   (await opened(DOCUMENTS.vulnerabilities)).edit([{ do: 'set', node: 0, key: 'name', text: '"x"' }]);
   const side = await opened(text), { versions, canUndo } = side.facts();
   side.step(false);
@@ -92,10 +93,13 @@ async function checkSecondOpen() {
 
 // The decided difference of a rename: renameToday of check-edits.mjs has the same rule for random edits.
 async function checkRenamedReferences() {
-  const graph = (id) => [{ type: 'software_Package', spdxId: id }, { type: 'Relationship', spdxId: 'r', from: { '@id': id }, to: [{ '@id': 'b' }, { '@id': id }, id], relationshipType: 'contains' }];
-  const side = await node.openText(JSON.stringify({ '@graph': graph('a') })), edits = editing(side, await readFindings(side));
+  const graph = (id) => ({ '@graph': [{ type: 'software_Package', spdxId: id }, { type: 'Relationship', spdxId: 'r', from: { '@id': id, name: 'x' }, to: [{ '@id': 'b' }, { '@id': id }, { spdxId: id }, { spdxId: id, name: 'x' }, id], relationshipType: 'contains' }] });
+  const side = await node.openText(JSON.stringify(graph('a'))), edits = editing(side, await readFindings(side));
+  const expect = (what, id) => same(`${what} and the references that are objects`, hashOf(indentedPieces(parseDocument(JSON.stringify(graph(id))))), hashOf(side.exportPieces()));
   edits.set({ index: 0, key: 'spdxId' }, 'new');
-  same('a rename and the references that are objects', hashOf(indentedPieces(parseDocument(JSON.stringify({ '@graph': graph('new') })))), hashOf(side.exportPieces()));
+  expect('a rename', 'new');
+  side.step(false);
+  expect('the undo of a rename', 'a');
 }
 
 async function checkSeeds() {

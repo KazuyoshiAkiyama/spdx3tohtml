@@ -27,7 +27,7 @@ pub enum Reads {
 }
 
 impl Reads {
-    /// The property that a cell shows as it is. An edit of the cell sets it.
+    /// The property that a cell is made of. An edit of the cell sets it.
     pub fn property(&self) -> Option<Property> {
         match self {
             Reads::Text(property) | Reads::FirstLine(property) | Reads::References(property) => Some(*property),
