@@ -61,12 +61,13 @@ impl Tabs {
                 _ => false,
             }
         }
-        let hits = self.document.find(id);
-        self.document.get(id).is_some()
-            || hits
-                .nodes(&self.document)
+        self.document.get(id).is_some() || {
+            // Looks at all strings of the document.
+            let hits = self.document.find(id);
+            hits.nodes(&self.document)
                 .expect("the document has not changed")
                 .any(|node| has(Value::Object(node.object()), id))
+        }
     }
 
     /// Removes a node, the relationships that have no `from` or no `to` left without it, and its id from the ends of others and from the members of collections: removeElementCascade without the elements that refer to it. If another node has the id too, only the node goes.

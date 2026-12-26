@@ -55,28 +55,22 @@ impl Tabs {
 
     /// The first SpdxDocument, its CreationInfo and what these name, as nodes in document order and as the JSON of a graph.
     fn document_part(&self) -> (Vec<u32>, String) {
-        let named = |node: u32, key: &str| {
-            nodes_of(self.references_of(self.node(node), self.document.key(key)))
+        let named = |node: u32, keys: &[&str]| -> Vec<u32> {
+            let ends = keys
+                .iter()
+                .flat_map(|key| self.references_of(self.node(node), self.document.key(key)));
+            nodes_of(ends).collect()
         };
         let mut found = Vec::new();
         if let Some(document) = self.first_spdx_document {
-            let infos: Vec<u32> = named(document, "creationInfo").collect();
-            found.extend(
-                ["dataLicense", "rootElement"]
-                    .map(|key| named(document, key))
-                    .into_iter()
-                    .flatten(),
-            );
+            found.extend(named(document, &["dataLicense", "rootElement"]));
             // The CreationInfo can also stand inside the document.
-            for holder in [document].into_iter().chain(infos) {
-                found.push(holder);
-                found.extend(
-                    ["createdBy", "createdUsing"]
-                        .map(|key| named(holder, key))
-                        .into_iter()
-                        .flatten(),
-                );
+            let mut holders = named(document, &["creationInfo"]);
+            holders.push(document);
+            for &holder in &holders {
+                found.extend(named(holder, &["createdBy", "createdUsing"]));
             }
+            found.extend(holders);
         }
         found.sort_unstable();
         found.dedup();
