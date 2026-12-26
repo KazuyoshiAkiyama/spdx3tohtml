@@ -72,7 +72,7 @@
       "type": "software_File",
       "spdxId": "http://spdx.org/spdxdocs/zephyr-c0c6a148d4a0e9204314b2c89dfc422ff22dbaa6/files/File-main.c",
       "software_fileKind": "file",
-      "software_copyrightText": "<text>\nCopyright (c) 2023 Fabian Blatz <fabianblatz@gmail.com>\n</text>",
+      "software_copyrightText": "<text>\nCopyright (c) 2023 Fabian Blatz <person2@example.com>\n</text>",
       "software_primaryPurpose": "file",
       "creationInfo": "http://spdx.org/spdxdocs/zephyr-c0c6a148d4a0e9204314b2c89dfc422ff22dbaa6/creationinfo",
       "name": "src/main.c",

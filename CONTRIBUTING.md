@@ -66,6 +66,26 @@ The selection saves the most on a change to the documents, to a configuration, o
 
 **Check.** `npm test` passes. It includes `test/manifest.test.ts`, whose rules fail when the manifest no longer matches the code, and whose messages name each file and the fix.
 
+## Renew the expected answers
+
+[test/expected/](test/expected) holds the answers of the program about the fixtures. Three documents have them as text, and most other answers are SHA-256 hashes. `test/expected.test.ts` compares them with the answers of the code. A changed answer is a fault, unless the change is the purpose of the commit.
+
+1. Read the message of the test. It names the document, the question, and the file with the new answer. To see the former answer, run this command on the commit before, with the document and the question of the message, each in quotation marks.
+
+```sh
+node scripts/expected.mjs 'before>after' 'rows'
+```
+
+2. If the new answer is right, write the files again, and give the reason in the commit message.
+
+```sh
+node scripts/expected.mjs --write
+```
+
+The script keeps the edits of the files and writes only their results again. It chooses edits for a document that has none, so a new fixture gets its own. The AGL answers change only if the image is there. [Its fetch command and its limits](#measure-large-documents) are below.
+
+**Check.** `npm test` passes. If you wrote the AGL answers, run `npm run test:heavy` too. `git diff test/expected` shows only the answers that you meant to change. A hash shows only that an answer changed: compare the texts of step 1.
+
 ## Compatibility
 
 The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) of the roadmap is the policy. It lists the items that are promised from 1.0 and what is not promised. This file repeats only the deprecation procedure.
@@ -150,7 +170,7 @@ node scripts/gen-examples.mjs
 
 [docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top, including `validated`, the time until the validation section shows its result (`data-state="done"`). Close other programs first, because they change the times.
 
-To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --lang --option ja`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the app script and the stylesheet. It compares each document as the objects that its parts contain, so the parts that the command compresses compare with the parts that the page compresses.
+To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --lang --option ja`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the stylesheet and the text of the app script, the graph code and the validator. A page that has none of one of these texts differs from a page that has it. It compares each document as the objects that its parts contain, so the parts that the command compresses compare with the parts that the page compresses.
 
 1. Run these commands. The second one writes the document of 10,000 objects, the third one writes an older version of it for `--diff`, and the fourth one fetches the real documents.
 

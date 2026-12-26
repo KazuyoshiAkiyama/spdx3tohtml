@@ -7,7 +7,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import { documentElements } from '../src/model/drawn-graph.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { checkModelConformance, validateDocument } from './support/validation.ts';
+import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { ROW } from './support/table-page.ts';
@@ -38,6 +38,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
     ...(options.mode ? { mode: options.mode } : {}),
     searchDelay: options.searchDelay ?? 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, elements) => {
       drawn = elements;
       return fakeGraph({ update(next) { drawn = next; }, center(index) { centered.push(index); } });

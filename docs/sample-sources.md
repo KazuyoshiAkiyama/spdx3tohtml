@@ -15,7 +15,7 @@ The example pages embed the AGL document in full. To redistribute them, keep thi
 
 ## Corpus of test documents
 
-The tests run the command and the page on a corpus of SPDX documents. [fixtures/corpus/manifest.json](../fixtures/corpus/manifest.json) gives the origin, the license, and the basis for the license of every document, with its URL and its SHA-256. No document of the corpus is in the published package.
+The tests run the command and the page on a corpus of SPDX documents. [fixtures/corpus/manifest.json](../fixtures/corpus/manifest.json) gives the origin, the license, and the basis for the license of every document, with its URL and its SHA-256. `spdx-spec/package_sbom.json` and `zephyr/app.jsonld` differ from the file at their URL in one mail address each, replaced by one at example.com. No document of the corpus is in the published package.
 
 | Source | Documents | Revision | License | Where the file is |
 | --- | --- | --- | --- | --- |

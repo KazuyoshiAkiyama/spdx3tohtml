@@ -13,6 +13,7 @@ import { noticesJson, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { loadValidator } from './support/validation.ts';
 
 const ROOT = '/repo';
 const MIT = (holder: string): string => `MIT License\n\nCopyright (c) ${holder}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy`;
@@ -182,6 +183,7 @@ function mountPage(parts: Partial<MountOptions['parts']>) {
     parts: pageParts(parts),
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph(),
   });
   const find = finder(root);
@@ -235,7 +237,7 @@ describe('THIRD-PARTY.md', () => {
   });
 
   it('is not hidden by REUSE.toml: no file of ours carries a license header, which its first table would override', () => {
-    const { stdout } = spawnSync('git', ['grep', '-lE', 'SPDX-(License-Identifier|FileCopyrightText)[:]', '--', ':!LICENSES', ':!REUSE.toml', ':!fixtures/corpus'], { cwd: repoPath('.'), encoding: 'utf8' });
+    const { stdout } = spawnSync('git', ['grep', '-lE', 'SPDX-(License-Identifier|FileCopyrightText)[:]', '--', ':!LICENSES', ':!REUSE.toml', ':!fixtures/corpus', ':!test/expected/examplemaven'], { cwd: repoPath('.'), encoding: 'utf8' });
     assert.equal(stdout, '', 'declare the file in a table of its own in REUSE.toml, and remove the header');
   });
 

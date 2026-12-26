@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { fakeGraph } from './support/fake-graph.ts';
 import { open } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 it('a graph that fails to update and then fails to close is replaced by a new one, and the page says so until then', () => {
   let attached = 0;
@@ -11,6 +12,7 @@ it('a graph that fails to update and then fails to close is replaced by a new on
   };
   const { find, click, search, row, inspected, fire } = open(undefined, {
     page: 'graph',
+    loadValidator,
     attachGraph: () => {
       attached += 1;
       if (attached > 1) return fakeGraph();

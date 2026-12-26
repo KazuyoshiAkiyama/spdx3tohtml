@@ -42,7 +42,7 @@
       "license": "Community-Spec-1.0",
       "licenseBasis": "LICENSE of the repository at this revision",
       "samples": [
-        {"file":"fixtures/corpus/spdx-spec/package_sbom.json","url":"https://raw.githubusercontent.com/spdx/spdx-spec/61a649da8ca27924ac1ca8d2a061cb228839b24c/examples/jsonld/package_sbom.json","sha256":"97f4455b30e1e69918b8ef0a696b40c6826e5c5381ab2ae871ca7424c1933b33","expect":{"exit":0,"schema":0,"model":0}}
+        {"file":"fixtures/corpus/spdx-spec/package_sbom.json","url":"https://raw.githubusercontent.com/spdx/spdx-spec/61a649da8ca27924ac1ca8d2a061cb228839b24c/examples/jsonld/package_sbom.json","sha256":"69f4c56ab7eb2f8e79802d02725073f08ffe1bd6b4c488528c2e90b5755500eb","expect":{"exit":0,"schema":0,"model":0}}
       ]
     },
     {
@@ -63,7 +63,7 @@
       "license": "CC0-1.0",
       "licenseBasis": "The document states it: dataLicense of its SpdxDocument is a LicenseExpression CC0-1.0",
       "samples": [
-        {"file":"fixtures/corpus/zephyr/app.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/zephyr/app.jsonld","sha256":"ef8e451732bb3000d0edb1cd50a63564f5a4b3bf98d643af977dfeec04396a7d","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/zephyr/app.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/zephyr/app.jsonld","sha256":"35521aa81a39ef6b32fc25b6163d3d6b19b83b84de00e3e875d0c1de61549464","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/corpus/zephyr/modules-deps.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/zephyr/modules-deps.jsonld","sha256":"de36df771334c9f3766612465f1b50c8b48ff89362e47d24bd639e1692fcdb96","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/external/zephyr/build.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/zephyr/build.jsonld","sha256":"73b67bca0c8ef4cee15eb2ec80838e4838b7b7d494968363f66fbed27714596d","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/external/zephyr/zephyr.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/zephyr/zephyr.jsonld","sha256":"c339fd0a802ee1efa73ab3c29d2094c9bca849ff6eac8f584a35d24e671aa000","expect":{"exit":0,"schema":0,"model":0}}

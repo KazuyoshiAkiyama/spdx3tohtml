@@ -15,7 +15,7 @@ import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 
-const assets = { css: 'body{}', js: 'globalThis.X = 1;', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{}', js: 'globalThis.X = 1;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
 const INPUT = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -219,7 +219,7 @@ describe('--print-default-config', () => {
 
 describe('the page template', () => {
   it('is the same as before for a page without a column configuration', () => {
-    const input = { title: 'T', css: 'c{}', js: 'j();', graph: 'g();', notices: '{"n":1}' };
+    const input = { title: 'T', css: 'c{}', js: 'j();', graph: 'g();', validator: 'v();', notices: '{"n":1}' };
     const html = `${pageHead(input)}PARTS${pageTail(input)}`;
     assert.equal(html, `<!DOCTYPE html>
 <html lang="en">
@@ -235,6 +235,7 @@ describe('the page template', () => {
 PARTS
 <script type="application/json" id="license-notices">{"n":1}</script>
 <script type="text/plain" id="graph-script">g();</script>
+<script type="text/plain" id="validator-script">v();</script>
 <script id="app-script">j();</script>
 </body>
 </html>

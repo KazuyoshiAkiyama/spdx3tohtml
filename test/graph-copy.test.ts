@@ -4,11 +4,13 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { open, SAMPLE } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 function graphPage() {
   let pick: (indexes: number[]) => void = () => {};
   const page = open(SAMPLE, {
     page: 'graph',
+    loadValidator,
     attachGraph: (...args) => {
       pick = args[4];
       return fakeGraph();

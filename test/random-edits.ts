@@ -4,6 +4,7 @@ import { assignRelationships, createElement, createRelationship, deleteReferrers
 import { elementId, graphOf, isRelatable, type SpdxDocument } from '../src/model/document.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../src/model/relationship-rules.ts';
+import type { KeptEdit } from './support/expected.ts';
 
 const NOW = '2026-01-01T00:00:00Z';
 
@@ -35,6 +36,8 @@ export function makeRandom(seed: number): Random {
 export interface Applied {
   document: SpdxDocument;
   touched: string[];
+  // The edits that give the document again, apart from the new identifiers.
+  kept: KeptEdit[];
   // What setProperty or removeProperty was asked to write. No value: the property was removed.
   set?: { at: number; key: string; value?: Json };
   removed?: number;
@@ -117,7 +120,7 @@ function create(doc: SpdxDocument, random: Random, about: boolean): Applied | nu
   const selected = about ? random.pick(relatable(doc)) : undefined;
   if (type === undefined || (about && selected === undefined)) return null;
   const next = createElement(doc, { type, name: `New ${type}`, now: NOW, ...(selected === undefined ? {} : { about: selected }) }, random.id);
-  return { document: next, touched: added(doc, next) };
+  return { document: next, touched: added(doc, next), kept: [{ do: 'create', type, name: `New ${type}`, ...(selected === undefined ? {} : { about: selected }) }] };
 }
 
 // Left out on purpose: edits that the page allows and that make the document
@@ -137,8 +140,9 @@ export const EDITS: Record<string, Edit> = {
       const choice = source === undefined || target === undefined ? undefined : random.pick(legalRelationshipClasses(doc, source, target));
       const type = choice && random.pick(choice.types);
       if (source === undefined || target === undefined || !choice || !type) continue;
-      const next = createRelationship(doc, { from: idAt(doc, source), to: [idAt(doc, target)], relationshipType: type, type: choice.cls }, random.id);
-      return { document: next, touched: added(doc, next) };
+      const input = { from: idAt(doc, source), to: [idAt(doc, target)], relationshipType: type, type: choice.cls };
+      const next = createRelationship(doc, input, random.id);
+      return { document: next, touched: added(doc, next), kept: [{ do: 'relate', ...input }] };
     }
     return null;
   },
@@ -152,22 +156,28 @@ export const EDITS: Record<string, Edit> = {
     const chosen = some(random, indexes.filter((index) => index !== target), 4);
     const relationshipType = random.pick(chosen.flatMap(legal));
     if (relationshipType === undefined) return null;
-    const result = assignRelationships(doc, { selected: chosen.filter((index) => legal(index).includes(relationshipType)), target, relationshipType, direction }, random.id);
-    return result.created === 0 ? null : { document: result.document, touched: added(doc, result.document) };
+    const request = { selected: chosen.filter((index) => legal(index).includes(relationshipType)), target, relationshipType, direction } as const;
+    const result = assignRelationships(doc, request, random.id);
+    return result.created === 0 ? null : { document: result.document, touched: added(doc, result.document), kept: [{ do: 'assign', ...request }] };
   },
 
   delete(doc, random) {
     const index = random.pick(relatable(doc));
     if (index === undefined) return null;
-    const result = removeElementCascade(doc, index, deleteReferrers(doc, index).length > 0);
+    const withReferrers = deleteReferrers(doc, index).length > 0;
+    const result = removeElementCascade(doc, index, withReferrers);
+    const kept: KeptEdit[] = [{ do: 'delete', at: index, withReferrers }];
     let next = result.document;
     if (countOf(next, 'SpdxDocument') < countOf(doc, 'SpdxDocument') || countOf(next, 'CreationInfo') === 0) return null;
     for (const at of result.withoutRootElement) {
       const collection = graphOf(next)[at];
       const candidates = collection ? rootCandidates(next, collection).map((candidate) => candidate.id) : [];
-      if (candidates.length > 0) next = setProperty(next, at, 'rootElement', some(random, candidates, candidates.length));
+      if (candidates.length === 0) continue;
+      const value = some(random, candidates, candidates.length);
+      next = setProperty(next, at, 'rootElement', value);
+      kept.push({ do: 'set', at, key: 'rootElement', value });
     }
-    return { document: next, touched: [idAt(doc, index)], removed: index };
+    return { document: next, touched: [idAt(doc, index)], kept, removed: index };
   },
 
   setScalar(doc, random) {
@@ -176,7 +186,7 @@ export const EDITS: Record<string, Edit> = {
     const field = obj && random.pick(classProperties(primaryType(obj)).filter((entry) => !entry.many && SCALAR_KINDS.includes(entry.kind) && entry.key !== 'spdxId'));
     if (index === undefined || !field) return null;
     const value = scalarValue(field, random);
-    return { document: setProperty(doc, index, field.key, value), touched: [idAt(doc, index)], set: { at: index, key: field.key, value } };
+    return { document: setProperty(doc, index, field.key, value), touched: [idAt(doc, index)], kept: [{ do: 'set', at: index, key: field.key, value }], set: { at: index, key: field.key, value } };
   },
 
   setRef(doc, random) {
@@ -198,7 +208,7 @@ export const EDITS: Record<string, Edit> = {
     }
     if (values.size === 0) return null;
     const value = field.many ? [...values] : [...values][0] ?? '';
-    return { document: setProperty(doc, index, field.key, value), touched: [idAt(doc, index)], set: { at: index, key: field.key, value } };
+    return { document: setProperty(doc, index, field.key, value), touched: [idAt(doc, index)], kept: [{ do: 'set', at: index, key: field.key, value }], set: { at: index, key: field.key, value } };
   },
 
   removeProperty(doc, random) {
@@ -207,9 +217,26 @@ export const EDITS: Record<string, Edit> = {
     const fields = obj ? classProperties(primaryType(obj)) : [];
     const key = obj && random.pick(Object.keys(obj).filter((name) => !['type', 'spdxId', 'import'].includes(name) && !fields.some((field) => field.key === name && field.required)));
     if (index === undefined || key === undefined) return null;
-    return { document: removeProperty(doc, index, key), touched: [idAt(doc, index)], set: { at: index, key } };
+    return { document: removeProperty(doc, index, key), touched: [idAt(doc, index)], kept: [{ do: 'removeProperty', at: index, key }], set: { at: index, key } };
   },
 };
+
+export function chooseRename(doc: SpdxDocument, random: Random): KeptEdit | null {
+  const at = random.int(graphOf(doc).length);
+  const key = (['spdxId', '@id'] as const).find((name) => typeof graphOf(doc)[at]?.[name] === 'string');
+  return key ? { do: 'set', at, key, value: `${key === '@id' ? '_:' : 'https://example.org/'}renamed-${random.int(1e6)}` } : null;
+}
+
+// Any element, and also with its referrers left as they are, which EDITS leaves out.
+export function chooseDelete(doc: SpdxDocument, random: Random): KeptEdit | null {
+  const count = graphOf(doc).length;
+  return count === 0 ? null : { do: 'delete', at: random.int(count), withReferrers: random.next() < 0.5 };
+}
+
+export function choosePaste(first: SpdxDocument, doc: SpdxDocument, random: Random): KeptEdit {
+  const of = random.next() < 0.5 ? 'first' : 'now';
+  return { do: 'paste', of, places: some(random, relatable(of === 'first' ? first : doc), 4) };
+}
 
 export function nextEdit(doc: SpdxDocument, random: Random): { name: string; applied: Applied } | null {
   const names = Object.keys(EDITS);

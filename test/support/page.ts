@@ -3,7 +3,7 @@ import type { Lang, PageInput } from '../../src/html/page.ts';
 import { noticesJson } from '../fixture.ts';
 
 export function pageParts(overrides: Partial<PageInput> = {}): PageInput {
-  return { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...overrides };
+  return { title: 'spdx3tohtml', css: '', js: '', graph: '', validator: '', notices: noticesJson(), ...overrides };
 }
 
 export function freshRoot(lang: Lang = 'en'): HTMLElement {

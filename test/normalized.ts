@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 
 // Built as a string, never as an object: an own "__proto__" key must stay a key.
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (typeof value === 'object' && value !== null) {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`).join(',')}}`;
+    const held = value as Record<string, unknown>;
+    return `{${Object.keys(held).filter((key) => held[key] !== undefined).sort().map((key) => `${JSON.stringify(key)}:${canonical(held[key])}`).join(',')}}`;
   }
-  return typeof value === 'number' ? String(value) : JSON.stringify(value);
+  return typeof value === 'number' ? String(value) : JSON.stringify(value) ?? 'null';
 }
 
 function meaning(text: string): string {

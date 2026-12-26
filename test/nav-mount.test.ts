@@ -12,6 +12,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -58,6 +59,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     searchDelay: 0,
     nav: past.host,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, elements, _layout, select) => {
       seen.push(elements);
       pick = select;

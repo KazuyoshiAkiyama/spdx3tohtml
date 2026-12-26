@@ -10,6 +10,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const FILES = ['vendor.openvex.json', 'distributor.openvex.json'];
@@ -41,6 +42,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
     lang,
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph(),
   });
   const find = finder(root);

@@ -4,6 +4,7 @@ import { parseDocument } from '../../src/model/document.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { finder, freshRoot, pageParts } from './page.ts';
 import { mountPlainGrid } from './plain-grid.ts';
+import { loadValidator } from './validation.ts';
 
 const INFO = { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] };
 const ANN = { type: 'Person', spdxId: 'urn:ann', name: 'Ann', creationInfo: '_:info' };
@@ -17,7 +18,7 @@ export function packagesSource(packages: number): string {
 }
 
 export function openPage(source: string, t: TestContext) {
-  // The first slice of 12 ms runs during mount, so a clock that moves 1 ms per reading keeps the check running after it.
+  // A slice takes 12 ms, so a clock that moves 1 ms per reading keeps the check running after the first one.
   let clock = 0;
   t.mock.method(performance, 'now', () => (clock += 1));
   const document = globalThis.document;
@@ -25,6 +26,7 @@ export function openPage(source: string, t: TestContext) {
   const soon: (() => void)[] = [];
   const frames: (() => void)[] = [];
   let attached = 0;
+  let loaded = 0;
   const doc = parseDocument(source);
   mount({
     root,
@@ -33,6 +35,10 @@ export function openPage(source: string, t: TestContext) {
     searchDelay: 0,
     schedule: { soon: (task) => soon.push(task), afterPaint: (task) => frames.push(task) },
     grid: mountPlainGrid,
+    loadValidator: () => {
+      loaded += 1;
+      return loadValidator();
+    },
     attachGraph: () => {
       attached += 1;
       return fakeGraph();
@@ -42,5 +48,5 @@ export function openPage(source: string, t: TestContext) {
   const run = (tasks: (() => void)[]): void => {
     for (let task = tasks.shift(); task; task = tasks.shift()) task();
   };
-  return { doc, root, find, soon, frames, run, attached: () => attached, click: (selector: string) => find(selector).dispatchEvent(new (document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true })) };
+  return { doc, root, find, soon, frames, run, attached: () => attached, loaded: () => loaded, click: (selector: string) => find(selector).dispatchEvent(new (document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true })) };
 }

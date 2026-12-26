@@ -8,6 +8,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 type Step = keyof typeof STEPS;
 
@@ -185,6 +186,7 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
     parts: pageParts(edit ? {} : { edit: false }),
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, _elements, _layout, onSelect) => {
       select = onSelect;
       return fakeGraph({ resize });

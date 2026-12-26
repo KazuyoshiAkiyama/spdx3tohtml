@@ -283,7 +283,7 @@ describe('table view', () => {
 });
 
 describe('table pages', () => {
-  // The validation of 2,500 packages takes as long as their rows. A schedule that drops its tasks stops it after its first slice.
+  // The validation of 2,500 packages takes as long as their rows. A schedule that drops its tasks never starts it.
   const UNCHECKED = { schedule: { soon() {}, afterPaint() {} } };
   const MANY = docOf(Array.from({ length: 2500 }, (_, at) => ({ type: 'software_Package', spdxId: `urn:p${at}`, name: `p${String(at).padStart(4, '0')}` })));
 

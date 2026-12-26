@@ -10,7 +10,7 @@ import { resolveLayout } from '../src/config/columns.ts';
 import { UUID, fixture, indented } from './fixture.ts';
 import { cellSelector, docOf, ROW, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { checkModelConformance, validateDocument } from './support/validation.ts';
+import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
@@ -82,6 +82,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
     clipboard,
     ...(options.layout ? { layout: options.layout } : {}),
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, elements, _layout, select, box) => {
       seen.push(elements);
       apply = box;

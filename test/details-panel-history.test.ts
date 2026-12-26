@@ -7,6 +7,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -31,6 +32,7 @@ function open() {
     page: 'table',
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph(),
   });
   openableDialogs(root);

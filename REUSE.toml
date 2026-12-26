@@ -116,7 +116,7 @@ SPDX-License-Identifier = "Community-Spec-1.0"
 SPDX-FileComment = "The source names no copyright holder. The SPDX specification says that its earlier parts are under CC-BY-3.0, but not which parts."
 
 [[annotations]]
-path = ["fixtures/corpus/spdx-examples/**", "fixtures/example13.spdx3.json"]
+path = ["fixtures/corpus/spdx-examples/**", "fixtures/example13.spdx3.json", "test/expected/examplemaven/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "Contributors to the spdx-examples project"
 SPDX-License-Identifier = "CC0-1.0"

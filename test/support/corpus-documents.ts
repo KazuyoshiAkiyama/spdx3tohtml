@@ -12,7 +12,7 @@ import { isValid, presentOrSkip, sampleText, type Sample } from '../corpus.ts';
 import { assertSameNormalized } from '../normalized.ts';
 import { tempDir } from './temp.ts';
 import { fakeGraph } from './fake-graph.ts';
-import { checkModelConformance, drain, validateDocument } from './validation.ts';
+import { checkModelConformance, drain, loadValidator, validateDocument } from './validation.ts';
 import { freshRoot, pageParts } from './page.ts';
 import { mountPlainGrid } from './plain-grid.ts';
 import { ROW } from './table-page.ts';
@@ -57,6 +57,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
         parts: pageParts({ view }),
         searchDelay: 0,
         grid: mountPlainGrid,
+        loadValidator,
         attachGraph: () => {
           attached += 1;
           return fakeGraph();
@@ -107,7 +108,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
           if (!presentOrSkip(sample, t)) return;
           const text = await embedded(sample, index);
           const whole = validateDocument(parseDocument(text));
-          for (const chunk of [1, 2, 64]) assert.deepEqual(drain(schemaIssuesInChunks(parseDocument(text), chunk)), whole, `in parts of ${chunk}`);
+          for (const chunk of [1, 2, 64]) assert.deepEqual(drain(schemaIssuesInChunks(parseDocument(text), chunk, loadValidator)), whole, `in parts of ${chunk}`);
         });
 
         it('comes up in the table and in the graph without a console error or warning', async (t) => {

@@ -10,6 +10,7 @@ import { cellSelector, docOf, fire, openEditor, ROW, stored, undoDisabled } from
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { loadValidator } from './support/validation.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -35,6 +36,7 @@ function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode
     parts: pageParts(),
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph(),
     layout: resolveLayout(layoutConfig),
     mode,

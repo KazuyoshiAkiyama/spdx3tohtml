@@ -11,7 +11,7 @@ import { relatedFor } from '../src/app/node-actions.ts';
 import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
-import { CONTENT_SECURITY_POLICY, GRAPH_SCRIPT } from '../src/html/page.ts';
+import { CONTENT_SECURITY_POLICY, GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
@@ -370,7 +370,7 @@ describe('embedded source', () => {
     assert.match(CONTENT_SECURITY_POLICY, /form-action 'none'/);
   });
 
-  for (const file of ['app.js', GRAPH_SCRIPT.file]) {
+  for (const file of ['app.js', GRAPH_SCRIPT.file, VALIDATOR_SCRIPT.file]) {
     it(`embeds ${file} so that it cannot leave its script element and still parses`, async () => {
       const bundle = await readFile(repoPath('dist', file), 'utf8');
       const embedded = escapeEmbeddedSource(bundle);
@@ -383,7 +383,7 @@ describe('embedded source', () => {
 });
 
 describe('input files', () => {
-  const assets = { css: '', js: '', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+  const assets = { css: '', js: '', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
   const io = (cwd: string): { stdin: never[]; stdout: PassThrough; stderr: PassThrough; cwd: string; stdinIsTTY: boolean } => ({
     stdin: [],
     stdout: new PassThrough(),

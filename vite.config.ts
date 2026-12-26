@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { bundle, noticeFiles, slashed } from './scripts/bundle.ts';
 import { PART_WORKER_FILE, PART_WORKER_MODULE } from './src/app/part-worker-asset.ts';
 import { escapeEmbeddedSource } from './src/html/escape.ts';
-import { GRAPH_SCRIPT } from './src/html/page.ts';
+import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from './src/html/page.ts';
 import { collectNotices } from './src/notice/collect.ts';
 
 interface Iife {
@@ -19,15 +19,21 @@ function buildIife(entry: string, extra: Pick<Parameters<typeof bundle>[0], 'glo
   return { text, inputs: Object.keys(built.metafile.inputs) };
 }
 
-const buildGraphScript = (): Iife => buildIife('src/app/graph.ts', { globalName: GRAPH_SCRIPT.global, charset: 'ascii' });
+// The code that the page contains as text and runs when it first needs it.
+const TEXT_SCRIPTS = [
+  { ...GRAPH_SCRIPT, entry: 'src/app/graph.ts' },
+  { ...VALIDATOR_SCRIPT, entry: 'src/model/validate-spdx.generated.js' },
+];
 
-function noticesPlugin(graphInputs: readonly string[]): Plugin {
+const buildTextScripts = () => TEXT_SCRIPTS.map(({ file, global, id, entry }) => ({ file, id, ...buildIife(entry, { globalName: global, charset: 'ascii' }) }));
+
+function noticesPlugin(textInputs: readonly string[]): Plugin {
   return {
     name: 'spdx3tohtml-notices',
     apply: 'build',
     generateBundle() {
       const notices = collectNotices({
-        moduleIds: [...this.getModuleIds(), ...graphInputs.map(slashed)],
+        moduleIds: [...this.getModuleIds(), ...textInputs.map(slashed)],
         root: slashed('.'),
         source: noticeFiles,
       });
@@ -55,20 +61,20 @@ function inlinePartWorkerPlugin(): Plugin {
   };
 }
 
-function graphScriptPlugin(built: Iife): Plugin {
+function textScriptsPlugin(built: ReturnType<typeof buildTextScripts>): Plugin {
   return {
-    name: 'spdx3tohtml-graph-script',
+    name: 'spdx3tohtml-text-scripts',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: GRAPH_SCRIPT.file, source: built.text });
+      for (const { file, text } of built) this.emitFile({ type: 'asset', fileName: file, source: text });
     },
-    // Only the dev server has an index.html. It builds again for each request, so a reload shows an edit of the graph code.
-    transformIndexHtml: () => [{ tag: 'script', attrs: { type: 'text/plain', id: GRAPH_SCRIPT.id }, children: escapeEmbeddedSource(buildGraphScript().text), injectTo: 'body' }],
+    // Only the dev server has an index.html. It builds again for each request, so a reload shows an edit of their code.
+    transformIndexHtml: () => buildTextScripts().map(({ id, text }) => ({ tag: 'script', attrs: { type: 'text/plain', id }, children: escapeEmbeddedSource(text), injectTo: 'body' as const })),
   };
 }
 
 export default defineConfig(({ command }) => {
-  const graph = buildGraphScript();
-  const plugins = [vue(), graphScriptPlugin(graph), noticesPlugin(graph.inputs), inlinePartWorkerPlugin()];
+  const textScripts = buildTextScripts();
+  const plugins = [vue(), textScriptsPlugin(textScripts), noticesPlugin(textScripts.flatMap(({ inputs }) => inputs)), inlinePartWorkerPlugin()];
   const define = {
     'process.env.NODE_ENV': JSON.stringify(command === 'serve' ? 'development' : 'production'),
   };

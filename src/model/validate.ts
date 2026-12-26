@@ -1,9 +1,8 @@
-import type { ErrorObject } from 'ajv';
+import type { ErrorObject, ValidateFunction } from 'ajv';
 import { graphOf, type SpdxDocument } from './document.ts';
 import type { JsonObject } from './json.ts';
 import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
 import { modelIssuesInChunks, type ModelIssue } from './conformance.ts';
-import validateSpdx from './validate-spdx.generated.js';
 
 export interface ValidationIssue {
   instancePath: string;
@@ -18,9 +17,10 @@ const issuesByRoot = new WeakMap<JsonObject, ValidationIssue[]>();
 const IN_GRAPH = /^\/@graph\/(\d+)/;
 
 // The schema checks each member by itself, so a part of @graph gives the errors of the whole at shifted indexes.
-export function* schemaIssuesInChunks(doc: SpdxDocument, chunk: number): Generator<number, ValidationIssue[]> {
+export function* schemaIssuesInChunks(doc: SpdxDocument, chunk: number, loadValidator: () => ValidateFunction): Generator<number, ValidationIssue[]> {
   const known = issuesByRoot.get(doc.root);
   if (known) return known;
+  const validateSpdx = loadValidator();
   const graph = graphOf(doc);
   const inGraph: ValidationIssue[] = [];
   const atRoot: ValidationIssue[] = [];
@@ -48,8 +48,8 @@ export interface Findings {
   modelIssues: readonly ModelIssue[];
 }
 
-export function* allIssuesInChunks(doc: SpdxDocument, chunk: number): Generator<number, Findings> {
-  const issues = yield* schemaIssuesInChunks(doc, chunk);
+export function* allIssuesInChunks(doc: SpdxDocument, chunk: number, loadValidator: () => ValidateFunction): Generator<number, Findings> {
+  const issues = yield* schemaIssuesInChunks(doc, chunk, loadValidator);
   const modelIssues = yield* modelIssuesInChunks(doc, chunk);
   return { issues, modelIssues };
 }

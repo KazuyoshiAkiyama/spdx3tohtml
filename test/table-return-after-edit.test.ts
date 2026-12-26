@@ -5,6 +5,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { openableDialogs } from './support/page.ts';
 import { docOf, open, rel } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 // old.c stands before firmware, so its delete moves firmware and library one place up.
 const SOURCE = docOf([
@@ -23,6 +24,7 @@ it('Back to the table after a delete in the opened graph shows the table, its ta
   let pick: (index: number | null, origin: GraphSelectOrigin) => void = () => undefined;
   const { cell, fire, find, tab, click, row, root, inspected, page, names } = open(SOURCE, {
     mode: 'edit',
+    loadValidator,
     attachGraph: (_container, elements, _layout, select) => {
       shown = elements;
       pick = select;

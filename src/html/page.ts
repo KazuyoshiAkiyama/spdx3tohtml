@@ -8,6 +8,7 @@ export const CONTENT_SECURITY_POLICY =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 export const GRAPH_SCRIPT = { file: 'graph.js', global: 'Spdx3ToHtmlGraph', id: 'graph-script' } as const;
+export const VALIDATOR_SCRIPT = { file: 'validator.js', global: 'Spdx3ToHtmlValidator', id: 'validator-script' } as const;
 
 export type Lang = 'en' | 'ja';
 
@@ -18,6 +19,7 @@ export interface PageInput {
   css: string;
   js: string;
   graph: string;
+  validator: string;
   notices: string;
   lang?: Lang;
   icon?: string;
@@ -53,6 +55,7 @@ export function pageTail(input: PageInput): string {
   return `
 <script type="application/json" id="license-notices">${escapeJsonForScript(input.notices)}</script>${input.columns === undefined ? '' : `\n<script type="application/json" id="column-config">${escapeJsonForScript(input.columns)}</script>`}${input.vex === undefined ? '' : `\n<script type="application/json" id="vex-statements">${escapeJsonForScript(input.vex)}</script>`}${input.licenseTexts === undefined ? '' : `\n<script type="application/json" id="license-texts">${escapeJsonForScript(input.licenseTexts)}</script>`}
 <script type="text/plain" id="${GRAPH_SCRIPT.id}">${escapeEmbeddedSource(input.graph)}</script>
+<script type="text/plain" id="${VALIDATOR_SCRIPT.id}">${escapeEmbeddedSource(input.validator)}</script>
 <script id="app-script">${escapeEmbeddedSource(input.js)}</script>
 </body>
 </html>

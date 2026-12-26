@@ -10,6 +10,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -107,6 +108,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
       pick: async () => ({ name: 'report.html', write: async (content: Blob) => void picks.push(await content.text()) }),
     },
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, _elements, _layout, onSelect) => {
       attached += 1;
       select = onSelect;

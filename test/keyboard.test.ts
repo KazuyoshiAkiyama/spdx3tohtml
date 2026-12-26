@@ -6,6 +6,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 const NAMES = ['alpha', 'beta', 'gamma', 'alphabet'];
 
@@ -21,6 +22,7 @@ function open(options: Partial<MountOptions> = {}) {
     parts: pageParts(options.page === 'graph' ? { view: 'graph' as const } : {}),
     searchDelay: 60_000,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph({ center: (index) => centered.push(index) }),
     ...options,
   });

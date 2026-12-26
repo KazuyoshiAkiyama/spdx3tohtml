@@ -6,7 +6,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { checkModelConformance } from './support/validation.ts';
+import { checkModelConformance, loadValidator } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
@@ -44,6 +44,7 @@ function open(source: SpdxDocument) {
     mode: 'edit',
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, _elements, _layout, select) => {
       onSelect = select;
       return fakeGraph();

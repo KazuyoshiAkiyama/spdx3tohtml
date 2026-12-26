@@ -15,7 +15,7 @@ Try the [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/).
 
 The command needs Node.js 22 or later.
 
-The page stores the document compressed with gzip and needs Chrome 80, Edge 80, Firefox 113, Safari 16.4, or newer. See [The page is compressed](docs/cli.md#the-page-is-compressed).
+The page stores the document compressed with gzip and needs Chrome 100, Edge 100, Firefox 113, Safari 16.4, or newer. See [The page is compressed](docs/cli.md#the-page-is-compressed).
 
 ```sh
 npx spdx3tohtml input.spdx3.json     # run without installing

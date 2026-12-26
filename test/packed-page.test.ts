@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInThisContext } from 'node:vm';
 import { gunzipSync } from 'node:zlib';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { streamPage } from '../src/convert/page.ts';
 import { mount } from '../src/app/mount.ts';
 import { tabCounts } from '../src/model/tables.ts';
-import { exportedPage } from '../src/html/page.ts';
+import { exportedPage, GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
 import { partsInHtml } from '../src/parts/index.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
@@ -21,6 +22,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { loadValidator } from './support/validation.ts';
 
 const assets = loadAssets(repoPath('dist'));
 const RICH = fixture('rich-sample.spdx.json');
@@ -88,7 +90,7 @@ async function opened(html: string, name: string, worker: unknown = InProcessBlo
   const status = document.querySelector('#app [role="status"]');
   if (status) Object.defineProperty(status, 'textContent', { set: (value: string) => void shown.push(value), get: () => shown.at(-1) ?? '' });
   // main.ts imports the graph, whose library reads WebGL constants when it loads.
-  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker });
+  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker, requestAnimationFrame: () => 0, cancelAnimationFrame: () => undefined });
   await import(`../src/app/main.ts?${name}`);
   const app = document.getElementById('app');
   await until(() => !status?.isConnected);
@@ -149,6 +151,27 @@ describe('the page', () => {
     assert.equal(json, indented(parseDocument(RICH)));
     assert.match(exported ?? '', /<p role="status">/);
     assert.equal(await embeddedJson(exported ?? ''), json);
+  });
+
+  it('validates the document by the validator in its text, also when the browser draws no frame', async (t) => {
+    const page = await convert(['rich.json']);
+    // linkedom runs no script element.
+    t.mock.method(document.head, 'append', (script: HTMLScriptElement) => void runInThisContext(script.textContent ?? ''));
+    const { app } = await opened(page, 'no-frames');
+    const section = app?.querySelector<HTMLElement>('#validation');
+    await until(() => section?.dataset['state'] !== 'pending');
+    assert.equal(section?.dataset['state'], 'done');
+  });
+
+  it('writes the graph code and the validator into the page of Export HTML', async () => {
+    const page = await convert(['rich.json']);
+    const { app } = await opened(page, 'code-texts');
+    const [exported] = await downloads(() => void app?.querySelector('header button[data-role="export-html"]')?.dispatchEvent(new Event('click', { bubbles: true })), 1);
+    for (const { id } of [GRAPH_SCRIPT, VALIDATOR_SCRIPT]) {
+      const code = (html: string): string => parseHTML(html).document.getElementById(id)?.textContent ?? '';
+      assert.ok(code(page).length > 0);
+      assert.equal(code(exported ?? '') === code(page), true, id);
+    }
   });
 
   it('says that it cannot read a document that lost a part, as a page saved from the browser after it read its parts', async () => {
@@ -284,6 +307,7 @@ describe('Export HTML', () => {
         pick: async () => ({ name: 'rich.html', write: async (content: Blob) => void picks.push(await content.text()) }),
       },
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     openableDialogs(root);

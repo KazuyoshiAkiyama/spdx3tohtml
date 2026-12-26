@@ -12,6 +12,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 describe('mount', () => {
   it('draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename', () => {
@@ -25,6 +26,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: (_container, elements) => {
         seen.push(elements);
         return fakeGraph({
@@ -96,6 +98,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     const issue = root.querySelector('button[data-role="issue"]') as HTMLButtonElement;
@@ -122,6 +125,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     assert.equal(root.querySelectorAll('[data-role="schema-issues"] button').length, 0);
@@ -159,6 +163,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     const issues = [...root.querySelectorAll('[data-role="model-issues"] button[data-role="model-issue"]')].map((issue) => issue.textContent);
@@ -192,6 +197,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     showPage(root, document, 'table');
@@ -226,6 +232,7 @@ describe('mount', () => {
       page: 'table',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     const cells = ['name', 'supplier', 'originator', 'copyright', 'hashes', 'vulnerabilities'].map((column) => root.querySelector(`.tabulator-tableholder ${cellSelector(column)}`));
@@ -250,6 +257,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     openableDialogs(root);
@@ -319,6 +327,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     const shell = root.querySelector('.shell');
@@ -369,6 +378,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     editMode(root, document);
@@ -410,6 +420,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: (_container, elements, _layout, onSelect) => {
         seen.push(elements);
         select = onSelect;
@@ -450,6 +461,7 @@ describe('graph controls', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: (_container, elements, layout) => {
         seen.push(snapshot(elements, layout));
         return fakeGraph({
@@ -578,6 +590,7 @@ describe('graph controls', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     const bulk = root.querySelector('button[data-role="bulk"]') as HTMLButtonElement;
@@ -646,6 +659,7 @@ describe('graph controls', () => {
       page: 'graph',
       searchDelay: 0,
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: (_container, _elements, layout, onSelect) => {
         selectNode = onSelect;
         layouts.push(layout);

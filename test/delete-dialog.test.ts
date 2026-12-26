@@ -10,6 +10,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -49,6 +50,7 @@ function open(source: SpdxDocument, clipboard?: ClipboardApi) {
     searchDelay: 0,
     ...(clipboard ? { clipboard } : {}),
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, _elements, _layout, select, _box, _wheel, connect) => {
       onSelect = select;
       hooks = connect;

@@ -9,6 +9,7 @@ import { filterCandidates, propertyCandidates, propertyVocabulary } from '../src
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { loadValidator } from './support/validation.ts';
 
 const PURPOSES = ['application', 'archive', 'container', 'install', 'library', 'operatingSystem', 'other'];
 
@@ -219,6 +220,7 @@ describe('the fields of the details panel that offer candidates', () => {
       mode,
       lang: 'en',
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: (_host, _elements, _layout, onSelect) => {
         select = onSelect;
         return fakeGraph();

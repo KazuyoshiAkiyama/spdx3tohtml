@@ -1,0 +1,44 @@
+schema {"field":"createdBy","graphIndex":0,"instancePath":"/@graph/0","message":"must have required property 'createdBy'"}
+schema {"field":"type","graphIndex":0,"instancePath":"/@graph/0","message":"must NOT have unevaluated properties: type"}
+schema {"field":"@id","graphIndex":0,"instancePath":"/@graph/0","message":"must NOT have unevaluated properties: @id"}
+schema {"field":"created","graphIndex":0,"instancePath":"/@graph/0","message":"must NOT have unevaluated properties: created"}
+schema {"field":"specVersion","graphIndex":0,"instancePath":"/@graph/0","message":"must NOT have unevaluated properties: specVersion"}
+schema {"field":"creationInfo","graphIndex":6,"instancePath":"/@graph/6","message":"must have required property 'creationInfo'"}
+schema {"field":"verifiedUsing","graphIndex":6,"instancePath":"/@graph/6/verifiedUsing/0","message":"must have required property 'hashValue'"}
+schema {"field":"verifiedUsing","graphIndex":6,"instancePath":"/@graph/6/verifiedUsing/0","message":"must NOT have unevaluated properties: type"}
+schema {"field":"verifiedUsing","graphIndex":6,"instancePath":"/@graph/6/verifiedUsing/0","message":"must NOT have unevaluated properties: algorithm"}
+schema {"field":"verifiedUsing","graphIndex":6,"instancePath":"/@graph/6/verifiedUsing/0","message":"must be string"}
+schema {"field":"type","graphIndex":6,"instancePath":"/@graph/6","message":"must NOT have unevaluated properties: type"}
+schema {"field":"spdxId","graphIndex":6,"instancePath":"/@graph/6","message":"must NOT have unevaluated properties: spdxId"}
+schema {"field":"software_packageVersion","graphIndex":6,"instancePath":"/@graph/6","message":"must NOT have unevaluated properties: software_packageVersion"}
+schema {"field":"verifiedUsing","graphIndex":6,"instancePath":"/@graph/6","message":"must NOT have unevaluated properties: verifiedUsing"}
+schema {"field":"software_snippetFromFile","graphIndex":11,"instancePath":"/@graph/11","message":"must have required property 'software_snippetFromFile'"}
+schema {"field":"type","graphIndex":11,"instancePath":"/@graph/11","message":"must NOT have unevaluated properties: type"}
+schema {"field":"spdxId","graphIndex":11,"instancePath":"/@graph/11","message":"must NOT have unevaluated properties: spdxId"}
+schema {"field":"creationInfo","graphIndex":11,"instancePath":"/@graph/11","message":"must NOT have unevaluated properties: creationInfo"}
+schema {"field":"name","graphIndex":11,"instancePath":"/@graph/11","message":"must NOT have unevaluated properties: name"}
+schema {"field":"simplelicensing_licenseText","graphIndex":13,"instancePath":"/@graph/13","message":"must have required property 'simplelicensing_licenseText'"}
+schema {"field":"type","graphIndex":13,"instancePath":"/@graph/13","message":"must NOT have unevaluated properties: type"}
+schema {"field":"spdxId","graphIndex":13,"instancePath":"/@graph/13","message":"must NOT have unevaluated properties: spdxId"}
+schema {"field":"creationInfo","graphIndex":13,"instancePath":"/@graph/13","message":"must NOT have unevaluated properties: creationInfo"}
+schema {"field":"name","graphIndex":13,"instancePath":"/@graph/13","message":"must NOT have unevaluated properties: name"}
+schema {"field":"relationshipType","graphIndex":20,"instancePath":"/@graph/20","message":"must have required property 'relationshipType'"}
+schema {"field":"to","graphIndex":20,"instancePath":"/@graph/20","message":"must have required property 'to'"}
+schema {"field":"type","graphIndex":20,"instancePath":"/@graph/20","message":"must NOT have unevaluated properties: type"}
+schema {"field":"spdxId","graphIndex":20,"instancePath":"/@graph/20","message":"must NOT have unevaluated properties: spdxId"}
+schema {"field":"creationInfo","graphIndex":20,"instancePath":"/@graph/20","message":"must NOT have unevaluated properties: creationInfo"}
+schema {"field":"from","graphIndex":20,"instancePath":"/@graph/20","message":"must NOT have unevaluated properties: from"}
+schema {"field":"relationshipType","graphIndex":21,"instancePath":"/@graph/21/relationshipType","message":"must be equal to one of the allowed values: [\"affects\",\"amendedBy\",\"ancestorOf\",\"availableFrom\",\"configures\",\"contains\",\"coordinatedBy\",\"copiedTo\",\"delegatedTo\",\"dependsOn\",\"descendantOf\",\"describes\",\"doesNotAffect\",\"expandsTo\",\"exploitCreatedBy\",\"fixedBy\",\"fixedIn\",\"foundBy\",\"generates\",\"hasAddedFile\",\"hasAssessmentFor\",\"hasAssociatedVulnerability\",\"hasConcludedLicense\",\"hasDataFile\",\"hasDeclaredLicense\",\"hasDeletedFile\",\"hasDependencyManifest\",\"hasDistributionArtifact\",\"hasDocumentation\",\"hasDynamicLink\",\"hasEvidence\",\"hasExample\",\"hasHost\",\"hasInput\",\"hasMetadata\",\"hasOptionalComponent\",\"hasOptionalDependency\",\"hasOutput\",\"hasPrerequisite\",\"hasProvidedDependency\",\"hasRequirement\",\"hasSpecification\",\"hasStaticLink\",\"hasTest\",\"hasTestCase\",\"hasVariant\",\"invokedBy\",\"modifiedBy\",\"other\",\"packagedBy\",\"patchedBy\",\"publishedBy\",\"reportedBy\",\"republishedBy\",\"serializedInArtifact\",\"testedOn\",\"trainedOn\",\"underInvestigationFor\",\"usesTool\"]"}
+schema {"field":"type","graphIndex":21,"instancePath":"/@graph/21","message":"must NOT have unevaluated properties: type"}
+schema {"field":"spdxId","graphIndex":21,"instancePath":"/@graph/21","message":"must NOT have unevaluated properties: spdxId"}
+schema {"field":"creationInfo","graphIndex":21,"instancePath":"/@graph/21","message":"must NOT have unevaluated properties: creationInfo"}
+schema {"field":"from","graphIndex":21,"instancePath":"/@graph/21","message":"must NOT have unevaluated properties: from"}
+schema {"field":"relationshipType","graphIndex":21,"instancePath":"/@graph/21","message":"must NOT have unevaluated properties: relationshipType"}
+schema {"field":"to","graphIndex":21,"instancePath":"/@graph/21","message":"must NOT have unevaluated properties: to"}
+model {"cls":"software_Package","count":0,"field":"name","graphIndex":6,"id":"https://example.org/spdx/incomplete-sample/package/unnamed","key":"name","minCount":1}
+model {"cls":"ai_AIPackage","count":0,"field":"releaseTime","graphIndex":7,"id":"https://example.org/spdx/incomplete-sample/package/intent-model","key":"releaseTime","minCount":1}
+model {"cls":"ai_AIPackage","count":0,"field":"suppliedBy","graphIndex":7,"id":"https://example.org/spdx/incomplete-sample/package/intent-model","key":"suppliedBy","minCount":1}
+model {"cls":"ai_AIPackage","count":0,"field":"software_downloadLocation","graphIndex":7,"id":"https://example.org/spdx/incomplete-sample/package/intent-model","key":"software_downloadLocation","minCount":1}
+model {"cls":"ai_AIPackage","count":0,"field":"software_packageVersion","graphIndex":7,"id":"https://example.org/spdx/incomplete-sample/package/intent-model","key":"software_packageVersion","minCount":1}
+model {"cls":"ai_AIPackage","count":0,"field":"software_primaryPurpose","graphIndex":7,"id":"https://example.org/spdx/incomplete-sample/package/intent-model","key":"software_primaryPurpose","minCount":1}
+model {"cls":"software_File","count":0,"field":"name","graphIndex":10,"id":"https://example.org/spdx/incomplete-sample/file/unnamed","key":"name","minCount":1}
