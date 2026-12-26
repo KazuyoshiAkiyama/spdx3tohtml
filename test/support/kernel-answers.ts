@@ -1,5 +1,6 @@
-import { askView, exportPieces, facetsOf, NONE, readFindings, Refused, rowsOf, shownNodes, type Given, type Kernel } from '../../src/kernel/index.ts';
+import { ancestorsIn, askGraph, askView, exportPieces, facetsOf, NONE, readFindings, Refused, rowsOf, shownNodes, type Given, type Kernel } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
+import type { GraphElements } from '../../src/model/presentation.ts';
 import type { GridTab } from '../../src/model/tabs.ts';
 import type { Answers, Open, TableAsk } from './expected.ts';
 
@@ -13,6 +14,17 @@ interface Places {
   given?: Given;
 }
 
+// An id of a node or an edge with places instead of nodes.
+export const placedId = (id: string, placeOf: (node: number) => number): string => id.replace(/(^|-)([ni]?)(\d+)(?=-|$)|^e(\d+)/g, (_, before: string | undefined, kind: string | undefined, node: string | undefined, relationship: string | undefined) => (relationship === undefined ? `${before}${kind}${placeOf(Number(node))}` : `e${placeOf(Number(relationship))}`));
+
+export function placedGraph({ nodes, edges }: GraphElements, placeOf: (node: number) => number): GraphElements {
+  const id = (of: string): string => (/^(x|more)/.test(of) ? of : placedId(of, placeOf));
+  return {
+    nodes: nodes.map(({ data }) => ({ data: { ...data, id: id(data.id), ...(data.index < 0 ? {} : { index: placeOf(data.index), order: data.order === 0 ? 0 : placeOf(data.order - 1) + 1, key: data.key === data.id ? id(data.key) : data.key }) } })),
+    edges: edges.map(({ data }) => ({ data: { ...data, id: id(data.id), source: id(data.source), target: id(data.target), ...(data.index !== undefined && { index: placeOf(data.index) }) } })),
+  };
+}
+
 // The answers of a kernel that is open. A step that brings an answer puts it here, and takes its questions out of not-yet.ts.
 export function answersOf(side: Kernel, { placeOf = (node) => node, given = runThrough(readFindings(side)).given }: Places = {}): Answers {
   const ask = (tab: GridTab, { query = '', within = '', sort = null, filters = {}, type = '', scope, keys = [] }: Omit<TableAsk, 'sort'> & { sort?: TableAsk['sort'] | null }): number => {
@@ -22,7 +34,8 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
   const shown = (): string[] => Array.from(shownNodes(side), (node) => String(placeOf(node)));
   const placed = <T>(cells: T): T => JSON.parse(JSON.stringify(cells), (key, value) => (key === 'index' && typeof value === 'number' && value !== NONE ? placeOf(value) : value));
   return {
-    size: notYet,
+    // The full graph has a node for each element.
+    size: () => [...runThrough(askGraph(side, { style: 'full' })).types.values()].reduce((sum, count) => sum + count, 0),
     offersScope: notYet,
     counts: (scope) => (scope === null ? side.facts().counts : notYet()),
     rows(tab, scope = null, keys = []) {
@@ -46,8 +59,8 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
     documentTab: notYet,
     details: notYet,
     suggestions: notYet,
-    graph: notYet,
-    ancestors: notYet,
+    graph: ({ expanded = {}, pinned = [], ...asked }) => placedGraph(runThrough(askGraph(side, { ...asked, expansion: { counts: new Map(Object.entries(expanded).map(([node, count]) => [`n${node}`, count])), pinned: new Set(pinned.map((node) => `n${node}`)) } })).elements, placeOf),
+    ancestors: (node, scope) => runThrough(ancestorsIn(side, scope, node)).map((id) => placedId(id, placeOf)),
     issues: notYet,
     unmatchedProducts: notYet,
     exported: () => Buffer.concat([...exportPieces(side)]).toString(),

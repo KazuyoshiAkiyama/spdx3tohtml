@@ -59,6 +59,10 @@ properties! {
     Comment "comment"
     Purpose "software_primaryPurpose"
     ContentType "contentType"
+    Subject "subject"
+    CreationInfo "creationInfo"
+    CreatedBy "createdBy"
+    CreatedUsing "createdUsing"
 }
 
 /// The relationship types that cells and the contents of packages are made of.

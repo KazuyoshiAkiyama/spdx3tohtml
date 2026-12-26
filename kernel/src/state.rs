@@ -2,6 +2,7 @@
 
 use crate::cells::Given;
 use crate::collate::Weights;
+use crate::drawing::Graphs;
 use crate::tabs::Tabs;
 use crate::view::View;
 use spdx3_rs::{Change, Document, ImageReader, JsonPieces, Reader, Undo, set_hash_seed};
@@ -56,6 +57,7 @@ pub struct State {
     pub made_count: u32,
     pub pieces: Option<JsonPieces>,
     pub reader: Reader,
+    pub graphs: Graphs,
 }
 
 thread_local! {

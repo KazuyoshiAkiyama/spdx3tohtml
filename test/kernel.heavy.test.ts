@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { removeNode } from '../src/kernel/index.ts';
 import { openText } from '../src/kernel/node.ts';
-import { parseDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { aglDocument, documents } from './support/expected.ts';
 import { answersOf as answersOfKernel } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, LONG_LISTS, NESTED, ONE_ELEMENT } from './support/kernel-documents.ts';
 import { compareEdits } from './support/kernel-edits.ts';
+import { compareGraphs } from './support/kernel-graphs.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 import { answersOf, openToday } from './support/today.ts';
 
@@ -29,6 +30,11 @@ describe('the kernel gives what the code of today gives', () => {
 
   const agl = aglDocument(), skip = agl ? false : 'fixtures/external/agl holds no image. scripts/measure-samples.json says where it comes from';
   it('for the AGL image', { skip }, () => compareDocument(agl!.name, agl!.text));
+
+  it('for random questions about the graph of the AGL image', { skip }, () => {
+    const doc = parseDocument(agl!.text);
+    compareGraphs(agl!.name, doc, openText(agl!.text), graphOf(doc).map((_, at) => at), { asks: 6, seed: 1 });
+  });
 
   it('after random edits of the AGL image', { skip }, () => compareEdits(agl!.name, agl!.text, { steps: 3, every: 3, seed: 1 }));
 

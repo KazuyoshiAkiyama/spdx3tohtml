@@ -15,6 +15,11 @@ pub fn ids<'a>(
     tabs.items(object, property).filter_map(id_of)
 }
 
+/// The nodes that have an id.
+pub fn nodes_with<'a>(id: Text<'a>) -> impl Iterator<Item = u32> + use<'a> {
+    id.nodes().map(|node| node.at().into())
+}
+
 /// The id that an item names, itself or as an object with it.
 pub fn id_of(item: Value<'_>) -> Option<Text<'_>> {
     match item {
@@ -30,7 +35,7 @@ impl Tabs {
         let mut is_member = vec![false; self.node_end()];
         // A relationship of many elements is read once.
         let mut is_read = vec![false; self.node_end()];
-        let first_with = |id: Text| id.nodes().next().map(|node| u32::from(node.at()));
+        let first_with = |id: Text| nodes_with(id).next();
         is_member[scope as usize] = true;
         let mut queue = vec![scope];
         while let Some(node) = queue.pop() {
