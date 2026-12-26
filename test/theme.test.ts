@@ -8,6 +8,7 @@ import { THEME_NAMES, themeCss, themeVariables } from '../src/html/themes.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { FAMILY_COLOR } from '../src/model/presentation.ts';
 import { defaultConfigText, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { kernel } from './support/kernel-asset.ts';
 import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
@@ -19,7 +20,7 @@ const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
   '@graph': [{ type: 'software_Package', spdxId: 'urn:p', name: 'pkg' }],
 });
-const assets = { css: 'body{margin:0}', js: '', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{margin:0}', js: '', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts, kernel };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
 

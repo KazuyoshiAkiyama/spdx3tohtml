@@ -3,7 +3,7 @@
 use crate::columns::TABS;
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
-use spdx3_rs::{ImageReader, JsonForm, Reader, WriteOptions};
+use spdx3_rs::{ImageReader, JsonForm, Limit, Node, ReadError, Reader, WriteOptions};
 use std::rc::Rc;
 
 /// Starts an opening, and drops one that was not finished. The answer is room for an image of `length` bytes, which stays in its place until the first `open_image`.
@@ -70,32 +70,100 @@ extern "C" fn start_reading() {
 extern "C" fn read_bytes() -> u32 {
     with(|state| {
         let result = state.reader.push(&state.input);
-        let error = result.err().map(|error| error.to_string());
-        state.answer([], error.clone().unwrap_or_default());
-        error.is_some() as u32
+        let refused = result.err().map(|error| reason(&error));
+        state.answer([], refused.clone().unwrap_or_default());
+        refused.is_some() as u32
     })
 }
 
-/// The answer is what the reader noticed and the image of the document from `read_bytes`, or with 1 the reason why it is refused.
+/// Ends the reading. The answer is what the reader noticed, or with 1 the reason why the document is refused.
 #[unsafe(no_mangle)]
-extern "C" fn image() -> u32 {
+extern "C" fn end_reading() -> u32 {
     with(|state| match std::mem::take(&mut state.reader).finish() {
         Ok(document) => {
             let report = document.report();
-            state.answer(
-                [vec![
-                    report.replaced_utf8 as u32,
-                    report.replaced_surrogates as u32,
-                    report.inexact_numbers as u32,
-                ]],
-                document.to_image(),
-            );
+            let noticed = vec![
+                report.replaced_utf8 as u32,
+                report.replaced_surrogates as u32,
+                report.inexact_numbers as u32,
+                document.root_json().is_none() as u32,
+            ];
+            state.answer([noticed], []);
+            state.read = document;
             0
         }
         Err(error) => {
-            state.answer([], error.to_string());
+            state.answer([], reason(&error));
             1
         }
+    })
+}
+
+/// What to say about an error, then the text of the library.
+fn reason(error: &ReadError) -> String {
+    let kind = match error {
+        ReadError::Syntax { .. } => "syntax",
+        ReadError::RootNotObject => "root",
+        ReadError::GraphNotArray | ReadError::NoGraphOrType => "graph",
+        ReadError::NodeNotObject { .. } => "node",
+        ReadError::RepeatedName { .. } => "repeated",
+        ReadError::TooLarge { limit, .. } => match limit {
+            Limit::Properties => "properties",
+            Limit::Names | Limit::Nodes | Limit::Strings | Limit::TextBytes | Limit::Values => {
+                "document"
+            }
+            _ => "part",
+        },
+        _ => "other",
+    };
+    format!("{kind}: {error}")
+}
+
+/// The input is the name of a class. Starts to give the elements of it, and of the classes that inherit from it, of the document that was read.
+#[unsafe(no_mangle)]
+extern "C" fn elements_of() {
+    with(|state| {
+        let class = str::from_utf8(&state.input).expect("a name of the schema");
+        let found: Vec<_> = state.read.of_class(class).map(Node::at).collect();
+        state.wanted = found.into_iter();
+    })
+}
+
+/// The answer is a JSON array of the next elements, about `size` bytes long, and empty after the last one.
+#[unsafe(no_mangle)]
+extern "C" fn elements_of_next(size: usize) {
+    with(|state| {
+        let mut array = String::from("[");
+        while array.len() < size
+            && let Some(node) = state.wanted.next().and_then(|at| state.read.node(at))
+        {
+            if array.len() > 1 {
+                array.push(',');
+            }
+            array += &node.object().to_string();
+        }
+        array.push(']');
+        state.answer([], array);
+    })
+}
+
+/// Starts to give the image of the document that was read, and forgets the document.
+#[unsafe(no_mangle)]
+extern "C" fn image() {
+    with(|state| state.image_pieces = Some(std::mem::take(&mut state.read).into_image_pieces()));
+}
+
+/// Does a step. The answer is the bytes that are ready, often none. 0 after the last step.
+#[unsafe(no_mangle)]
+extern "C" fn image_next() -> u32 {
+    with(|state| {
+        let mut piece = Vec::new();
+        let is_step = (state.image_pieces.as_mut()).is_some_and(|pieces| pieces.next(&mut piece));
+        if !is_step {
+            state.image_pieces = None;
+        }
+        state.answer([], piece);
+        is_step as u32
     })
 }
 

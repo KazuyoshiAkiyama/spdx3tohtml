@@ -29,7 +29,7 @@ const appText = (page) => page.locator('#app').innerText();
   await page.evaluate(() => { window.isBroken = true; });
   await page.locator('[tabulator-field="c-name"] .column-title').click();
   await page.waitForFunction(() => !document.querySelector('.tabulator-row'));
-  expect('a trap in a sort', 'Cannot read the input', await appText(page));
+  expect('a trap in a sort', 'The page stopped because of a fault or because the memory was full. Reload it to go on. Changes that were not exported are lost', await appText(page));
 }
 {
   const page = await browser.newPage(), cell = page.locator('.tabulator-row').first().locator('[tabulator-field="c-id"]');
@@ -53,7 +53,14 @@ const appText = (page) => page.locator('#app').innerText();
   await page.addInitScript(() => { WebAssembly.instantiate = () => Promise.reject(new WebAssembly.CompileError('code generation disallowed by embedder')); });
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#app').innerText !== '');
-  expect('a browser that refuses the module', 'This browser cannot open or export this page. Open it in a newer browser', await appText(page));
+  expect('a browser that refuses the module', 'This page needs WebAssembly, and it is not available here. Open the page in a newer browser, or turn WebAssembly on. If the page is part of a website, ask its operator to allow WebAssembly', await appText(page));
+}
+{
+  const page = await browser.newPage();
+  await page.addInitScript(() => { delete window.WebAssembly; });
+  await page.goto(url);
+  await page.waitForFunction(() => document.querySelector('#app').innerText.startsWith('This page needs'));
+  expect('a browser without WebAssembly', 'This page needs WebAssembly, and it is not available here. Open the page in a newer browser, or turn WebAssembly on. If the page is part of a website, ask its operator to allow WebAssembly', await appText(page));
 }
 await browser.close();
 process.exitCode = failures > 0 ? 1 : 0;

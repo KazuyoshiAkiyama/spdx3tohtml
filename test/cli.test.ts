@@ -12,10 +12,11 @@ import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { defaultConfigText, embeddedJson, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { kernel } from './support/kernel-asset.ts';
 import { streams } from './support/cli.ts';
 import { tempDir } from './support/temp.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts, kernel };
 
 describe('run', () => {
   it('writes help and version without reading an input', async () => {

@@ -5,7 +5,7 @@ import { runInThisContext } from 'node:vm';
 import { gunzipSync } from 'node:zlib';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { streamPage } from '../src/convert/page.ts';
+import { streamPage } from '../src/convert/stream.ts';
 import { mount } from '../src/app/mount.ts';
 import { tabCounts } from '../src/model/tables.ts';
 import { exportedPage, GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
@@ -15,7 +15,8 @@ import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/do
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { withNewCreationInfo } from '../src/model/edited-export.ts';
 import { loadAssets } from '../src/assets.ts';
-import { embeddedJson, fixture, repoPath, indented } from './fixture.ts';
+import { embeddedJson, fixture, indented, licenseTexts, repoPath } from './fixture.ts';
+import { kernel } from './support/kernel-asset.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -78,7 +79,7 @@ async function downloads(act: () => void, count: number): Promise<string[]> {
 
 async function written(json: string, options: { partCharacters?: number; lang?: 'ja' } = {}): Promise<string> {
   let out = '';
-  await streamPage({ source: [json], page: pageParts({ title: 'rich', ...(options.lang ? { lang: options.lang } : {}) }), list: null, vex: [], put: (text) => { out += text; }, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
+  await streamPage({ source: [json], page: pageParts({ title: 'rich', ...(options.lang ? { lang: options.lang } : {}) }), assets: { kernel, licenseTexts }, licenseTexts: false, vex: [], put: (text) => { out += text; }, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
   return out;
 }
 

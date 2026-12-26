@@ -1,15 +1,14 @@
-// The start of the page on the kernel, which scripts/kernel-page.mjs writes. The page of the command starts in main.ts.
+// The start of the page on the kernel, which is in the page that src/convert/kernel-stream.ts writes. The page of today starts in main.ts.
 import { parseNotices } from '../notice/notices.ts';
 import { initialLang, text } from './i18n.ts';
-import { openKernel, turn } from './open-kernel.ts';
+import { messageOf, openKernel, turn } from './open-kernel.ts';
 import { mount } from './page.ts';
 import { mountTabulator } from './table.ts';
 
 async function start(root: HTMLElement): Promise<void> {
   const lang = initialLang(document);
-  // A browser of before the content security policy knew WebAssembly refuses the module as a CompileError.
-  const say = (error: unknown): void => { root.textContent = text(lang, error instanceof WebAssembly.CompileError ? 'oldBrowser' : 'unreadable'); };
-  if (typeof DecompressionStream === 'undefined' || typeof WebAssembly === 'undefined') {
+  const say = (error: unknown): void => { root.textContent = text(lang, messageOf(error)); };
+  if (typeof DecompressionStream === 'undefined') {
     root.textContent = text(lang, 'oldBrowser');
     return;
   }

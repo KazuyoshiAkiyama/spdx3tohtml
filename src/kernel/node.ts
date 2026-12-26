@@ -1,6 +1,7 @@
-// The kernel in Node.js.
+// The kernel in Node.js, for the tests and the scripts.
 import { readFileSync } from 'node:fs';
-import { encoding, opening, type Report } from './document.ts';
+import { gunzipSync } from 'node:zlib';
+import { encoding, exportPieces, opening, type Report } from './document.ts';
 import { seedHashes, type Kernel } from './kernel.ts';
 
 const compiled = new WebAssembly.Module(readFileSync(new URL('../../dist/kernel.wasm', import.meta.url)));
@@ -17,10 +18,11 @@ export function runThrough<T>(steps: Generator<void, T>): T {
   return step.value;
 }
 
-export function encode(chunks: Iterable<Uint8Array>): ReturnType<ReturnType<typeof encoding>['end']> {
+export function encode(chunks: Iterable<Uint8Array>): { image: Uint8Array; report: Report } {
   const reading = encoding(newInstance());
   for (const chunk of chunks) reading.add(chunk);
-  return reading.end();
+  const report = reading.end();
+  return { report, image: Buffer.concat([...reading.image()]) };
 }
 
 export function openImage(image: Uint8Array, instance = newInstance()): Kernel {
@@ -32,4 +34,10 @@ export function openImage(image: Uint8Array, instance = newInstance()): Kernel {
 export function openText(text: string): Kernel & { report: Report } {
   const { image, report } = encode([new TextEncoder().encode(text)]);
   return { ...openImage(image), report };
+}
+
+// The JSON of a document that a page on the kernel contains in the script with this id, or null if it has none.
+export function jsonInPage(html: string, id: string): string | null {
+  const packed = new RegExp(`<script type="text/plain" id="${id}"[^>]*>([^<]*)<`).exec(html)?.[1];
+  return packed === undefined ? null : Buffer.concat([...exportPieces(openImage(gunzipSync(Buffer.from(packed, 'base64'))))]).toString();
 }

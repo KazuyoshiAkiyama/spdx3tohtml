@@ -6,9 +6,10 @@ import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { SAMPLES } from './corpus.ts';
 import { defaultConfigText, embeddedJson, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { kernel } from './support/kernel-asset.ts';
 import { tempDir } from './support/temp.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts, kernel };
 
 let cwd = '';
 before(() => { cwd = tempDir('spdx3-stream-'); });

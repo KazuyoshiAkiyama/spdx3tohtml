@@ -104,7 +104,8 @@ describe('the kernel', () => {
     assert.throws(() => refused.add(bytesOf('{]')));
     const reading = encoding(instance);
     reading.add(bytesOf(PAIR));
-    assert.equal(exported(openImage(reading.end().image)), indented(parseDocument(PAIR)));
+    reading.end();
+    assert.equal(exported(openImage(Buffer.concat([...reading.image()]))), indented(parseDocument(PAIR)));
   });
 
   it('finds a CreationInfo and an id that only an object inside an element has, as the code of today does', () => {

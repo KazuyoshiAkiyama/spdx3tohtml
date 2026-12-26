@@ -12,10 +12,11 @@ import { GRID_TABS, tabOfClass } from '../src/model/tabs.ts';
 import { pageHead, pageTail } from '../src/html/page.ts';
 import { run } from '../src/cli/run.ts';
 import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
+import { kernel } from './support/kernel-asset.ts';
 import { tempDir } from './support/temp.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 
-const assets = { css: 'body{}', js: 'globalThis.X = 1;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{}', js: 'globalThis.X = 1;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts, kernel };
 
 const INPUT = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',

@@ -120,8 +120,7 @@ jobs:
       - name: Both pages of the rich sample in a browser, with the same mouse and keys
         run: |
           node dist/cli.js fixtures/rich-sample.spdx.json --lang en --view table -o "$RUNNER_TEMP/today.html"
-          node dist/cli.js fixtures/rich-sample.spdx.json --lang en --view table --edit off -o "$RUNNER_TEMP/off.html"
-          node scripts/kernel-page.mjs "$RUNNER_TEMP/off.html" fixtures/rich-sample.spdx.json "$RUNNER_TEMP/kernel.html"
+          node dist-kernel/cli.js fixtures/rich-sample.spdx.json --lang en -o "$RUNNER_TEMP/kernel.html"
           node scripts/kernel-drive.mjs "$RUNNER_TEMP/today.html" "$RUNNER_TEMP/kernel.html" "$RUNNER_TEMP/kernel-shots"
           node scripts/kernel-trap.mjs "$RUNNER_TEMP/kernel.html"
 

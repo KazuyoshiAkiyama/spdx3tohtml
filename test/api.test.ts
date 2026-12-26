@@ -196,6 +196,16 @@ describe('convert', () => {
     });
   }
 
+  it('rejects with what write throws, also when it is undefined, wherever it does', async () => {
+    let count = 0;
+    await convert([SBOM], () => { count += 1; });
+    for (let failing = 1; failing <= count; failing += 1) {
+      let calls = 0;
+      const rejected = await convert([SBOM], () => { if ((calls += 1) === failing) throw undefined; }).then(() => false, (error: unknown) => error === undefined);
+      assert.deepEqual([rejected, calls], [true, failing]);
+    }
+  });
+
   it('refuses a root that one string cannot hold', async (t) => {
     const stringify = JSON.stringify;
     t.mock.method(JSON, 'stringify', (value: unknown, replacer?: (this: unknown, key: string, value: unknown) => unknown, space?: number) => {

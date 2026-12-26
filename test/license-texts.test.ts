@@ -5,6 +5,7 @@ import { parseDocument } from '../src/model/document.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';
 import { embeddedJson, licenseTexts, noticesJson, compressionsSettled } from './fixture.ts';
+import { kernel } from './support/kernel-asset.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { runCli, type Outcome } from './support/cli.ts';
@@ -30,7 +31,7 @@ describe('the list in the package', () => {
 });
 
 describe('--license-texts', () => {
-  const convert = (argv: string[], input: string): Promise<Outcome> => runCli([...argv, '-o', '-'], { css: '', js: '', graph: '', validator: '', notices: noticesJson(), defaultConfig: '', licenseTexts }, { stdin: [input] });
+  const convert = (argv: string[], input: string): Promise<Outcome> => runCli([...argv, '-o', '-'], { css: '', js: '', graph: '', validator: '', notices: noticesJson(), defaultConfig: '', licenseTexts, kernel }, { stdin: [input] });
   const embedded = (html: string): unknown => JSON.parse(/<script type="application\/json" id="license-texts">(.*?)<\/script>/s.exec(html)?.[1] ?? 'null');
 
   it('is on by default, and embeds the texts that the document uses and no other', async () => {

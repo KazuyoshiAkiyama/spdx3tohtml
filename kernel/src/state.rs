@@ -4,7 +4,9 @@ use crate::cells::Given;
 use crate::collate::Weights;
 use crate::tabs::Tabs;
 use crate::view::View;
-use spdx3_rs::{Change, Document, ImageReader, JsonPieces, Reader, Undo, set_hash_seed};
+use spdx3_rs::{
+    Change, Document, ImagePieces, ImageReader, JsonPieces, NodeId, Reader, Undo, set_hash_seed,
+};
 use std::cell::RefCell;
 use std::hash::{BuildHasher, DefaultHasher, Hasher};
 use std::rc::Rc;
@@ -56,6 +58,11 @@ pub struct State {
     pub made_count: u32,
     pub pieces: Option<JsonPieces>,
     pub reader: Reader,
+    /// The document of `reader`, which is not shown.
+    pub read: Document,
+    /// The elements of `read` that were asked for and not given yet.
+    pub wanted: std::vec::IntoIter<NodeId>,
+    pub image_pieces: Option<ImagePieces>,
 }
 
 thread_local! {

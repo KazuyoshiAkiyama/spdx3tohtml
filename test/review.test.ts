@@ -21,6 +21,7 @@ import { popupModel, relatedOf, type RelatedKind } from '../src/model/popup.ts';
 import { DEFAULT_EDGE_COLOR, edgeColor, graphElements, legendEntries } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
 import { defaultConfigText, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { kernel } from './support/kernel-asset.ts';
 import { tempDir } from './support/temp.ts';
 import { validateDocument } from './support/validation.ts';
 
@@ -383,7 +384,7 @@ describe('embedded source', () => {
 });
 
 describe('input files', () => {
-  const assets = { css: '', js: '', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+  const assets = { css: '', js: '', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts, kernel };
   const io = (cwd: string): { stdin: never[]; stdout: PassThrough; stderr: PassThrough; cwd: string; stdinIsTTY: boolean } => ({
     stdin: [],
     stdout: new PassThrough(),

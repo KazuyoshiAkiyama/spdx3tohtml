@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { COMMAND_NOT_BUNDLED } from '../src/notice/declared.ts';
 import { collectNotices } from '../src/notice/collect.ts';
+import { packKernel } from './pack-kernel.mjs';
 import { bundle, COMMAND, noticeFiles, slashed } from './bundle.ts';
 
 const { metafile } = bundle({ ...COMMAND, entryPoints: ['src/cli/main.ts'], outfile: 'dist/cli.js', banner: { js: '#!/usr/bin/env node' } });
@@ -21,6 +22,7 @@ copyFileSync('docs/config-reference.yaml', 'dist/default-columns.yaml');
 copyFileSync('src/cli/license-texts.json.br', 'dist/license-texts.json.br');
 if (!existsSync('kernel/kernel.wasm')) throw new Error('kernel/kernel.wasm is missing: run npm run build:kernel. "Build the kernel" in CONTRIBUTING.md says where to get it without Rust');
 copyFileSync('kernel/kernel.wasm', 'dist/kernel.wasm');
+packKernel();
 
 const root = slashed('.');
 const commandNotices = collectNotices({

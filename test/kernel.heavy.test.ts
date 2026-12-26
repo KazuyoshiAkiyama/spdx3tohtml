@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { removeNode } from '../src/kernel/index.ts';
-import { openText } from '../src/kernel/node.ts';
+import { encoding, removeNode } from '../src/kernel/index.ts';
+import { newInstance, openText } from '../src/kernel/node.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
@@ -29,6 +29,14 @@ describe('the kernel gives what the code of today gives', () => {
 
   const agl = aglDocument(), skip = agl ? false : 'fixtures/external/agl holds no image. scripts/measure-samples.json says where it comes from';
   it('for the AGL image', { skip }, () => compareDocument(agl!.name, agl!.text));
+
+  it('gives the AGL image in steps of at most 2 MiB', { skip }, () => {
+    const reading = encoding(newInstance());
+    reading.add(Buffer.from(agl!.text));
+    reading.end();
+    const longest = [...reading.image()].reduce((most, { length }) => Math.max(most, length), 0);
+    assert.ok(longest <= 2 << 20, `${longest} bytes`);
+  });
 
   it('after random edits of the AGL image', { skip }, () => compareEdits(agl!.name, agl!.text, { steps: 3, every: 3, seed: 1 }));
 

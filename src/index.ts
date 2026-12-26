@@ -83,6 +83,8 @@ export async function convert(input: Chunks, write: (piece: string) => void | Pr
     throw error;
   };
   const put = async (piece: string): Promise<void> => {
+    // A stream of Node.js takes a thrown undefined for no error.
+    if (own !== undefined) throw own.error;
     try {
       await write(piece);
     } catch (error) {
@@ -109,7 +111,7 @@ export async function convert(input: Chunks, write: (piece: string) => void | Pr
       config: config === undefined ? null : async () => config,
       vex: (options.vex ?? []).map(({ name, text }) => ({ name, text: async () => text })),
       diff: diff === undefined ? null : { name: diff.name, input: () => from(diff.input) },
-    });
+    }, assets);
     return { warnings: [...warnings, ...await writePage(from(input), put, page, assets)] };
   } catch (error) {
     if (own !== undefined) throw own.error;

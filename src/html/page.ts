@@ -7,6 +7,9 @@ import { ROOT_ID, type DocumentRole } from './documents.ts';
 export const CONTENT_SECURITY_POLICY =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
+// The page on the kernel compiles a module, and has no workers.
+export const KERNEL_SECURITY_POLICY = CONTENT_SECURITY_POLICY.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'").replace(' worker-src blob:;', '');
+
 export const GRAPH_SCRIPT = { file: 'graph.js', global: 'Spdx3ToHtmlGraph', id: 'graph-script' } as const;
 export const VALIDATOR_SCRIPT = { file: 'validator.js', global: 'Spdx3ToHtmlValidator', id: 'validator-script' } as const;
 
@@ -28,6 +31,7 @@ export interface PageInput {
   columns?: string;
   vex?: string;
   licenseTexts?: string;
+  policy?: string;
 }
 
 const LOADING: Record<Lang, string> = { en: 'Loading the document…', ja: '文書を読み込んでいます…' };
@@ -43,7 +47,7 @@ export function pageHead(input: PageInput): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtmlText(input.title)}</title>${input.icon ? `\n<link rel="icon" href="${escapeHtmlText(input.icon)}">` : ''}
-<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
+<meta http-equiv="Content-Security-Policy" content="${input.policy ?? CONTENT_SECURITY_POLICY}">
 <style>${escapeEmbeddedSource(input.css)}</style>
 </head>
 <body>

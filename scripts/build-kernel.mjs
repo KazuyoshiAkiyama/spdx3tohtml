@@ -3,6 +3,7 @@ import { copyFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packKernel } from './pack-kernel.mjs';
 
 const cwd = fileURLToPath(new URL('../kernel', import.meta.url));
 
@@ -25,3 +26,4 @@ execFileSync('cargo', ['build', '--release', '--locked', '--quiet', '--target', 
 // The tests read the module in dist/, which scripts/build.mjs makes.
 const folders = [cwd, join(cwd, '../dist')].filter(existsSync);
 for (const folder of folders) copyFileSync(join(cwd, 'target/wasm32-unknown-unknown/release/spdx3tohtml_kernel.wasm'), join(folder, 'kernel.wasm'));
+if (folders.length > 1) packKernel();
