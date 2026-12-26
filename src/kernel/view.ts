@@ -141,8 +141,9 @@ export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null
   const needle = (text: string): string => text.trim().toLowerCase(), order = sort ? columnAt(kernel, tab, sort.column) : NONE, filtered = activeColumns(filters);
   const isSearched = needle(query) !== '' || needle(within) !== '';
   const properties = kernel.columnsOf(tab).flatMap(({ name }, at) => (isPropertyColumn(name as ColumnId) && (isSearched || at === order || filtered.includes(name as ColumnId)) ? [at] : []));
-  const question = argument([place(tab), scope ?? NONE, type, order, sort?.direction === 'desc' ? 1 : 0, needle(query), needle(within),
-    ...filtered.flatMap((column) => { const { contains, values } = filters[column]!; return [columnAt(kernel, tab, column), needle(contains), values?.length ?? NONE, ...values ?? []]; })]);
+  // concat, because a filter can have a value for each file.
+  const start: (string | number)[] = [place(tab), scope ?? NONE, type, order, sort?.direction === 'desc' ? 1 : 0, needle(query), needle(within)];
+  const question = argument(start.concat(...filtered.flatMap((column) => { const { contains, values } = filters[column]!; return [[columnAt(kernel, tab, column), needle(contains), values?.length ?? NONE], values ?? []]; })));
 
   // Gives the number of rows. What is there already is not made again.
   function count(): number {

@@ -67,6 +67,12 @@ describe('the kernel', () => {
     }
   });
 
+  it('takes texts of any characters from JS, also halves of a character side by side', () => {
+    const side = openText(PAIR), column = 'vulnerabilities', tab = 'packages', values = ['é\n', 'a\ud83d', '\ude00b', '日本😀', '', 'z'];
+    giveCells(side, [], [{ tab, column, element: 0, items: values.map((value) => ({ shown: value, value })) }]);
+    assert.deepEqual(new Set(tableView(side, { tab }).facets(column).map((facet) => facet.value)), new Set(['é\n', 'a\ufffd', '\ufffdb', '日本😀', '', 'z']));
+  });
+
   it('gives the values of a filter after an undo, and after a question about another tab', () => {
     const answers = answersOf(openText(DOCUMENTS['cells of Files']!)), side = openText(DOCUMENTS['cells of Files']!), packages = tableView(side, { tab: 'packages' });
     packages.count();

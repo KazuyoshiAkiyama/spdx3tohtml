@@ -531,7 +531,6 @@ impl View {
             .zip(0..)
             .collect();
         cells.sort_unstable();
-        #[derive(Clone)]
         struct Fact {
             first: [u32; 2],
             text: Range<usize>,
@@ -540,7 +539,9 @@ impl View {
             /// The cell that was counted last.
             cell: Option<Cell>,
         }
-        let mut place_of: HashMap<String, usize, Seeded> = HashMap::default();
+        let different = cells.chunk_by(|a, b| a.0 == b.0).count();
+        let mut place_of: HashMap<String, usize, Seeded> =
+            HashMap::with_capacity_and_hasher(different, Seeded);
         let mut facts: Vec<Fact> = Vec::new();
         let mut found = String::new();
         for same in cells.chunk_by(|a, b| a.0 == b.0) {
@@ -570,7 +571,6 @@ impl View {
                 }
             });
         }
-        facts.sort_unstable_by_key(|fact| fact.first);
         let values: Option<Vec<Cow<str>>> = facts
             .iter()
             .map(|fact| {
@@ -595,21 +595,22 @@ impl View {
                 weights,
             )
         });
-        if let Some(ranks) = &ranks {
-            let place =
-                |(rank, fact): (&u32, &Fact)| if fact.text.is_empty() { BLANK } else { *rank };
-            let mut order: Vec<(u32, usize)> =
-                ranks.iter().zip(&facts).map(place).zip(0..).collect();
-            order.sort_unstable();
-            facts = order.into_iter().map(|(_, at)| facts[at].clone()).collect();
-        }
+        let mut order: Vec<(u32, [u32; 2], usize)> = (0..)
+            .zip(&facts)
+            .map(|(at, fact)| {
+                let rank = match &ranks {
+                    Some(_) if fact.text.is_empty() => BLANK,
+                    Some(ranks) => ranks[at],
+                    None => 0,
+                };
+                (rank, fact.first, at)
+            })
+            .collect();
+        order.sort_unstable();
+        let facts = || order.iter().map(|&(_, _, at)| &facts[at]);
         let mut texts = String::with_capacity(found.len());
-        let ends = join(
-            &mut texts,
-            facts.iter().map(|fact| &found[fact.text.clone()]),
-        );
-        let (counts, identifiers) = facts
-            .iter()
+        let ends = join(&mut texts, facts().map(|fact| &found[fact.text.clone()]));
+        let (counts, identifiers) = facts()
             .map(|fact| (fact.count, fact.is_identifier as u32))
             .unzip();
         ([ends, counts, identifiers], texts, ranks.is_some())
