@@ -15,7 +15,7 @@ import type { Grid, GridColumn, GridMount, GridPoint, SelectHow } from './table.
 import { clipOf, type Clip } from '../model/tsv.ts';
 import type { Filter } from '../model/query.ts';
 import { action, el } from './dom.ts';
-import { tablePager, wholeRows, type PageRows, type RowList } from './table-pager.ts';
+import { mappedRows, tablePager, type PageRows, type RowList } from './table-pager.ts';
 import { tableStatus } from './table-status.ts';
 
 export const TAB_LABEL = {
@@ -799,7 +799,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     const made = gridFor(next.tab);
     made.update({
       rows,
-      wholeColumnRows: wholeRows(next.rows),
+      wholeColumnRows: mappedRows(next.rows),
       selected: next.selected,
       selectedRowKey: next.selectedRowKey,
       sort: next.sort,

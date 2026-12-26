@@ -1,5 +1,5 @@
 // The questions of the page to the view of the kernel, and their rows.
-import type { PagedRows } from './table-pager.ts';
+import { PAGE_ROWS, type PagedRows } from './table-pager.ts';
 import type { Row } from '../model/tables.ts';
 import type { GridTab } from '../model/tabs.ts';
 import { askView, rowsOf, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
@@ -34,15 +34,22 @@ export function kernelRows(side: Kernel, given: () => Given) {
       if (side.facts().made !== made) throw new Error('The cells of these rows were not read before the document changed');
       ask(question);
     };
+    const read = (start: number, end: number): readonly Row[] => {
+      ask(question);
+      return rowsOf(side, question.tab, start, Math.min(end, length) - start, given(), question.scope, again);
+    };
     let page: { start: number; rows: readonly Row[] } | null = null;
     const rows: PagedRows = {
       length,
       slice(start, end) {
-        if (page?.start !== start) {
-          ask(question);
-          page = { start, rows: rowsOf(side, question.tab, start, Math.min(end, length) - start, given(), question.scope, again) };
-        }
+        if (page?.start !== start) page = { start, rows: read(start, end) };
         return page.rows;
+      },
+      // A page at a time, because the cells of all rows of a large document do not fit in the memory.
+      map(use) {
+        const found: ReturnType<typeof use>[] = [];
+        for (let start = 0; start < length; start += PAGE_ROWS) for (const row of read(start, start + PAGE_ROWS)) found.push(use(row));
+        return found;
       },
     };
     return { question, rows };

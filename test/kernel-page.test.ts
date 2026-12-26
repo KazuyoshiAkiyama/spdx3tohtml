@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { fakeHistory } from './support/fake-history.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
 import { docOf, open, openEditor, shownCellTexts, stored, undoDisabled } from './support/table-page.ts';
 
 describe('the page that npm test mounts, and that npm run test:kernel mounts', () => {
@@ -24,6 +26,24 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     assert.deepEqual(seen(), ['', [['firmware'], ['library'], ['tool'], ['New software_Package']]]);
     page.click('button[data-role="undo"]');
     assert.deepEqual(seen(), searched);
+  });
+
+  it('gives the copy of a column the rows of all pages', () => {
+    let copied: string[] = [];
+    const page = open(docOf(Array.from({ length: 2400 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:p${i}`, name: `p${i}` }))), {
+      grid: (host, spec, handlers) => {
+        const grid = mountPlainGrid(host, spec, handlers);
+        return { ...grid, update(model) { grid.update(model); copied = model.wholeColumnRows?.map((row) => handlers.text(row, 'name')) ?? []; } };
+      },
+    });
+    assert.deepEqual(copied, Array.from({ length: 2400 }, (_, i) => `p${i}`));
+    page.search('p239');
+    assert.deepEqual(copied, ['p239', ...Array.from({ length: 10 }, (_, i) => `p239${i}`)]);
+  });
+
+  it('makes no step of undo from an address with a scope', () => {
+    const page = open(undefined, { nav: fakeHistory('#tab=files&scope=urn%3Afw').host });
+    assert.deepEqual([shownCellTexts(page.root, ['name']), undoDisabled(page)], [[['boot.bin']], true]);
   });
 
   it('turns to the page of a new element', () => {

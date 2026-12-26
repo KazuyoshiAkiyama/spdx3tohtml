@@ -202,6 +202,9 @@ it('gives cells that are read late to the right rows, and none to the rows of a 
   const edits = editingOf(side), { rowsFor } = kernelRows(side, edits.given);
   const question: Question = { tab: 'packages', scope: null, type: '', sort: null, query: '', within: '', filters: NO_FILTERS };
   const rowsOf = (asked: Question): readonly Row[] => rowsFor(asked).slice(0, 200, () => {}) as readonly Row[];
+  // The pages of two tables that take turns.
+  const [all, found] = [question, { ...question, query: 'p7' }].map((asked) => rowsFor(asked)), names = (from: number): string[] => [all!, found!].map((rows) => cellText((rows.slice(from, 1000, () => {}) as readonly Row[])[0]!.cells().name));
+  assert.deepEqual([names(0), names(1)], [['p0', 'p7'], ['p1', 'p70']]);
   const rows = rowsOf(question), name = (at: number): string => cellText(rows[at]!.cells().name);
   rowsOf({ ...question, query: 'p7' });
   assert.equal(name(150), 'p150');

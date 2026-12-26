@@ -80,9 +80,14 @@ export interface GridHandlers<R extends GridRow> {
   text(row: R, column: string): string;
 }
 
+// The rows of all pages: a list, or what makes each of them in turn.
+export interface EveryRow<R> {
+  map<T>(use: (row: R) => T): T[];
+}
+
 export interface GridModel<R extends GridRow> {
   rows: readonly R[];
-  wholeColumnRows: readonly R[] | null;
+  wholeColumnRows: EveryRow<R> | null;
   selected: number | null;
   // The key of the one row to mark, where several rows share an element or a row has none.
   selectedRowKey: string | null;
@@ -475,7 +480,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const id = field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : '';
       if (shownColumns.has(id)) ids.push(id);
     }
-    const sources = wholeColumn && pending?.wholeColumnRows ? pending.wholeColumnRows : range.getRows().flatMap((row) => rowOf(row) ?? []);
+    const sources = (wholeColumn && pending?.wholeColumnRows) || range.getRows().flatMap((row) => rowOf(row) ?? []);
     const lines = sources.map((source) => ids.map((id) => handlers.text(source, id)));
     return ids.length === 0 || lines.length === 0 ? null : lines;
   }
