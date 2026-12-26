@@ -151,6 +151,14 @@ describe('scripts/compare-pages.mjs', () => {
     assert.match(stdout, /^the pages differ at offset \d+ .*\n {2}a: .*x<script/);
   });
 
+  it('ignores the text of the graph code and of the validator, and reports a page that lost one', () => {
+    for (const id of ['graph-script', 'validator-script']) {
+      const holding = (code: string): string => page('', '', `<script type="text/plain" id="${id}">${code}</script>`);
+      assert.equal(compare(holding('one()'), holding('two()')).status, 0, id);
+      assert.equal(compare(holding('one()'), holding('')).status, 1, id);
+    }
+  });
+
   it('compares the documents as the elements of their parts, whichever compressor wrote them', async () => {
     const holding = async (elements: JsonObject[], pack: Pack): Promise<string> => {
       let scripts = '';
