@@ -8,12 +8,12 @@ Labels in this page: **cited** means a primary source that the [sources](#source
 
 | File | Check in `test/size-limit.test.ts` | Binding constraint |
 |---|---|---|
-| `app.js`, `app.css`, `graph.js`, `validator.js` | k(js) × S(app.js) + k(css) × S(app.css) + k(graph) × S(graph.js) + k(validator) × S(validator.js) ≤ 50,000,000 ns | the 50 ms long task, S9 |
+| `app.js`, `app.css`, `graph.js`, `validator.js` | k(js) × S(app.js) + k(css) × S(app.css) + k(graph) × S(graph.js) + k(validator) × S(validator.js) + t(fixed) ≤ 50,000,000 ns | the 50 ms long task, S9 |
 | `app.js`, `graph.js`, `validator.js` | every byte is ASCII | the costs k(js), k(graph) and k(validator) were measured on one-byte text |
 | `license-texts.json.br` | the page tail with every license text has at most 536,870,888 characters | the V8 string length, S1 |
 | `part-worker.js` | the worker bundle leaves out the table, catalog and validator modules | none binds on its size |
 
-S(file) is the size of `dist/<file>` in bytes. k is the measured main-thread time per byte.
+S(file) is the size of `dist/<file>` in bytes. k is the measured main-thread time per byte. t(fixed) is the measured time that does not depend on the length of the validator.
 
 ## The reference machine
 
@@ -33,19 +33,19 @@ So the reference machine is defined in a *reference state*: the state in which t
 
 ## app.js, app.css, graph.js and validator.js: one long task
 
-The page runs the app script and its style on the main thread before the first paint. Chromium compiles an inline script on the main thread (S4) and keeps no code cache for it (S3), so each load pays the whole cost. A task longer than 50 ms is a long task (S9). The check keeps the app script, the style, the text of the graph code and the text of the validator within one long task on the reference machine.
+The page runs the app script and its style on the main thread before the first paint. Chromium compiles an inline script on the main thread (S4) and keeps no code cache for it (S3), so each load pays the whole cost. A task longer than 50 ms is a long task (S9). The check keeps the sum of the app script, the style, the text of the graph code and the text of the validator within the length of one long task on the reference machine. That sum is the stricter reading, because Chromium can divide this work into more than one task.
 
 The graph code is sigma, graphology, dagre and the modules that draw the graph. It is not in the app script. The page contains it as `dist/graph.js` in a `<script type="text/plain" id="graph-script">` element, which the parser reads as text and does not run. The page runs that text in a new script element when the graph is first drawn: on the first opening of the Graph view, on a move from the table to the graph, or at load on a page written with `--view graph` or opened with `#page=graph`.
 
 At load the parser reads the text of the graph code, which costs k(graph). On a page that opens on the graph, the page also compiles and runs the graph code during load, but in a later task than the app script, because `start()` in `src/app/main.ts` waits for the parts first. That task falls outside the task that the check bounds.
 
-The validator is the function that ajv generates from the SPDX JSON Schema. The page contains it as `dist/validator.js` in a `<script type="text/plain" id="validator-script">` element, and runs that text for the first validation. The first validation waits until the frame with the table rows is painted, so its cost falls outside the task that the check bounds. In Chromium the compilation and run of the text takes 4.4 to 4.9 ms, and the first call of the validator 4.4 to 5.8 ms.
+The validator is the function that ajv generates from the SPDX JSON Schema. The page contains it as `dist/validator.js` in a `<script type="text/plain" id="validator-script">` element, and runs that text for the first validation. The first validation waits for two frames, by which the table has painted its rows, so its cost falls outside the task that the check bounds.
 
 ### Measured inputs
 
 `scripts/size-cost.mjs app` and `style` load a page of `fixtures/minimum-elements.spdx.json` in a new browser context for each run. They take `performance.now()` in an inline script before and after the element. Inline scripts run in parser order, so the difference covers the tokenization, the compilation and the run of that element. The timer resolution is 0.1 ms.
 
-Before `graph.js` was split from `app.js`, measured at fb3ee5d, the ASCII build. fb3ee5d is on no branch: it is commit 662f03a with the `vite.config.ts` change of commit 3ed1528, and that pair builds the same files. Its sizes: `app.js` 1,810,217 bytes, `app.css` 61,395 bytes.
+Before both splits, with the graph code and the validator in `app.js`, measured at fb3ee5d, the ASCII build. fb3ee5d is on no branch: it is commit 662f03a with the `vite.config.ts` change of commit 3ed1528, and that pair builds the same files. Its sizes: `app.js` 1,810,217 bytes, `app.css` 61,395 bytes.
 
 | Run | app script, median (q1 to q3) | probe, median (q1 to q3) | ratio |
 |---|---|---|---|
@@ -59,7 +59,7 @@ Before `graph.js` was split from `app.js`, measured at fb3ee5d, the ASCII build.
 
 Each run is `node scripts/size-cost.mjs app 21`, so n = 21 per run. The app script ran with no page error and drew the table rows in each run. No run had its probe inside the reference range, so no run measures the reference state directly. The style was measured once: 1.9 ms (1.7 to 2.3), probe 36.1 ms, a ratio of 0.0526, n = 21.
 
-After the split, with the graph code in `graph.js`, measured at commit b883ebc: `app.js` 1,309,726 bytes, `graph.js` 564,760 bytes, `app.css` unchanged. Measured on 2026-12-23 between 14:22 and 14:23 UTC, load average 2.8 to 3.2.
+After the split of `graph.js`, measured at commit b883ebc: `app.js` 1,309,726 bytes, `graph.js` 564,760 bytes, `app.css` unchanged. Measured on 2026-12-23 between 14:22 and 14:23 UTC, load average 2.8 to 3.2.
 
 | Run | app script, median (q1 to q3) | probe, median (q1 to q3) | ratio |
 |---|---|---|---|
@@ -85,15 +85,27 @@ After the validator also left `app.js`, measured at commit a0cb142: `app.js` 816
 | 6 | 25.6 ms (25.3 to 26.1) | 29.3 ms (29.0 to 29.8) | 0.8737 |
 | 7 | 25.5 ms (25.1 to 26.0) | 29.8 ms (29.5 to 30.5) | 0.8557 |
 
-The text of `validator.js` took 9.0, 9.2 and 9.1 ms in three runs of 21, ratios of 0.3072, 0.3098 and 0.3116. Most of that is not the text. Chromium hands the file to the page in blocks of 1 MiB, and it takes in each block in a task of its own of about 7 ms. On the measured page the end of the first block lies in the text of the validator. Before this split it lay in the app script, whose cost contained that task. With 420,000 bytes of comment before the text, so that no block ends in it, the text took 1.8 ms (1.7 to 1.8, n = 21) against 9.1 ms. The check uses the larger figure, because each page of over 1 MiB pays for that task somewhere. So the sum of the app script and the validator text shows what the split saves, and the app script alone does not.
+The validator is measured by its growth. `scripts/size-cost.mjs validator` takes the time from before the text of `graph.js` to after the app script, on pages with 0, 1 and 2 copies of the text of `validator.js`. Growth is half of the difference between 2 and 0 copies. The fixed part is the time with 0 copies, less the app script and the text of `graph.js`, each measured alone right after it. Measured at commit bb2527cc on 2026-12-26 between 04:51 and 04:54 UTC, load average 2.5 to 3.7. All figures are medians of 21, and a ratio is a median divided by the median of its probe.
 
-In the same session the text of `graph.js` had a ratio of 0.0859 and the style 0.0486. This split changed neither file, and their earlier ratios are larger for each byte, so the check keeps those.
+| Run | 0 copies | 1 copy | 2 copies | probe | growth, ratio | app script, ratio | `graph.js`, ratio | fixed part, ratio |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 47.9 ms | 53.9 ms | 60.5 ms | 44.3 ms | 0.1422 | 0.8269 | 0.0829 | 0.1714 |
+| 2 | 48.6 ms | 53.5 ms | 60.5 ms | 44.2 ms | 0.1346 | 0.8307 | 0.0800 | 0.1889 |
+| 3 | 47.5 ms | 53.3 ms | 58.5 ms | 43.4 ms | 0.1267 | 0.8394 | 0.0778 | 0.1772 |
+| 4 | 48.9 ms | 55.0 ms | 61.4 ms | 44.5 ms | 0.1404 | 0.8180 | 0.0783 | 0.2026 |
+| 5 | 49.7 ms | 55.0 ms | 62.2 ms | 46.0 ms | 0.1359 | 0.8253 | 0.0800 | 0.1751 |
+| 6 | 47.0 ms | 53.1 ms | 58.3 ms | 43.5 ms | 0.1299 | 0.8447 | 0.0786 | 0.1572 |
+| 7 | 47.2 ms | 53.7 ms | 59.3 ms | 43.6 ms | 0.1388 | 0.8326 | 0.0845 | 0.1655 |
 
-Check of the ratio: the page of the two-byte build of 5d7989e took 62.6 ms with a probe of 31.0 ms in the reference state, a ratio of 2.019. Right after run 1 of the runs before the split it took 75.1 ms (73.5 to 80.3, n = 21) which is 2.075 times the probe of run 1, 36.2 ms. The two states agree within 2.8%.
+The first copy added a ratio of 0.1354 and the second one 0.1438 (medians of the 7 runs), so the time grows with the length of the text. The cause of the fixed part was not identified. The machine was in a slower state than the reference state, and the ratio of the app script was 5% below the 0.8737 of the runs above. The check keeps the larger one, by step 4 of [Measure the costs again](#measure-the-costs-again).
+
+At a0cb142 the text of `graph.js` had a ratio of 0.0859 and the style 0.0486, n = 21 each. The split of `validator.js` changed neither file, and their earlier ratios are larger for each byte, so the check keeps those.
+
+Check of the ratio: the page of the two-byte build of 5d7989e took 62.6 ms with a probe of 31.0 ms in the reference state, a ratio of 2.019. Right after run 1 of the runs before both splits it took 75.1 ms (73.5 to 80.3, n = 21) which is 2.075 times the probe of run 1, 36.2 ms. The two states agree within 2.8%.
 
 ### Arithmetic
 
-Before the split, at fb3ee5d:
+Before both splits, at fb3ee5d:
 
 ```
 t(js)  = 1.736 × 31.0 ms                     = 53.82 ms     (ratio median of 7 runs; range 1.655 to 1.781 gives 51.30 to 55.21 ms)
@@ -123,14 +135,15 @@ After the split of `validator.js`, the figures that the check uses now:
 ```
 t(js)        = 0.8737 × 31.0 ms              = 27.08 ms     (ratio median of 7 runs; range 0.8557 to 0.8832 gives 26.53 to 27.38 ms)
 k(js)        = 27.08 ms / 816,363 B          = 33.177 ns/B
-t(validator) = 0.3098 × 31.0 ms              = 9.604 ms
-k(validator) = 9.604 ms / 516,562 B          = 18.592 ns/B
+k(validator) = 0.1359 × 31.0 ms / 516,562 B  = 8.156 ns/B   (growth ratio median of 7 runs; range 0.1267 to 0.1422 gives 7.604 to 8.534 ns/B)
+t(fixed)     = 0.1751 × 31.0 ms              = 5.428 ms     (ratio median of 7 runs; range 0.1572 to 0.2026 gives 4.87 to 6.28 ms)
+t(validator) = 8.156 ns/B × 516,562 B        = 4.213 ms
 t(css)       = 26.559 ns/B × 61,115 B        = 1.623 ms
 t(graph)     = 4.902 ns/B × 546,776 B        = 2.680 ms
 
-check  : 33.177 × S(app.js) + 26.559 × S(app.css) + 4.902 × S(graph.js) + 18.592 × S(validator.js) ≤ 50,000,000 ns
-today  : 27.08 + 1.62 + 2.68 + 9.60          = 40.99 ms     9.01 ms under (8.71 to 9.57 ms under across the range of the ratio)
-app.js limit at today's other files = (50,000,000 − 1,623,153 − 2,680,296 − 9,603,800) / 33.177 = 1,087,884 B, 271,521 B above today
+check  : 33.177 × S(app.js) + 26.559 × S(app.css) + 4.902 × S(graph.js) + 8.156 × S(validator.js) + 5,428,100 ns ≤ 50,000,000 ns
+bb2527cc : 27.09 + 1.62 + 2.68 + 4.21 + 5.43 = 41.03 ms     8.97 ms under, with app.js at 816,460 B
+app.js limit at those other files = 816,460 + 8,967,771 / 33.177 = 1,086,759 B, 270,299 B above the file
 ```
 
 The two-byte build of 5d7989e took 62.6 ms, and the same script escaped by hand took 54.8 ms. The ASCII build of fb3ee5d is 112,180 bytes shorter than that escaped script, and 54.8 × 1,810,217 / 1,922,397 = 51.6 ms agrees with 53.82 ms within 4%.
@@ -143,12 +156,12 @@ The two-byte build of 5d7989e took 62.6 ms, and the same script escaped by hand 
 | Cost of the app script | k(js) | `size-cost.mjs app` | measured | yes, as the conversion | |
 | Cost of the style | k(css) | `size-cost.mjs style` | measured | yes, as the conversion | |
 | One-byte or two-byte source text | one character above U+00FF makes the whole script two-byte | `size-cost.mjs inline-pad2`, and the script of 5d7989e escaped by hand | measured | as the ASCII check | at 5d7989e the escaped script took 54.8 ms against 62.6 ms, for 13,948 more bytes. The step depends on the content, not the size, so it is a check and not a limit |
-| V8 string length | 536,870,888 UTF-16 units | S1 | cited | no | 410 times the length of `app.js` |
+| V8 string length | 536,870,888 UTF-16 units | S1 | cited | no | 657 times the length of `app.js` |
 | Firefox and WebKit string length | 1,073,741,822 and 2,147,483,647 | S13 | cited | no | above V8 |
 | V8 large object, V8 page | 131,072 and 262,144 bytes | S2 | cited | no | no step was measured. `inline-pad1` at 131,008, 131,072 and 131,136 bytes took 0.8, 0.7 and 0.8 ms; at 262,080, 262,144 and 262,208 bytes, 1.4, 1.5 and 1.6 ms, with an interquartile range of 0.1 ms |
 | OS page | 4,096 bytes | `getconf PAGESIZE` | measured | no | no step: 4,032 and 4,160 bytes both took 0.1 ms |
 | L2 per core, L3 | 1,310,720 and 26,214,400 bytes | `lscpu` | measured | no | no step at L2 (1,308,672, 1,310,656, 1,310,784 and 1,312,768 bytes took 9.6, 9.9, 10.0 and 9.6 ms). L3 was not swept, because the sweep stops at 5.9 MiB. A cache size belongs to one machine and is not a specification |
-| Script that crosses the 1 MiB offset of the file | +2.0 ms once | `size-cost.mjs split` | measured | no | the offset depends on the document parts before the app script, so the size of a bundle cannot avoid it. On the page of a0cb142 the block of 1 MiB that ends there costs about 7 ms, as [Measured inputs](#measured-inputs) says |
+| Script that crosses the 1 MiB offset of the file | +2.0 ms once | `size-cost.mjs split` | measured | no | the offset depends on the document parts before the app script, so the size of a bundle cannot avoid it. |
 | Code cache minimum, streaming | 1,024 bytes | S3, S4, S5 | cited | no | not on the load path of an inline script |
 | Deflate window and stored block | 32,768 and 65,535 bytes | S12 | cited | no | the bundles are inline text. Only the document parts are gzip and base64 |
 | Disk cache entry | 5 MiB or more | S8 | cited | no | the bundle is inside one `file:` page and has no cache entry of its own |
@@ -191,8 +204,9 @@ The columns and the VEX statements of a run share that string. They come from th
 
 ## What cannot be derived
 
-- **The share of start-up code.** The conversion assumes that the cost grows in proportion to the bytes. Two splits tested this. The proportional model gave 53.82 × 1,309,726 / 1,810,217 = 38.94 ms for the new `app.js`, and the measurement gave 40.80 ms, 4.8% more. For the split of `validator.js` the model gave 31.148 × 816,363 = 25.43 ms, and the measurement gave 27.08 ms, 6.5% more. So the bytes that left cost less than the average byte, or part of the start-up does not shrink with the bytes. The measurement cannot tell the two apart. Because k(js) is measured again on each build that moves code out, the check uses the measured figure and not the model. A future split must measure k(js) again in the same way.
+- **The share of start-up code.** The conversion assumes that the cost grows in proportion to the bytes. The split of `graph.js` tested this. The proportional model gave 53.82 × 1,309,726 / 1,810,217 = 38.94 ms for the new `app.js`, and the measurement gave 40.80 ms, 4.8% more. So the bytes that left cost less than the average byte, or part of the start-up does not shrink with the bytes. The measurement cannot tell the two apart. Because k(js) is measured again on each build that moves code out, the check uses the measured figure and not the model. A future split must measure k(js) again in the same way. For the split of `validator.js` the model gave 25.43 ms and the measurement 27.08 ms. The two are not comparable, because it was not measured whether the figure before that split contains the fixed part.
 - **The style and the script in one task.** No source says whether Chromium parses the style in the task of the app script. The joint inequality is the stricter reading.
+- **The fixed part on other pages.** It was measured only on the page of `fixtures/minimum-elements.spdx.json`, where the document parts before the scripts are small.
 - **The state of the machine.** The reference state rests on one probe figure, 31.0 ms, measured at 5d7989e. The machine was not in that state at any time between 10:58 and 11:56 UTC on 2026-12-23, so the costs come from the ratio, not from a direct run in the reference state. If a later run in the reference state gives a different cost, that run replaces these figures. A slower state never does.
 - **The content of the bytes.** A byte of a string literal, for example the worker bundle inside `app.js`, costs less than a byte of code. The check counts bytes, so moving code into a string does not show as a saving, even when the measured time falls.
 
@@ -216,8 +230,8 @@ Measure again only when the build changes how Chromium stores the script, for ex
    node scripts/size-cost.mjs validator 21
    ```
 
-4. Divide the `median` of each line by its `probe` median. Run `app` at least 7 times and take the median ratio. Run `style`, `graph` and `validator` once each and take the ratio of that run. If a bundle has not changed since its last measurement, keep the larger of the old and the new ratio, because the larger ratio gives the stricter limit.
-5. Write each ratio, the size of the bundle that it was measured on, and the commit of that build into `COST` of `test/size-limit.test.ts`. The test multiplies each ratio by `REFERENCE_PROBE_NS`, 31.0 ms, the probe in the reference state. Write the new figures into this page.
+4. Divide the `median` of each line by its `probe` median. Run `validator`, `app` and `graph` one after the other at least 7 times. Take the median ratio of `app`. For the growth of the validator, take half of the ratio of 2 copies less that of 0 copies. For the fixed part, take the ratio of 0 copies less those of `app` and `graph`. Take the median of each over the runs. Run `style` once and take the ratio of that run. If a bundle has not changed since its last measurement, keep the larger of the old and the new ratio, because the larger ratio gives the stricter limit.
+5. Write each ratio, the size of the bundle that it was measured on, and the commit of that build into `COST` of `test/size-limit.test.ts`, and the ratio of the fixed part into `FIXED_NS`. The test multiplies each ratio by `REFERENCE_PROBE_NS`, 31.0 ms, the probe in the reference state. Write the new figures into this page.
 
 The other modes measure the sweeps of this page: `inline-pad1`, `inline-pad2`, `inline-code`, `worker` and `split`, and `app4x`, `lcp` and `fcp` for the readings that were not adopted. `scripts/size-cost.mjs` lists them at the top. The normal test suite does not run the script.
 
