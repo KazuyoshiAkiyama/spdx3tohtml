@@ -121,7 +121,7 @@ fn individual_label(id: &str) -> Option<&'static str> {
 /// A text to search, trimmed and in lower case, and the strings of the document that hold it.
 pub struct Needle<'a> {
     pub text: &'a str,
-    /// The text of a list holds it, but no item does alone.
+    /// The text of a list can hold it although no item does.
     may_join: bool,
     pub hits: Hits,
 }
@@ -139,26 +139,28 @@ impl<'a> Needle<'a> {
             let (before, after) = (&self.text[..at], &self.text[at + 1..]);
             let mut end = algorithm.chars().rev().flat_map(|character| character.to_lowercase().rev());
             let mut start = [' '].into_iter().chain(value.chars().flat_map(char::to_lowercase));
-            // The values differ more than the algorithms.
+            // The value first, because it rules out more cells.
             after.chars().all(|wanted| start.next() == Some(wanted)) && before.chars().rev().all(|wanted| end.next() == Some(wanted))
         })
     }
 }
 
-/// The parts of drawn cells: 3 words for each, the end of its text, the end of its second text, and a number.
+/// The parts of drawn cells. In `texts`, the second text of a part follows its first one.
 #[derive(Default)]
 pub struct Batch {
-    pub parts: Vec<u32>,
+    pub first_ends: Vec<u32>,
+    pub second_ends: Vec<u32>,
+    pub numbers: Vec<u32>,
     pub texts: String,
 }
 
 impl Batch {
-    fn part(&mut self, texts: [&str; 2], number: u32) {
-        for text in texts {
-            self.texts.push_str(text);
-            self.parts.push(self.texts.len() as u32);
-        }
-        self.parts.push(number);
+    fn part(&mut self, [first, second]: [&str; 2], number: u32) {
+        self.texts.push_str(first);
+        self.first_ends.push(self.texts.len() as u32);
+        self.texts.push_str(second);
+        self.second_ends.push(self.texts.len() as u32);
+        self.numbers.push(number);
     }
 }
 
@@ -193,7 +195,6 @@ impl Cells {
         }
     }
 
-    /// The text of a cell.
     pub fn text<'a>(&'a self, tabs: &'a Tabs, cell: Cell) -> Cow<'a, str> {
         match cell {
             Cell::Nothing => "".into(),
@@ -229,7 +230,7 @@ impl Cells {
             _ => text,
         }
     }
-    /// The strings of the document that a text or a hash is made of. Many cells are one, and need no copy of their text.
+    /// The strings of the document that a text or a hash is made of.
     pub fn parts<'a>(&self, tabs: &'a Tabs, cell: Cell) -> Option<[&'a str; 3]> {
         let parts = |text| tabs.document.text(text).map(Text::as_parts);
         match cell {

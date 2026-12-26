@@ -27,6 +27,15 @@ pub enum Reads {
 }
 
 impl Reads {
+    /// The property that a cell shows as it is. An edit of the cell sets it.
+    pub fn property(&self) -> Option<Property> {
+        match self {
+            Reads::Text(property) | Reads::FirstLine(property) | Reads::References(property) => Some(*property),
+            Reads::Hashes => Some(Property::Hashes),
+            _ => None,
+        }
+    }
+
     /// Does a cell hold the text only if a string of its own node does? A text with a character that stands between two strings can lie across them.
     pub fn is_own(&self, tabs: &Tabs, text: &str) -> bool {
         match self {
@@ -110,7 +119,7 @@ impl Tabs {
                 _ => continue,
             };
             // A blank node, or one whose class is no Element, is a value.
-            if let Some(node) = self.owner(id).filter(|node| !self.kind(u32::from(node.at())).is_element || id.to_str().starts_with("_:")) {
+            if let Some(node) = id.nodes().next().filter(|node| !self.kind(u32::from(node.at())).is_element || id.to_str().starts_with("_:")) {
                 visit(node.object());
             }
         }

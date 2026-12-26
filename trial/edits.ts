@@ -10,11 +10,24 @@ import { findingsAfter, type Findings, type Given } from './rows.ts';
 
 export type Editing = ReturnType<typeof editing>;
 
+// What is kept for each version, as long as the kernel has the version. get and set are for the shown one.
+export function perVersion<T>(side: Kernel, kept = new Map<number, T>()) {
+  return {
+    get: (): T | undefined => kept.get(side.facts().version),
+    set(value: T): void {
+      const { version, versions } = side.facts();
+      for (const old of kept.keys()) if (!versions.includes(old)) kept.delete(old);
+      kept.set(version, value);
+    },
+  };
+}
+
 // shortcut: a document that lists its elements in `element` crosses as a whole with each new one, until a list needs Change::insert.
 export function editing(side: Kernel, first: Findings) {
-  const findings = new Map([[side.facts().version, first]]);
+  const findings = perVersion<Findings>(side);
+  findings.set(first);
   const now = (): Findings => {
-    const found = findings.get(side.facts().version);
+    const found = findings.get();
     if (!found) throw new Error('The version has no findings');
     return found;
   };
@@ -39,7 +52,7 @@ export function editing(side: Kernel, first: Findings) {
   function make(change: () => void): void {
     const before = now();
     change();
-    findings.set(side.facts().version, findingsAfter(side, before));
+    findings.set(findingsAfter(side, before));
   }
 
   return {

@@ -274,7 +274,7 @@ impl Tabs {
         (0..).zip(&self.kind_of).filter(move |&(_, &kind)| kind != REMOVED && passes[kind as usize]).map(|(node, _)| node)
     }
 
-    /// Does any object of the document have the property?
+    /// False only if no object of the document has the property.
     pub fn has(&self, property: Property) -> bool {
         self.keys[property as usize].is_some()
     }
@@ -297,11 +297,7 @@ impl Tabs {
         one.into_iter().chain(list.into_iter().flatten())
     }
 
-    /// The first node with an id.
-    pub fn owner(&self, id: Text) -> Option<Node<'_>> {
-        self.document.with_id(id.id()).next()
-    }
-    /// What the values of a property for references name, in their order.
+    /// What the values of a property for references name, in their order, also in objects inside the node.
     pub fn references(&self, node: Node, property: Property) -> Vec<End> {
         match self.keys[property as usize] {
             Some(key) => node.links().filter(|link| link.key == LinkKey::Property(key)).map(|link| link.to.into()).collect(),

@@ -9,7 +9,7 @@ import { inputWarnings } from '../../src/convert/input.ts';
 import { CONTENT_SECURITY_POLICY } from '../../src/html/page.ts';
 import { escapeEmbeddedSource } from '../../src/html/escape.ts';
 import { instance } from '../kernel-node.mjs';
-import { encoding } from '../kernel.ts';
+import { encoding, seedHashes } from '../kernel.ts';
 
 const [today, input, output] = process.argv.slice(2);
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -20,7 +20,9 @@ const [{ output: [app] }] = await build({
 });
 const module = readFileSync(here('../../dist/trial/kernel.wasm'));
 
-const reading = encoding(instance());
+const kernel = instance();
+seedHashes(kernel);
+const reading = encoding(kernel);
 for await (const chunk of createReadStream(input, { highWaterMark: 1 << 20 })) reading.add(chunk);
 const { image, report } = reading.end();
 const { halves } = report;

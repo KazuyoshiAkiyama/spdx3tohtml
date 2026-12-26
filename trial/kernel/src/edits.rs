@@ -3,7 +3,7 @@
 use crate::passage::Argument;
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{Change, LinkKey, NodeId, Object, Text, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 /// The operations: the place of its name in OPERATIONS of trial/kernel.ts, the node, the property and the JSON of each.
 pub fn change_of(mut operations: Argument) -> Change {
@@ -32,7 +32,7 @@ impl Tabs {
         found
     }
 
-    /// Has a node the id, or an object inside a node?
+    /// Has a node the id, or an object inside a node as its `spdxId`?
     pub fn is_defined(&self, id: &str) -> bool {
         fn has(value: Value, id: &str) -> bool {
             match value {
@@ -45,16 +45,16 @@ impl Tabs {
         self.document.get(id).is_some() || hits.nodes(&self.document).expect("the document has not changed").any(|node| has(Value::Object(node.object()), id))
     }
 
-    /// Removes a node, the relationships that have no end left without it, and its id from the ends of others and from the members of collections: removeElementCascade without the elements that refer to it.
+    /// Removes a node, the relationships that have no `from` or no `to` left without it, and its id from the ends of others and from the members of collections: removeElementCascade without the elements that refer to it. If another node has the id too, only the node goes.
     pub fn removal(&self, node: u32) -> Change {
         let mut removed = BTreeSet::from([node]);
         let mut changed = BTreeSet::new();
-        let mut gone: Vec<Text> = Vec::new();
+        let mut gone: HashSet<Text> = HashSet::new();
         let mut queue = vec![node];
         while let Some(node) = queue.pop() {
             let node = self.node(node);
-            let Some(id) = node.id().filter(|id| self.document.with_id(id.id()).nth(1).is_none()) else { continue };
-            gone.push(id);
+            let Some(id) = node.id().filter(|id| id.nodes().nth(1).is_none()) else { continue };
+            gone.insert(id);
             for link in node.referrers() {
                 let (from, object) = (u32::from(link.from.at()), link.from.object());
                 let properties = match link.key {
@@ -90,7 +90,7 @@ impl Tabs {
         change
     }
 
-    fn without<'a>(&self, object: Object<'a>, property: Property, gone: &[Text]) -> impl Iterator<Item = Value<'a>> {
+    fn without<'a>(&self, object: Object<'a>, property: Property, gone: &HashSet<Text>) -> impl Iterator<Item = Value<'a>> {
         self.items(object, property).filter(|item| !item.as_text().is_some_and(|id| gone.contains(&id)))
     }
 }

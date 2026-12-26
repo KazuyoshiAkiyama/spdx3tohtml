@@ -8,6 +8,7 @@ use crate::passage::Argument;
 use crate::tabs::{TAB_COUNT, Tabs};
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 
 /// The column of a question without an order.
@@ -54,7 +55,7 @@ impl View {
         self.sheets[tab as usize].get_or_insert_with(|| Sheet { rows: rows_of(tabs, tab), columns: TABS[tab as usize].iter().map(|_| Column::default()).collect() })
     }
 
-    /// Makes the cells of the columns that have none. Row by row, because the way to an object takes longer than that to its properties.
+    /// Makes the cells of the columns that have none. Row by row, so that the object of each row is looked up once.
     fn make_columns(&mut self, tabs: &Tabs, tab: u8, columns: impl IntoIterator<Item = usize>) {
         let sheet = self.sheet(tabs, tab);
         let missing: Vec<usize> = columns.into_iter().filter(|&column| sheet.columns[column].cells.is_none()).collect();
@@ -246,23 +247,23 @@ impl View {
         sheet.columns[column].ranks = Some(of_rows);
     }
 
-    /// The values that the filter of a column offers, 6 words a value: the end of its text, the number of rows, 1 for an identifier, the place of its first row, its place in that cell, and its rank, or NO_RANK in all if JS has to rank them.
-    pub fn facets(&mut self, tabs: &Tabs, column: usize, weights: &Weights, texts: &mut String) -> Vec<u32> {
-        const NO_RANK: u32 = u32::MAX;
+    /// The values that the filter of a column offers, in the order of their first rows and of their places in that cell. The lists are the end of each text, the number of its rows, 1 for an identifier, and its rank. The last one is empty if JS has to rank the texts.
+    pub fn facets(&mut self, tabs: &Tabs, column: usize, weights: &Weights) -> ([Vec<u32>; 4], String) {
         self.make_columns(tabs, self.tab, [column]);
         let of_rows = self.open().columns[column].cells.as_ref().expect("the column was made");
         let mut cells: Vec<(Cell, u32)> = self.filtered(Some(column)).into_iter().map(|row| of_rows[row as usize]).zip(0..).collect();
         cells.sort_unstable();
         struct Fact {
             first: [u32; 2],
+            text: Range<usize>,
             count: u32,
             is_identifier: bool,
             /// The cell that was counted last.
             cell: Option<Cell>,
         }
         let mut place_of: HashMap<String, usize> = HashMap::new();
-        let mut facts: Vec<(u32, Fact)> = Vec::new();
-        texts.clear();
+        let mut facts: Vec<Fact> = Vec::new();
+        let mut found = String::new();
         for same in cells.chunk_by(|a, b| a.0 == b.0) {
             let (cell, row) = same[0];
             let mut within = 0;
@@ -270,12 +271,13 @@ impl View {
                 let first = [row, within];
                 within += 1;
                 let place = place_of.get(value).copied().unwrap_or_else(|| {
-                    texts.push_str(value);
+                    let start = found.len();
+                    found.push_str(value);
                     place_of.insert(value.into(), facts.len());
-                    facts.push((texts.len() as u32, Fact { first, count: 0, is_identifier: false, cell: None }));
+                    facts.push(Fact { first, text: start..found.len(), count: 0, is_identifier: false, cell: None });
                     facts.len() - 1
                 });
-                let fact = &mut facts[place].1;
+                let fact = &mut facts[place];
                 fact.first = fact.first.min(first);
                 fact.is_identifier |= is_identifier;
                 if fact.cell.replace(cell) != Some(cell) {
@@ -283,20 +285,26 @@ impl View {
                 }
             });
         }
-        let mut start = 0;
-        let values: Option<Vec<Cow<str>>> = facts.iter().map(|&(end, _)| {
-            let value = &texts[std::mem::replace(&mut start, end as usize)..end as usize];
+        facts.sort_unstable_by_key(|fact| fact.first);
+        let values: Option<Vec<Cow<str>>> = facts.iter().map(|fact| {
+            let value = &found[fact.text.clone()];
             if value.is_ascii() { Some(value.into()) } else { in_ascii(value, weights).map(Cow::from) }
         }).collect();
         let ranks = values.and_then(|values| ranks(&values.iter().map(|value| Item { head: 0, rest: [value, "", ""] }).collect::<Vec<_>>(), &[""], weights));
-        let ranks = ranks.unwrap_or_else(|| vec![NO_RANK; facts.len()]);
-        facts.into_iter().zip(ranks).flat_map(|((end, Fact { first, count, is_identifier, .. }), rank)| [end, count, is_identifier as u32, first[0], first[1], rank]).collect()
+        let mut texts = String::with_capacity(found.len());
+        let ends = facts.iter().map(|fact| {
+            texts.push_str(&found[fact.text.clone()]);
+            texts.len() as u32
+        }).collect();
+        let (counts, identifiers) = facts.iter().map(|fact| (fact.count, fact.is_identifier as u32)).unzip();
+        ([ends, counts, identifiers, ranks.unwrap_or_default()], texts)
     }
 
-    /// The shown rows from a place: 3 words for each, the end of the parts of each cell, and the parts. The cells of a row are in the order of TABS.
-    pub fn rows(&mut self, tabs: &Tabs, from: usize, count: usize) -> (Vec<u32>, String) {
+    /// The shown rows from a place. The lists are 3 words for each row, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS.
+    pub fn rows(&mut self, tabs: &Tabs, from: usize, count: usize) -> ([Vec<u32>; 5], String) {
         let rows: Vec<Row> = self.shown.iter().skip(from).take(count).map(|&row| self.open().rows[row as usize]).collect();
-        let mut words: Vec<u32> = rows.iter().flat_map(|row| [row.node, row.from, row.to]).collect();
+        let words = rows.iter().flat_map(|row| [row.node, row.from, row.to]).collect();
+        let mut ends = Vec::new();
         let mut batch = Batch::default();
         let mut seen = Seen::new(tabs);
         for row in rows {
@@ -304,10 +312,9 @@ impl View {
             for column in 0..TABS[self.tab as usize].len() {
                 let cell = self.cells.cell(tabs, self.tab, column, row, object, &mut seen);
                 self.cells.draw(tabs, self.tab, column, row, cell, &mut batch);
-                words.push(batch.parts.len() as u32 / 3);
+                ends.push(batch.numbers.len() as u32);
             }
         }
-        words.extend(batch.parts);
-        (words, batch.texts)
+        ([words, ends, batch.first_ends, batch.second_ends, batch.numbers], batch.texts)
     }
 }

@@ -4,11 +4,10 @@ import { parseDocument } from '../src/model/document.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { Cells } from '../src/model/table-cells.ts';
 import { TAB_CELL_KINDS, type KnownColumnId, type Row } from '../src/model/tables.ts';
+import type { GridTab } from '../src/model/tabs.ts';
 import { vexFindings, type VexFindings } from '../src/model/vex.ts';
 import { webAddress } from '../src/model/web-address.ts';
-import { NONE, turn, word, type GivenCell, type Kernel, type RowBatch } from './kernel.ts';
-
-export type KernelTab = 'packages' | 'files';
+import { NONE, turn, word, type Column, type GivenCell, type Kernel } from './kernel.ts';
 
 interface Part {
   text: string;
@@ -21,19 +20,12 @@ export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) =
 
 const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
 
-// The columns of kernel/src/columns.rs, each with the property that it shows.
-const PROPERTY = {
-  name: '', id: '', type: '', version: 'software_packageVersion', supplier: 'suppliedBy', originator: 'originatedBy', download: 'software_downloadLocation', hashes: 'verifiedUsing',
-  homePage: 'software_homePage', concluded: '', declared: '', copyright: 'software_copyrightText', purl: '', cpe: '', notice: '', comment: 'comment', purpose: 'software_primaryPurpose',
-  files: '', dependencyCount: '', dependencies: '', vex: '', vulnerabilities: '', kind: '', package: '', fromFile: 'software_snippetFromFile', contentType: 'contentType',
-} satisfies Partial<Record<KnownColumnId, string>>;
-type KernelColumn = keyof typeof PROPERTY;
 const HASH_SHOWN = 12;
 
 const firstLine = (text: string): string => text.split(/\r?\n/, 1)[0] ?? '';
 
-function cellOf(id: KernelColumn, kind: CellKind, index: number, parts: readonly Part[]): Cell {
-  const key = PROPERTY[id], source = key === '' ? {} : { source: { index, key } };
+function cellOf({ name: id, property }: Column, kind: CellKind, index: number, parts: readonly Part[]): Cell {
+  const source = property === '' ? {} : { source: { index, key: property } };
   const [{ text, number } = { text: '', number: 0 }] = parts;
   if (kind === 'number') return { kind, value: number };
   if (kind === 'chips') return { kind, chips: parts.map((part) => ({ index: part.number === NONE ? null : part.number, id: part.second, label: part.text })), withoutPackage: id === 'package' && parts.length === 0, ...source };
@@ -46,20 +38,21 @@ function cellOf(id: KernelColumn, kind: CellKind, index: number, parts: readonly
   return { kind: 'text', text, ...source };
 }
 
-export function rowsOf(side: Kernel, tab: KernelTab, from: number, count: number, given: Given): Row[] {
-  const { words, bytes }: RowBatch = side.rows(from, count), kinds = TAB_CELL_KINDS[tab];
-  const ids = side.columnsOf(tab) as readonly KernelColumn[], ends = words.subarray(count * 3, count * (3 + ids.length)), parts = words.subarray(count * (3 + ids.length));
+export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, given: Given): Row[] {
+  const { rows, ends, firstEnds, secondEnds, numbers, bytes } = side.rows(from, count), kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab);
+  const startAt = (list: Uint32Array, at: number): number => (at === 0 ? 0 : word(list, at - 1));
   const partAt = (at: number): Part => {
-    const start = at === 0 ? 0 : word(parts, at * 3 - 2), text = word(parts, at * 3), second = word(parts, at * 3 + 1), number = word(parts, at * 3 + 2);
-    return { text: utf8.decode(bytes.subarray(start, text)), second: utf8.decode(bytes.subarray(text, second)), number };
+    const middle = word(firstEnds, at);
+    return { text: utf8.decode(bytes.subarray(startAt(secondEnds, at), middle)), second: utf8.decode(bytes.subarray(middle, word(secondEnds, at))), number: word(numbers, at) };
   };
   return Array.from({ length: count }, (_, row) => {
-    const index = word(words, row * 3);
+    const index = word(rows, row * 3);
     let made: Cells | undefined;
-    const make = (): Cells => Object.fromEntries(ids.map((id, column) => {
+    const make = (): Cells => Object.fromEntries(columns.map((column, i) => {
+      const id = column.name as KnownColumnId;
       if (id === 'vex' || id === 'vulnerabilities') return [id, given[id](index)];
-      const at = row * ids.length + column, from = at === 0 ? 0 : word(ends, at - 1);
-      return [id, cellOf(id, kinds[id]!, index, Array.from({ length: word(ends, at) - from }, (_, i) => partAt(from + i)))];
+      const at = row * columns.length + i, from = startAt(ends, at);
+      return [id, cellOf(column, kinds[id]!, index, Array.from({ length: word(ends, at) - from }, (_, i) => partAt(from + i)))];
     }));
     return { key: String(index), index, marked: false, cells: () => (made ??= make()) };
   });
@@ -102,7 +95,7 @@ export async function readFindings(side: Kernel): Promise<Findings> {
   return findings;
 }
 
-// The findings after an edit. Most edits leave them as they were.
+// The findings after an edit.
 export function findingsAfter(side: Kernel, before: Findings): Findings {
   const { nodes, graph } = side.security();
   if (graph === before.graph && nodes.join() === before.nodes.join()) return before;

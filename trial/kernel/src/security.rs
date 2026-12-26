@@ -21,10 +21,10 @@ impl Tabs {
                 if let Target::Node(node) = end
                     && let Some(id) = node.id()
                 {
-                    found.extend(self.document.with_id(id.id()).map(|node| u32::from(node.at())));
+                    found.extend(id.nodes().map(|node| u32::from(node.at())));
                 }
             }
-            found.extend(self.items(node.object(), Property::Identifiers).filter_map(|item| self.owner(item.as_text()?)).map(|node| u32::from(node.at())));
+            found.extend(self.items(node.object(), Property::Identifiers).filter_map(|item| item.as_text()?.nodes().next()).map(|node| u32::from(node.at())));
         }
         found.sort_unstable();
         found.dedup();

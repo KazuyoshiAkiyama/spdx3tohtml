@@ -12,7 +12,6 @@ import { nextScreen, startScreen, type ScreenEvent } from '../../src/app/screen.
 import { searchField } from '../../src/app/search-field.ts';
 import type { ShellCommands, ShellHandle } from '../../src/app/shell.ts';
 import { columnCheck, createTablePage, type TabCounts, type TablePage, type TablePageModel } from '../../src/app/table-page.ts';
-import type { PagedRows } from '../../src/app/table-pager.ts';
 import { mountTabulator, type Grid } from '../../src/app/table.ts';
 import { DEFAULT_LAYOUT } from '../../src/config/columns.ts';
 import type { Lang } from '../../src/html/page.ts';
@@ -20,15 +19,15 @@ import { ADD_ROW, activeColumns, NO_FILTERS, withFilter, type ColumnFilters, typ
 import type { GridTab, TabId } from '../../src/model/tabs.ts';
 import { parseNotices } from '../../src/notice/notices.ts';
 import { base64Bytes, inflated } from '../../src/parts/codec.ts';
-import { fromBase64, open, turn, type Kernel } from '../kernel.ts';
-import { editing } from '../edits.ts';
-import { readFindings, rowsOf, type Findings } from '../rows.ts';
+import { fromBase64, open, Refused, seedHashes, turn, type Kernel } from '../kernel.ts';
+import { editing, perVersion } from '../edits.ts';
+import { readFindings, type Findings } from '../rows.ts';
+import { kernelRows } from './kernel-rows.ts';
 
 const SEARCH_DELAY = 200;
-const VERSIONS_DRAWN = 10;
 const PAGE_ROWS = 1000; // As in src/app/table-pager.ts, which does not export it.
 const NOT_HERE: Record<Lang, string> = { en: 'Not part of this trial page', ja: 'この試作ページには含まれていません' };
-const TABS_HERE: readonly TabId[] = ['packages', 'files'];
+const REFUSED: Record<Lang, string> = { en: 'The change was refused', ja: '変更できませんでした' };
 
 function takeText(id: string): { text: string; length: number } {
   const script = document.getElementById(id)!;
@@ -38,6 +37,7 @@ function takeText(id: string): { text: string; length: number } {
 
 async function openKernel(onTrap: (error: unknown) => void): Promise<Kernel> {
   const { instance } = await WebAssembly.instantiate(await inflated(base64Bytes(takeText('kernel').text))), { text, length } = takeText('image');
+  seedHashes(instance);
   return open(instance, fromBase64(instance, text, { onTrap }).pipeThrough(new DecompressionStream('gzip')), length, { onTrap });
 }
 
@@ -87,14 +87,20 @@ function mount(root: HTMLElement, side: Kernel, findings: Findings): void {
   };
   const showQuery = (): void => { root.querySelector<HTMLInputElement>('input[data-role="search"]')!.value = state.query; };
   // Undo and redo bring back what each version was left with, as the snapshots of src/app/page-commands.ts do.
-  const left = new Map<number, { query: string; selected: number | null }>();
+  const left = perVersion<{ query: string; selected: number | null }>(side);
+  // A change that the kernel refuses changes nothing, and the user reads why.
   function leaving(change: () => void): void {
-    left.set(side.facts().version, { query: state.query, selected: state.selected });
-    change();
+    left.set({ query: state.query, selected: state.selected });
+    try {
+      change();
+    } catch (error) {
+      if (!(error instanceof Refused)) throw error;
+      clip.notify(`${REFUSED[state.lang]}: ${error.message}`);
+    }
   }
   const step = (go: () => void) => user(() => {
     leaving(go);
-    Object.assign(state, left.get(side.facts().version));
+    Object.assign(state, left.get());
     showQuery();
   });
   const setQuery = (query: string): void => {
@@ -106,54 +112,27 @@ function mount(root: HTMLElement, side: Kernel, findings: Findings): void {
     render();
   };
 
-  const ask = (tab: 'packages' | 'files', sort: TableSort | null, query: string, within: string, filters: ColumnFilters): { shown: number } => side.view({
-    tab,
-    sort: sort && { column: sort.column, descending: sort.direction === 'desc' },
-    query: query.trim().toLowerCase(),
-    within: within.trim().toLowerCase(),
-    filters: activeColumns(filters).map((id) => ({ column: id, contains: filters[id]!.contains.trim().toLowerCase(), values: filters[id]!.values })),
-  });
-
-  // The last question to what the kernel made of each version, and its rows, which stay the same object until the question changes. Undo comes back to them.
-  const answers = new Map<number, { question: readonly unknown[]; rows: PagedRows }>();
-  function shownRows(tab: 'packages' | 'files', sort: TableSort | null, within: string, filters: ColumnFilters): PagedRows {
-    const question = [tab, sort, state.query, within, filters], { made } = side.facts(), known = answers.get(made);
-    if (known && question.every((part, i) => part === known.question[i])) return known.rows;
-    const { shown } = ask(tab, sort, state.query, within, filters);
-    let page: { start: number; rows: readonly Row[] } | null = null;
-    const rows: PagedRows = {
-      length: shown,
-      slice(start, end) {
-        if (page?.start !== start) {
-          const count = Math.min(end, shown) - start;
-          page = { start, rows: rowsOf(side, tab, start, count, edits.given()) };
-        }
-        return page.rows;
-      },
-    };
-    answers.set(made, { question, rows });
-    if (answers.size > VERSIONS_DRAWN) answers.delete(answers.keys().next().value!);
-    return rows;
-  }
+  const rowsFor = kernelRows(side, edits.given);
+  const isHere = (tab: TabId): tab is GridTab => side.columnsOf(tab).length > 0;
 
   function model(): TablePageModel {
     const { tab } = state.screen, facts = side.facts(), counts: TabCounts = { ...facts.counts, vulnerabilities: null };
     const sort = state.sorts[tab] ?? null, within = state.within[tab] ?? '', filters = state.filters[tab] ?? NO_FILTERS;
     return {
       lang: state.lang, tab, counts, sort, filters, selected: state.selected,
-      rows: tab === 'packages' || tab === 'files' ? shownRows(tab, sort, within, filters) : [],
+      rows: isHere(tab) ? rowsFor({ tab, sort, query: state.query, within, filters }) : [],
       total: counts[tab] ?? 0,
       search: tableField.pending() ?? within,
-      facets: (column) => side.facets(column),
+      facets: (column) => side.facets(tab, column),
       editor: edits.editor,
       selectedRowKey: null, scope: null, graphFilter: { query: state.query, type: '' }, panel: [], document: facts.document, diff: null,
     };
   }
 
   // showNewElement of src/app/page-commands.ts: what hides the element goes, and the table turns to its row.
-  function showNewElement(tab: 'packages' | 'files', node: number): void {
+  function showNewElement(tab: GridTab, node: number): void {
     const isHidden = (query: string, within: string, filters: ColumnFilters): boolean => {
-      ask(tab, null, query, within, filters);
+      side.view({ tab, query, within, filters });
       return !side.shown().includes(node);
     };
     const within = state.within[tab] ?? '', filters = state.filters[tab] ?? NO_FILTERS;
@@ -177,7 +156,7 @@ function mount(root: HTMLElement, side: Kernel, findings: Findings): void {
     if (!shell || !table) return;
     const active = document.activeElement;
     const find = active instanceof HTMLElement && active !== document.body ? rememberFocusTarget(active) : null;
-    notice.textContent = TABS_HERE.includes(state.screen.tab) ? '' : NOT_HERE[state.lang];
+    notice.textContent = isHere(state.screen.tab) ? '' : NOT_HERE[state.lang];
     notice.hidden = notice.textContent === '';
     table.update(model());
     shell.detailsPanel.textContent = `${text(state.lang, 'details')}: ${NOT_HERE[state.lang]}`;
@@ -276,12 +255,14 @@ function mount(root: HTMLElement, side: Kernel, findings: Findings): void {
       },
       add(tab: GridTab) {
         const add = ADD_ROW[tab];
-        if (add.kind !== 'create' || (tab !== 'packages' && tab !== 'files')) return;
+        if (add.kind !== 'create' || !isHere(tab)) return;
         headerField.flush();
         tableField.flush();
         const name = text(state.lang, 'newElementName', { type: add.type });
-        leaving(() => { state.selected = edits.add(add.type, name); });
-        showNewElement(tab, state.selected!);
+        leaving(() => {
+          state.selected = edits.add(add.type, name);
+          showNewElement(tab, state.selected);
+        });
       },
       remove: user(() => leaving(() => { if (state.selected !== null && edits.remove(state.selected)) state.selected = null; })),
       finding: notHere, scope: notHere, clearScope: notHere, inspect: notHere,
