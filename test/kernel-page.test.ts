@@ -29,11 +29,11 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
   });
 
   it('gives the copy of a column the rows of all pages', () => {
-    let copied: string[] = [];
+    let copied: readonly string[] = [];
     const page = open(docOf(Array.from({ length: 2400 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:p${i}`, name: `p${i}` }))), {
       grid: (host, spec, handlers) => {
         const grid = mountPlainGrid(host, spec, handlers);
-        return { ...grid, update(model) { grid.update(model); copied = model.wholeColumnRows?.map((row) => handlers.text(row, 'name')) ?? []; } };
+        return { ...grid, update(model) { grid.update(model); copied = model.wholeColumn?.('name') ?? []; } };
       },
     });
     assert.deepEqual(copied, Array.from({ length: 2400 }, (_, i) => `p${i}`));

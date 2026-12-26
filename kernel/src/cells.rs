@@ -500,7 +500,7 @@ impl Cells {
     }
 }
 
-fn string(tabs: &Tabs, text: TextId) -> Cow<'_, str> {
+pub fn string(tabs: &Tabs, text: TextId) -> Cow<'_, str> {
     tabs.document
         .text(text)
         .expect("a cell has a text of its document")

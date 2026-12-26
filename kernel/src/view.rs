@@ -1,7 +1,7 @@
 //! The rows that a tab shows: scope, type, search of the document, order, search of the table, filters, as tabRows of src/model/tables.ts and viewRows of src/model/table-view.ts.
 
 use crate::argument::Argument;
-use crate::cells::{Batch, Cell, Cells, Given, Needle, TextKind};
+use crate::cells::{Batch, Cell, Cells, Given, Needle, TextKind, string};
 use crate::collate::{Item, Weights, in_ascii, ranks};
 use crate::columns::{NO_NODE, Reads, Row, TABS, rows_of};
 use crate::packages::Seen;
@@ -596,8 +596,10 @@ impl View {
             )
         });
         if let Some(ranks) = &ranks {
-            let place = |(rank, fact): (&u32, &Fact)| if fact.text.is_empty() { BLANK } else { *rank };
-            let mut order: Vec<(u32, usize)> = ranks.iter().zip(&facts).map(place).zip(0..).collect();
+            let place =
+                |(rank, fact): (&u32, &Fact)| if fact.text.is_empty() { BLANK } else { *rank };
+            let mut order: Vec<(u32, usize)> =
+                ranks.iter().zip(&facts).map(place).zip(0..).collect();
             order.sort_unstable();
             facts = order.into_iter().map(|(_, at)| facts[at].clone()).collect();
         }
@@ -611,6 +613,29 @@ impl View {
             .map(|fact| (fact.count, fact.is_identifier as u32))
             .unzip();
         ([ends, counts, identifiers], texts, ranks.is_some())
+    }
+
+    /// The whole text of a column in each shown row. A value that JS puts in words comes as its JSON, and the second list has the places of these texts.
+    pub fn texts(&mut self, tabs: &Tabs, column: usize) -> ([Vec<u32>; 2], String) {
+        self.make_columns(tabs, self.tab, [column]);
+        let reads = self.columns[self.tab as usize][column];
+        let Sheet { rows, columns, .. } = self.open();
+        let cells = columns[column].cells.as_ref().expect("the column was made");
+        let (mut texts, mut in_json) = (String::new(), Vec::new());
+        let shown = (0..).zip(&self.shown).map(|(at, &row)| {
+            let row = row as usize;
+            match (cells[row], reads) {
+                (Cell::FirstLine(whole), _) => string(tabs, whole),
+                (Cell::Given(_) | Cell::Unread, Reads::Property(Some(key), _)) => {
+                    in_json.push(at);
+                    let value = rows[row].object(tabs).and_then(|object| object.value(key));
+                    value.map_or("null".into(), |value| value.to_string().into())
+                }
+                (cell, _) => self.cells.text(tabs, cell),
+            }
+        });
+        let ends = join(&mut texts, shown);
+        ([ends, in_json], texts)
     }
 
     /// The shown rows from a place, with the cells of the first `drawn`. The lists are the nodes and the two lists of `Row::at`, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS, and then those of the properties: the JSON of the value, and what it names. A row after one of the same node has no parts of properties, because a relationship can name thousands of elements and has a row for each.
@@ -731,6 +756,16 @@ extern "C" fn rows(from: usize, count: usize, drawn: usize) {
     with(|state| {
         let Made { tabs, view, .. } = state.made();
         let (lists, texts) = view.rows(tabs, from, count, drawn);
+        state.answer(lists, texts);
+    })
+}
+
+/// The answer is that of `View::texts`.
+#[unsafe(no_mangle)]
+extern "C" fn texts(column: usize) {
+    with(|state| {
+        let Made { tabs, view, .. } = state.made();
+        let (lists, texts) = view.texts(tabs, column);
         state.answer(lists, texts);
     })
 }

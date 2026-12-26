@@ -1,12 +1,12 @@
 // The questions about the rows of a tab, which kernel/src/view.rs answers.
 import { PROFILE_TITLE } from '../model/catalog.ts';
-import { propertyCell } from '../model/cell.ts';
+import { propertyCell, type Cell } from '../model/cell.ts';
 import { classAssignment } from '../model/classify.ts';
 import type { Json, JsonObject } from '../model/json.ts';
 import { otherOrder } from '../model/tab-rules.ts';
 import { TAB_IDS, type TabId } from '../model/tabs.ts';
-import { activeColumns, cellText, isPropertyColumn, propertyColumnId, tabProperties, type ColumnFilters, type ColumnId, type Facet, type PropertyKeys, type TableSort } from '../model/tables.ts';
-import { argument, NONE, word, wordsAsBytes, type Kernel } from './kernel.ts';
+import { activeColumns, cellText, isPropertyColumn, propertyColumnId, tabProperties, wholeText, type ColumnFilters, type ColumnId, type Facet, type PropertyKeys, type TableSort } from '../model/tables.ts';
+import { argument, NONE, word, wordsAsBytes, type Column, type Kernel } from './kernel.ts';
 
 export interface ViewAsk {
   tab: TabId;
@@ -114,15 +114,17 @@ function arrangeClasses(kernel: Kernel): void {
   arranged.set(kernel, made);
 }
 
+const inWords = ({ property, fact }: Column, value: Json): Cell => propertyCell({ [property]: value }, 0, property, fact, () => ({ kind: 'chips', chips: [], withoutPackage: false }));
+
 // Makes the column of a property. The kernel knows the texts and the references, and the other values get the text of their cell here.
 function makeProperty(kernel: Kernel, tab: TabId, at: number): void {
-  const { property: key, fact } = kernel.columnsOf(tab)[at]!, { call, put, words, text } = kernel.calls;
+  const column = kernel.columnsOf(tab)[at]!, { call, put, words, text } = kernel.calls;
   call('read_property', place(tab), at);
   const rows = words();
   if (rows.length === 0) return;
   const values = JSON.parse(text()) as Json[];
   put(argument(values.flatMap((value, i) => {
-    const cell = propertyCell({ [key]: value }, 0, key, fact, () => ({ kind: 'chips', chips: [], withoutPackage: false })), shown = cellText(cell);
+    const cell = inWords(column, value), shown = cellText(cell);
     return shown === '' ? [] : [word(rows, i), cell.kind === 'number' ? NUMBER : TEXT, shown];
   })));
   call('set_property', place(tab), at);
@@ -167,6 +169,16 @@ export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null
       count();
       call('rows', from, length, drawn);
       return { rows: [list(0), list(1), list(2)], ends: list(3), firstEnds: list(4), secondEnds: list(5), numbers: list(6), bytes: bytes().slice() };
+    },
+    // What a copy of the column has, in the order of the rows.
+    texts(column: string): string[] {
+      const at = columnAt(kernel, tab, column), property = kernel.columnsOf(tab)[at]!;
+      count();
+      if (isPropertyColumn(column as ColumnId)) makeProperty(kernel, tab, at);
+      call('texts', at);
+      const found = textsAt(kernel, list(0));
+      for (const row of list(1)) found[row] = wholeText(inWords(property, JSON.parse(found[row]!) as Json));
+      return found;
     },
     facets(column: string): Facet[] {
       const at = columnAt(kernel, tab, column);

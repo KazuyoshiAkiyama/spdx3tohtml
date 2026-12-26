@@ -1,5 +1,5 @@
 // The rows that the table shows on the kernel.
-import { PAGE_ROWS, type PagedRows } from './table-pager.ts';
+import type { PagedRows } from './table-pager.ts';
 import type { Facet, Row } from '../model/tables.ts';
 import type { GridTab } from '../model/tabs.ts';
 import { rowsOf, tableView, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
@@ -22,20 +22,14 @@ export function kernelRows(side: Kernel, given: () => Given): (question: Questio
     const { made } = side.facts(), known = kept.get(made);
     if (known && isSame(question, known.question)) return known;
     const view = tableView(side, question), length = view.count();
-    const read = (start: number, end: number): readonly Row[] => rowsOf(side, view, start, Math.min(end, length) - start, given(), question.scope);
     let page: { start: number; rows: readonly Row[] } | null = null;
     const rows: PagedRows = {
       length,
       slice(start, end) {
-        if (page?.start !== start) page = { start, rows: read(start, end) };
+        if (page?.start !== start) page = { start, rows: rowsOf(side, view, start, Math.min(end, length) - start, given(), question.scope) };
         return page.rows;
       },
-      // A page at a time, because the cells of all rows of a large document do not fit in the memory.
-      map(use) {
-        const found: ReturnType<typeof use>[] = [];
-        for (let start = 0; start < length; start += PAGE_ROWS) for (const row of read(start, start + PAGE_ROWS)) found.push(use(row));
-        return found;
-      },
+      texts: view.texts,
     };
     const shown = { question, rows, facets: view.facets };
     kept.set(made, shown);

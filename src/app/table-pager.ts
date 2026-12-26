@@ -1,8 +1,7 @@
 import type { Lang } from '../html/page.ts';
-import type { Row } from '../model/tables.ts';
+import { wholeText, type ColumnId, type Row } from '../model/tables.ts';
 import { action, el } from './dom.ts';
 import { text } from './i18n.ts';
-import type { EveryRow } from './table.ts';
 
 export const PAGE_ROWS = 1000;
 
@@ -11,14 +10,17 @@ export type PageRows = readonly Row[] | 'reading' | 'failed';
 export interface PagedRows {
   readonly length: number;
   slice(start: number, end: number, changed: () => void): PageRows;
-  // Where every row can be read at once.
-  map?: EveryRow<Row>['map'];
+  // The texts of a column in all rows, where every row can be read at once.
+  texts?(column: string): readonly string[];
 }
 
 export type RowList = readonly Row[] | PagedRows;
 
 export const wholeRows = (list: RowList): readonly Row[] | null => (Array.isArray(list) ? list : null);
-export const mappedRows = (list: RowList): EveryRow<Row> | null => ('map' in list ? list as EveryRow<Row> : null);
+export function columnTexts(list: RowList): ((column: string) => readonly string[]) | null {
+  const all = wholeRows(list);
+  return all ? (column) => all.map((row) => wholeText(row.cells()[column as ColumnId])) : (list as PagedRows).texts ?? null;
+}
 
 export interface TablePager {
   readonly element: HTMLElement;
