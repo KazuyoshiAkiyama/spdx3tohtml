@@ -1,9 +1,9 @@
 import { ancestorsIn, askGraph, drawsNode, matchesOf, pinsFor, type GraphAsk, type Kernel } from '../../src/kernel/index.ts';
 import { runThrough } from '../../src/kernel/node.ts';
 import { ancestorsOf, drawnAt, NO_EXPANSION, type Expansion } from '../../src/model/depth.ts';
-import { graphOf, type SpdxDocument } from '../../src/model/document.ts';
+import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
 import { depthElements, elementsToDraw, scopeDepth, scopedElements } from '../../src/model/drawn-graph.ts';
-import { draws, typeLegend } from '../../src/model/presentation.ts';
+import { draws, typeLegend, type GraphElements } from '../../src/model/presentation.ts';
 import { objectMatches } from '../../src/model/query.ts';
 import { listedTypes } from '../../src/model/classify.ts';
 import { makeRandom } from '../random-edits.ts';
@@ -31,6 +31,7 @@ export function compareGraphs(name: string, doc: SpdxDocument, side: Kernel, nod
   if (graph.length === 0) return;
   const places = new Map(nodes.map((node, at) => [node, at])), placeOf = (node: number): number => places.get(node)!, nodeOf = (at: number | null): number | null => (at === null ? null : nodes[at]!);
   const toNodes = (id: string): string => placedId(id, (at) => nodes[at]!), toPlaces = (id: string): string => placedId(id, placeOf);
+  const placed = (elements: GraphElements): GraphElements => placedGraph(elements, placeOf, (at) => elementId(graph[at]!) !== undefined);
   let scope: number | null = null;
   for (let at = 0; at < asks; at += 1) {
     // A scope stays for some questions, because the kernel keeps what it made for it.
@@ -48,7 +49,7 @@ export function compareGraphs(name: string, doc: SpdxDocument, side: Kernel, nod
     const today = elementsToDraw({ doc, scope, graphStyle: style, center: null, filter, depth, expansion }), whole = scopedElements(doc, scope, style);
     const { elements, levels, types } = runThrough(askGraph(side, ask)), counts = Array.from({ length: levels.length }, () => 0);
     for (const level of info.depth.values()) counts[level]! += 1;
-    same(label, today, placedGraph(elements, placeOf));
+    same(label, today, placed(elements));
     same(`${label}, levels`, [info.max, counts], [Math.max(0, levels.length - 1), levels]);
     same(`${label}, types`, typeLegend(whole).map((entry) => [entry.type, entry.count]).sort(), [...types].sort());
     const one = int(graph.length), matching = whole.nodes.flatMap(({ data: { index } }) => (index >= 0 && objectMatches(graph[index]!, filter) ? [index] : []));
@@ -57,7 +58,7 @@ export function compareGraphs(name: string, doc: SpdxDocument, side: Kernel, nod
     if (depth !== null && Number.isInteger(depth) && depth > 0) same(`${label}, pins for ${one}`, pinsToday(doc, scope, depth, expansion, one), runThrough(pinsFor(side, ask, nodes[one]!)).map(toPlaces));
     if (ids.length > 0) { const id = pick(ids); same(`${label}, above ${id}`, ancestorsOf(info, id), runThrough(ancestorsIn(side, nodeOf(scope), toNodes(id))).map(toPlaces)); }
     const center = int(graph.length), next = elementsToDraw({ doc, scope, graphStyle: style, center, filter, depth, expansion });
-    same(`${name}: neighbors of ${center}`, next, placedGraph(runThrough(askGraph(side, { ...ask, center: nodes[center]! })).elements, placeOf));
+    same(`${name}: neighbors of ${center}`, next, placed(runThrough(askGraph(side, { ...ask, center: nodes[center]! })).elements));
     same(`${name}: is ${one} next to ${center}`, draws(next, one), runThrough(drawsNode(side, { center: nodes[center]! }, nodes[one]!)));
   }
 }

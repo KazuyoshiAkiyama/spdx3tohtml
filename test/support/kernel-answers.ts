@@ -17,10 +17,11 @@ interface Places {
 // An id of a node or an edge with places instead of nodes.
 export const placedId = (id: string, placeOf: (node: number) => number): string => id.replace(/(^|-)([ni]?)(\d+)(?=-|$)|^e(\d+)/g, (_, before: string | undefined, kind: string | undefined, node: string | undefined, relationship: string | undefined) => (relationship === undefined ? `${before}${kind}${placeOf(Number(node))}` : `e${placeOf(Number(relationship))}`));
 
-export function placedGraph({ nodes, edges }: GraphElements, placeOf: (node: number) => number): GraphElements {
+// The key of an element without an id is its number. An id can look like one, so a caller that knows the document gives `hasId`.
+export function placedGraph({ nodes, edges }: GraphElements, placeOf: (node: number) => number, hasId: (place: number) => boolean = () => false): GraphElements {
   const id = (of: string): string => (/^(x|more)/.test(of) ? of : placedId(of, placeOf));
   return {
-    nodes: nodes.map(({ data }) => ({ data: { ...data, id: id(data.id), ...(data.index < 0 ? {} : { index: placeOf(data.index), order: data.order === 0 ? 0 : placeOf(data.order - 1) + 1, key: data.key === data.id ? id(data.key) : data.key }) } })),
+    nodes: nodes.map(({ data }) => ({ data: { ...data, id: id(data.id), ...(data.index < 0 ? {} : { index: placeOf(data.index), order: data.order === 0 ? 0 : placeOf(data.order - 1) + 1, key: data.key === data.id && !hasId(placeOf(data.index)) ? id(data.key) : data.key }) } })),
     edges: edges.map(({ data }) => ({ data: { ...data, id: id(data.id), source: id(data.source), target: id(data.target), ...(data.index !== undefined && { index: placeOf(data.index) }) } })),
   };
 }

@@ -194,7 +194,7 @@ function drawnGraph(kernel: Kernel, { center = null, style = 'simplified' }: Gra
   return { elements, levels: [...levels], types: typeCounts(totals, types) };
 }
 
-// These four take turns: a caller can end the task between two of them, or run them through.
+// These take turns: a caller can end the task between two of them, or run them through.
 export const askGraph = (kernel: Kernel, ask: GraphAsk): Generator<void, DrawnGraph> => asked(kernel, ask, () => drawnGraph(kernel, ask));
 
 // The elements in the scope that match the query, drawn or not.
