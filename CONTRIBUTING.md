@@ -68,12 +68,12 @@ The selection saves the most on a change to the documents, to a configuration, o
 
 ## Renew the expected answers
 
-[test/expected/](test/expected) holds the answers of the program about the fixtures: rows, details, graphs, issues, exports, and kept edits. `test/expected.test.ts` compares them with the answers of the code. A changed answer is a fault, unless the change is the purpose of the commit.
+[test/expected/](test/expected) holds the answers of the program about the fixtures. Three documents have them as text, and most other answers are SHA-256 hashes. `test/expected.test.ts` compares them with the answers of the code. A changed answer is a fault, unless the change is the purpose of the commit.
 
-1. Read the message of the test. It names the document, the question, and the file with the new answer. To see the former answer, run this command on the commit before, with the document and the question of the message.
+1. Read the message of the test. It names the document, the question, and the file with the new answer. To see the former answer, run this command on the commit before, with the document and the question of the message, each in quotation marks.
 
 ```sh
-node scripts/expected.mjs minimum-elements.spdx.json rows
+node scripts/expected.mjs 'before>after' 'rows'
 ```
 
 2. If the new answer is right, write the files again, and give the reason in the commit message.
@@ -82,9 +82,9 @@ node scripts/expected.mjs minimum-elements.spdx.json rows
 node scripts/expected.mjs --write
 ```
 
-The script keeps the edits of the files and writes only their results again. It chooses edits for a document that has none, so a new fixture gets its own. The answers about the AGL image, which only `test/expected.heavy.test.ts` reads, change only if the image is there. `node scripts/fetch-samples.mjs scripts/measure-samples.json` fetches it while its server keeps it.
+The script keeps the edits of the files and writes only their results again. It chooses edits for a document that has none, so a new fixture gets its own. The AGL answers change only if the image is there. [Its fetch command and its limits](#measure-large-documents) are below.
 
-**Check.** `npm test` passes, and `git diff test/expected` shows only the answers that you meant to change.
+**Check.** `npm test` passes. If you wrote the AGL answers, run `npm run test:heavy` too. `git diff test/expected` shows only the answers that you meant to change. A hash shows only that an answer changed: compare the texts of step 1.
 
 ## Compatibility
 

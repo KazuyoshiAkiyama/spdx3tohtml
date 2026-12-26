@@ -1,108 +1,32 @@
 import assert from 'node:assert/strict';
-import { changesReadOnly, assignRelationships, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, setProperty, type DeleteImpact } from '../../src/model/edit.ts';
+import { readDocument, StreamError } from '../../src/convert/input.ts';
+import { changesReadOnly, assignRelationships, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
 import { readOnlyAt } from '../../src/model/classify.ts';
 import { ancestorsOf } from '../../src/model/depth.ts';
-import type { DiffLine } from '../../src/model/diff.ts';
 import { diffCounts, diffRows, elementChange } from '../../src/model/diff-rows.ts';
-import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
+import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
 import { elementsToDraw, scopeDepth } from '../../src/model/drawn-graph.ts';
 import { withNewCreationInfo, type Renames } from '../../src/model/edited-export.ts';
 import { copyFragment, pasteFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
-import { inspect, type Inspected } from '../../src/model/inspect.ts';
-import type { Json } from '../../src/model/json.ts';
+import { inspect } from '../../src/model/inspect.ts';
 import { parseOpenVex } from '../../src/model/openvex.ts';
-import { popupModel, relatedOf, type RelatedKind, type RelatedList } from '../../src/model/popup.ts';
-import type { GraphElements, GraphStyle } from '../../src/model/presentation.ts';
-import { propertyCandidates, type Candidate } from '../../src/model/suggest.ts';
+import { popupModel, relatedOf } from '../../src/model/popup.ts';
+import { propertyCandidates } from '../../src/model/suggest.ts';
 import { columnFacets, filterRows, viewRows } from '../../src/model/table-view.ts';
-import { documentTabSections, NO_FILTERS, tabCounts, tabRows, type ColumnFilters, type ColumnId, type DocumentSection, type Facet, type PropertyKeys, type Row, type TableSort } from '../../src/model/tables.ts';
-import type { GridTab, TabId } from '../../src/model/tabs.ts';
-import type { Findings } from '../../src/model/validate.ts';
-import { NO_VEX, unmatchedProducts, type UnmatchedProduct } from '../../src/model/vex.ts';
+import { documentTabSections, NO_FILTERS, scopeIndex, tabCounts, tabRows, type PropertyKeys } from '../../src/model/tables.ts';
+import { GRID_TABS, type GridTab } from '../../src/model/tabs.ts';
+import { NO_VEX, unmatchedProducts } from '../../src/model/vex.ts';
 import { indented } from '../fixture.ts';
+import { chooseDelete, choosePaste, chooseRename, makeRandom, nextEdit } from '../random-edits.ts';
+import { apply, CREATED_AT, type Answers, type Choose, type Edit, type Extra, type Open, type Step, type TableAsk } from './expected.ts';
 import { checkModelConformance, validateDocument } from './validation.ts';
 
-// Every number that names an element is its place in @graph at that time.
-export type Edit =
-  | { do: 'create'; type: string; name: string; about?: number }
-  | { do: 'relate'; from: string; to: string[]; relationshipType: string; type: string }
-  | { do: 'assign'; selected: number[]; target: number; relationshipType: string; direction: 'out' | 'in' }
-  | { do: 'delete'; at: number; withReferrers: boolean }
-  // A new spdxId or @id renames the element.
-  | { do: 'set'; at: number; key: string; value: Json }
-  | { do: 'removeProperty'; at: number; key: string }
-  | { do: 'paste'; text: string };
-
-// The same elements by numbers that last: the places when the document was read, and then a number for each element that was added.
-export type NumberedEdit = Edit & { nodes: number[] };
-
-export function placesOf({ at, about, selected = [], target, places = [] }: { do: string; at?: number; about?: number; selected?: number[]; target?: number; places?: number[] }): number[] {
+function placesOf({ at, about, selected = [], target, places = [] }: { do: string; at?: number; about?: number; selected?: number[]; target?: number; places?: number[] }): number[] {
   return [...places, ...selected, ...[target, at, about].filter((place) => place !== undefined)];
 }
 
-export interface GraphAsk {
-  style?: GraphStyle;
-  scope?: number;
-  center?: number;
-  query?: string;
-  type?: string;
-  depth?: number;
-  // The key is the place of a node, which can be followed by \0, 'in' or 'out', \0 and a relationship type.
-  expanded?: Readonly<Record<string, number>>;
-  pinned?: readonly number[];
-}
-
-export interface TableAsk {
-  query?: string;
-  type?: string;
-  within?: string;
-  sort?: TableSort;
-  filters?: ColumnFilters;
-}
-
-export interface Details {
-  inspected: Inspected | null;
-  popup: ReturnType<typeof popupModel>;
-  related: Record<RelatedKind, RelatedList>;
-  change: readonly DiffLine[];
-  removal: { impact: DeleteImpact; referrers: { index: number; keys: string[] }[] };
-}
-
-// What the page and the command ask of one open document. The kernel answers the same questions.
-export interface Answers {
-  size(): number;
-  counts(scope: number | null, keys: PropertyKeys): Readonly<Record<TabId, number>>;
-  rows(tab: GridTab, scope?: number | null, keys?: readonly string[]): readonly Row[];
-  // The keys of the rows that the search finds, and of those that the filters leave.
-  view(tab: GridTab, ask: TableAsk): { searched: readonly string[]; shown: readonly string[] };
-  // The values of a column in the rows that the filters of the other columns leave.
-  facets(tab: GridTab, ask: TableAsk, column: ColumnId): readonly Facet[];
-  documentTab(): readonly DocumentSection[];
-  details(at: number): Details;
-  suggestions(type: string, key: string): readonly Candidate[];
-  graph(ask: GraphAsk): GraphElements;
-  ancestors(node: string, scope: number | null): readonly string[];
-  issues(): Findings;
-  unmatchedProducts(): readonly UnmatchedProduct[];
-  exported(): string;
-  // The export with the new CreationInfo, or null when the document is the one that was read.
-  editedExport(now: Date, version: string): string | null;
-  copy(places: readonly number[]): string;
-  // Whether the edit was made. A refused one leaves nothing to undo.
-  edit(edit: NumberedEdit): boolean;
-  undo(): void;
-  redo(): void;
-}
-
-export interface Extra {
-  vex?: readonly { name: string; text: string }[];
-  before?: string;
-}
-
-const CREATED_AT = '2026-01-01T00:00:00Z';
-
-export type Today = Answers & { readonly doc: SpdxDocument; readonly nodes: readonly number[] };
+type Today = Answers & { readonly doc: SpdxDocument; readonly nodes: readonly number[] };
 
 interface State {
   doc: SpdxDocument;
@@ -110,6 +34,7 @@ interface State {
   nodes: readonly number[];
 }
 
+const NO_KEYS = Object.fromEntries(GRID_TABS.map((tab) => [tab, []])) as unknown as PropertyKeys;
 const NODE = 'spdx3tohtmlNode';
 
 // The nodes that a removal leaves. A mark goes with each element, because the removal also rewrites elements.
@@ -118,8 +43,7 @@ function nodesLeft(doc: SpdxDocument, edit: Edit & { do: 'delete' }, nodes: read
   return graphOf(removeElementCascade(marked, edit.at, edit.withReferrers).document).map((obj) => nodes[Number(obj[NODE])] ?? -1);
 }
 
-export function openToday(text: string, extra: Extra = {}): Today {
-  const first = parseDocument(text);
+function answersOf(first: SpdxDocument, extra: Extra = {}): Today {
   const vex = extra.vex?.flatMap((file) => parseOpenVex(file.text, file.name)) ?? NO_VEX;
   const base = extra.before === undefined ? null : { name: 'before', doc: parseDocument(extra.before) };
   const start: State = { doc: first, renames: new Map(), nodes: graphOf(first).map((_, at) => at) };
@@ -128,7 +52,7 @@ export function openToday(text: string, extra: Extra = {}): Today {
   let known = start.nodes.length;
   const state = (): State => states[now] ?? start;
   const rows: Answers['rows'] = (tab, scope = null, keys = []) => (base ? diffRows(base, state().doc, tab, scope, keys, vex) : tabRows(state().doc, tab, scope, keys, vex));
-  const seen = (tab: GridTab, { query = '', type = '', within = '', sort, filters = NO_FILTERS }: TableAsk) => viewRows(state().doc, rows(tab), { query, type, within, sort: sort ?? null, filters });
+  const seen = (tab: GridTab, { query = '', type = '', within = '', sort, filters = NO_FILTERS, scope, keys }: TableAsk) => viewRows(state().doc, rows(tab, scope, keys), { query, type, within, sort: sort ?? null, filters });
 
   function edited(edit: Edit): { doc: SpdxDocument; renames?: Renames } | null {
     const { doc, renames } = state();
@@ -160,7 +84,11 @@ export function openToday(text: string, extra: Extra = {}): Today {
     get doc() { return state().doc; },
     get nodes() { return state().nodes; },
     size: () => graphOf(state().doc).length,
-    counts: (scope, keys) => (base ? diffCounts(base, state().doc, scope, keys, vex) : tabCounts(state().doc, scope, keys, vex)),
+    offersScope(at) {
+      const { doc } = state();
+      return scopeIndex(doc, elementId(graphOf(doc)[at] ?? {}) ?? null) === at;
+    },
+    counts: (scope) => (base ? diffCounts(base, state().doc, scope, NO_KEYS, vex) : tabCounts(state().doc, scope, NO_KEYS, vex)),
     rows,
     view(tab, ask) {
       const { searched, rows: shown } = seen(tab, ask);
@@ -212,3 +140,34 @@ export function openToday(text: string, extra: Extra = {}): Today {
     redo() { now = Math.min(states.length - 1, now + 1); },
   };
 }
+
+export const openToday: Open = async (text, extra) => {
+  try {
+    return answersOf((await readDocument([text])).document, extra);
+  } catch (error) {
+    if (error instanceof StreamError) return null;
+    throw error;
+  }
+};
+
+const STEPS = 20;
+
+export const chooseRun: Choose = ({ text }, seed) => {
+  const [first, doc, random] = [answersOf(parseDocument(text)), answersOf(parseDocument(text)), makeRandom(seed)];
+  const steps: Step[] = [];
+  while (steps.length < STEPS) {
+    const kind = random.int(10);
+    const chosen = kind < 2 ? [chooseRename(doc.doc, random)]
+      : kind < 4 ? [chooseDelete(doc.doc, random)]
+      : kind < 5 ? [choosePaste(first.doc, doc.doc, random)]
+      : nextEdit(doc.doc, random)?.applied.kept;
+    if (!chosen) break;
+    for (const edit of chosen) {
+      if (!edit) continue;
+      const nodes = placesOf(edit).map((at) => (edit.do === 'paste' && edit.of === 'first' ? at : doc.nodes[at] ?? -1));
+      const step = { ...edit, nodes };
+      apply(first, doc, step, steps.push(step));
+    }
+  }
+  return [{ seed, steps }];
+};

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 export const UPDATE_GOLDENS = 'npm run generate-columns';
 
-export function lineDiff(expected: readonly string[], actual: readonly string[], above = 0): string[] {
+function lineDiff(expected: readonly string[], actual: readonly string[]): string[] {
   const common: number[][] = Array.from({ length: expected.length + 1 }, () => new Array<number>(actual.length + 1).fill(0));
   for (let row = expected.length - 1; row >= 0; row -= 1) {
     for (let column = actual.length - 1; column >= 0; column -= 1) {
@@ -18,10 +18,10 @@ export function lineDiff(expected: readonly string[], actual: readonly string[],
       row += 1;
       column += 1;
     } else if (column >= actual.length || (row < expected.length && common[row + 1]![column]! >= common[row]![column + 1]!)) {
-      out.push(`- ${above + row + 1}: ${expected[row]}`);
+      out.push(`- ${row + 1}: ${expected[row]}`);
       row += 1;
     } else {
-      out.push(`+ ${above + column + 1}: ${actual[column]}`);
+      out.push(`+ ${column + 1}: ${actual[column]}`);
       column += 1;
     }
   }

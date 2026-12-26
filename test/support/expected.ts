@@ -1,16 +1,116 @@
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { olderEdition } from '../../scripts/gen-rich-sample-old.mjs';
-import { offersValues, TAB_CELL_KINDS, tabProperties, type ColumnId, type PropertyKeys, type Row, type TableSort } from '../../src/model/tables.ts';
-import { GRID_TABS, type GridTab } from '../../src/model/tabs.ts';
+import type { DiffLine } from '../../src/model/diff.ts';
+import type { DeleteImpact } from '../../src/model/edit.ts';
+import type { Inspected } from '../../src/model/inspect.ts';
+import type { Json } from '../../src/model/json.ts';
+import type { popupModel, RelatedKind, RelatedList } from '../../src/model/popup.ts';
+import type { GraphElements, GraphStyle } from '../../src/model/presentation.ts';
+import type { Candidate } from '../../src/model/suggest.ts';
+import { offersValues, propertyColumnId, TAB_CELL_KINDS, tabProperties, type ColumnFilters, type ColumnId, type DocumentSection, type Facet, type Row, type TableSort } from '../../src/model/tables.ts';
+import { GRID_TABS, type GridTab, type TabId } from '../../src/model/tabs.ts';
+import type { Findings } from '../../src/model/validate.ts';
+import type { UnmatchedProduct } from '../../src/model/vex.ts';
 import { fixture, repoPath } from '../fixture.ts';
-import { lineDiff } from '../golden.ts';
-import { chooseDelete, choosePaste, chooseRename, makeRandom, nextEdit, type KeptEdit } from '../random-edits.ts';
-import { openToday, placesOf, type Answers, type Edit, type Extra, type GraphAsk, type TableAsk } from './today.ts';
+import { canonical } from '../normalized.ts';
 
-export type Open = (text: string, extra?: Extra) => Answers;
+// Every number that names an element is its place in @graph at that time.
+export type Edit =
+  | { do: 'create'; type: string; name: string; about?: number }
+  | { do: 'relate'; from: string; to: string[]; relationshipType: string; type: string }
+  | { do: 'assign'; selected: number[]; target: number; relationshipType: string; direction: 'out' | 'in' }
+  | { do: 'delete'; at: number; withReferrers: boolean }
+  | { do: 'set'; at: number; key: string; value: Json }
+  | { do: 'removeProperty'; at: number; key: string }
+  | { do: 'paste'; text: string };
+
+// The same elements by numbers that last: the places when the document was read, and then a number for each element that was added.
+export type NumberedEdit = Edit & { nodes: number[] };
+
+// A paste names what it copies: places in the document as it was read, or as it is.
+export type KeptEdit = Exclude<Edit, { do: 'paste' }> | { do: 'paste'; of: 'first' | 'now'; places: number[] };
+
+export type Step = KeptEdit & { nodes: number[] };
+
+export interface Run {
+  seed: number;
+  steps: Step[];
+}
+
+export interface GraphAsk {
+  style?: GraphStyle;
+  scope?: number;
+  center?: number;
+  query?: string;
+  type?: string;
+  depth?: number;
+  // The key is the place of a node, which can be followed by \0, 'in' or 'out', \0 and a relationship type.
+  expanded?: Readonly<Record<string, number>>;
+  pinned?: readonly number[];
+}
+
+export interface TableAsk {
+  scope?: number;
+  // The properties whose columns are shown.
+  keys?: readonly string[];
+  query?: string;
+  type?: string;
+  within?: string;
+  sort?: TableSort;
+  filters?: ColumnFilters;
+}
+
+export interface Details {
+  inspected: Inspected | null;
+  popup: ReturnType<typeof popupModel>;
+  related: Record<RelatedKind, RelatedList>;
+  change: readonly DiffLine[];
+  removal: { impact: DeleteImpact; referrers: { index: number; keys: string[] }[] };
+}
+
+// What the page and the command ask of one open document.
+export interface Answers {
+  size(): number;
+  // Whether the tabs can be limited to the element.
+  offersScope(at: number): boolean;
+  counts(scope: number | null): Readonly<Record<TabId, number>>;
+  rows(tab: GridTab, scope?: number | null, keys?: readonly string[]): readonly Row[];
+  // The keys of the rows that the search finds, and of those that the filters leave.
+  view(tab: GridTab, ask: TableAsk): { searched: readonly string[]; shown: readonly string[] };
+  // The values of a column in the rows that the filters of the other columns leave.
+  facets(tab: GridTab, ask: TableAsk, column: ColumnId): readonly Facet[];
+  documentTab(): readonly DocumentSection[];
+  details(at: number): Details;
+  suggestions(type: string, key: string): readonly Candidate[];
+  graph(ask: GraphAsk): GraphElements;
+  ancestors(node: string, scope: number | null): readonly string[];
+  issues(): Findings;
+  unmatchedProducts(): readonly UnmatchedProduct[];
+  exported(): string;
+  // The export with the new CreationInfo, or null when the document is the one that was read.
+  editedExport(now: Date, version: string): string | null;
+  copy(places: readonly number[]): string;
+  // Whether the edit was made. A refused one leaves nothing to undo. An element is created at CREATED_AT.
+  // Each call of crypto.randomUUID gives one new identifier: first for each new element in the order of the result, then for each blank node.
+  // A paste asks for all that it was given, also for what it then leaves out.
+  edit(edit: NumberedEdit): boolean;
+  undo(): void;
+  redo(): void;
+}
+
+export interface Extra {
+  vex?: readonly { name: string; text: string }[];
+  before?: string;
+}
+
+// Null for a document that is refused. Any other failure is an error.
+export type Open = (text: string, extra?: Extra) => Promise<Answers | null>;
+
+export const CREATED_AT = '2026-01-01T00:00:00Z';
 
 export interface ExpectedDocument extends Extra {
   name: string;
@@ -23,6 +123,8 @@ const element = (type: string, spdxId: string, more: object = {}): object => ({ 
 const relationship = (spdxId: string, from: string, to: string[], relationshipType: string): object => ({ type: 'Relationship', spdxId, from, to, relationshipType });
 const users = Array.from({ length: 120 }, (_, at) => `u${at}`);
 const hub = [element('software_Package', 'hub'), ...users.map((id) => element('software_Package', id))];
+
+const named = (type: string, names: string[]): object[] => names.map((name, at) => element(type, `${type}-${at}`, { name, summary: names.at(-1 - at) }));
 
 const MADE: Record<string, object[]> = {
   // A target that is named inside an object before it is named directly.
@@ -41,6 +143,11 @@ const MADE: Record<string, object[]> = {
   'hub-120-in': [...hub, ...users.map((id, at) => relationship(`r${at}`, id, ['hub'], at % 2 ? 'dependsOn' : 'contains'))],
   'hub-120-one-relationship': [...hub, relationship('r', 'hub', [...users].reverse(), 'contains'), relationship('r2', 'hub', users, 'dependsOn')],
   'hub-root-elements': [...hub, ...users.map((id, at) => element('software_Sbom', `s${at}`, { rootElement: ['hub', id] })), ...users.map((_, at) => ({ type: 'Annotation', spdxId: `a${at}`, subject: 'hub', annotationType: 'other', statement: 'x' }))],
+  // Texts that the collator holds equal, alone and beside others. Only the files have characters far from ASCII.
+  'equal-names': [
+    ...named('software_Package', ['zurich', 'Zürich', 'eb', 'Zurich', 'EA', 'Éa', 'ea', 'v01', 'V1', 'v1', 'a b', 'A B', 'a-b']),
+    ...named('software_File', ['カ', 'か', 'Ａ', 'a', 'A', 'e\u0301', 'é', 'E', 'ß', 'SS', 'ss', 'æ', 'ae', '١', '1', '01', 'a\u0001b', 'AB', 'ab']),
+  ],
 };
 
 const READABLE: Readonly<Record<string, string>> = {
@@ -71,7 +178,6 @@ function pairs(): ExpectedDocument[] {
   ];
 }
 
-// The AGL image is not in git: scripts/measure-samples.json says where it comes from.
 export function aglDocument(): ExpectedDocument | null {
   const [file] = globSync('external/agl/*.json', { cwd: repoPath('fixtures') });
   return file === undefined ? null : { name: file.replaceAll('\\', '/'), text: fixture(file), heavy: true };
@@ -80,77 +186,69 @@ export function aglDocument(): ExpectedDocument | null {
 export function documents(): ExpectedDocument[] {
   const files = globSync('**/*.{json,jsonld}', { cwd: repoPath('fixtures') }).map((name) => name.replaceAll('\\', '/')).filter((name) => !name.startsWith('external/') && !NOT_SPDX.includes(name)).sort();
   return [
-    ...files.map((name) => ({ name, text: fixture(name).replace(/^\ufeff/, '') })),
+    // The lone surrogate of hostile-strings.json is read as U+FFFD.
+    ...files.map((name) => ({ name, text: fixture(name).replace(/^\ufeff/, '').replaceAll('\\ud800', '\\ufffd') })),
     ...Object.entries(MADE).map(([name, graph]) => ({ name, text: JSON.stringify({ '@context': 'c', '@graph': graph }) })),
     ...pairs(),
   ];
 }
 
-const byKey = ([left]: readonly [string, unknown], [right]: readonly [string, unknown]): number => (left < right ? -1 : 1);
-
-// JSON with the keys of each object in order, so the text does not depend on who built the value.
-function plain(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(plain).join()}]`;
-  if (typeof value !== 'object' || value === null) return JSON.stringify(value) ?? 'null';
-  return `{${Object.entries(value).filter(([, held]) => held !== undefined).sort(byKey).map(([key, held]) => `${JSON.stringify(key)}:${plain(held)}`).join()}}`;
-}
-
 const columnsOf = (tab: GridTab): ColumnId[] => Object.keys(TAB_CELL_KINDS[tab]) as ColumnId[];
 const places = (doc: Answers): number[] => Array.from({ length: doc.size() }, (_, at) => at);
-const NO_KEYS = Object.fromEntries(GRID_TABS.map((tab) => [tab, []])) as unknown as PropertyKeys;
+const propertiesOf = (tab: GridTab): string[] => [...tabProperties(tab).keys()];
+const DIRECTIONS = ['asc', 'desc'] as const;
 
 function* rowsOf(rows: readonly Row[], tab: GridTab, showsCell = (_column: string): boolean => true): Generator<string> {
   for (const row of rows) {
-    yield `${tab} ${row.key} ${plain({ index: row.index, marked: row.marked, change: row.change })}`;
-    for (const [column, cell] of Object.entries(row.cells()).sort(byKey)) if (showsCell(column)) yield `  ${column} ${plain(cell)}`;
+    yield `${tab} ${row.key} ${canonical({ index: row.index, marked: row.marked, change: row.change })}`;
+    const cells: Record<string, unknown> = row.cells();
+    for (const column of Object.keys(cells).filter(showsCell).sort()) yield `  ${column} ${canonical(cells[column])}`;
   }
 }
 
 function* graphOf(doc: Answers, ask: GraphAsk): Generator<string> {
-  yield `graph ${plain(ask)}`;
+  yield `graph ${canonical(ask)}`;
   const { nodes, edges } = doc.graph(ask);
-  for (const { data } of nodes) yield `  node ${plain(data)}`;
-  for (const { data } of edges) yield `  edge ${plain(data)}`;
+  for (const { data } of nodes) yield `  node ${canonical(data)}`;
+  for (const { data } of edges) yield `  edge ${canonical(data)}`;
 }
 
 function* viewOf(doc: Answers, tab: GridTab, ask: TableAsk): Generator<string> {
   const { searched, shown } = doc.view(tab, ask);
-  yield `${tab} ${plain(ask)}`;
+  yield `${tab} ${canonical(ask)}`;
   yield `  searched ${searched.join(' ')}`;
   yield `  shown ${shown.join(' ')}`;
 }
 
 function facetsOf(doc: Answers, tab: GridTab, ask: TableAsk, column: ColumnId): string {
-  return `${tab} values of ${column} ${plain(ask)} ${plain(doc.facets(tab, ask, column))}`;
+  return `${tab} values of ${column} ${canonical(ask)} ${canonical(doc.facets(tab, ask, column))}`;
 }
 
-// A few scopes of each tab that offers one.
-const scopesOf = (doc: Answers): number[] => (['packages', 'files', 'licenses'] as const).flatMap((tab) => {
-  const found = doc.rows(tab).flatMap(({ index }) => (index === null ? [] : [index]));
+const scopesOf = (doc: Answers): number[] => GRID_TABS.flatMap((tab) => {
+  const found = doc.rows(tab).flatMap(({ index }) => (index !== null && doc.offersScope(index) ? [index] : []));
   return [...new Set([...found.slice(0, 3), ...found.slice(-1)])];
 });
 
 type Question = (doc: Answers) => Iterable<string>;
 
-// The questions whose answers are kept as text for the documents of READABLE.
 const TEXTS: Record<string, Question> = {
   * rows(doc) {
-    yield `counts ${plain(doc.counts(null, NO_KEYS))}`;
+    yield `counts ${canonical(doc.counts(null))}`;
     for (const tab of GRID_TABS) yield* rowsOf(doc.rows(tab), tab);
   },
   * 'document-tab'(doc) {
-    for (const { id, rows } of doc.documentTab()) for (const { key, cell } of rows) yield `${id} ${key} ${plain(cell)}`;
+    for (const { id, rows } of doc.documentTab()) for (const { key, cell } of rows) yield `${id} ${key} ${canonical(cell)}`;
   },
   * details(doc) {
     for (const at of places(doc)) {
       const { inspected, popup, related, change, removal } = doc.details(at);
-      yield `element ${at} ${plain(inspected?.element)}`;
-      yield `  linked ${plain(inspected?.linked)}`;
-      yield `  popup ${plain(popup)}`;
-      yield `  referencedBy ${plain(related.referencedBy)}`;
-      yield `  references ${plain(related.references)}`;
-      yield `  removal ${plain(removal)}`;
-      if (change.length > 0) yield `  change ${plain(change)}`;
+      yield `element ${at} ${canonical(inspected?.element)}`;
+      yield `  linked ${canonical(inspected?.linked)}`;
+      yield `  popup ${canonical(popup)}`;
+      yield `  referencedBy ${canonical(related.referencedBy)}`;
+      yield `  references ${canonical(related.references)}`;
+      yield `  removal ${canonical(removal)}`;
+      if (change.length > 0) yield `  change ${canonical(change)}`;
     }
   },
   * graph(doc) {
@@ -158,18 +256,17 @@ const TEXTS: Record<string, Question> = {
   },
   * issues(doc) {
     const { issues, modelIssues } = doc.issues();
-    for (const issue of issues) yield `schema ${plain(issue)}`;
-    for (const issue of modelIssues) yield `model ${plain(issue)}`;
+    for (const issue of issues) yield `schema ${canonical(issue)}`;
+    for (const issue of modelIssues) yield `model ${canonical(issue)}`;
   },
 };
 
-// The others are kept as a hash for every document.
 const HASHED: Record<string, Question> = {
   * export(doc) {
     yield doc.exported();
   },
   * 'property-columns'(doc) {
-    for (const tab of GRID_TABS) yield* rowsOf(doc.rows(tab, null, [...tabProperties(tab).keys()]), tab, (column) => column.startsWith('property:'));
+    for (const tab of GRID_TABS) yield* rowsOf(doc.rows(tab, null, propertiesOf(tab)), tab, (column) => column.startsWith('property:'));
   },
   * suggestions(doc) {
     const asked = new Set(places(doc).flatMap((at) => {
@@ -178,18 +275,37 @@ const HASHED: Record<string, Question> = {
     }));
     for (const pair of asked) {
       const [type = '', key = ''] = pair.split(' ');
-      yield `${pair} ${plain(doc.suggestions(type, key))}`;
+      yield `${pair} ${canonical(doc.suggestions(type, key))}`;
     }
   },
   * scopes(doc) {
     for (const scope of scopesOf(doc)) {
-      yield `scope ${scope} ${plain(doc.counts(scope, NO_KEYS))}`;
-      for (const tab of GRID_TABS) yield* rowsOf(doc.rows(tab, scope), tab, () => false);
+      yield `scope ${scope} ${canonical(doc.counts(scope))}`;
+      for (const tab of GRID_TABS) {
+        yield* rowsOf(doc.rows(tab, scope), tab, () => false);
+        for (const column of columnsOf(tab)) {
+          yield* viewOf(doc, tab, { scope, query: 'a', sort: { column, direction: 'desc' } });
+          yield facetsOf(doc, tab, { scope }, column);
+        }
+      }
       for (const ask of [{ scope }, { scope, depth: 1 }, { scope, style: 'full' }] as const) yield* graphOf(doc, ask);
     }
   },
   * sorts(doc) {
-    for (const tab of GRID_TABS) for (const column of columnsOf(tab)) for (const direction of ['asc', 'desc'] as const) yield* viewOf(doc, tab, { sort: { column, direction } });
+    for (const tab of GRID_TABS) for (const column of columnsOf(tab)) for (const direction of DIRECTIONS) yield* viewOf(doc, tab, { sort: { column, direction } });
+  },
+  * 'property-views'(doc) {
+    for (const tab of GRID_TABS) {
+      const keys = propertiesOf(tab);
+      yield* viewOf(doc, tab, { keys, query: 'a' });
+      for (const column of keys.map(propertyColumnId)) {
+        for (const direction of DIRECTIONS) yield* viewOf(doc, tab, { keys, sort: { column, direction } });
+        yield* viewOf(doc, tab, { keys, filters: { [column]: { contains: 'a', values: null } } });
+        yield facetsOf(doc, tab, { keys }, column);
+        const value = doc.facets(tab, { keys }, column)[0]?.value;
+        if (value) yield* viewOf(doc, tab, { keys, within: value });
+      }
+    }
   },
   * searches(doc) {
     const types = [...new Set(places(doc).map((at) => doc.details(at).popup?.type ?? ''))];
@@ -244,7 +360,7 @@ const HASHED: Record<string, Question> = {
     for (const center of places(doc)) yield* graphOf(doc, { center });
   },
   * 'unmatched-products'(doc) {
-    for (const product of doc.unmatchedProducts()) yield plain(product);
+    for (const product of doc.unmatchedProducts()) yield canonical(product);
   },
 };
 
@@ -261,14 +377,7 @@ function sha(lines: Iterable<string>): string {
 const EXPORTED_AT = new Date('2026-02-03T04:05:06Z');
 const STEP = '> ';
 
-type Step = KeptEdit & { nodes: number[] };
-
-interface Run {
-  seed: number;
-  steps: Step[];
-}
-
-function keptRuns(text: string): Run[] {
+function parseRuns(text: string): Run[] {
   const runs: Run[] = [];
   for (const line of text.split('\n')) {
     const seed = /^seed (\d+)$/.exec(line)?.[1];
@@ -278,43 +387,21 @@ function keptRuns(text: string): Run[] {
   return runs;
 }
 
-// The identifiers that an edit makes are the same in each run: they count from the number of the step.
+// New identifiers count from the number of the step, so each run gives the same.
 function withKnownIds<T>(step: number, run: () => T): T {
   let issued = 0;
   Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: () => `00000000-0000-4000-8000-${String(step * 1000 + (issued += 1)).padStart(12, '0')}` });
   try {
     return run();
   } finally {
-    // The method of the prototype is there again.
+    // Uncovers the method of the prototype.
     Reflect.deleteProperty(crypto, 'randomUUID');
   }
 }
 
-function apply(first: Answers, doc: Answers, kept: Step, step: number): boolean {
+export function apply(first: Answers, doc: Answers, kept: Step, step: number): boolean {
   const edit: Edit = kept.do === 'paste' ? { do: 'paste', text: (kept.of === 'first' ? first : doc).copy(kept.places) } : kept;
   return withKnownIds(step, () => doc.edit({ ...edit, nodes: kept.nodes }));
-}
-
-const STEPS = 20;
-
-function chooseRun({ text }: ExpectedDocument, seed: number): Run {
-  const [first, doc, random] = [openToday(text), openToday(text), makeRandom(seed)];
-  const steps: Step[] = [];
-  while (steps.length < STEPS) {
-    const kind = random.int(10);
-    const chosen = kind < 2 ? [chooseRename(doc.doc, random)]
-      : kind < 4 ? [chooseDelete(doc.doc, random)]
-      : kind < 5 ? [choosePaste(first.doc, doc.doc, random)]
-      : nextEdit(doc.doc, random)?.applied.kept;
-    if (!chosen) break;
-    for (const edit of chosen) {
-      if (!edit) continue;
-      const nodes = placesOf(edit).map((at) => (edit.do === 'paste' && edit.of === 'first' ? at : doc.nodes[at] ?? -1));
-      const step = { ...edit, nodes };
-      apply(first, doc, step, steps.push(step));
-    }
-  }
-  return { seed, steps };
 }
 
 // The lines that the others do not have, or have fewer times.
@@ -328,52 +415,45 @@ function without(lines: readonly string[], others: readonly string[]): string[] 
   });
 }
 
-const MOST_PAIRS = 4e6;
-
-// The lines that differ, each with its number. What both texts start and end with is left out first, because lineDiff compares each line with each.
 function changedLines(before: string, after: string): string[] {
   const [old, now] = [before.split('\n'), after.split('\n')];
-  let start = 0;
-  while (start < Math.min(old.length, now.length) && old[start] === now[start]) start += 1;
-  let end = 0;
-  while (end < Math.min(old.length, now.length) - start && old.at(-1 - end) === now.at(-1 - end)) end += 1;
-  const [was, is] = [old.slice(start, old.length - end), now.slice(start, now.length - end)];
-  if (was.length * is.length > MOST_PAIRS) return [...without(was, is).map((line) => `- ${line}`), ...without(is, was).map((line) => `+ ${line}`)];
-  return lineDiff(was, is, start);
+  return [...without(old, now).map((line) => `- ${line}`), ...without(now, old).map((line) => `+ ${line}`)];
 }
 
-function answerEdits(open: Open, { text }: ExpectedDocument, runs: readonly Run[], readable: boolean): string {
-  const lines: string[] = [];
-  const held = (exported: string): string => (readable ? exported : sha([exported]));
+// Below each step is the hash of the export, and also the changed lines if the answer is to be read.
+async function* editsOf(open: Open, { text }: ExpectedDocument, runs: readonly Run[], readable: boolean): AsyncGenerator<string> {
   for (const { seed, steps } of runs) {
-    lines.push(`seed ${seed}`);
-    const [first, doc] = [open(text), open(text)];
-    const states = [held(doc.exported())];
-    const result = (after: string): string[] => (readable ? changedLines(states.at(-1) ?? '', after) : [after]);
-    steps.forEach((step, at) => {
-      lines.push(`${STEP}${JSON.stringify(step)}`);
-      if (!apply(first, doc, step, at + 1)) {
-        lines.push('refused');
-        return;
-      }
-      const after = held(doc.exported());
-      lines.push(...result(after));
-      states.push(after);
-    });
-    lines.push('export with a new CreationInfo', ...result(held(doc.editedExport(EXPORTED_AT, '1.0.0') ?? 'none')));
+    yield `seed ${seed}`;
+    const [first, doc] = [await open(text), await open(text)];
+    assert.ok(first && doc, 'a document that was opened once is opened again');
+    let last = doc.exported();
+    const states = [sha([last])];
+    function* result(after: string): Generator<string, string> {
+      const hash = sha([after]);
+      yield hash;
+      if (readable) yield* changedLines(last, after);
+      last = after;
+      return hash;
+    }
+    for (const [at, step] of steps.entries()) {
+      yield `${STEP}${JSON.stringify(step)}`;
+      if (apply(first, doc, step, at + 1)) states.push(yield* result(doc.exported()));
+      else yield 'refused';
+    }
+    yield 'export with a new CreationInfo';
+    yield* result(doc.editedExport(EXPORTED_AT, '1.0.0') ?? 'none');
     const forward = states.map((_, at) => at).slice(1);
     const back = forward.map((at) => at - 1).reverse();
     for (const [move, order] of [['undo', back], ['redo', forward]] as const) {
       for (const at of order) {
         doc[move]();
-        if (held(doc.exported()) !== states[at]) lines.push(`${move} to state ${at} gives another document`);
+        if (sha([doc.exported()]) !== states[at]) yield `${move} to state ${at} gives another document`;
       }
     }
   }
-  return `${lines.join('\n')}\n`;
 }
 
-// The files. A readable one holds one answer. HASHES holds a line for each other answer, and EDITS a part for each document.
+// The files. A readable one holds one answer. HASHES has a line for each other answer, and EDITS a part for each other document with edits. The AGL image has its own two.
 
 const fileOf = (name: string): string => repoPath('test', 'expected', name);
 const kept = (name: string): string => (existsSync(fileOf(name)) ? readFileSync(fileOf(name), 'utf8') : '');
@@ -386,7 +466,6 @@ function readableFile(name: string, question: string): string | null {
   return folder !== undefined && (Object.hasOwn(TEXTS, question) || (question === 'edits' && EDITS_READABLE.includes(name))) ? `${folder}/${question}.txt` : null;
 }
 
-// Every answer that the files hold: by document, and then by question.
 function readKept(heavy: boolean): Map<string, Map<string, string>> {
   const found = new Map<string, Map<string, string>>();
   const add = (name: string, question: string, text: string): void => {
@@ -410,35 +489,44 @@ const keptAnswers = { light: readKept(false), heavy: readKept(true) };
 const keptOf = ({ name, heavy }: ExpectedDocument): ReadonlyMap<string, string> => keptAnswers[heavy ? 'heavy' : 'light'].get(name) ?? new Map();
 export const keptDocuments = (heavy = false): string[] => [...keptAnswers[heavy ? 'heavy' : 'light'].keys()].sort();
 
-function runsOf(document: ExpectedDocument): Run[] {
-  const runs = keptRuns(keptOf(document).get('edits') ?? '');
+export type Choose = (document: ExpectedDocument, seed: number) => Run[];
+
+function runsOf(document: ExpectedDocument, choose: Choose = () => []): Run[] {
+  const runs = parseRuns(keptOf(document).get('edits') ?? '');
   if (runs.length > 0) return runs;
-  return (EDITS_READABLE.includes(document.name) ? [1, 2, 3] : [parseInt(sha([document.name]).slice(0, 8), 16)]).map((seed) => chooseRun(document, seed));
+  return (EDITS_READABLE.includes(document.name) ? [1, 2, 3] : [parseInt(sha([document.name]).slice(0, 8), 16)]).flatMap((seed) => choose(document, seed));
 }
 
-const AGL_QUESTIONS = ['rows', 'document-tab', 'graph', 'export'];
+export function questionsOf({ heavy, vex, before }: ExpectedDocument): string[] {
+  if (heavy) return ['rows', 'document-tab', 'graph', 'export', 'edits'];
+  return [...Object.keys(QUESTIONS), ...(vex || before ? [] : ['edits'])];
+}
 
-// Each answer in the form in which it is kept.
-function* answers(open: Open, document: ExpectedDocument): Generator<{ question: string; now: string }> {
-  let doc: Answers;
-  try {
-    doc = open(document.text, document);
-  } catch {
+async function textOf(lines: Iterable<string> | AsyncIterable<string>): Promise<string> {
+  let text = '';
+  for await (const line of lines) text += `${line}\n`;
+  return text;
+}
+
+async function* answers(open: Open, document: ExpectedDocument, choose?: Choose): AsyncGenerator<{ question: string; now: string }> {
+  const doc = await open(document.text, document);
+  if (!doc) {
     yield { question: 'open', now: 'refused' };
     return;
   }
-  for (const [question, ask] of Object.entries(QUESTIONS)) {
-    if (document.heavy && !AGL_QUESTIONS.includes(question)) continue;
-    yield { question, now: readableFile(document.name, question) === null ? sha(ask(doc)) : `${[...ask(doc)].join('\n')}\n` };
+  for (const question of questionsOf(document)) {
+    const readable = readableFile(document.name, question) !== null;
+    const ask = QUESTIONS[question];
+    if (ask && !readable) yield { question, now: sha(ask(doc)) };
+    else yield { question, now: await textOf(ask?.(doc) ?? editsOf(open, document, runsOf(document, choose), readable)) };
   }
-  if (!document.vex && !document.before) yield { question: 'edits', now: answerEdits(open, document, runsOf(document), EDITS_READABLE.includes(document.name)) };
 }
 
-export function writeExpected(open: Open, documents: readonly ExpectedDocument[]): void {
+export async function writeExpected(open: Open, choose: Choose, documents: readonly ExpectedDocument[]): Promise<void> {
   const files = new Map<string, string>();
+  const add = (name: string, text: string): void => { files.set(name, `${files.get(name) ?? ''}${text}`); };
   for (const document of documents) {
-    for (const { question, now } of answers(open, document)) {
-      const add = (name: string, text: string): void => { files.set(name, `${files.get(name) ?? ''}${text}`); };
+    for await (const { question, now } of answers(open, document, choose)) {
       const readable = readableFile(document.name, question);
       if (readable !== null) add(readable, now);
       else if (question === 'edits') add(inFiles(document.heavy, EDITS), `document ${document.name}\n${now}`);
@@ -451,27 +539,28 @@ export function writeExpected(open: Open, documents: readonly ExpectedDocument[]
   }
 }
 
-// The answer as text, also when a hash is kept.
-export function* answerText(open: Open, document: ExpectedDocument, question: string): Generator<string> {
-  if (question === 'edits') yield answerEdits(open, document, runsOf(document), !document.heavy);
-  else for (const line of QUESTIONS[question]?.(open(document.text, document)) ?? []) yield `${line}\n`;
+// The edits of the AGL image stay hashes, because the lines of its export do not fit in the memory of a test.
+export async function answerText(open: Open, document: ExpectedDocument, question: string): Promise<string> {
+  const doc = await open(document.text, document);
+  if (!doc) return 'refused\n';
+  return textOf(QUESTIONS[question]?.(doc) ?? editsOf(open, document, runsOf(document), !document.heavy));
 }
 
 const MOST_LINES = 40;
 
-// A message for each answer that is not the kept one.
-export function differences(open: Open, document: ExpectedDocument): string[] {
+export async function differences(open: Open, document: ExpectedDocument): Promise<string[]> {
   const found: string[] = [];
   const unasked = new Set(keptOf(document).keys());
-  for (const { question, now } of answers(open, document)) {
+  for await (const { question, now } of answers(open, document)) {
     unasked.delete(question);
-    const was = keptOf(document).get(question) ?? '';
+    const was = keptOf(document).get(question);
     if (now === was) continue;
     const file = join(tmpdir(), 'spdx3tohtml-expected', document.name.replaceAll('/', '_'), `${question}.txt`);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, question === 'open' ? now : [...answerText(open, document, question)].join(''));
-    const lines = was.includes('\n') ? changedLines(was, now) : [];
-    found.push([`${document.name}: the answer to "${question}" is not the kept one. The new answer is in ${file}`, ...lines.slice(0, MOST_LINES), ...(lines.length > MOST_LINES ? [`and ${lines.length - MOST_LINES} more lines`] : [])].join('\n'));
+    writeFileSync(file, await answerText(open, document, question));
+    const what = was === undefined ? `no answer to "${question}" is kept` : `the answer to "${question}" is not the kept one`;
+    const lines = was?.includes('\n') ? changedLines(was, now) : [];
+    found.push([`${document.name}: ${what}. The new answer is in ${file}`, ...lines.slice(0, MOST_LINES), ...(lines.length > MOST_LINES ? [`and ${lines.length - MOST_LINES} more lines`] : [])].join('\n'));
   }
   return [...found, ...[...unasked].map((question) => `${document.name}: nothing asked the kept question "${question}"`)];
 }

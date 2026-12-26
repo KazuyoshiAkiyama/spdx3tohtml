@@ -1,1057 +1,1120 @@
 seed 1
 > {"do":"create","type":"expandedlicensing_CustomLicense","name":"New expandedlicensing_CustomLicense","nodes":[]}
-- 24:         "simpleLicensing"
-+ 24:         "simpleLicensing",
-+ 25:         "expandedLicensing"
-+ 202:     },
-+ 203:     {
-+ 204:       "type": "expandedlicensing_CustomLicense",
-+ 205:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
-+ 206:       "name": "New expandedlicensing_CustomLicense",
-+ 207:       "simplelicensing_licenseText": "TODO",
-+ 208:       "creationInfo": "_:CreationInfo0"
+e4b7131a6350ce9aff244ffc59f35244b49e21c83f4b680cdd4c37531d8c7205
+-         "simpleLicensing"
++         "simpleLicensing",
++         "expandedLicensing"
++     },
++     {
++       "type": "expandedlicensing_CustomLicense",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
++       "name": "New expandedlicensing_CustomLicense",
++       "simplelicensing_licenseText": "TODO",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"set","at":10,"key":"summary","value":"日本語 üñí 😀   ","nodes":[10]}
-- 102:       "software_fileKind": "file"
-+ 102:       "software_fileKind": "file",
-+ 103:       "summary": "日本語 üñí 😀   "
+a902a5eeef4a8d9740f592cb9eda4e46e67d55d789533141431f3dec9852c025
+-       "software_fileKind": "file"
++       "software_fileKind": "file",
++       "summary": "日本語 üñí 😀   "
 > {"do":"paste","of":"first","places":[6,4],"nodes":[6,4]}
-+ 210:     },
-+ 211:     {
-+ 212:       "type": "software_Package",
-+ 213:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
-+ 214:       "creationInfo": "_:CreationInfo0",
-+ 215:       "name": "gateway-app",
-+ 216:       "software_packageVersion": "2.4.0",
-+ 217:       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
-+ 218:       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
-+ 219:       "software_copyrightText": "Copyright 2026 Example Vendor",
-+ 220:       "software_primaryPurpose": "application",
-+ 221:       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
-+ 222:       "verifiedUsing": [
-+ 223:         {
-+ 224:           "type": "Hash",
-+ 225:           "algorithm": "sha256",
-+ 226:           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
-+ 227:         }
-+ 228:       ]
-+ 229:     },
-+ 230:     {
-+ 231:       "type": "software_Package",
-+ 232:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003002",
-+ 233:       "software_packageVersion": "0.1.0",
-+ 234:       "verifiedUsing": [
-+ 235:         {
-+ 236:           "type": "Hash",
-+ 237:           "algorithm": "sha256"
-+ 238:         }
-+ 239:       ],
-+ 240:       "creationInfo": "_:CreationInfo0"
+2d5f0d22923685d83cfd6ee5365bfd88b5be5d0fa25c17231f67755584159a78
++     },
++     {
++       "type": "software_Package",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
++       "creationInfo": "_:CreationInfo0",
++       "name": "gateway-app",
++       "software_packageVersion": "2.4.0",
++       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
++       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
++       "software_copyrightText": "Copyright 2026 Example Vendor",
++       "software_primaryPurpose": "application",
++       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
++       "verifiedUsing": [
++         {
++           "type": "Hash",
++           "algorithm": "sha256",
++           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
++         }
++       ]
++     },
++     {
++       "type": "software_Package",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003002",
++       "software_packageVersion": "0.1.0",
++       "verifiedUsing": [
++         {
++           "type": "Hash",
++           "algorithm": "sha256"
++         }
++       ],
++       "creationInfo": "_:CreationInfo0"
 > {"do":"paste","of":"first","places":[17,7],"nodes":[17,7]}
-- 25:         "expandedLicensing"
-+ 25:         "expandedLicensing",
-+ 26:         "ai"
-+ 242:     },
-+ 243:     {
-+ 244:       "type": "ai_AIPackage",
-+ 245:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004001",
-+ 246:       "creationInfo": "_:CreationInfo0",
-+ 247:       "name": "intent-model"
-+ 248:     },
-+ 249:     {
-+ 250:       "type": "Relationship",
-+ 251:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004002",
-+ 252:       "creationInfo": "_:CreationInfo0",
-+ 253:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-+ 254:       "relationshipType": "hasDeclaredLicense",
-+ 255:       "to": [
-+ 256:         "https://example.org/spdx/incomplete-sample/license/mit"
-+ 257:       ]
+c24faf2e19fbc5f919e88f3bdb456c01e5b955b023c26698383f6bfc45644f18
+-         "expandedLicensing"
++         "expandedLicensing",
++         "ai"
++     },
++     {
++       "type": "ai_AIPackage",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004001",
++       "creationInfo": "_:CreationInfo0",
++       "name": "intent-model"
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004002",
++       "creationInfo": "_:CreationInfo0",
++       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
++       "relationshipType": "hasDeclaredLicense",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/license/mit"
++       ]
 > {"do":"set","at":1,"key":"spdxId","value":"https://example.org/renamed-427381","nodes":[1]}
-- 12:       "spdxId": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
-+ 12:       "spdxId": "https://example.org/renamed-427381",
-- 50:       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
-+ 50:       "suppliedBy": "https://example.org/renamed-427381",
-- 218:       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
-+ 218:       "suppliedBy": "https://example.org/renamed-427381",
+ef81dc3dbb8b04e44cd18e73594b6d5cc8cb9b68485f2ecc713e7dafb60cb64f
+-       "spdxId": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
+-       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
+-       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
++       "spdxId": "https://example.org/renamed-427381",
++       "suppliedBy": "https://example.org/renamed-427381",
++       "suppliedBy": "https://example.org/renamed-427381",
 > {"do":"set","at":8,"key":"originatedBy","value":["https://example.org/renamed-427381","https://example.org/outside/72"],"nodes":[8]}
-+ 30:       ],
-+ 31:       "import": [
-+ 32:         {
-+ 33:           "type": "ExternalMap",
-+ 34:           "externalSpdxId": "https://example.org/outside/72"
-+ 35:         }
-- 91:       "software_copyrightText": "Copyright 2026 Example Vendor"
-+ 97:       "software_copyrightText": "Copyright 2026 Example Vendor",
-+ 98:       "originatedBy": [
-+ 99:         "https://example.org/renamed-427381",
-+ 100:         "https://example.org/outside/72"
-+ 101:       ]
+6b742844b72dc20700f67758064472a7b7336febb4e321f21b1bab6c73d64b16
+-       "software_copyrightText": "Copyright 2026 Example Vendor"
++       "import": [
++           "type": "ExternalMap",
++           "externalSpdxId": "https://example.org/outside/72"
++       "originatedBy": [
++         "https://example.org/renamed-427381",
++         "https://example.org/outside/72"
++       "software_copyrightText": "Copyright 2026 Example Vendor",
++         {
++         }
++       ],
++       ]
 > {"do":"paste","of":"now","places":[7,20,4,9],"nodes":[7,20,4,9]}
-+ 268:     },
-+ 269:     {
-+ 270:       "type": "software_Package",
-+ 271:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007001",
-+ 272:       "creationInfo": "_:CreationInfo0",
-+ 273:       "name": "gateway-app",
-+ 274:       "software_packageVersion": "2.4.0",
-+ 275:       "suppliedBy": "https://example.org/renamed-427381",
-+ 276:       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
-+ 277:       "software_copyrightText": "Copyright 2026 Example Vendor",
-+ 278:       "software_primaryPurpose": "application",
-+ 279:       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
-+ 280:       "verifiedUsing": [
-+ 281:         {
-+ 282:           "type": "Hash",
-+ 283:           "algorithm": "sha256",
-+ 284:           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
-+ 285:         }
-+ 286:       ]
-+ 287:     },
-+ 288:     {
-+ 289:       "type": "ai_AIPackage",
-+ 290:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007002",
-+ 291:       "creationInfo": "_:CreationInfo0",
-+ 292:       "name": "intent-model"
-+ 293:     },
-+ 294:     {
-+ 295:       "type": "software_File",
-+ 296:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007003",
-+ 297:       "creationInfo": "_:CreationInfo0",
-+ 298:       "name": "notes/orphan.txt"
-+ 299:     },
-+ 300:     {
-+ 301:       "type": "Relationship",
-+ 302:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007004",
-+ 303:       "creationInfo": "_:CreationInfo0",
-+ 304:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007001",
-+ 305:       "relationshipType": "dependsOn",
-+ 306:       "to": [
-+ 307:         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007002"
-+ 308:       ]
-+ 309:     },
-+ 310:     {
-+ 311:       "type": "Relationship",
-+ 312:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007005",
-+ 313:       "creationInfo": "_:CreationInfo0",
-+ 314:       "from": "https://example.org/spdx/incomplete-sample/package/unnamed"
+f04d579917e7d95347d22aa7d9ae68d5f23542af60af535041f1ad809b22eab9
++     },
++     {
++       "type": "software_Package",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007001",
++       "creationInfo": "_:CreationInfo0",
++       "name": "gateway-app",
++       "software_packageVersion": "2.4.0",
++       "suppliedBy": "https://example.org/renamed-427381",
++       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
++       "software_copyrightText": "Copyright 2026 Example Vendor",
++       "software_primaryPurpose": "application",
++       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
++       "verifiedUsing": [
++         {
++           "type": "Hash",
++           "algorithm": "sha256",
++           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
++         }
++       ]
++     },
++     {
++       "type": "ai_AIPackage",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007002",
++       "creationInfo": "_:CreationInfo0",
++       "name": "intent-model"
++     },
++     {
++       "type": "software_File",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007003",
++       "creationInfo": "_:CreationInfo0",
++       "name": "notes/orphan.txt"
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007004",
++       "creationInfo": "_:CreationInfo0",
++       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007001",
++       "relationshipType": "dependsOn",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007002"
++       ]
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007005",
++       "creationInfo": "_:CreationInfo0",
++       "from": "https://example.org/spdx/incomplete-sample/package/unnamed"
 > {"do":"paste","of":"first","places":[16],"nodes":[16]}
-+ 315:     },
-+ 316:     {
-+ 317:       "type": "Relationship",
-+ 318:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000008001",
-+ 319:       "creationInfo": "_:CreationInfo0",
-+ 320:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-+ 321:       "relationshipType": "dependsOn",
-+ 322:       "to": [
-+ 323:         "https://example.org/spdx/incomplete-sample/package/libcodec",
-+ 324:         "https://example.org/spdx/incomplete-sample/package/intent-model"
-+ 325:       ]
+347f03d4b4591172905fea625840944e77d4c38dbc26a129e6ec1b3cfbb5cf23
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000008001",
++       "creationInfo": "_:CreationInfo0",
++       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
++       "relationshipType": "dependsOn",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/package/libcodec",
++         "https://example.org/spdx/incomplete-sample/package/intent-model"
++       ]
 > {"do":"create","type":"SoftwareAgent","name":"New SoftwareAgent","about":2,"nodes":[2]}
-+ 326:     },
-+ 327:     {
-+ 328:       "type": "SoftwareAgent",
-+ 329:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000009001",
-+ 330:       "name": "New SoftwareAgent",
-+ 331:       "creationInfo": "_:CreationInfo0"
+a51e0a7569ef9cf10bea83f7bf662e1b5572806c16bdc9d02f7a8a8b210fc647
++     },
++     {
++       "type": "SoftwareAgent",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000009001",
++       "name": "New SoftwareAgent",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"set","at":8,"key":"suppliedBy","value":"https://example.org/renamed-427381","nodes":[8]}
-- 101:       ]
-+ 101:       ],
-+ 102:       "suppliedBy": "https://example.org/renamed-427381"
+42d084496fd552c1cb9fc82c15880958d265b485445b50c48a2a684e8d897f06
+-       ]
++       "suppliedBy": "https://example.org/renamed-427381"
++       ],
 > {"do":"delete","at":23,"withReferrers":false,"nodes":[23]}
-- 225:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
-- 226:       "creationInfo": "_:CreationInfo0",
-- 227:       "name": "gateway-app",
-- 228:       "software_packageVersion": "2.4.0",
-- 229:       "suppliedBy": "https://example.org/renamed-427381",
-- 230:       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
-- 231:       "software_copyrightText": "Copyright 2026 Example Vendor",
-- 232:       "software_primaryPurpose": "application",
-- 233:       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
-- 234:       "verifiedUsing": [
-- 235:         {
-- 236:           "type": "Hash",
-- 237:           "algorithm": "sha256",
-- 238:           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
-- 239:         }
-- 240:       ]
-- 241:     },
-- 242:     {
-- 243:       "type": "software_Package",
+65bae621c9705a420c1ecb3b732958bad1dcd935c5d01c36b566003c15587bf9
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
+-       "type": "software_Package",
+-       "name": "gateway-app",
+-       "software_packageVersion": "2.4.0",
+-       "suppliedBy": "https://example.org/renamed-427381",
+-       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
+-       "software_copyrightText": "Copyright 2026 Example Vendor",
+-       "software_primaryPurpose": "application",
+-       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
+-       "verifiedUsing": [
+-         {
+-           "type": "Hash",
+-           "algorithm": "sha256",
+-           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
+-         }
+-       "creationInfo": "_:CreationInfo0",
+-       ]
+-     },
+-     {
 > {"do":"set","at":30,"key":"name","value":"null","nodes":[31]}
-- 296:       "from": "https://example.org/spdx/incomplete-sample/package/unnamed"
-+ 296:       "from": "https://example.org/spdx/incomplete-sample/package/unnamed",
-+ 297:       "name": "null"
+991ead66358861bb80e33b25b2f12ac25fd5e66af0bfbc83d087a966561d848f
+-       "from": "https://example.org/spdx/incomplete-sample/package/unnamed"
++       "from": "https://example.org/spdx/incomplete-sample/package/unnamed",
++       "name": "null"
 > {"do":"set","at":1,"key":"spdxId","value":"https://example.org/renamed-868686","nodes":[1]}
-- 12:       "spdxId": "https://example.org/renamed-427381",
-+ 12:       "spdxId": "https://example.org/renamed-868686",
-- 56:       "suppliedBy": "https://example.org/renamed-427381",
-+ 56:       "suppliedBy": "https://example.org/renamed-868686",
-- 99:         "https://example.org/renamed-427381",
-+ 99:         "https://example.org/renamed-868686",
-- 102:       "suppliedBy": "https://example.org/renamed-427381"
-+ 102:       "suppliedBy": "https://example.org/renamed-868686"
-- 257:       "suppliedBy": "https://example.org/renamed-427381",
-+ 257:       "suppliedBy": "https://example.org/renamed-868686",
+d38bd4383637f01b6df993747dffad3f1ba4967f315c36d8e3fa1000cc9a5972
+-       "spdxId": "https://example.org/renamed-427381",
+-       "suppliedBy": "https://example.org/renamed-427381",
+-         "https://example.org/renamed-427381",
+-       "suppliedBy": "https://example.org/renamed-427381"
+-       "suppliedBy": "https://example.org/renamed-427381",
++       "spdxId": "https://example.org/renamed-868686",
++       "suppliedBy": "https://example.org/renamed-868686",
++         "https://example.org/renamed-868686",
++       "suppliedBy": "https://example.org/renamed-868686"
++       "suppliedBy": "https://example.org/renamed-868686",
 > {"do":"delete","at":29,"withReferrers":false,"nodes":[30]}
-- 284:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007004",
-- 285:       "creationInfo": "_:CreationInfo0",
-- 286:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007001",
-- 287:       "relationshipType": "dependsOn",
-- 288:       "to": [
-- 289:         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007002"
-- 290:       ]
-- 291:     },
-- 292:     {
-- 293:       "type": "Relationship",
+7b787df8a7730a737bc5f2394486cc6ac0587f107669a883dc9fba7fae806580
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007004",
+-       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007001",
+-         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000007002"
+-       "type": "Relationship",
+-       "creationInfo": "_:CreationInfo0",
+-       "relationshipType": "dependsOn",
+-       "to": [
+-       ]
+-     },
+-     {
 > {"do":"set","at":6,"key":"validUntilTime","value":"2050-01-25T10:06:55Z","nodes":[6]}
-- 84:       ]
-+ 84:       ],
-+ 85:       "validUntilTime": "2050-01-25T10:06:55Z"
+56f31cee143dd98405007568167eb02c3ce449d99597f682b2a817e9daa25a66
+-       ]
++       "validUntilTime": "2050-01-25T10:06:55Z"
++       ],
 > {"do":"set","at":31,"key":"spdxId","value":"https://example.org/renamed-163012","nodes":[33]}
-- 303:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000009001",
-+ 303:       "spdxId": "https://example.org/renamed-163012",
+0f8d80ddaf7fb24cddd4cee39dee342b9342c9dce76be9604a972d3551204f26
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000009001",
++       "spdxId": "https://example.org/renamed-163012",
 > {"do":"delete","at":3,"withReferrers":true,"nodes":[3]}
-- 28:       "rootElement": [
-- 29:         "https://example.org/spdx/incomplete-sample/sbom"
-- 30:       ],
-+ 28:       "rootElement": [],
-- 39:       "type": "software_Sbom",
-- 40:       "spdxId": "https://example.org/spdx/incomplete-sample/sbom",
-- 41:       "creationInfo": "_:CreationInfo0",
-- 42:       "name": "Incomplete sample SBOM",
-- 43:       "rootElement": [
-- 44:         "https://example.org/spdx/incomplete-sample/package/gateway-app"
-- 45:       ],
-- 46:       "software_sbomType": [
-- 47:         "build"
-- 48:       ]
-- 49:     },
-- 50:     {
-- 135:     },
-- 136:     {
-- 137:       "type": "Relationship",
-- 138:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/document-describes",
-- 139:       "creationInfo": "_:CreationInfo0",
-- 140:       "from": "https://example.org/spdx/incomplete-sample/sbom",
-- 141:       "relationshipType": "contains",
-- 142:       "to": [
-- 143:         "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 144:         "https://example.org/spdx/incomplete-sample/package/libcodec",
-- 145:         "https://example.org/spdx/incomplete-sample/package/unnamed",
-- 146:         "https://example.org/spdx/incomplete-sample/package/intent-model"
-- 147:       ]
+ec1fc3a2f15597e5e9abc430b2be86d1a2aba4be90808c7101672ad1b5dbe728
+-       "rootElement": [
+-         "https://example.org/spdx/incomplete-sample/sbom"
+-       "type": "software_Sbom",
+-       "spdxId": "https://example.org/spdx/incomplete-sample/sbom",
+-       "name": "Incomplete sample SBOM",
+-       "rootElement": [
+-         "https://example.org/spdx/incomplete-sample/package/gateway-app"
+-       "software_sbomType": [
+-         "build"
+-       ],
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/document-describes",
+-       "from": "https://example.org/spdx/incomplete-sample/sbom",
+-         "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-         "https://example.org/spdx/incomplete-sample/package/unnamed",
+-       "relationshipType": "contains",
+-       ],
+-       ]
+-       "creationInfo": "_:CreationInfo0",
+-     },
+-     {
+-       "type": "Relationship",
+-       "creationInfo": "_:CreationInfo0",
+-       "to": [
+-         "https://example.org/spdx/incomplete-sample/package/libcodec",
+-         "https://example.org/spdx/incomplete-sample/package/intent-model"
+-       ]
+-     },
+-     {
++       "rootElement": [],
 > {"do":"delete","at":19,"withReferrers":false,"nodes":[21]}
-- 181:       "type": "Relationship",
-- 182:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/unknown-type",
-- 183:       "creationInfo": "_:CreationInfo0",
-- 184:       "from": "https://example.org/spdx/incomplete-sample/package/intent-model",
-- 185:       "relationshipType": "linksAgainst",
-- 186:       "to": [
-- 187:         "https://example.org/spdx/incomplete-sample/package/libcodec"
-- 188:       ]
-- 189:     },
-- 190:     {
+20fec984a5a46ef4f9c09f502eee390705a513d77fe5baff47e10814939e31df
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/unknown-type",
+-       "from": "https://example.org/spdx/incomplete-sample/package/intent-model",
+-       "relationshipType": "linksAgainst",
+-         "https://example.org/spdx/incomplete-sample/package/libcodec"
+-       "type": "Relationship",
+-       "creationInfo": "_:CreationInfo0",
+-       "to": [
+-       ]
+-     },
+-     {
 > {"do":"create","type":"simplelicensing_SimpleLicensingText","name":"New simplelicensing_SimpleLicensingText","nodes":[]}
-+ 269:     },
-+ 270:     {
-+ 271:       "type": "simplelicensing_SimpleLicensingText",
-+ 272:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000019001",
-+ 273:       "name": "New simplelicensing_SimpleLicensingText",
-+ 274:       "simplelicensing_licenseText": "TODO",
-+ 275:       "creationInfo": "_:CreationInfo0"
+f3efe64e4afd19b79b74765765fb9c4baf43f658c0c62c7352943e40d2050f90
++     },
++     {
++       "type": "simplelicensing_SimpleLicensingText",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000019001",
++       "name": "New simplelicensing_SimpleLicensingText",
++       "simplelicensing_licenseText": "TODO",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"relate","from":"https://example.org/spdx/incomplete-sample/package/unnamed","to":["https://example.org/spdx/incomplete-sample/file/unnamed"],"relationshipType":"expandsTo","type":"LifecycleScopedRelationship","nodes":[]}
-+ 276:     },
-+ 277:     {
-+ 278:       "type": "LifecycleScopedRelationship",
-+ 279:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020001",
-+ 280:       "from": "https://example.org/spdx/incomplete-sample/package/unnamed",
-+ 281:       "to": [
-+ 282:         "https://example.org/spdx/incomplete-sample/file/unnamed"
-+ 283:       ],
-+ 284:       "relationshipType": "expandsTo",
-+ 285:       "creationInfo": "_:CreationInfo0"
+2d232b87d407a654474d7663b148c0724e7cf9a5b44e3c30b3bf82aa0b09720c
++     },
++     {
++       "type": "LifecycleScopedRelationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020001",
++       "from": "https://example.org/spdx/incomplete-sample/package/unnamed",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/file/unnamed"
++       ],
++       "relationshipType": "expandsTo",
++       "creationInfo": "_:CreationInfo0"
 export with a new CreationInfo
-- 18:       "spdxId": "https://example.org/spdx/incomplete-sample/document",
-- 19:       "creationInfo": "_:CreationInfo0",
-+ 18:       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited",
-+ 19:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 185:       "creationInfo": "_:CreationInfo0"
-+ 185:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 197:       "creationInfo": "_:CreationInfo0"
-+ 197:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 202:       "creationInfo": "_:CreationInfo0",
-+ 202:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 208:       "creationInfo": "_:CreationInfo0",
-+ 208:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 218:       "creationInfo": "_:CreationInfo0",
-+ 218:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 237:       "creationInfo": "_:CreationInfo0",
-+ 237:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 243:       "creationInfo": "_:CreationInfo0",
-+ 243:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 249:       "creationInfo": "_:CreationInfo0",
-+ 249:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 256:       "creationInfo": "_:CreationInfo0",
-+ 256:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 268:       "creationInfo": "_:CreationInfo0"
-+ 268:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 275:       "creationInfo": "_:CreationInfo0"
-+ 275:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 285:       "creationInfo": "_:CreationInfo0"
-+ 285:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-+ 286:     },
-+ 287:     {
-+ 288:       "type": "CreationInfo",
-+ 289:       "@id": "_:spdx3tohtmlCreationInfo",
-+ 290:       "created": "2026-02-03T04:05:06Z",
-+ 291:       "createdBy": [
-+ 292:         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent"
-+ 293:       ],
-+ 294:       "createdUsing": [
-+ 295:         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool"
-+ 296:       ],
-+ 297:       "specVersion": "3.0.1",
-+ 298:       "comment": "Edited with spdx3tohtml 1.0.0. Original document: https://example.org/spdx/incomplete-sample/document"
-+ 299:     },
-+ 300:     {
-+ 301:       "type": "SoftwareAgent",
-+ 302:       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent",
-+ 303:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-+ 304:       "name": "spdx3tohtml"
-+ 305:     },
-+ 306:     {
-+ 307:       "type": "Tool",
-+ 308:       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool",
-+ 309:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-+ 310:       "name": "spdx3tohtml 1.0.0"
+a1ecb08ad2f20e807538b59f953802d90f24456eca33d88465e0a27d77f2d3df
+-       "spdxId": "https://example.org/spdx/incomplete-sample/document",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0"
++       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++     },
++     {
++       "type": "CreationInfo",
++       "@id": "_:spdx3tohtmlCreationInfo",
++       "created": "2026-02-03T04:05:06Z",
++       "createdBy": [
++         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent"
++       ],
++       "createdUsing": [
++         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool"
++       ],
++       "specVersion": "3.0.1",
++       "comment": "Edited with spdx3tohtml 1.0.0. Original document: https://example.org/spdx/incomplete-sample/document"
++     },
++     {
++       "type": "SoftwareAgent",
++       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "name": "spdx3tohtml"
++     },
++     {
++       "type": "Tool",
++       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "name": "spdx3tohtml 1.0.0"
 seed 2
 > {"do":"relate","from":"https://example.org/spdx/incomplete-sample/package/unnamed","to":["https://example.org/spdx/incomplete-sample/license/mit"],"relationshipType":"hasPrerequisite","type":"LifecycleScopedRelationship","nodes":[]}
-+ 201:     },
-+ 202:     {
-+ 203:       "type": "LifecycleScopedRelationship",
-+ 204:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
-+ 205:       "from": "https://example.org/spdx/incomplete-sample/package/unnamed",
-+ 206:       "to": [
-+ 207:         "https://example.org/spdx/incomplete-sample/license/mit"
-+ 208:       ],
-+ 209:       "relationshipType": "hasPrerequisite",
-+ 210:       "creationInfo": "_:CreationInfo0"
+d5703d8004442d227e26e9337bae09989407eb4ba7be9bebf8a815b64d7eca98
++     },
++     {
++       "type": "LifecycleScopedRelationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
++       "from": "https://example.org/spdx/incomplete-sample/package/unnamed",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/license/mit"
++       ],
++       "relationshipType": "hasPrerequisite",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"paste","of":"first","places":[3,17,5,9],"nodes":[3,17,5,9]}
-+ 211:     },
-+ 212:     {
-+ 213:       "type": "software_Sbom",
-+ 214:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001",
-+ 215:       "creationInfo": "_:CreationInfo0",
-+ 216:       "name": "Incomplete sample SBOM",
-+ 217:       "rootElement": [
-+ 218:         "https://example.org/spdx/incomplete-sample/package/gateway-app"
-+ 219:       ],
-+ 220:       "software_sbomType": [
-+ 221:         "build"
-+ 222:       ]
-+ 223:     },
-+ 224:     {
-+ 225:       "type": "software_Package",
-+ 226:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002002",
-+ 227:       "creationInfo": "_:CreationInfo0",
-+ 228:       "name": "libcodec"
-+ 229:     },
-+ 230:     {
-+ 231:       "type": "software_File",
-+ 232:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002003",
-+ 233:       "creationInfo": "_:CreationInfo0",
-+ 234:       "name": "notes/orphan.txt"
-+ 235:     },
-+ 236:     {
-+ 237:       "type": "Relationship",
-+ 238:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002004",
-+ 239:       "creationInfo": "_:CreationInfo0",
-+ 240:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001",
-+ 241:       "relationshipType": "contains",
-+ 242:       "to": [
-+ 243:         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002002"
-+ 244:       ]
-+ 245:     },
-+ 246:     {
-+ 247:       "type": "Relationship",
-+ 248:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002005",
-+ 249:       "creationInfo": "_:CreationInfo0",
-+ 250:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-+ 251:       "relationshipType": "hasDeclaredLicense",
-+ 252:       "to": [
-+ 253:         "https://example.org/spdx/incomplete-sample/license/mit"
-+ 254:       ]
+0fd8a6d70f451d1bb19cd463e8429aefb1a1e049ffda91a52855ad38824876c9
++     },
++     {
++       "type": "software_Sbom",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001",
++       "creationInfo": "_:CreationInfo0",
++       "name": "Incomplete sample SBOM",
++       "rootElement": [
++         "https://example.org/spdx/incomplete-sample/package/gateway-app"
++       ],
++       "software_sbomType": [
++         "build"
++       ]
++     },
++     {
++       "type": "software_Package",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002002",
++       "creationInfo": "_:CreationInfo0",
++       "name": "libcodec"
++     },
++     {
++       "type": "software_File",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002003",
++       "creationInfo": "_:CreationInfo0",
++       "name": "notes/orphan.txt"
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002004",
++       "creationInfo": "_:CreationInfo0",
++       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001",
++       "relationshipType": "contains",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002002"
++       ]
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002005",
++       "creationInfo": "_:CreationInfo0",
++       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
++       "relationshipType": "hasDeclaredLicense",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/license/mit"
++       ]
 > {"do":"delete","at":4,"withReferrers":false,"nodes":[4]}
-- 35:       "rootElement": [
-- 36:         "https://example.org/spdx/incomplete-sample/package/gateway-app"
-- 37:       ],
-+ 35:       "rootElement": [],
-- 44:       "spdxId": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 45:       "creationInfo": "_:CreationInfo0",
-- 46:       "name": "gateway-app",
-- 47:       "software_packageVersion": "2.4.0",
-- 48:       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
-- 49:       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
-- 50:       "software_copyrightText": "Copyright 2026 Example Vendor",
-- 51:       "software_primaryPurpose": "application",
-- 52:       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
-- 53:       "verifiedUsing": [
-- 54:         {
-- 55:           "type": "Hash",
-- 56:           "algorithm": "sha256",
-- 57:           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
-- 58:         }
-- 59:       ]
-- 60:     },
-- 61:     {
-- 62:       "type": "software_Package",
-- 128:         "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 136:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-contains",
-- 137:       "creationInfo": "_:CreationInfo0",
-- 138:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 139:       "relationshipType": "contains",
-- 140:       "to": [
-- 141:         "https://example.org/spdx/incomplete-sample/file/gateway-main",
-- 142:         "https://example.org/spdx/incomplete-sample/file/unnamed"
-- 143:       ]
-- 144:     },
-- 145:     {
-- 146:       "type": "Relationship",
-- 147:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-depends",
-- 148:       "creationInfo": "_:CreationInfo0",
-- 149:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 150:       "relationshipType": "dependsOn",
-- 151:       "to": [
-- 152:         "https://example.org/spdx/incomplete-sample/package/libcodec",
-- 153:         "https://example.org/spdx/incomplete-sample/package/intent-model"
-- 154:       ]
-- 155:     },
-- 156:     {
-- 157:       "type": "Relationship",
-- 158:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-declared",
-- 159:       "creationInfo": "_:CreationInfo0",
-- 160:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 161:       "relationshipType": "hasDeclaredLicense",
-- 162:       "to": [
-- 163:         "https://example.org/spdx/incomplete-sample/license/mit"
-- 164:       ]
-- 165:     },
-- 166:     {
-- 167:       "type": "Relationship",
-- 217:       "rootElement": [
-- 218:         "https://example.org/spdx/incomplete-sample/package/gateway-app"
-- 219:       ],
-+ 163:       "rootElement": [],
-- 244:       ]
-- 245:     },
-- 246:     {
-- 247:       "type": "Relationship",
-- 248:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002005",
-- 249:       "creationInfo": "_:CreationInfo0",
-- 250:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 251:       "relationshipType": "hasDeclaredLicense",
-- 252:       "to": [
-- 253:         "https://example.org/spdx/incomplete-sample/license/mit"
+7bc595ec33a76863e4bbeba01d7a3e058fabbb8d84b4cd03638db9ea613afb5c
+-       "rootElement": [
+-         "https://example.org/spdx/incomplete-sample/package/gateway-app"
+-       "spdxId": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-       "name": "gateway-app",
+-       "software_packageVersion": "2.4.0",
+-       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
+-       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
+-       "software_copyrightText": "Copyright 2026 Example Vendor",
+-       "software_primaryPurpose": "application",
+-       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
+-           "algorithm": "sha256",
+-           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
+-       "verifiedUsing": [
+-         {
+-           "type": "Hash",
+-         }
+-         "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-contains",
+-       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-         "https://example.org/spdx/incomplete-sample/file/gateway-main",
+-         "https://example.org/spdx/incomplete-sample/file/unnamed"
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-depends",
+-       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-         "https://example.org/spdx/incomplete-sample/package/libcodec",
+-         "https://example.org/spdx/incomplete-sample/package/intent-model"
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-declared",
+-       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-       "relationshipType": "hasDeclaredLicense",
+-       "relationshipType": "dependsOn",
+-       ]
+-       "type": "Relationship",
+-       "type": "Relationship",
+-       "to": [
+-       ]
+-       "to": [
+-         "https://example.org/spdx/incomplete-sample/license/mit"
+-       ],
+-     },
+-     {
+-       "creationInfo": "_:CreationInfo0",
+-       "rootElement": [
+-         "https://example.org/spdx/incomplete-sample/package/gateway-app"
+-       ],
+-       ]
+-     },
+-     {
+-       "type": "software_Package",
+-       "creationInfo": "_:CreationInfo0",
+-     },
+-     {
+-       "creationInfo": "_:CreationInfo0",
+-     },
+-     {
+-       "type": "Relationship",
+-       "creationInfo": "_:CreationInfo0",
+-       "relationshipType": "contains",
+-       "to": [
+-       ]
+-     },
+-     {
+-       "type": "Relationship",
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002005",
+-       "creationInfo": "_:CreationInfo0",
+-       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-       "relationshipType": "hasDeclaredLicense",
+-       "to": [
+-         "https://example.org/spdx/incomplete-sample/license/mit"
+-       ]
++       "rootElement": [],
++       "rootElement": [],
 > {"do":"relate","from":"https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002004","to":["https://example.org/spdx/incomplete-sample/agent/example-vendor"],"relationshipType":"describes","type":"LifecycleScopedRelationship","nodes":[]}
-+ 189:     },
-+ 190:     {
-+ 191:       "type": "LifecycleScopedRelationship",
-+ 192:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004001",
-+ 193:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002004",
-+ 194:       "to": [
-+ 195:         "https://example.org/spdx/incomplete-sample/agent/example-vendor"
-+ 196:       ],
-+ 197:       "relationshipType": "describes",
-+ 198:       "creationInfo": "_:CreationInfo0"
+0cd31fa6b0377b7c9641ed545d5abfa1076f620adc08f61de780f27bf7acd66b
++     },
++     {
++       "type": "LifecycleScopedRelationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004001",
++       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002004",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/agent/example-vendor"
++       ],
++       "relationshipType": "describes",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"set","at":4,"key":"spdxId","value":"https://example.org/renamed-7105","nodes":[5]}
-- 42:       "spdxId": "https://example.org/spdx/incomplete-sample/package/libcodec",
-+ 42:       "spdxId": "https://example.org/renamed-7105",
-- 107:         "https://example.org/spdx/incomplete-sample/package/libcodec",
-+ 107:         "https://example.org/renamed-7105",
-- 126:       "from": "https://example.org/spdx/incomplete-sample/package/libcodec",
-+ 126:       "from": "https://example.org/renamed-7105",
-- 145:         "https://example.org/spdx/incomplete-sample/package/libcodec"
-+ 145:         "https://example.org/renamed-7105"
+dcc0d0a354bef7d01afa0c0f2407280563c547a18afcb5633db17f6766f4633b
+-       "spdxId": "https://example.org/spdx/incomplete-sample/package/libcodec",
+-         "https://example.org/spdx/incomplete-sample/package/libcodec",
+-       "from": "https://example.org/spdx/incomplete-sample/package/libcodec",
+-         "https://example.org/spdx/incomplete-sample/package/libcodec"
++       "spdxId": "https://example.org/renamed-7105",
++         "https://example.org/renamed-7105",
++       "from": "https://example.org/renamed-7105",
++         "https://example.org/renamed-7105"
 > {"do":"assign","selected":[11],"target":15,"relationshipType":"hasDependencyManifest","direction":"in","nodes":[12,19]}
-+ 199:     },
-+ 200:     {
-+ 201:       "type": "Relationship",
-+ 202:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000006001",
-+ 203:       "from": "https://example.org/spdx/incomplete-sample/relationship/codec-depends",
-+ 204:       "to": [
-+ 205:         "https://example.org/spdx/incomplete-sample/license/mit"
-+ 206:       ],
-+ 207:       "relationshipType": "hasDependencyManifest",
-+ 208:       "creationInfo": "_:CreationInfo0"
+f486c9836b393b90f72c9644a48dfea2f76a74d2968427d16da32c64356bf009
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000006001",
++       "from": "https://example.org/spdx/incomplete-sample/relationship/codec-depends",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/license/mit"
++       ],
++       "relationshipType": "hasDependencyManifest",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"set","at":13,"key":"spdxId","value":"https://example.org/renamed-95363","nodes":[14]}
-- 102:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/document-describes",
-+ 102:       "spdxId": "https://example.org/renamed-95363",
+8d434efdf2a01c4785852967eac017afcc3de10b45dfa8e1b7614667f4ca21be
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/document-describes",
++       "spdxId": "https://example.org/renamed-95363",
 > {"do":"set","at":24,"key":"spdxId","value":"https://example.org/renamed-805026","nodes":[29]}
-- 202:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000006001",
-+ 202:       "spdxId": "https://example.org/renamed-805026",
+796f8738d640dedf7b83de02673db88d0cdd6ade1bfb2c54fd46878148dcc274
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000006001",
++       "spdxId": "https://example.org/renamed-805026",
 > {"do":"set","at":24,"key":"spdxId","value":"https://example.org/renamed-72518","nodes":[29]}
-- 202:       "spdxId": "https://example.org/renamed-805026",
-+ 202:       "spdxId": "https://example.org/renamed-72518",
+95e96a58dcf941655f432c7e617d9e2f1a57501ddf46c1df5722ad4d408c37e8
+-       "spdxId": "https://example.org/renamed-805026",
++       "spdxId": "https://example.org/renamed-72518",
 > {"do":"delete","at":5,"withReferrers":false,"nodes":[6]}
-- 47:       "type": "software_Package",
-- 48:       "spdxId": "https://example.org/spdx/incomplete-sample/package/unnamed",
-- 49:       "software_packageVersion": "0.1.0",
-- 50:       "verifiedUsing": [
-- 51:         {
-- 52:           "type": "Hash",
-- 53:           "algorithm": "sha256"
-- 54:         }
-- 55:       ]
-- 56:     },
-- 57:     {
-- 108:         "https://example.org/spdx/incomplete-sample/package/unnamed",
-- 134:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/untyped",
-- 135:       "creationInfo": "_:CreationInfo0",
-- 136:       "from": "https://example.org/spdx/incomplete-sample/package/unnamed"
-- 137:     },
-- 138:     {
-- 139:       "type": "Relationship",
-- 147:     },
-- 148:     {
-- 149:       "type": "LifecycleScopedRelationship",
-- 150:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
-- 151:       "from": "https://example.org/spdx/incomplete-sample/package/unnamed",
-- 152:       "to": [
-- 153:         "https://example.org/spdx/incomplete-sample/license/mit"
-- 154:       ],
-- 155:       "relationshipType": "hasPrerequisite",
-- 156:       "creationInfo": "_:CreationInfo0"
+c09ba4fe57d6917e43600bcb8e78a1eac9e7f68f6703e95b7d116238d21ab266
+-       "spdxId": "https://example.org/spdx/incomplete-sample/package/unnamed",
+-       "software_packageVersion": "0.1.0",
+-       "verifiedUsing": [
+-         {
+-           "type": "Hash",
+-           "algorithm": "sha256"
+-         }
+-         "https://example.org/spdx/incomplete-sample/package/unnamed",
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/untyped",
+-       "from": "https://example.org/spdx/incomplete-sample/package/unnamed"
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
+-       "from": "https://example.org/spdx/incomplete-sample/package/unnamed",
+-       "relationshipType": "hasPrerequisite",
+-       "type": "software_Package",
+-     },
+-     {
+-       "creationInfo": "_:CreationInfo0",
+-       ]
+-     },
+-     {
+-       "type": "LifecycleScopedRelationship",
+-     },
+-     {
+-       "type": "Relationship",
+-       "to": [
+-         "https://example.org/spdx/incomplete-sample/license/mit"
+-       ],
+-       "creationInfo": "_:CreationInfo0"
 > {"do":"create","type":"simplelicensing_LicenseExpression","name":"New simplelicensing_LicenseExpression","nodes":[]}
-+ 181:     },
-+ 182:     {
-+ 183:       "type": "simplelicensing_LicenseExpression",
-+ 184:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000011001",
-+ 185:       "name": "New simplelicensing_LicenseExpression",
-+ 186:       "simplelicensing_licenseExpression": "NOASSERTION",
-+ 187:       "creationInfo": "_:CreationInfo0"
+2f532127c1556c6eef7b6db75561c2db56f7b6f7e3017a9e5a7a11e5d61c5cdc
++     },
++     {
++       "type": "simplelicensing_LicenseExpression",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000011001",
++       "name": "New simplelicensing_LicenseExpression",
++       "simplelicensing_licenseExpression": "NOASSERTION",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"create","type":"expandedlicensing_OrLaterOperator","name":"New expandedlicensing_OrLaterOperator","nodes":[]}
-- 24:         "simpleLicensing"
-+ 24:         "simpleLicensing",
-+ 25:         "expandedLicensing"
-+ 188:       "creationInfo": "_:CreationInfo0"
-+ 189:     },
-+ 190:     {
-+ 191:       "type": "expandedlicensing_OrLaterOperator",
-+ 192:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000012001",
-+ 193:       "name": "New expandedlicensing_OrLaterOperator",
-+ 194:       "expandedlicensing_subjectLicense": "urn:spdx:spdx3tohtml:todo",
+4ebde227b0c126d9e32da440165413e812a3763438d7b6b4b2221973defe0c24
+-         "simpleLicensing"
++         "simpleLicensing",
++         "expandedLicensing"
++     },
++     {
++       "type": "expandedlicensing_OrLaterOperator",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000012001",
++       "name": "New expandedlicensing_OrLaterOperator",
++       "expandedlicensing_subjectLicense": "urn:spdx:spdx3tohtml:todo",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"set","at":15,"key":"to","value":["https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004001"],"nodes":[21]}
-- 128:         "https://example.org/renamed-7105"
-+ 128:         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004001"
+0d12fd93b185d8eb35ee62dfe0bd674a92961f9551fb1ce1b04e83c780f9d6da
+-         "https://example.org/renamed-7105"
++         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004001"
 > {"do":"relate","from":"https://example.org/renamed-72518","to":["https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000011001"],"relationshipType":"hasDependencyManifest","type":"Relationship","nodes":[]}
-+ 196:     },
-+ 197:     {
-+ 198:       "type": "Relationship",
-+ 199:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014001",
-+ 200:       "from": "https://example.org/renamed-72518",
-+ 201:       "to": [
-+ 202:         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000011001"
-+ 203:       ],
-+ 204:       "relationshipType": "hasDependencyManifest",
-+ 205:       "creationInfo": "_:CreationInfo0"
+e734224e3cac1ca3ea119bf005ad5ec14abe9c4ab9d9ce7860df430020c48b9b
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014001",
++       "from": "https://example.org/renamed-72518",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000011001"
++       ],
++       "relationshipType": "hasDependencyManifest",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"set","at":23,"key":"spdxId","value":"https://example.org/renamed-313349","nodes":[31]}
-- 192:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000012001",
-+ 192:       "spdxId": "https://example.org/renamed-313349",
+88bb700c61c502ec79d45f4fd410017c10efe65ded9f9a4560bdff21f6ef9eb8
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000012001",
++       "spdxId": "https://example.org/renamed-313349",
 > {"do":"paste","of":"now","places":[23,11,5,16],"nodes":[31,13,7,23]}
-- 25:         "expandedLicensing"
-+ 25:         "expandedLicensing",
-+ 26:         "ai"
-+ 206:       "creationInfo": "_:CreationInfo0"
-+ 207:     },
-+ 208:     {
-+ 209:       "type": "ai_AIPackage",
-+ 210:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016001",
-+ 211:       "creationInfo": "_:CreationInfo0",
-+ 212:       "name": "intent-model"
-+ 213:     },
-+ 214:     {
-+ 215:       "type": "expandedlicensing_CustomLicense",
-+ 216:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016002",
-+ 217:       "creationInfo": "_:CreationInfo0",
-+ 218:       "name": "Vendor EULA"
-+ 219:     },
-+ 220:     {
-+ 221:       "type": "software_Sbom",
-+ 222:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016003",
-+ 223:       "creationInfo": "_:CreationInfo0",
-+ 224:       "name": "Incomplete sample SBOM",
-+ 225:       "rootElement": [],
-+ 226:       "software_sbomType": [
-+ 227:         "build"
-+ 228:       ]
-+ 229:     },
-+ 230:     {
-+ 231:       "type": "expandedlicensing_OrLaterOperator",
-+ 232:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016004",
-+ 233:       "name": "New expandedlicensing_OrLaterOperator",
-+ 234:       "expandedlicensing_subjectLicense": "urn:spdx:spdx3tohtml:todo",
+75291b2c481d70b5d4801f6638abe651b2e08f5a7d938593867d0e0df180bb1f
+-         "expandedLicensing"
++         "expandedLicensing",
++         "ai"
++     },
++     {
++       "type": "ai_AIPackage",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016001",
++       "creationInfo": "_:CreationInfo0",
++       "name": "intent-model"
++     },
++     {
++       "type": "expandedlicensing_CustomLicense",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016002",
++       "creationInfo": "_:CreationInfo0",
++       "name": "Vendor EULA"
++     },
++     {
++       "type": "software_Sbom",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016003",
++       "creationInfo": "_:CreationInfo0",
++       "name": "Incomplete sample SBOM",
++       "rootElement": [],
++       "software_sbomType": [
++         "build"
++       ]
++     },
++     {
++       "type": "expandedlicensing_OrLaterOperator",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016004",
++       "name": "New expandedlicensing_OrLaterOperator",
++       "expandedlicensing_subjectLicense": "urn:spdx:spdx3tohtml:todo",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"set","at":27,"key":"comment","value":"<b>&amp; </script>","nodes":[35]}
-- 228:       ]
-+ 228:       ],
-+ 229:       "comment": "<b>&amp; </script>"
+c7546fa4aab258604e6c231409121fb69d7d49f56dfd2f9167f1c5f7ab2df98f
+-       ]
++       ],
++       "comment": "<b>&amp; </script>"
 > {"do":"delete","at":15,"withReferrers":true,"nodes":[21]}
-- 123:       "type": "Relationship",
-- 124:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/unknown-type",
-- 125:       "creationInfo": "_:CreationInfo0",
-- 126:       "from": "https://example.org/spdx/incomplete-sample/package/intent-model",
-- 127:       "relationshipType": "linksAgainst",
-- 128:       "to": [
-- 129:         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004001"
-- 130:       ]
-- 131:     },
-- 132:     {
+72ac3a4e701202507fd9b6ff3dc517b9a703c5db6958f8cf04c8f7bd9d0391f3
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/unknown-type",
+-       "from": "https://example.org/spdx/incomplete-sample/package/intent-model",
+-       "relationshipType": "linksAgainst",
+-         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000004001"
+-       ]
+-       "type": "Relationship",
+-       "to": [
+-       "creationInfo": "_:CreationInfo0",
+-     },
+-     {
 > {"do":"delete","at":23,"withReferrers":true,"nodes":[32]}
-- 189:       "type": "Relationship",
-- 190:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014001",
-- 191:       "from": "https://example.org/renamed-72518",
-- 192:       "to": [
-- 193:         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000011001"
-- 194:       ],
-- 195:       "relationshipType": "hasDependencyManifest",
-- 196:       "creationInfo": "_:CreationInfo0"
-- 197:     },
-- 198:     {
+9bad191e462be1d9bacc949a2752c6c6151ffddbbac28560ba967b4c17658b19
+-       "type": "Relationship",
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014001",
+-       "from": "https://example.org/renamed-72518",
+-       "to": [
+-         "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000011001"
+-       "relationshipType": "hasDependencyManifest",
+-       ],
+-     },
+-     {
+-       "creationInfo": "_:CreationInfo0"
 > {"do":"assign","selected":[13,26,7,3],"target":11,"relationshipType":"hasVariant","direction":"out","nodes":[18,36,9,3,13]}
-+ 217:     },
-+ 218:     {
-+ 219:       "type": "Relationship",
-+ 220:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020001",
-+ 221:       "from": "https://example.org/spdx/incomplete-sample/sbom",
-+ 222:       "to": [
-+ 223:         "https://example.org/spdx/incomplete-sample/license/vendor-eula"
-+ 224:       ],
-+ 225:       "relationshipType": "hasVariant",
-+ 226:       "creationInfo": "_:CreationInfo0"
-+ 227:     },
-+ 228:     {
-+ 229:       "type": "Relationship",
-+ 230:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020002",
-+ 231:       "from": "https://example.org/spdx/incomplete-sample/file/orphan-notes",
-+ 232:       "to": [
-+ 233:         "https://example.org/spdx/incomplete-sample/license/vendor-eula"
-+ 234:       ],
-+ 235:       "relationshipType": "hasVariant",
-+ 236:       "creationInfo": "_:CreationInfo0"
-+ 237:     },
-+ 238:     {
-+ 239:       "type": "Relationship",
-+ 240:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020003",
-+ 241:       "from": "https://example.org/spdx/incomplete-sample/relationship/main-declared",
-+ 242:       "to": [
-+ 243:         "https://example.org/spdx/incomplete-sample/license/vendor-eula"
-+ 244:       ],
-+ 245:       "relationshipType": "hasVariant",
-+ 246:       "creationInfo": "_:CreationInfo0"
-+ 247:     },
-+ 248:     {
-+ 249:       "type": "Relationship",
-+ 250:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020004",
-+ 251:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016004",
-+ 252:       "to": [
-+ 253:         "https://example.org/spdx/incomplete-sample/license/vendor-eula"
-+ 254:       ],
-+ 255:       "relationshipType": "hasVariant",
-+ 256:       "creationInfo": "_:CreationInfo0"
+f7984ccf83f0c96c59036524d315602d7800e802164faf4f5f7f0fb70ac49552
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020001",
++       "from": "https://example.org/spdx/incomplete-sample/sbom",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/license/vendor-eula"
++       ],
++       "relationshipType": "hasVariant",
++       "creationInfo": "_:CreationInfo0"
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020002",
++       "from": "https://example.org/spdx/incomplete-sample/file/orphan-notes",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/license/vendor-eula"
++       ],
++       "relationshipType": "hasVariant",
++       "creationInfo": "_:CreationInfo0"
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020003",
++       "from": "https://example.org/spdx/incomplete-sample/relationship/main-declared",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/license/vendor-eula"
++       ],
++       "relationshipType": "hasVariant",
++       "creationInfo": "_:CreationInfo0"
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000020004",
++       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016004",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/license/vendor-eula"
++       ],
++       "relationshipType": "hasVariant",
++       "creationInfo": "_:CreationInfo0"
 export with a new CreationInfo
-- 18:       "spdxId": "https://example.org/spdx/incomplete-sample/document",
-- 19:       "creationInfo": "_:CreationInfo0",
-+ 18:       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited",
-+ 19:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 29:         "https://example.org/spdx/incomplete-sample/sbom"
-+ 29:         "https://example.org/spdx/incomplete-sample/sbom.edited"
-- 34:       "spdxId": "https://example.org/spdx/incomplete-sample/sbom",
-+ 34:       "spdxId": "https://example.org/spdx/incomplete-sample/sbom.edited",
-- 95:       "from": "https://example.org/spdx/incomplete-sample/sbom",
-+ 95:       "from": "https://example.org/spdx/incomplete-sample/sbom.edited",
-- 124:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001",
-- 125:       "creationInfo": "_:CreationInfo0",
-+ 124:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001.edited",
-+ 125:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 135:       "creationInfo": "_:CreationInfo0",
-+ 135:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 141:       "creationInfo": "_:CreationInfo0",
-+ 141:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 147:       "creationInfo": "_:CreationInfo0",
-- 148:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001",
-+ 147:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-+ 148:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001.edited",
-- 162:       "creationInfo": "_:CreationInfo0"
-+ 162:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 172:       "creationInfo": "_:CreationInfo0"
-+ 172:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 179:       "creationInfo": "_:CreationInfo0"
-+ 179:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 186:       "creationInfo": "_:CreationInfo0"
-+ 186:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 191:       "creationInfo": "_:CreationInfo0",
-+ 191:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 197:       "creationInfo": "_:CreationInfo0",
-+ 197:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 202:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016003",
-- 203:       "creationInfo": "_:CreationInfo0",
-+ 202:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016003.edited",
-+ 203:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 216:       "creationInfo": "_:CreationInfo0"
-+ 216:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 221:       "from": "https://example.org/spdx/incomplete-sample/sbom",
-+ 221:       "from": "https://example.org/spdx/incomplete-sample/sbom.edited",
-- 226:       "creationInfo": "_:CreationInfo0"
-+ 226:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 236:       "creationInfo": "_:CreationInfo0"
-+ 236:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 246:       "creationInfo": "_:CreationInfo0"
-+ 246:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 256:       "creationInfo": "_:CreationInfo0"
-+ 256:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-+ 257:     },
-+ 258:     {
-+ 259:       "type": "CreationInfo",
-+ 260:       "@id": "_:spdx3tohtmlCreationInfo",
-+ 261:       "created": "2026-02-03T04:05:06Z",
-+ 262:       "createdBy": [
-+ 263:         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent"
-+ 264:       ],
-+ 265:       "createdUsing": [
-+ 266:         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool"
-+ 267:       ],
-+ 268:       "specVersion": "3.0.1",
-+ 269:       "comment": "Edited with spdx3tohtml 1.0.0. Original document: https://example.org/spdx/incomplete-sample/document"
-+ 270:     },
-+ 271:     {
-+ 272:       "type": "SoftwareAgent",
-+ 273:       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent",
-+ 274:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-+ 275:       "name": "spdx3tohtml"
-+ 276:     },
-+ 277:     {
-+ 278:       "type": "Tool",
-+ 279:       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool",
-+ 280:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-+ 281:       "name": "spdx3tohtml 1.0.0"
+d32e5ca7c416c938abbf433680f18549248f168d8caa060ad7126094de18c8a2
+-       "spdxId": "https://example.org/spdx/incomplete-sample/document",
+-         "https://example.org/spdx/incomplete-sample/sbom"
+-       "spdxId": "https://example.org/spdx/incomplete-sample/sbom",
+-       "from": "https://example.org/spdx/incomplete-sample/sbom",
+-       "creationInfo": "_:CreationInfo0",
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001",
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016003",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0"
+-       "from": "https://example.org/spdx/incomplete-sample/sbom",
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0"
++       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++         "https://example.org/spdx/incomplete-sample/sbom.edited"
++       "spdxId": "https://example.org/spdx/incomplete-sample/sbom.edited",
++       "from": "https://example.org/spdx/incomplete-sample/sbom.edited",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001.edited",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000002001.edited",
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000016003.edited",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "from": "https://example.org/spdx/incomplete-sample/sbom.edited",
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++     },
++     {
++       "type": "CreationInfo",
++       "@id": "_:spdx3tohtmlCreationInfo",
++       "created": "2026-02-03T04:05:06Z",
++       "createdBy": [
++         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent"
++       ],
++       "createdUsing": [
++         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool"
++       ],
++       "specVersion": "3.0.1",
++       "comment": "Edited with spdx3tohtml 1.0.0. Original document: https://example.org/spdx/incomplete-sample/document"
++     },
++     {
++       "type": "SoftwareAgent",
++       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "name": "spdx3tohtml"
++     },
++     {
++       "type": "Tool",
++       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "name": "spdx3tohtml 1.0.0"
 seed 3
 > {"do":"create","type":"dataset_DatasetPackage","name":"New dataset_DatasetPackage","nodes":[]}
-- 24:         "simpleLicensing"
-+ 24:         "simpleLicensing",
-+ 25:         "dataset"
-+ 202:     },
-+ 203:     {
-+ 204:       "type": "dataset_DatasetPackage",
-+ 205:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
-+ 206:       "name": "New dataset_DatasetPackage",
-+ 207:       "dataset_datasetType": [
-+ 208:         "noAssertion"
-+ 209:       ],
-+ 210:       "software_downloadLocation": "urn:spdx:spdx3tohtml:todo",
-+ 211:       "software_primaryPurpose": "other",
-+ 212:       "builtTime": "2026-01-01T00:00:00Z",
-+ 213:       "originatedBy": [
-+ 214:         "urn:spdx:spdx3tohtml:todo"
-+ 215:       ],
-+ 216:       "releaseTime": "2026-01-01T00:00:00Z",
-+ 217:       "creationInfo": "_:CreationInfo0"
+d47f7a16658443e1601ba976c205a29fd53706398574ebf9e2b18b75a3e8c0eb
+-         "simpleLicensing"
++         "simpleLicensing",
++         "dataset"
++     },
++     {
++       "type": "dataset_DatasetPackage",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
++       "name": "New dataset_DatasetPackage",
++       "dataset_datasetType": [
++         "noAssertion"
++       ],
++       "software_downloadLocation": "urn:spdx:spdx3tohtml:todo",
++       "software_primaryPurpose": "other",
++       "builtTime": "2026-01-01T00:00:00Z",
++       "originatedBy": [
++         "urn:spdx:spdx3tohtml:todo"
++       ],
++       "releaseTime": "2026-01-01T00:00:00Z",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"set","at":17,"key":"spdxId","value":"https://example.org/renamed-481180","nodes":[17]}
-- 159:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-declared",
-+ 159:       "spdxId": "https://example.org/renamed-481180",
+1072985a554d0cc11fa4b3f1796ddbb76e250c9d12000b80c1a229cc59436f7c
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-declared",
++       "spdxId": "https://example.org/renamed-481180",
 > {"do":"paste","of":"first","places":[12,5],"nodes":[12,5]}
-+ 218:     },
-+ 219:     {
-+ 220:       "type": "software_Package",
-+ 221:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
-+ 222:       "creationInfo": "_:CreationInfo0",
-+ 223:       "name": "libcodec"
-+ 224:     },
-+ 225:     {
-+ 226:       "type": "simplelicensing_LicenseExpression",
-+ 227:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003002",
-+ 228:       "creationInfo": "_:CreationInfo0",
-+ 229:       "simplelicensing_licenseExpression": "MIT"
+572a205b2e5a13c001ed6232051265891ce6bd298bb66363d2bc797441bb4881
++     },
++     {
++       "type": "software_Package",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
++       "creationInfo": "_:CreationInfo0",
++       "name": "libcodec"
++     },
++     {
++       "type": "simplelicensing_LicenseExpression",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003002",
++       "creationInfo": "_:CreationInfo0",
++       "simplelicensing_licenseExpression": "MIT"
 > {"do":"set","at":17,"key":"spdxId","value":"https://example.org/renamed-476728","nodes":[17]}
-- 159:       "spdxId": "https://example.org/renamed-481180",
-+ 159:       "spdxId": "https://example.org/renamed-476728",
+4e93f80242f06a93355353e3602d0d2e700c0d4e207f7c75713a0bd9fd2d2299
+-       "spdxId": "https://example.org/renamed-481180",
++       "spdxId": "https://example.org/renamed-476728",
 > {"do":"removeProperty","at":8,"key":"software_copyrightText","nodes":[8]}
-- 89:       "name": "src/main.c",
-- 90:       "software_copyrightText": "Copyright 2026 Example Vendor"
-+ 89:       "name": "src/main.c"
+fc84bc933621f8ca342edf993688f2b1039985e2892e1b980304387526b71e1e
+-       "name": "src/main.c",
+-       "software_copyrightText": "Copyright 2026 Example Vendor"
++       "name": "src/main.c"
 > {"do":"delete","at":16,"withReferrers":false,"nodes":[16]}
-- 147:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-depends",
-- 148:       "creationInfo": "_:CreationInfo0",
-- 149:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 150:       "relationshipType": "dependsOn",
-- 151:       "to": [
-- 152:         "https://example.org/spdx/incomplete-sample/package/libcodec",
-- 153:         "https://example.org/spdx/incomplete-sample/package/intent-model"
-- 154:       ]
-- 155:     },
-- 156:     {
-- 157:       "type": "Relationship",
+a04b21526186cba29421b6b5fb1f2e2c2d04bb1547265649b9a2ea08d4c24557
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-depends",
+-         "https://example.org/spdx/incomplete-sample/package/libcodec",
+-         "https://example.org/spdx/incomplete-sample/package/intent-model"
+-       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-       "relationshipType": "dependsOn",
+-       "type": "Relationship",
+-       "to": [
+-       ]
+-     },
+-     {
+-       "creationInfo": "_:CreationInfo0",
 > {"do":"delete","at":1,"withReferrers":true,"nodes":[1]}
-- 11:       "type": "Organization",
-- 12:       "spdxId": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
-- 13:       "creationInfo": "_:CreationInfo0",
-- 14:       "name": "Example Vendor"
-- 15:     },
-- 16:     {
-- 36:       "rootElement": [
-- 37:         "https://example.org/spdx/incomplete-sample/package/gateway-app"
-- 38:       ],
-+ 30:       "rootElement": [],
-- 45:       "spdxId": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 46:       "creationInfo": "_:CreationInfo0",
-- 47:       "name": "gateway-app",
-- 48:       "software_packageVersion": "2.4.0",
-- 49:       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
-- 50:       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
-- 51:       "software_copyrightText": "Copyright 2026 Example Vendor",
-- 52:       "software_primaryPurpose": "application",
-- 53:       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
-- 54:       "verifiedUsing": [
-- 55:         {
-- 56:           "type": "Hash",
-- 57:           "algorithm": "sha256",
-- 58:           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
-- 59:         }
-- 60:       ]
-- 61:     },
-- 62:     {
-- 63:       "type": "software_Package",
-- 128:         "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 132:       ]
-- 133:     },
-- 134:     {
-- 135:       "type": "Relationship",
-- 136:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-contains",
-- 137:       "creationInfo": "_:CreationInfo0",
-- 138:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 139:       "relationshipType": "contains",
-- 140:       "to": [
-- 141:         "https://example.org/spdx/incomplete-sample/file/gateway-main",
-- 142:         "https://example.org/spdx/incomplete-sample/file/unnamed"
-- 143:       ]
-- 144:     },
-- 145:     {
-- 146:       "type": "Relationship",
-- 147:       "spdxId": "https://example.org/renamed-476728",
-- 148:       "creationInfo": "_:CreationInfo0",
-- 149:       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
-- 150:       "relationshipType": "hasDeclaredLicense",
-- 151:       "to": [
-- 152:         "https://example.org/spdx/incomplete-sample/license/mit"
+f7deea22419665ee0ebe0ab776e49e88c479228635df5ab8511430a008e6dac5
+-       "type": "Organization",
+-       "spdxId": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
+-       "name": "Example Vendor"
+-       "rootElement": [
+-         "https://example.org/spdx/incomplete-sample/package/gateway-app"
+-       "spdxId": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-       "name": "gateway-app",
+-       "software_packageVersion": "2.4.0",
+-       "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
+-       "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
+-       "software_copyrightText": "Copyright 2026 Example Vendor",
+-       "software_primaryPurpose": "application",
+-       "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
+-           "algorithm": "sha256",
+-           "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
+-       "verifiedUsing": [
+-         {
+-           "type": "Hash",
+-         }
+-         "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-contains",
+-       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-       "relationshipType": "contains",
+-         "https://example.org/spdx/incomplete-sample/file/gateway-main",
+-         "https://example.org/spdx/incomplete-sample/file/unnamed"
+-       "spdxId": "https://example.org/renamed-476728",
+-       "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+-       "relationshipType": "hasDeclaredLicense",
+-         "https://example.org/spdx/incomplete-sample/license/mit"
+-       ]
+-       "to": [
+-       ]
+-       "type": "Relationship",
+-       "creationInfo": "_:CreationInfo0",
+-     },
+-     {
+-       "type": "Relationship",
+-       "creationInfo": "_:CreationInfo0",
+-       "to": [
+-       ]
+-     },
+-     {
+-       ],
+-     },
+-     {
+-       "type": "software_Package",
+-       "creationInfo": "_:CreationInfo0",
+-     },
+-     {
+-       "creationInfo": "_:CreationInfo0",
++       "rootElement": [],
 > {"do":"relate","from":"https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001","to":["https://example.org/spdx/incomplete-sample/relationship/untyped"],"relationshipType":"hasStaticLink","type":"Relationship","nodes":[]}
-+ 169:     },
-+ 170:     {
-+ 171:       "type": "Relationship",
-+ 172:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000008001",
-+ 173:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
-+ 174:       "to": [
-+ 175:         "https://example.org/spdx/incomplete-sample/relationship/untyped"
-+ 176:       ],
-+ 177:       "relationshipType": "hasStaticLink",
-+ 178:       "creationInfo": "_:CreationInfo0"
+eb2e9bc3d83d947be4fba8103e496319119da050eb55e03fee0daba4805a7d6a
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000008001",
++       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/relationship/untyped"
++       ],
++       "relationshipType": "hasStaticLink",
++       "creationInfo": "_:CreationInfo0"
 > {"do":"set","at":7,"key":"spdxId","value":"https://example.org/renamed-722699","nodes":[9]}
-- 66:       "spdxId": "https://example.org/spdx/incomplete-sample/file/orphan-notes",
-+ 66:       "spdxId": "https://example.org/renamed-722699",
+cb43be74e74eaa7aae5d5db08a6350841d0dcce88563606852d83cdc76040e1c
+-       "spdxId": "https://example.org/spdx/incomplete-sample/file/orphan-notes",
++       "spdxId": "https://example.org/renamed-722699",
 > {"do":"set","at":0,"key":"@id","value":"_:renamed-478309","nodes":[0]}
-- 6:       "@id": "_:CreationInfo0",
-+ 6:       "@id": "_:renamed-478309",
-- 13:       "creationInfo": "_:CreationInfo0",
-+ 13:       "creationInfo": "_:renamed-478309",
-- 28:       "creationInfo": "_:CreationInfo0",
-+ 28:       "creationInfo": "_:renamed-478309",
-- 38:       "creationInfo": "_:CreationInfo0",
-+ 38:       "creationInfo": "_:renamed-478309",
-- 55:       "creationInfo": "_:CreationInfo0",
-+ 55:       "creationInfo": "_:renamed-478309",
-- 61:       "creationInfo": "_:CreationInfo0",
-+ 61:       "creationInfo": "_:renamed-478309",
-- 67:       "creationInfo": "_:CreationInfo0",
-+ 67:       "creationInfo": "_:renamed-478309",
-- 73:       "creationInfo": "_:CreationInfo0",
-+ 73:       "creationInfo": "_:renamed-478309",
-- 79:       "creationInfo": "_:CreationInfo0",
-+ 79:       "creationInfo": "_:renamed-478309",
-- 85:       "creationInfo": "_:CreationInfo0",
-+ 85:       "creationInfo": "_:renamed-478309",
-- 91:       "creationInfo": "_:CreationInfo0",
-+ 91:       "creationInfo": "_:renamed-478309",
-- 97:       "creationInfo": "_:CreationInfo0",
-+ 97:       "creationInfo": "_:renamed-478309",
-- 109:       "creationInfo": "_:CreationInfo0",
-+ 109:       "creationInfo": "_:renamed-478309",
-- 119:       "creationInfo": "_:CreationInfo0",
-+ 119:       "creationInfo": "_:renamed-478309",
-- 129:       "creationInfo": "_:CreationInfo0",
-+ 129:       "creationInfo": "_:renamed-478309",
-- 135:       "creationInfo": "_:CreationInfo0",
-+ 135:       "creationInfo": "_:renamed-478309",
-- 156:       "creationInfo": "_:CreationInfo0"
-+ 156:       "creationInfo": "_:renamed-478309"
-- 161:       "creationInfo": "_:CreationInfo0",
-+ 161:       "creationInfo": "_:renamed-478309",
-- 167:       "creationInfo": "_:CreationInfo0",
-+ 167:       "creationInfo": "_:renamed-478309",
-- 178:       "creationInfo": "_:CreationInfo0"
-+ 178:       "creationInfo": "_:renamed-478309"
+72706ad098ecb8bfe7ee76e3423355434eff3daa7e6b60d423769be558adca65
+-       "@id": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0"
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0",
+-       "creationInfo": "_:CreationInfo0"
++       "@id": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309"
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309",
++       "creationInfo": "_:renamed-478309"
 > {"do":"delete","at":14,"withReferrers":false,"nodes":[19]}
-- 118:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/codec-depends",
-- 119:       "creationInfo": "_:renamed-478309",
-- 120:       "from": "https://example.org/spdx/incomplete-sample/package/libcodec",
-- 121:       "relationshipType": "dependsOn",
-- 122:       "to": [
-- 123:         "https://example.org/spdx/incomplete-sample/package/not-in-this-document"
-- 124:       ]
-- 125:     },
-- 126:     {
-- 127:       "type": "Relationship",
+0be65cd248a75f47cd96a8d136c8df2f54310cd468a0097e0b3f65bbfd085bda
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/codec-depends",
+-       "from": "https://example.org/spdx/incomplete-sample/package/libcodec",
+-       "relationshipType": "dependsOn",
+-         "https://example.org/spdx/incomplete-sample/package/not-in-this-document"
+-       ]
+-       "creationInfo": "_:renamed-478309",
+-     },
+-     {
+-       "type": "Relationship",
+-       "to": [
 > {"do":"delete","at":12,"withReferrers":false,"nodes":[14]}
-- 96:       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/document-describes",
-- 97:       "creationInfo": "_:renamed-478309",
-- 98:       "from": "https://example.org/spdx/incomplete-sample/sbom",
-- 99:       "relationshipType": "contains",
-- 100:       "to": [
-- 101:         "https://example.org/spdx/incomplete-sample/package/libcodec",
-- 102:         "https://example.org/spdx/incomplete-sample/package/unnamed",
-- 103:         "https://example.org/spdx/incomplete-sample/package/intent-model"
-- 104:       ]
-- 105:     },
-- 106:     {
-- 107:       "type": "Relationship",
+278cb45b3a4018015457d8673de6ac843b1a07dceaf8a9d9700857682670c816
+-       "spdxId": "https://example.org/spdx/incomplete-sample/relationship/document-describes",
+-       "from": "https://example.org/spdx/incomplete-sample/sbom",
+-       "relationshipType": "contains",
+-         "https://example.org/spdx/incomplete-sample/package/libcodec",
+-         "https://example.org/spdx/incomplete-sample/package/unnamed",
+-         "https://example.org/spdx/incomplete-sample/package/intent-model"
+-       ]
+-       "creationInfo": "_:renamed-478309",
+-     },
+-     {
+-       "type": "Relationship",
+-       "to": [
 > {"do":"set","at":7,"key":"spdxId","value":"https://example.org/renamed-530930","nodes":[9]}
-- 66:       "spdxId": "https://example.org/renamed-722699",
-+ 66:       "spdxId": "https://example.org/renamed-530930",
+5d87a71bde3774b83ee04350b5e8fc21e577a67ffbb72c05311350812869801c
+-       "spdxId": "https://example.org/renamed-722699",
++       "spdxId": "https://example.org/renamed-530930",
 > {"do":"assign","selected":[15,16,13],"target":9,"relationshipType":"amendedBy","direction":"out","nodes":[22,23,20,11]}
-+ 157:     },
-+ 158:     {
-+ 159:       "type": "Relationship",
-+ 160:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014001",
-+ 161:       "from": "https://example.org/spdx/incomplete-sample/relationship/untyped",
-+ 162:       "to": [
-+ 163:         "https://example.org/spdx/incomplete-sample/snippet/checksum-loop"
-+ 164:       ],
-+ 165:       "relationshipType": "amendedBy",
-+ 166:       "creationInfo": "_:renamed-478309"
-+ 167:     },
-+ 168:     {
-+ 169:       "type": "Relationship",
-+ 170:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014002",
-+ 171:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
-+ 172:       "to": [
-+ 173:         "https://example.org/spdx/incomplete-sample/snippet/checksum-loop"
-+ 174:       ],
-+ 175:       "relationshipType": "amendedBy",
-+ 176:       "creationInfo": "_:renamed-478309"
-+ 177:     },
-+ 178:     {
-+ 179:       "type": "Relationship",
-+ 180:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014003",
-+ 181:       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
-+ 182:       "to": [
-+ 183:         "https://example.org/spdx/incomplete-sample/snippet/checksum-loop"
-+ 184:       ],
-+ 185:       "relationshipType": "amendedBy",
-+ 186:       "creationInfo": "_:renamed-478309"
+e017786fdad0e88301fb7ba40b831233144af34e76e84b073ec29139c7005e89
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014001",
++       "from": "https://example.org/spdx/incomplete-sample/relationship/untyped",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/snippet/checksum-loop"
++       ],
++       "relationshipType": "amendedBy",
++       "creationInfo": "_:renamed-478309"
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014002",
++       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000001001",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/snippet/checksum-loop"
++       ],
++       "relationshipType": "amendedBy",
++       "creationInfo": "_:renamed-478309"
++     },
++     {
++       "type": "Relationship",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000014003",
++       "from": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000003001",
++       "to": [
++         "https://example.org/spdx/incomplete-sample/snippet/checksum-loop"
++       ],
++       "relationshipType": "amendedBy",
++       "creationInfo": "_:renamed-478309"
 > {"do":"set","at":10,"key":"summary","value":"null","nodes":[12]}
-- 86:       "simplelicensing_licenseExpression": "MIT"
-+ 86:       "simplelicensing_licenseExpression": "MIT",
-+ 87:       "summary": "null"
+66396529594646f7575e06a5ff6966cdd2af1fa08150e2800a197094e10a7dec
+-       "simplelicensing_licenseExpression": "MIT"
++       "simplelicensing_licenseExpression": "MIT",
++       "summary": "null"
 > {"do":"set","at":21,"key":"name","value":"quote \" backslash \\ slash / apostrophe '","nodes":[28]}
-- 187:       "creationInfo": "_:renamed-478309"
-+ 187:       "creationInfo": "_:renamed-478309",
-+ 188:       "name": "quote \" backslash \\ slash / apostrophe '"
+b78661bf38615f3c143bb1c09c305a6fbd3ec834234e5059d464fac54d07f27e
+-       "creationInfo": "_:renamed-478309"
++       "creationInfo": "_:renamed-478309",
++       "name": "quote \" backslash \\ slash / apostrophe '"
 > {"do":"set","at":11,"key":"spdxId","value":"https://example.org/renamed-865505","nodes":[13]}
-- 91:       "spdxId": "https://example.org/spdx/incomplete-sample/license/vendor-eula",
-+ 91:       "spdxId": "https://example.org/renamed-865505",
+a08d333a5a01ad341bf97a02a4554cab3c1adc380e13a967cc678f1f549590da
+-       "spdxId": "https://example.org/spdx/incomplete-sample/license/vendor-eula",
++       "spdxId": "https://example.org/renamed-865505",
 > {"do":"delete","at":11,"withReferrers":true,"nodes":[13]}
-- 90:       "type": "expandedlicensing_CustomLicense",
-- 91:       "spdxId": "https://example.org/renamed-865505",
-- 92:       "creationInfo": "_:renamed-478309",
-- 93:       "name": "Vendor EULA"
-- 94:     },
-- 95:     {
+7f5a6f4a2a95ef6996c6ed8cd1d0af03d8b732e39a58df8fab57a720100c0771
+-       "type": "expandedlicensing_CustomLicense",
+-       "spdxId": "https://example.org/renamed-865505",
+-       "name": "Vendor EULA"
+-     },
+-     {
+-       "creationInfo": "_:renamed-478309",
 > {"do":"paste","of":"now","places":[8,16,4],"nodes":[10,24,6]}
-+ 183:     },
-+ 184:     {
-+ 185:       "type": "software_Package",
-+ 186:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000019001",
-+ 187:       "software_packageVersion": "0.1.0",
-+ 188:       "verifiedUsing": [
-+ 189:         {
-+ 190:           "type": "Hash",
-+ 191:           "algorithm": "sha256"
-+ 192:         }
-+ 193:       ],
-+ 194:       "creationInfo": "_:renamed-478309"
-+ 195:     },
-+ 196:     {
-+ 197:       "type": "software_File",
-+ 198:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000019002",
-+ 199:       "creationInfo": "_:renamed-478309",
-+ 200:       "software_fileKind": "file"
-+ 201:     },
-+ 202:     {
-+ 203:       "type": "simplelicensing_LicenseExpression",
-+ 204:       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000019003",
-+ 205:       "creationInfo": "_:renamed-478309",
-+ 206:       "simplelicensing_licenseExpression": "MIT"
+65c9e6a301359fc5d09b60aaafab1a5f82696eff27b47ba92694e7ca36bf0c0d
++     },
++     {
++       "type": "software_Package",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000019001",
++       "software_packageVersion": "0.1.0",
++       "verifiedUsing": [
++         {
++           "type": "Hash",
++           "algorithm": "sha256"
++         }
++       ],
++       "creationInfo": "_:renamed-478309"
++     },
++     {
++       "type": "software_File",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000019002",
++       "creationInfo": "_:renamed-478309",
++       "software_fileKind": "file"
++     },
++     {
++       "type": "simplelicensing_LicenseExpression",
++       "spdxId": "https://example.org/spdx/incomplete-sample/spdx3tohtml-00000000-0000-4000-8000-000000019003",
++       "creationInfo": "_:renamed-478309",
++       "simplelicensing_licenseExpression": "MIT"
 > {"do":"set","at":18,"key":"name","value":"quote \" backslash \\ slash / apostrophe '","nodes":[26]}
-- 161:       "creationInfo": "_:renamed-478309"
-+ 161:       "creationInfo": "_:renamed-478309",
-+ 162:       "name": "quote \" backslash \\ slash / apostrophe '"
+a3bd173a46b1aff8060e0ee638fd1b46ec7bd4c3b409881685cb063a6767e188
+-       "creationInfo": "_:renamed-478309"
++       "name": "quote \" backslash \\ slash / apostrophe '"
++       "creationInfo": "_:renamed-478309",
 export with a new CreationInfo
-- 12:       "spdxId": "https://example.org/spdx/incomplete-sample/document",
-- 13:       "creationInfo": "_:renamed-478309",
-+ 12:       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited",
-+ 13:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 22:         "https://example.org/spdx/incomplete-sample/sbom"
-+ 22:         "https://example.org/spdx/incomplete-sample/sbom.edited"
-- 27:       "spdxId": "https://example.org/spdx/incomplete-sample/sbom",
-+ 27:       "spdxId": "https://example.org/spdx/incomplete-sample/sbom.edited",
-- 129:       "creationInfo": "_:renamed-478309"
-+ 129:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 134:       "creationInfo": "_:renamed-478309",
-+ 134:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 140:       "creationInfo": "_:renamed-478309",
-+ 140:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 151:       "creationInfo": "_:renamed-478309"
-+ 151:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 161:       "creationInfo": "_:renamed-478309",
-+ 161:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 172:       "creationInfo": "_:renamed-478309"
-+ 172:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 182:       "creationInfo": "_:renamed-478309",
-+ 182:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 195:       "creationInfo": "_:renamed-478309"
-+ 195:       "creationInfo": "_:spdx3tohtmlCreationInfo"
-- 200:       "creationInfo": "_:renamed-478309",
-+ 200:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-- 206:       "creationInfo": "_:renamed-478309",
-+ 206:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-+ 208:     },
-+ 209:     {
-+ 210:       "type": "CreationInfo",
-+ 211:       "@id": "_:spdx3tohtmlCreationInfo",
-+ 212:       "created": "2026-02-03T04:05:06Z",
-+ 213:       "createdBy": [
-+ 214:         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent"
-+ 215:       ],
-+ 216:       "createdUsing": [
-+ 217:         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool"
-+ 218:       ],
-+ 219:       "specVersion": "3.0.1",
-+ 220:       "comment": "Edited with spdx3tohtml 1.0.0. Original document: https://example.org/spdx/incomplete-sample/document"
-+ 221:     },
-+ 222:     {
-+ 223:       "type": "SoftwareAgent",
-+ 224:       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent",
-+ 225:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-+ 226:       "name": "spdx3tohtml"
-+ 227:     },
-+ 228:     {
-+ 229:       "type": "Tool",
-+ 230:       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool",
-+ 231:       "creationInfo": "_:spdx3tohtmlCreationInfo",
-+ 232:       "name": "spdx3tohtml 1.0.0"
+fb9f5f1951426717a0db7d88cdbd8c6cd56a8c604062c1dff39d34be2b633f98
+-       "spdxId": "https://example.org/spdx/incomplete-sample/document",
+-         "https://example.org/spdx/incomplete-sample/sbom"
+-       "spdxId": "https://example.org/spdx/incomplete-sample/sbom",
+-       "creationInfo": "_:renamed-478309",
+-       "creationInfo": "_:renamed-478309"
+-       "creationInfo": "_:renamed-478309",
+-       "creationInfo": "_:renamed-478309",
+-       "creationInfo": "_:renamed-478309"
+-       "creationInfo": "_:renamed-478309",
+-       "creationInfo": "_:renamed-478309"
+-       "creationInfo": "_:renamed-478309",
+-       "creationInfo": "_:renamed-478309"
+-       "creationInfo": "_:renamed-478309",
+-       "creationInfo": "_:renamed-478309",
++       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++         "https://example.org/spdx/incomplete-sample/sbom.edited"
++       "spdxId": "https://example.org/spdx/incomplete-sample/sbom.edited",
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo"
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++     },
++     {
++       "type": "CreationInfo",
++       "@id": "_:spdx3tohtmlCreationInfo",
++       "created": "2026-02-03T04:05:06Z",
++       "createdBy": [
++         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent"
++       ],
++       "createdUsing": [
++         "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool"
++       ],
++       "specVersion": "3.0.1",
++       "comment": "Edited with spdx3tohtml 1.0.0. Original document: https://example.org/spdx/incomplete-sample/document"
++     },
++     {
++       "type": "SoftwareAgent",
++       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-agent",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "name": "spdx3tohtml"
++     },
++     {
++       "type": "Tool",
++       "spdxId": "https://example.org/spdx/incomplete-sample/document.edited-spdx3tohtml-tool",
++       "creationInfo": "_:spdx3tohtmlCreationInfo",
++       "name": "spdx3tohtml 1.0.0"

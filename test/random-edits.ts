@@ -4,7 +4,7 @@ import { assignRelationships, createElement, createRelationship, deleteReferrers
 import { elementId, graphOf, isRelatable, type SpdxDocument } from '../src/model/document.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../src/model/relationship-rules.ts';
-import type { Edit } from './support/today.ts';
+import type { KeptEdit } from './support/expected.ts';
 
 const NOW = '2026-01-01T00:00:00Z';
 
@@ -33,9 +33,6 @@ export function makeRandom(seed: number): Random {
   };
 }
 
-// An edit as test/expected/ keeps it. A paste names what it copies: places in the document as it was read, or as it is.
-export type KeptEdit = Exclude<Edit, { do: 'paste' }> | { do: 'paste'; of: 'first' | 'now'; places: number[] };
-
 export interface Applied {
   document: SpdxDocument;
   touched: string[];
@@ -46,7 +43,7 @@ export interface Applied {
   removed?: number;
 }
 
-type Choose = (doc: SpdxDocument, random: Random) => Applied | null;
+export type Edit = (doc: SpdxDocument, random: Random) => Applied | null;
 
 function relatable(doc: SpdxDocument): number[] {
   return graphOf(doc).flatMap((obj, index) => (isRelatable(obj) ? [index] : []));
@@ -131,7 +128,7 @@ function create(doc: SpdxDocument, random: Random, about: boolean): Applied | nu
 // import map, free text of the wrong form, "leave the references" in the
 // delete dialog, changing an spdxId, and a delete that takes an SpdxDocument or
 // the last CreationInfo with it).
-export const EDITS: Record<string, Choose> = {
+export const EDITS: Record<string, Edit> = {
   create: (doc, random) => create(doc, random, false),
   createAbout: (doc, random) => create(doc, random, true),
 
