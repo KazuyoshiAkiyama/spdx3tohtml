@@ -13,7 +13,7 @@ use std::mem::{replace, take};
 use std::rc::Rc;
 
 /// The elements that one step reads.
-const STEP: usize = 1 << 16;
+const STEP: usize = 1 << 15;
 
 /// propertyRefs of src/model/links.ts: the ids that properties name, also in objects inside the object. The library refuses more than 64 levels.
 /// `Node::links` has more: what stands in an object at an end of a relationship, or in a property that is no reference.
@@ -59,6 +59,9 @@ pub struct Whole {
     /// The ids of `outsides` in the full graph.
     outside_ids: Names,
     documents: Vec<u32>,
+    /// By element, the last round of `resolve` that met it: a table of hashes for each list is slow.
+    met: Vec<u32>,
+    round: u32,
     /// The number of edges in the graph that a filter chooses from: in the simplified one all but those of CreationInfo and `outside_edges`, in the full one those of relationships.
     own_edges: usize,
 }
@@ -66,6 +69,7 @@ pub struct Whole {
 impl Whole {
     /// Reads the next elements, and after the last ones makes the graph.
     pub fn read(&mut self, tabs: &Tabs, labels: &mut Labels, is_full: bool) {
+        self.met.resize(tabs.node_end(), 0);
         let end = tabs.node_end().min(self.next + STEP);
         for number in replace(&mut self.next, end) as u32..end as u32 {
             if tabs.document.node(number.into()).is_none() {
@@ -80,6 +84,7 @@ impl Whole {
         if self.next < tabs.node_end() {
             return;
         }
+        self.met = Vec::new();
         let mut edges = take(&mut self.edges);
         self.own_edges = edges.len();
         edges.append(&mut self.links);
@@ -104,7 +109,7 @@ impl Whole {
                 (Property::RootElement, ROOT_ELEMENT),
                 (Property::Subject, SUBJECT),
             ] {
-                let (targets, _) = resolve(tabs, number, property);
+                let (targets, _) = self.resolve(tabs, number, property);
                 let targets = targets.into_iter().filter(|&to| to != number);
                 self.links.extend(targets.map(|to| Edge {
                     from: number,
@@ -119,8 +124,8 @@ impl Whole {
             return;
         }
         let label = labels.relationship(tabs, node);
-        let (sources, no_sources) = resolve(tabs, number, Property::From);
-        let (targets, no_targets) = resolve(tabs, number, Property::To);
+        let (sources, no_sources) = self.resolve(tabs, number, Property::From);
+        let (targets, no_targets) = self.resolve(tabs, number, Property::To);
         let edge = |from, to| Edge {
             from,
             to,
@@ -146,6 +151,30 @@ impl Whole {
                 }
             }
         }
+    }
+
+    /// The elements that a property names, without relationships, and the first ids there that mean NONE and NOASSERTION.
+    fn resolve(&mut self, tabs: &Tabs, node: u32, property: Property) -> (Vec<u32>, Vec<TextId>) {
+        self.round += 1;
+        let (mut found, mut nones, mut names) = (Vec::new(), Vec::new(), Vec::new());
+        for id in tabs.ids(node, property) {
+            let nodes = nodes_with(id);
+            if nodes.is_empty()
+                && let Some(name) = individual(&id.to_str())
+                && !names.contains(&name)
+            {
+                names.push(name);
+                nones.push(id.id());
+            }
+            for node in nodes {
+                if !tabs.kind(node).is_relationship
+                    && replace(&mut self.met[node as usize], self.round) != self.round
+                {
+                    found.push(node);
+                }
+            }
+        }
+        (found, nones)
     }
 
     fn read_full(&mut self, tabs: &Tabs, labels: &mut Labels, number: u32) {
@@ -211,10 +240,17 @@ impl Whole {
         outside_edges: &[Edge],
     ) -> Graph {
         let mut keys = marked(&is_seen);
-        let mut known: HashSet<(u32, u32), Seeded> = edges
+        let info_edge = |from, to| Edge {
+            from,
+            to,
+            label: CREATION_INFO,
+            relationship: NONE,
+        };
+        // A relationship can have the label too.
+        let mut known: HashSet<Edge, Seeded> = edges
             .iter()
             .filter(|edge| edge.label == CREATION_INFO)
-            .map(|edge| (edge.from, edge.to))
+            .map(|edge| info_edge(edge.from, edge.to))
             .collect();
         let mut documents = self.documents.clone();
         documents.retain(|&node| is_seen[node as usize]);
@@ -231,13 +267,8 @@ impl Whole {
                         documents.push(to);
                     }
                 }
-                if known.insert((from, to)) {
-                    edges.push(Edge {
-                        from,
-                        to,
-                        label: CREATION_INFO,
-                        relationship: NONE,
-                    });
+                if known.insert(info_edge(from, to)) {
+                    edges.push(info_edge(from, to));
                 }
             }
         }
@@ -277,7 +308,7 @@ impl Whole {
         self.completed(tabs, labels, edges, is_seen, outside_edges)
     }
 
-    /// The elements are met in the order of today, because the edges of the properties have it: those that match, then what the relationships lead to.
+    /// The elements are met in the order of src/model, because the edges of the properties have it: those that match, then what the relationships lead to.
     fn filtered_full(
         &self,
         tabs: &Tabs,
@@ -328,22 +359,4 @@ impl Whole {
 fn marked(is_marked: &[bool]) -> Vec<u32> {
     let marked = (0..).zip(is_marked).filter(|&(_, &is_marked)| is_marked);
     marked.map(|(node, _)| node).collect()
-}
-
-/// The elements that a property names, without relationships, and the first ids there that mean NONE and NOASSERTION.
-fn resolve(tabs: &Tabs, node: u32, property: Property) -> (Vec<u32>, Vec<TextId>) {
-    let (mut found, mut nones, mut names) = (Vec::new(), Vec::new(), Vec::new());
-    for id in tabs.ids(node, property) {
-        let mut nodes = nodes_with(id);
-        if nodes.is_empty()
-            && let Some(name) = individual(&id.to_str())
-            && !names.contains(&name)
-        {
-            names.push(name);
-            nones.push(id.id());
-        }
-        nodes.retain(|&node| !tabs.kind(node).is_relationship);
-        found.append(&mut nodes);
-    }
-    (distinct(found.into_iter()), nones)
 }
