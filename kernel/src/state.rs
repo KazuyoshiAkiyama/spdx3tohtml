@@ -2,6 +2,7 @@
 
 use crate::cells::Given;
 use crate::collate::Weights;
+use crate::drawing::Graphs;
 use crate::tabs::{Tabs, VULNERABILITIES};
 use crate::view::{Properties, View};
 use spdx3_rs::{
@@ -60,6 +61,7 @@ pub struct State {
     pub pieces: Option<JsonPieces>,
     pub reader: Reader,
     pub properties: Properties,
+    pub graphs: Graphs,
     pub finishing: Option<FinishSteps>,
     /// The document of `reader`, which is not shown.
     pub read: Document,

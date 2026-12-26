@@ -5,7 +5,7 @@ use crate::cells::{
 };
 use crate::packages::Seen;
 use crate::tabs::*;
-use spdx3_rs::{Key, LinkKey, Object, Text, Value};
+use spdx3_rs::{Key, Object, Text, Value};
 
 #[derive(Clone, Copy)]
 pub enum Reads {
@@ -228,13 +228,6 @@ pub fn rows_of(tabs: &Tabs, tab: u8, given: &Given) -> Vec<Row> {
 }
 
 impl Tabs {
-    pub fn ends(&self, node: u32) -> [Vec<End>; 2] {
-        [LinkKey::From, LinkKey::To].map(|end| {
-            let links = self.node(node).links().filter(|link| link.key == end);
-            links.map(|link| link.to.into()).collect()
-        })
-    }
-
     /// Visits the objects that the items of a property are, or that they name with an id: inlineOrReferencedNodes of src/model/index.ts.
     pub fn values<'a>(
         &'a self,

@@ -1,6 +1,7 @@
-import { classesOf, countIn, documentTab, elementAt, exportPieces, firstNodeOfId, keyOf, NONE, readFindings, Refused, rowsOf, showProperties, tableView, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
+import { ancestorsIn, askGraph, classesOf, countIn, documentTab, elementAt, exportPieces, firstNodeOfId, keyOf, neighborsOf, NONE, readFindings, Refused, rowsOf, showProperties, tableView, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { elementId } from '../../src/model/document.ts';
+import type { GraphElements } from '../../src/model/presentation.ts';
 import type { PropertyKeys } from '../../src/model/tables.ts';
 import type { GridTab } from '../../src/model/tabs.ts';
 import type { Answers, Open, TableAsk } from './expected.ts';
@@ -24,6 +25,18 @@ interface Places {
   // The place in the document of a node. Edits move it.
   placeOf?: (node: number) => number;
   given?: Given;
+}
+
+// An id of a node or an edge with places instead of nodes.
+export const placedId = (id: string, placeOf: (node: number) => number): string => id.replace(/(^|-)([ni]?)(\d+)(?=-|$)|^e(\d+)/g, (_, before: string | undefined, kind: string | undefined, node: string | undefined, relationship: string | undefined) => (relationship === undefined ? `${before}${kind}${placeOf(Number(node))}` : `e${placeOf(Number(relationship))}`));
+
+// The key of an element without an id is its number. An id can look like one, so a caller that knows the document gives `hasId`.
+export function placedGraph({ nodes, edges }: GraphElements, placeOf: (node: number) => number, hasId: (place: number) => boolean = () => false): GraphElements {
+  const id = (of: string): string => (/^(x|more)/.test(of) ? of : placedId(of, placeOf));
+  return {
+    nodes: nodes.map(({ data }) => ({ data: { ...data, id: id(data.id), ...(data.index < 0 ? {} : { index: placeOf(data.index), order: data.order === 0 ? 0 : placeOf(data.order - 1) + 1, key: data.key === data.id && !hasId(placeOf(data.index)) ? id(data.key) : data.key }) } })),
+    edges: edges.map(({ data }) => ({ data: { ...data, id: id(data.id), source: id(data.source), target: id(data.target), ...(data.index !== undefined && { index: placeOf(data.index) }) } })),
+  };
 }
 
 // The answers of a kernel that is open. A step that brings an answer puts it here, and takes its questions out of not-yet.ts.
@@ -57,8 +70,8 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
     documentTab: () => placed(documentTab(side)),
     details: notYet,
     suggestions: notYet,
-    graph: notYet,
-    ancestors: notYet,
+    graph: ({ center, expanded = {}, pinned = [], ...asked }) => placedGraph((center !== undefined ? neighborsOf(side, center) : runThrough(askGraph(side, { ...asked, expansion: { counts: new Map(Object.entries(expanded).map(([node, count]) => [`n${node}`, count])), pinned: new Set(pinned.map((node) => `n${node}`)) } }))).elements, placeOf),
+    ancestors: (node, scope) => runThrough(ancestorsIn(side, scope, node)).map((id) => placedId(id, placeOf)),
     issues: notYet,
     unmatchedProducts: notYet,
     exported: () => Buffer.concat([...exportPieces(side)]).toString(),

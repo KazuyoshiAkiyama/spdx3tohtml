@@ -1,16 +1,10 @@
 // The questions of expected.ts that the kernel cannot answer yet, and what they wait for. A question that it answers fails test/kernel-answers.test.ts.
 export const WAITING_QUESTIONS: Readonly<Record<string, string>> = {
   details: 'details',
-  graph: 'graph',
   issues: 'validation',
   suggestions: 'edits',
-  // The parts about tables are in compareViews of kernel-views.ts until the graph and the details are there.
-  scopes: 'graph',
+  // The parts about tables are in compareViews of kernel-views.ts until the details are there.
   searches: 'details',
-  'graph-levels': 'graph',
-  'graph-expansions': 'graph',
-  'graph-filters': 'graph',
-  neighbors: 'graph',
   'unmatched-products': 'VEX and diff',
   edits: 'edits',
 };

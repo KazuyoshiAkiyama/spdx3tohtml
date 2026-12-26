@@ -67,6 +67,10 @@ properties! {
     Description "description"
     LicenseText "simplelicensing_licenseText"
     AdditionText "expandedlicensing_additionText"
+    Subject "subject"
+    CreationInfo "creationInfo"
+    CreatedBy "createdBy"
+    CreatedUsing "createdUsing"
 }
 
 /// The relationship types that cells and the contents of packages are made of.
@@ -334,6 +338,7 @@ impl Tabs {
         while self.read() {}
         for Joined { from, starts, to } in &mut self.joined {
             from.sort_unstable();
+            from.dedup();
             starts.push(to.len() as u32);
         }
         for &(node, _) in &self.joined[Fact::Contains as usize].from {
@@ -392,12 +397,13 @@ impl Tabs {
         &self,
         object: Object<'a>,
         property: Property,
-    ) -> impl Iterator<Item = Value<'a>> + use<'a> {
-        let (one, list) = match self.value(object, property) {
-            Some(Value::Array(list)) => (None, Some(list.iter())),
-            one => (one, None),
+    ) -> std::vec::IntoIter<Value<'a>> {
+        // A list and not a chain of iterators: 7.8 kB less in the module.
+        let items: Vec<Value> = match self.value(object, property) {
+            Some(Value::Array(list)) => list.iter().collect(),
+            one => one.into_iter().collect(),
         };
-        one.into_iter().chain(list.into_iter().flatten())
+        items.into_iter()
     }
 
     /// What the values of a property for references name, in their order, also in objects inside the node.

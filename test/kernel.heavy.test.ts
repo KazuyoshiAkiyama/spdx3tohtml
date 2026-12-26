@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { encoding, removeNode } from '../src/kernel/index.ts';
 import { newInstance, openText } from '../src/kernel/node.ts';
-import { parseDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { aglDocument, documents } from './support/expected.ts';
 import { answersOf as answersOfKernel } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, LONG_LISTS, NESTED } from './support/kernel-documents.ts';
 import { compareEdits } from './support/kernel-edits.ts';
+import { compareGraphs } from './support/kernel-graphs.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 import { openToday } from './support/today.ts';
 
@@ -30,6 +31,11 @@ describe('the kernel gives what the code of today gives', () => {
   const agl = aglDocument(), skip = agl ? false : 'fixtures/external/agl holds no image. scripts/measure-samples.json says where it comes from';
   it('for the AGL image', { skip }, () => compareDocument(agl!.name, agl!.text));
 
+  it('for random questions about the graph of the AGL image', { skip }, () => {
+    const doc = parseDocument(agl!.text);
+    compareGraphs(agl!.name, doc, openText(agl!.text), graphOf(doc).map((_, at) => at), { asks: 6, seed: 1 });
+  });
+
   it('after random edits of the AGL image', { skip }, () => compareEdits(agl!.name, agl!.text, { steps: 3, every: 3, seed: 1 }));
 
   it('reads an element with more text than a string of JavaScript holds, and refuses one whose identifiers alone have more', () => {
@@ -38,11 +44,11 @@ describe('the kernel gives what the code of today gives', () => {
       const reading = encoding(newInstance());
       for (const bytes of [Buffer.from(start), ...Array<Buffer>(17).fill(piece), last]) reading.add(bytes);
       [...reading.end()];
-      return [...reading.elements('software_Package', properties)].flat();
+      return [...reading.elements('software_Package', properties)].flatMap(({ elements }) => elements);
     };
     const start = '{"@graph":[{"type":"software_Package","externalIdentifier":[';
     assert.deepEqual(elements(start, ['type']), [{ type: 'software_Package' }]);
-    assert.throws(() => elements(start, ['externalIdentifier']), /^Error: The input is refused: the license or the package URLs of one element have more than 512 MB\. /);
+    assert.throws(() => elements(start, ['externalIdentifier']), /^Error: The input is refused: the properties of one element have more than 512 MB\. /);
   });
 
   it('for the removal of a package with 8,000 relationships, in less than half a second', () => {

@@ -252,7 +252,10 @@ impl Cells {
     /// What a row of a relationship is from (0) or to (1).
     pub fn end_of(&mut self, tabs: &Tabs, node: u32, side: usize, at: u32) -> Option<End> {
         if self.ends.as_ref().is_none_or(|(of, _)| *of != node) {
-            self.ends = Some((node, tabs.ends(node)));
+            let relationship = tabs.node(node).relationship()?;
+            let from = relationship.from().map(End::from).collect();
+            let to = relationship.to().map(End::from).collect();
+            self.ends = Some((node, [from, to]));
         }
         let (_, ends) = self.ends.as_ref()?;
         ends[side].get(at as usize).copied()

@@ -65,7 +65,7 @@ export const LABEL_DEPTH = 2;
 
 const DEPTH_FACTORS = [1, 1, 0.85, 0.72, 0.62, 0.55] as const;
 
-function depthFactor(depth: number): number {
+export function depthFactor(depth: number): number {
   const level = Math.max(0, Math.min(DEPTH_FACTORS.length - 1, Math.trunc(depth)));
   return DEPTH_FACTORS[level] ?? 1;
 }

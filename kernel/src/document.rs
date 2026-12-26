@@ -1,9 +1,14 @@
 //! The document as it comes in and goes out: as JSON, and as the image of the library.
 
+use crate::argument::Argument;
 use crate::columns::TABS;
+use crate::edits::change_of;
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
-use spdx3_rs::{ImageReader, JsonForm, Limit, Node, ReadError, Reader, WriteOptions, limits};
+use spdx3_rs::{
+    Document, EditError, ImageReader, JsonForm, JsonPieces, Limit, Node, NodeId, ReadError, Reader,
+    WriteOptions, limits,
+};
 use std::fmt::Write;
 use std::rc::Rc;
 
@@ -118,12 +123,13 @@ extern "C" fn end_reading() -> u32 {
     })
 }
 
+const REPORT: &str =
+    "No SBOM needs this much, so report it to the maker of the program that wrote the input";
+
 /// What is wrong with the input, where, and what to do.
 fn refusal(error: &ReadError) -> String {
     const ONCE: &str = "Keep only one of the two";
     const CONTEXT: &str = "If the object is the @context, replace it with the URL of the context. Otherwise report it to the maker of the program that wrote the input, because no SBOM needs this many";
-    const REPORT: &str =
-        "No SBOM needs this much, so report it to the maker of the program that wrote the input";
     const DIVIDE: &str = "Divide the document into smaller ones";
     let (what, advice) = match error {
         ReadError::Syntax { offset } => {
@@ -174,31 +180,57 @@ extern "C" fn elements_of() {
     })
 }
 
-/// The answer is a JSON array of the next elements, and empty after the last one. 1 if an element is too long for JavaScript, and the answer is what to tell the user.
+/// Answers with a JSON array of the next nodes until it has `size` bytes, with only the properties of `elements_of`, and with their numbers. 1 if it is too long for JavaScript.
+fn answer_elements(
+    state: &mut State,
+    nodes: &mut impl Iterator<Item = NodeId>,
+    size: usize,
+) -> u32 {
+    let mut given = Vec::new();
+    let mut array = String::from("[");
+    while array.len() < size
+        && let Some(node) = nodes.next().and_then(|at| state.read.node(at))
+    {
+        given.push(node.at().into());
+        let object = node.object();
+        let values = state
+            .wanted_keys
+            .iter()
+            .filter_map(|(name, key)| Some((name, object.value(*key)?)));
+        array.push_str(if array.len() > 1 { ",{" } else { "{" });
+        for (i, (name, value)) in values.enumerate() {
+            let comma = if i > 0 { "," } else { "" };
+            write!(array, "{comma}\"{name}\":{value}").expect("a string takes all");
+        }
+        array.push('}');
+    }
+    array.push(']');
+    let is_too_long = array.len() > JS_STRING;
+    state.answer([given], array);
+    is_too_long as u32
+}
+
+/// The answer is that of `answer_elements`, and empty after the last one.
 #[unsafe(no_mangle)]
 extern "C" fn elements_of_next() -> u32 {
     with(|state| {
-        let mut array = String::from("[");
-        while array.len() < ELEMENTS_BYTES
-            && let Some(node) = state.wanted.next().and_then(|at| state.read.node(at))
-        {
-            array.push_str(if array.len() > 1 { ",{" } else { "{" });
-            let object = node.object();
-            let values = (state.wanted_keys.iter())
-                .filter_map(|(name, key)| Some((name, object.value(*key)?)));
-            for (i, (name, value)) in values.enumerate() {
-                let comma = if i > 0 { "," } else { "" };
-                write!(array, "{comma}\"{name}\":{value}").expect("a string takes all");
-            }
-            array.push('}');
+        let mut wanted = std::mem::take(&mut state.wanted);
+        let is_too_long = answer_elements(state, &mut wanted, ELEMENTS_BYTES);
+        state.wanted = wanted;
+        is_too_long
+    })
+}
+
+/// The input is ids. The answer is that of `answer_elements` for the first node with each id that has one.
+#[unsafe(no_mangle)]
+extern "C" fn elements_named() -> u32 {
+    with(|state| {
+        let mut ids = Argument(&state.input);
+        let mut nodes = Vec::new();
+        while !ids.is_empty() {
+            nodes.extend(state.read.get(ids.text()).map(Node::at));
         }
-        array.push(']');
-        let is_too_long = array.len() > JS_STRING;
-        if is_too_long {
-            array = "The input is refused: the license or the package URLs of one element have more than 512 MB. No SBOM needs this much, so report it to the maker of the program that wrote the input".into();
-        }
-        state.answer([], array);
-        is_too_long as u32
+        answer_elements(state, &mut nodes.into_iter(), usize::MAX)
     })
 }
 
@@ -225,10 +257,33 @@ extern "C" fn image_next() -> u32 {
 /// Starts to write the document that is shown. Edits after that do not change what is written.
 #[unsafe(no_mangle)]
 extern "C" fn export() {
+    with(|state| state.pieces = Some(pieces(state.document.clone())))
+}
+
+/// The input is the operations of `change_of`. Starts to write the document that was read with them, and forgets it. 1 if they are refused, and the answer is the reason.
+#[unsafe(no_mangle)]
+extern "C" fn export_read() -> u32 {
     with(|state| {
-        let options = WriteOptions::default().form(JsonForm::JavaScript).indent(2);
-        state.pieces = Some(state.document.clone().into_json_pieces(&options));
+        let mut document = std::mem::take(&mut state.read);
+        match document.apply(change_of(Argument(&state.input))) {
+            Ok(_) => {
+                state.pieces = Some(pieces(document));
+                0
+            }
+            Err(error) => {
+                let what = match &error {
+                    EditError::TooLarge { limit, .. } => limit.to_string(),
+                    _ => error.to_string(),
+                };
+                state.answer([], format!("The output is refused: {what}, with the new package verification codes. {REPORT}"));
+                1
+            }
+        }
     })
+}
+
+fn pieces(document: Document) -> JsonPieces {
+    document.into_json_pieces(&WriteOptions::default().form(JsonForm::JavaScript).indent(2))
 }
 
 /// The answer is the next piece of about `size` bytes, a line end as the last one, and then nothing.

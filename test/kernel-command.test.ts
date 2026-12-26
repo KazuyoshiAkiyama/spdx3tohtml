@@ -4,6 +4,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { loadAssets, StartError } from '../src/assets.ts';
 import { StreamError, inputWarnings, type ChunkSource } from '../src/convert/input.ts';
+import { rehash } from '../src/cli/kernel-verification-code.ts';
 import { readBase, streamPage } from '../src/convert/kernel-stream.ts';
 import { encoding } from '../src/kernel/index.ts';
 import { newInstance } from '../src/kernel/node.ts';
@@ -184,7 +185,7 @@ describe('the conversion with the kernel', () => {
     const reading = encoding(newInstance());
     reading.add(bytesOf(many(200_000)));
     [...reading.end()];
-    const elements = [...reading.elements('software_File', ['spdxId', 'name'])], pieces = [...reading.image()].map(({ length }) => length);
+    const elements = [...reading.elements('software_File', ['spdxId', 'name'])].map((some) => some.elements), pieces = [...reading.image()].map(({ length }) => length);
     assert.deepEqual([elements.flat().length, Math.max(...elements.map((some) => JSON.stringify(some).length)) < 70_000], [200_000, true]);
     assert.ok(Math.max(...pieces) <= 2 << 20 && pieces.length > 5, `${pieces.length} pieces of at most ${Math.max(...pieces)} bytes`);
   });
@@ -193,7 +194,7 @@ describe('the conversion with the kernel', () => {
     const reading = encoding(newInstance()), license = { type: 'simplelicensing_LicenseExpression', simplelicensing_licenseExpression: 'MIT' };
     reading.add(bytesOf(JSON.stringify({ '@graph': [{ comment: 'x', ...license }, {}, { type: license.type }] })));
     [...reading.end()];
-    assert.deepEqual([...reading.elements(license.type, LICENSES_READ.properties)], [[license, { type: license.type }]]);
+    assert.deepEqual([...reading.elements(license.type, LICENSES_READ.properties)], [{ nodes: new Uint32Array([0, 2]), elements: [license, { type: license.type }] }]);
   });
 
   it('frees its memory', async () => {
@@ -210,5 +211,95 @@ describe('the conversion with the kernel', () => {
     for (let i = 0; i < 5; i += 1) await held();
     const last = await held();
     assert.ok(last - first < 10, `${first} MiB, then ${last} MiB`);
+  });
+});
+
+describe('rehash with the kernel', () => {
+  const SHA1 = 'a'.repeat(40), STALE = '0'.repeat(40);
+  const document = (files: number, code: object = {}): string => JSON.stringify({ '@graph': [
+    { type: 'software_Package', spdxId: 'urn:p', verifiedUsing: [{ type: 'PackageVerificationCode', algorithm: 'sha1', hashValue: STALE, ...code }] },
+    { type: 'Relationship', spdxId: 'urn:r', relationshipType: 'contains', from: 'urn:p', to: Array.from({ length: files }, (_, i) => `urn:f/${i}`) },
+    ...Array.from({ length: files }, (_, i) => ({ type: 'software_File', spdxId: `urn:f/${i}`, verifiedUsing: [{ type: 'Hash', algorithm: 'sha1', hashValue: SHA1 }] })),
+  ] });
+  async function written(source: ChunkSource, given = assets): Promise<{ text: string; pieces: number; result: Awaited<ReturnType<typeof rehash>> }> {
+    const result = await rehash(source, given), pieces: Uint8Array[] = [];
+    await result.write(async (piece) => { pieces.push(piece as Uint8Array); });
+    return { text: Buffer.concat(pieces).toString(), pieces: pieces.length, result };
+  }
+
+  it('replaces a lone surrogate, and says so', async () => {
+    const { text, result } = await written(['{"@graph":[{"a":"x\\ud800"}]}']);
+    assert.deepEqual([JSON.parse(text), result.problems], [{ '@graph': [{ a: 'x\ufffd' }] }, { replaced: false, halves: 1, inexactNumbers: 0 }]);
+  });
+
+  it('refuses a change that takes the document over a limit, and writes nothing', async () => {
+    const many = Object.fromEntries(Array.from({ length: 254 }, (_, i) => [`k${i}`, 0]));
+    let writes = 0;
+    const result = await rehash([document(1, { hashValue: undefined, ...many })], assets);
+    await assert.rejects(result.write(async () => { writes += 1; }), new StreamError(`The output is refused: more than 256 properties in an object, with the new package verification codes. ${PART}`));
+    assert.equal(writes, 0);
+  });
+
+  it('refuses codes that JavaScript writes longer than a string can be', async (t) => {
+    const text = document(1);
+    t.mock.method(JSON, 'stringify', () => { throw new RangeError('Invalid string length'); });
+    await assert.rejects(rehash([text], assets), new StreamError(refused('the properties of one element have more than 512 MB', PART)));
+  });
+
+  it('says that it stopped when the kernel stops, while it computes and while it writes, and passes an error of the output on', async () => {
+    const trap = (): never => { throw new WebAssembly.RuntimeError('unreachable'); };
+    await assert.rejects(rehash([document(1)], changed({ elements_of_next: trap })), /^Error: The conversion stopped\. /);
+    const result = await rehash([document(1)], changed({ export_next: trap }));
+    await assert.rejects(result.write(async () => {}), (error: Error) => error instanceof StreamError && error.message.startsWith('The conversion stopped. '));
+    const failure = new Error('the disk is full');
+    await assert.rejects((await rehash([document(1)], assets)).write(async () => { throw failure; }), (error) => error === failure);
+  });
+
+  it('walks each relationship once, however often its `from` leads to it', async () => {
+    const count = 5000, many = (name: string): string[] => Array.from({ length: count }, (_, i) => `urn:${name}/${i}`), directories = many('d'), start = performance.now();
+    const { '@graph': graph } = JSON.parse(document(count)) as { '@graph': object[] };
+    const text = JSON.stringify({ '@graph': [...graph,
+      ...directories.map((spdxId) => ({ type: 'software_File', spdxId, software_fileKind: 'directory' })),
+      { type: 'Relationship', spdxId: 'urn:s', relationshipType: 'contains', from: [...Array<string>(count).fill('urn:p'), ...directories], to: [...directories, ...many('f')] },
+    ] });
+    assert.equal((await rehash([text], assets)).recomputed, 1);
+    assert.ok(performance.now() - start < 1000);
+  });
+
+  it('asks once for a node that many files name', async () => {
+    const asked: number[] = [], { exports } = kernel.start(), { input, elements_named } = exports as Record<string, (length?: number) => number>;
+    let length = 0;
+    const counting = changed({ ...exports, input: (bytes: number) => input!(length = bytes), elements_named: () => { asked.push(length); return elements_named!(); } });
+    const { '@graph': graph } = JSON.parse(document(3000)) as { '@graph': Record<string, unknown>[] };
+    const text = JSON.stringify({ '@graph': [...graph.map((node) => (node['type'] === 'software_File' ? { ...node, verifiedUsing: ['_:h'] } : node)), { type: 'Hash', '@id': '_:h', algorithm: 'sha1', hashValue: SHA1 }] });
+    const { recomputed, skipped } = await rehash([text], counting);
+    assert.deepEqual([recomputed, skipped, asked.length > 2, asked.filter((bytes) => bytes > 0).length], [1, [], true, 1]);
+  });
+
+  it('finds the hashes of files that are nodes with long ids', async () => {
+    const id = (i: number): string => `urn:${'h'.repeat(100)}/${i}`, { '@graph': graph } = JSON.parse(document(3000)) as { '@graph': Record<string, unknown>[] };
+    const text = JSON.stringify({ '@graph': [...graph.map((node, i) => (node['type'] === 'software_File' ? { ...node, verifiedUsing: [id(i)] } : node)), ...graph.map((_, i) => ({ type: 'Hash', spdxId: id(i), algorithm: 'sha1', hashValue: SHA1 }))] });
+    const { recomputed, skipped } = await rehash([text], assets);
+    assert.deepEqual([recomputed, skipped], [1, []]);
+  });
+
+  it('computes and writes in steps, and lets other work run between them', async (t) => {
+    let now = 0;
+    t.mock.method(performance, 'now', () => (now += 10));
+    const { mock } = t.mock.method(globalThis, 'setImmediate');
+    const turns = async (text: string): Promise<number> => {
+      const before = mock.callCount();
+      assert.ok((await rehash([text], assets)).recomputed > 0);
+      return mock.callCount() - before;
+    };
+    const text = document(1), one = await turns(text), [stale] = /\{"type":"PackageVerificationCode".*?\}/.exec(text)!, [holder] = /\{"type":"software_Package".*?\]\}/.exec(text)!;
+    assert.ok(await turns(document(20_000)) > one + 10);
+    // One after each code, and one after each package.
+    assert.ok(await turns(text.replace(stale, Array(50).fill(stale).join())) >= one + 49);
+    assert.ok(await turns(text.replace(holder, Array(50).fill(holder).join())) >= one + 98);
+    const result = await rehash([document(20_000)], assets), computed = mock.callCount();
+    let pieces = 0;
+    await result.write(async (piece) => { pieces += 1; assert.ok(piece.length < 2 << 20); });
+    assert.ok(pieces > 3 && mock.callCount() - computed > 3, `${pieces} pieces`);
   });
 });
