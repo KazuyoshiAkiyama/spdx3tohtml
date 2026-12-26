@@ -39,7 +39,7 @@ The graph code is sigma, graphology, dagre and the modules that draw the graph. 
 
 At load the parser reads the text of the graph code, which costs k(graph). On a page that opens on the graph, the page also compiles and runs the graph code during load, but in a later task than the app script, because `start()` in `src/app/main.ts` waits for the parts first. That task falls outside the task that the check bounds.
 
-The validator is the function that ajv generates from the SPDX JSON Schema. The page contains it as `dist/validator.js` in a `<script type="text/plain" id="validator-script">` element, and runs that text for the first validation. The first validation waits for two frames, by which the table has painted its rows, so its cost falls outside the task that the check bounds.
+The validator is the function that ajv generates from the SPDX JSON Schema. The page contains it as `dist/validator.js` in a `<script type="text/plain" id="validator-script">` element, and runs that text for the first validation. The first validation waits for two frames, by which the table has painted its rows, or for 500 ms in place of a frame that does not come. So its cost falls outside the task that the check bounds.
 
 ### Measured inputs
 
@@ -156,12 +156,12 @@ The two-byte build of 5d7989e took 62.6 ms, and the same script escaped by hand 
 | Cost of the app script | k(js) | `size-cost.mjs app` | measured | yes, as the conversion | |
 | Cost of the style | k(css) | `size-cost.mjs style` | measured | yes, as the conversion | |
 | One-byte or two-byte source text | one character above U+00FF makes the whole script two-byte | `size-cost.mjs inline-pad2`, and the script of 5d7989e escaped by hand | measured | as the ASCII check | at 5d7989e the escaped script took 54.8 ms against 62.6 ms, for 13,948 more bytes. The step depends on the content, not the size, so it is a check and not a limit |
-| V8 string length | 536,870,888 UTF-16 units | S1 | cited | no | 657 times the length of `app.js` |
+| V8 string length | 536,870,888 UTF-16 units | S1 | cited | no | 658 times the length of `app.js` |
 | Firefox and WebKit string length | 1,073,741,822 and 2,147,483,647 | S13 | cited | no | above V8 |
 | V8 large object, V8 page | 131,072 and 262,144 bytes | S2 | cited | no | no step was measured. `inline-pad1` at 131,008, 131,072 and 131,136 bytes took 0.8, 0.7 and 0.8 ms; at 262,080, 262,144 and 262,208 bytes, 1.4, 1.5 and 1.6 ms, with an interquartile range of 0.1 ms |
 | OS page | 4,096 bytes | `getconf PAGESIZE` | measured | no | no step: 4,032 and 4,160 bytes both took 0.1 ms |
 | L2 per core, L3 | 1,310,720 and 26,214,400 bytes | `lscpu` | measured | no | no step at L2 (1,308,672, 1,310,656, 1,310,784 and 1,312,768 bytes took 9.6, 9.9, 10.0 and 9.6 ms). L3 was not swept, because the sweep stops at 5.9 MiB. A cache size belongs to one machine and is not a specification |
-| Script that crosses the 1 MiB offset of the file | +2.0 ms once | `size-cost.mjs split` | measured | no | the offset depends on the document parts before the app script, so the size of a bundle cannot avoid it. |
+| Script that crosses the 1 MiB offset of the file | +2.0 ms once | `size-cost.mjs split` | measured | no | the offset depends on the document parts before the app script, so the size of a bundle cannot avoid it |
 | Code cache minimum, streaming | 1,024 bytes | S3, S4, S5 | cited | no | not on the load path of an inline script |
 | Deflate window and stored block | 32,768 and 65,535 bytes | S12 | cited | no | the bundles are inline text. Only the document parts are gzip and base64 |
 | Disk cache entry | 5 MiB or more | S8 | cited | no | the bundle is inside one `file:` page and has no cache entry of its own |
