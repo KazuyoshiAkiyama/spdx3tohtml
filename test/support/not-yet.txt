@@ -129,7 +129,6 @@ test/edit-off.test.ts: shows the properties of the selection without a way to re
 test/edit-off.test.ts: stays view-only whatever mode the page is asked to open in
 test/edit-off.test.ts: still has the way into Edit, and edits
 test/edit-off.test.ts: writes a view-only page from Export as, with the document as it was read
-test/examples.test.ts: writes rich-sample.en.html with the committed checksum, under 8 MB
 test/export-as.test.ts: asks after an export under another name whether to open the file, and opens what was exported in a new tab
 test/export-as.test.ts: asks for spdx3tohtml rehash when only a package holds a verification code
 test/export-as.test.ts: clears the mark when Export as wrote the file through the picker
