@@ -9,7 +9,7 @@ use crate::state::{Made, Seeded, weights_of, with, words_of};
 use crate::tabs::*;
 use spdx3_rs::{Object, Value};
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -127,6 +127,13 @@ impl View {
         let (mut left, mut json) = (Vec::new(), String::from("["));
         let mut made = Vec::with_capacity(rows.len());
         for (row, at) in rows.iter().zip(0..) {
+            // A relationship can name thousands of elements, and has a row for each.
+            if let Some(&same @ Cell::List(_)) = made.last()
+                && rows[made.len() - 1].node == row.node
+            {
+                made.push(same);
+                continue;
+            }
             let (value, references) = self.property(tabs, tab, column, row.node);
             made.push(match value {
                 _ if references != Cell::Nothing => references,
@@ -347,13 +354,10 @@ impl View {
                 (question.word() as usize, question.text(), question.word());
             let mut found = vec![values == NO_VALUES; rows];
             if values != NO_VALUES {
-                let mut allowed: Vec<&str> = (0..values).map(|_| question.text()).collect();
-                allowed.sort_unstable();
+                let allowed: HashSet<&str, Seeded> = (0..values).map(|_| question.text()).collect();
                 self.test(tabs, column, &mut found, |cells, cell| {
                     let mut passes = false;
-                    cells.each_value(tabs, cell, |value, _| {
-                        passes |= allowed.binary_search(&value).is_ok()
-                    });
+                    cells.each_value(tabs, cell, |value, _| passes |= allowed.contains(value));
                     passes
                 });
             }
@@ -493,14 +497,10 @@ impl View {
             self.set_ranks(tab, column, &ranks);
             return Default::default();
         }
-        let ends = different
+        let shown = different
             .into_iter()
-            .map(|cell| {
-                texts.push_str(&self.cells.text(tabs, cell));
-                texts.len() as u32
-            })
-            .collect();
-        [ends, numbers]
+            .map(|cell| self.cells.text(tabs, cell));
+        [join(texts, shown), numbers]
     }
 
     /// Takes the ranks of the texts of `rank`.
@@ -598,13 +598,10 @@ impl View {
             )
         });
         let mut texts = String::with_capacity(found.len());
-        let ends = facts
-            .iter()
-            .map(|fact| {
-                texts.push_str(&found[fact.text.clone()]);
-                texts.len() as u32
-            })
-            .collect();
+        let ends = join(
+            &mut texts,
+            facts.iter().map(|fact| &found[fact.text.clone()]),
+        );
         let (counts, identifiers) = facts
             .iter()
             .map(|fact| (fact.count, fact.is_identifier as u32))
@@ -615,7 +612,7 @@ impl View {
         )
     }
 
-    /// The shown rows from a place, with the cells of the first `drawn`. The lists are the nodes and the two lists of `Row::at`, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS, and then those of the properties: the JSON of the value, and what it names.
+    /// The shown rows from a place, with the cells of the first `drawn`. The lists are the nodes and the two lists of `Row::at`, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS, and then those of the properties: the JSON of the value, and what it names. A row after one of the same node has no parts of properties, because a relationship can name thousands of elements and has a row for each.
     pub fn rows(
         &mut self,
         tabs: &Tabs,
@@ -634,14 +631,17 @@ impl View {
         let mut ends = Vec::new();
         let mut batch = Batch::default();
         let mut seen = Seen::new(tabs);
-        for &row in rows.iter().take(drawn) {
+        for (at, &row) in rows.iter().take(drawn).enumerate() {
             let object = row.object(tabs);
+            let is_repeated = at > 0 && rows[at - 1].node == row.node;
             for column in 0..self.open().columns.len() {
                 if column < TABS[tab as usize].len() {
                     let cell = self.cells.cell(tabs, tab, column, row, object, &mut seen);
                     self.cells
                         .draw(tabs, tab, column, row.node, cell, &mut batch);
-                } else if let (Some(value), names) = self.property(tabs, tab, column, row.node) {
+                } else if !is_repeated
+                    && let (Some(value), names) = self.property(tabs, tab, column, row.node)
+                {
                     batch.part([&value.to_string(), ""], 0);
                     self.cells.draw_chips(tabs, names, &mut batch);
                 }

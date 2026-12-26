@@ -196,7 +196,12 @@ pub fn rows_of(tabs: &Tabs, tab: u8, given: &Given) -> Vec<Row> {
             .collect(),
         RELATIONSHIPS => nodes
             .flat_map(|node| {
-                let [from, to] = tabs.ends(node).map(|ends| ends.len().max(1) as u32);
+                let (mut from, mut to) = (0, 0);
+                for link in tabs.node(node).links() {
+                    from += (link.key == LinkKey::From) as u32;
+                    to += (link.key == LinkKey::To) as u32;
+                }
+                let (from, to) = (from.max(1), to.max(1));
                 (0..from).flat_map(move |from| {
                     (0..to).map(move |to| Row {
                         node,

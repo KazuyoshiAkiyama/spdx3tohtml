@@ -463,6 +463,21 @@ pub fn distinct<T: Copy + Eq + Hash>(items: impl Iterator<Item = T>) -> Vec<T> {
     found
 }
 
+/// Puts texts into one. Their ends count UTF-16 units, by which JS cuts them.
+pub fn join(all: &mut String, texts: impl Iterator<Item = impl AsRef<str>>) -> Vec<u32> {
+    let mut end = 0;
+    let ends = texts.map(|text| {
+        let text = text.as_ref();
+        all.push_str(text);
+        end += match text.is_ascii() {
+            true => text.len(),
+            false => text.encode_utf16().count(),
+        };
+        end as u32
+    });
+    ends.collect()
+}
+
 /// The second numbers of the pairs with a first one. The pairs are sorted.
 pub fn seconds(pairs: &[(u32, u32)], first: u32) -> impl Iterator<Item = u32> + Clone {
     let start = pairs.partition_point(|&(other, _)| other < first);
@@ -482,19 +497,13 @@ extern "C" fn classes() {
             .iter()
             .filter(|&&kind| kind != REMOVED)
             .for_each(|&kind| counts[kind as usize] += 1);
-        let classes = tabs.kinds.iter().map(|kind| kind.class.as_str().into());
+        let classes = tabs.kinds.iter().map(|kind| Cow::from(&kind.class));
         let listed = distinct(tabs.listed.iter().copied());
         let listed = listed
             .into_iter()
             .filter_map(|text| tabs.document.text(text).map(Text::to_str));
         let mut names = String::new();
-        let ends = classes
-            .chain(listed)
-            .map(|name: Cow<str>| {
-                names.push_str(&name);
-                names.len() as u32
-            })
-            .collect();
+        let ends = join(&mut names, classes.chain(listed));
         state.answer([ends, counts], names);
     })
 }

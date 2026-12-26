@@ -29,14 +29,18 @@ export function kernelRows(side: Kernel, given: () => Given) {
   const ask = (question: Question): number => asked(question).count;
   // The rows stay the same object until the question of the table changes, also when others were asked between.
   const drawn = lastOfEach(side, (question) => {
-    const length = ask(question);
+    const length = ask(question), { made } = side.facts();
+    const again = (): void => {
+      if (side.facts().made !== made) throw new Error('The cells of these rows were not read before the document changed');
+      ask(question);
+    };
     let page: { start: number; rows: readonly Row[] } | null = null;
     const rows: PagedRows = {
       length,
       slice(start, end) {
         if (page?.start !== start) {
           ask(question);
-          page = { start, rows: rowsOf(side, question.tab, start, Math.min(end, length) - start, given(), question.scope, () => ask(question)) };
+          page = { start, rows: rowsOf(side, question.tab, start, Math.min(end, length) - start, given(), question.scope, again) };
         }
         return page.rows;
       },

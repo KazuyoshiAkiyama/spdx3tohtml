@@ -10,13 +10,13 @@ import { answersOf as answersOfKernel } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, LONG_LISTS, NESTED, ONE_ELEMENT } from './support/kernel-documents.ts';
 import { compareEdits } from './support/kernel-edits.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
-import { answersOf, openToday } from './support/today.ts';
+import { openToday } from './support/today.ts';
 
 describe('the kernel gives what the code of today gives', () => {
   for (const name of HEAVY) it(`for ${name}`, () => compareDocument(name, DOCUMENTS[name]!));
 
   // One text to search for, because these documents are large.
-  for (const [name, text] of Object.entries({ ...NESTED, ...LONG_LISTS })) it(`for ${name}`, () => compareViews(name, answersOf(parseDocument(text)), answersOfKernel(openText(text)), ['e']));
+  for (const [name, text] of Object.entries({ ...NESTED, ...LONG_LISTS })) it(`for ${name}`, () => compareViews(name, parseDocument(text), answersOfKernel(openText(text)), ['e']));
 
   const fixtures = documents().filter(({ name, before, vex }) => !ONE_ELEMENT.includes(name) && !before && !vex);
   for (const { name, text } of fixtures) {

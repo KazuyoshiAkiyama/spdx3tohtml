@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { offersValues, propertyColumnId, TAB_CELL_KINDS, tabProperties, type ColumnFilters, type ColumnId } from '../../src/model/tables.ts';
-import { graphOf, parseDocument } from '../../src/model/document.ts';
+import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
 import { tableIndexOf } from '../../src/model/table-index.ts';
 import { openText } from '../../src/kernel/node.ts';
 import { indented } from '../fixture.ts';
@@ -31,15 +31,35 @@ function timed<T>(what: string, ask: () => T): T {
 }
 
 // Compares cells, order, search, filters and their values of each tab.
-export function compareViews(name: string, today: Answers, kernel: Answers, needles: readonly string[] = NEEDLES.filter((_, i) => i % 6 === 1)): void {
+export function compareViews(name: string, document: SpdxDocument, kernel: Answers, needles: readonly string[] = NEEDLES.filter((_, i) => i % 6 === 1)): void {
+  // Today's code keeps what it made for a document and its elements, and that of all tabs of the AGL image does not fit in the memory, so each tab gets new ones.
+  const openToday = (): Answers => answersOf(withGraph(document, graphOf(document).map((element) => ({ ...element }))));
+  let today = openToday();
+  // A large document gets fewer needles, filters and columns of properties.
+  const isSmall = needles.length === NEEDLES.length;
   const inScope = (['packages', 'files', 'licenses'] as const).flatMap((tab) => { const found = today.rows(tab).flatMap(({ index }) => (index !== null && today.offersScope(index) ? [index] : [])); return [...found.slice(0, 2), ...found.slice(-1)]; });
   const scopes = [...new Set(inScope)];
   for (const scope of scopes) same(`${name}: counts in the scope ${scope}`, today.counts(scope), kernel.counts(scope));
   same(`${name}: Document tab`, canonical(today.documentTab()), canonical(kernel.documentTab()));
   for (const tab of GRID_TABS) {
+    today = openToday();
     const old = today.rows(tab), rows = kernel.rows(tab);
     same(`${name}: rows of ${tab}`, old.map(({ key }) => key), rows.map(({ key }) => key));
-    rows.forEach((row, i) => same(`${name}: ${tab}, cells of row ${i}`, canonical(old[i]!.cells()), canonical(row.cells())));
+    // Row by row, and each is dropped after it.
+    const compareCells = (keys: readonly string[]): void => {
+      const old = [...today.rows(tab, null, keys)].reverse(), rows = [...kernel.rows(tab, null, keys)].reverse();
+      let last: number | null = null;
+      for (let row = rows.pop(), i = 0; row; row = rows.pop(), i++) {
+        const before = old.pop()!;
+        // Today's code keeps each cell that it made, and those of a large document do not fit in the memory.
+        if (!isSmall && i % 5 > 0) continue;
+        // The rows of a relationship share its properties, which can name as many elements as it has rows.
+        if (keys.length > 0 && i > 0 && row.index === last) continue;
+        last = row.index;
+        same(`${name}: ${tab}, cells of row ${i} with ${keys.length} properties`, canonical(before.cells()), canonical(row.cells()));
+      }
+    };
+    compareCells([]);
 
     const compare = (ask: TableAsk): void => {
       const label = `${name}: ${tab}, ${JSON.stringify(ask).slice(0, 200)}`;
@@ -53,9 +73,10 @@ export function compareViews(name: string, today: Answers, kernel: Answers, need
     const kinds = Object.entries(TAB_CELL_KINDS[tab]).map(([id, kind]) => ({ id: id as ColumnId, kind }));
     for (const { id: column } of kinds) for (const direction of ['asc', 'desc'] as const) compare({ sort: { column, direction } });
     for (const type of ['software_Package', 'software_File', 'Relationship', 'alpha', 'no such type']) compare({ type });
-    const keys = [...tabProperties(tab).keys()].filter((_, i) => i % 5 === 0), last = keys.at(-1);
-    same(`${name}: ${tab}, properties`, canonical(today.rows(tab, null, keys).map((row) => row.cells())), canonical(kernel.rows(tab, null, keys).map((row) => row.cells())));
-    if (last !== undefined) {
+    const keys = [...tabProperties(tab).keys()].filter((_, i) => i % (isSmall ? 5 : 25) === 0), last = keys.at(-1);
+    compareCells(keys);
+    // Today's code makes a text for each row, which in a large document do not fit in the memory.
+    if (last !== undefined && isSmall) {
       compare({ keys, query: 'a', sort: { column: propertyColumnId(last), direction: 'desc' } });
       facets({ keys }, propertyColumnId(last));
     }
@@ -73,7 +94,7 @@ export function compareViews(name: string, today: Answers, kernel: Answers, need
       const tried = [{ contains: 'a', values: null }, { contains: ' 1 ', values: null }, ...(values.length === 0 ? [] : [
         { contains: '', values: values.slice(0, 1) }, { contains: '', values: values.slice(-1) }, { contains: 'e', values: values.filter((_, i) => i % 2 === 0) }, { contains: '', values: [] }, { contains: '', values: [''] },
       ])];
-      for (const filter of tried) {
+      for (const filter of tried.filter((_, i) => isSmall || i % 3 === 1)) {
         const filters: ColumnFilters = { [id]: filter }, both: TableAsk = { filters: { ...filters, comment: { contains: 'b', values: null } }, query: 'e', sort: { column: 'id', direction: 'desc' } };
         compare({ filters });
         compare(both);
@@ -93,7 +114,7 @@ export function compareDocument(name: string, text: string): void {
   let inexactNumbers = 0;
   const document = parseDocument(text.replace(HALF, '\ufffd'), { onInexactNumber: () => inexactNumbers++ }), side = openText(text), kernel = answersOfKernel(side);
   same(`${name}: warnings`, { replaced: false, halves: text.match(HALF)?.length ?? 0, inexactNumbers }, side.report);
-  compareViews(name, answersOf(document), kernel, graphOf(document).length > 20_000 ? undefined : NEEDLES);
+  compareViews(name, document, kernel, graphOf(document).length > 20_000 ? undefined : NEEDLES);
   same(`${name}: counts`, answersOf(document).counts(null), kernel.counts(null));
   same(`${name}: document`, tableIndexOf(document).document, side.facts().document);
   same(`${name}: export`, indented(document), kernel.exported());

@@ -21,12 +21,13 @@ interface Places {
 export function answersOf(side: Kernel, { placeOf = (node) => node, given = runThrough(readFindings(side)).given }: Places = {}): Answers {
   // A removal moves the places after it down, so the number of a node is its place or higher.
   const nodeAt = (place: number): number => { let node = place; while (placeOf(node) !== place) node += 1; return node; };
-  const ask = (tab: GridTab, { keys = [], sort = null, ...asked }: Omit<TableAsk, 'sort'> & { sort?: TableAsk['sort'] | null }): number => {
-    side.showProperties({ ...NO_KEYS, [tab]: keys });
-    return askView(side, { tab, sort, ...asked, ...(asked.scope !== undefined && { scope: nodeAt(asked.scope) }) });
+  const viewOf = (tab: GridTab, { keys: _, sort = null, ...asked }: Omit<TableAsk, 'sort'> & { sort?: TableAsk['sort'] | null }): number => askView(side, { tab, sort, ...asked, ...(asked.scope !== undefined && { scope: nodeAt(asked.scope) }) });
+  const ask = (tab: GridTab, asked: Parameters<typeof viewOf>[1]): number => {
+    side.showProperties({ ...NO_KEYS, [tab]: asked.keys ?? [] });
+    return viewOf(tab, asked);
   };
   const shown = (tab: GridTab): string[] => shownKeys(side, tab, placeOf);
-  const placed = <T>(cells: T): T => JSON.parse(JSON.stringify(cells), (key, value) => (key === 'index' && typeof value === 'number' && value !== NONE ? placeOf(value) : value));
+  const placed = <T>(cells: T): T => JSON.parse(JSON.stringify(cells), (key, value) => ((key === 'index' || key === 'target') && typeof value === 'number' && value !== NONE ? placeOf(value) : value));
   return {
     size: () => classesOf(side).counts.reduce((sum, count) => sum + count, 0),
     offersScope: (place) => (['packages', 'files', 'licenses'] as const).some((tab) => { const at = nodeAt(place); ask(tab, {}); return shownNodes(side).includes(at) && nodeOfId(side, elementId(elementAt(side, at)) ?? null) === at; }),
@@ -35,8 +36,8 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
       return scope === null ? counts : { ...counts, ...Object.fromEntries((['vulnerabilities', 'files', 'relationships'] as const).map((tab) => [tab, countIn(side, tab, nodeAt(scope))])) };
     },
     rows(tab, scope = null, keys = []) {
-      const again = (): number => ask(tab, { ...(scope !== null && { scope }), keys }), count = again(), names = shown(tab);
-      return rowsOf(side, tab, 0, count, given, scope === null ? null : nodeAt(scope), again).map((row, at) => ({ ...row, key: names[at]!, index: row.index === null ? null : placeOf(row.index), cells: () => placed(row.cells()) }));
+      const asked = { ...(scope !== null && { scope }), keys }, count = ask(tab, asked), names = shown(tab);
+      return rowsOf(side, tab, 0, count, given, scope === null ? null : nodeAt(scope), () => viewOf(tab, asked)).map((row, at) => ({ ...row, key: names[at]!, index: row.index === null ? null : placeOf(row.index), cells: () => placed(row.cells()) }));
     },
     view(tab, { filters, ...asked }) {
       ask(tab, asked);

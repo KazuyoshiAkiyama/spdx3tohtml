@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
+import { kernelRows, type Question } from '../src/app/kernel-rows.ts';
 import { fromBase64 } from '../src/app/open-kernel.ts';
 import { askView, change, editing, encoding, exportPieces, facetsOf, giveCells, opening, perVersion, readFindings, shownNodes, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
@@ -10,7 +11,7 @@ import { createElement, setProperty } from '../src/model/edit.ts';
 import { isKindOf } from '../src/model/classify.ts';
 import { documentIndex } from '../src/model/index.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
-import { propertyColumnId } from '../src/model/tables.ts';
+import { cellText, NO_FILTERS, propertyColumnId, type Row } from '../src/model/tables.ts';
 import { vexFindings } from '../src/model/vex.ts';
 import type { GridTab } from '../src/model/tabs.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
@@ -190,4 +191,28 @@ describe('the image in the page', () => {
       assert.deepEqual(new Uint8Array(await new Response(fromBase64(Buffer.from(part).toString('base64'))).arrayBuffer()), new Uint8Array(part));
     }
   });
+});
+
+it('gives cells that are read late to the right rows, and none to the rows of a document that has changed', () => {
+  const side = openText(JSON.stringify({ '@graph': Array.from({ length: 200 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:p${i}`, name: `p${i}` })) }));
+  const edits = editingOf(side), { rowsFor } = kernelRows(side, edits.given);
+  const question: Question = { tab: 'packages', scope: null, type: '', sort: null, query: '', within: '', filters: NO_FILTERS };
+  const rowsOf = (asked: Question): readonly Row[] => rowsFor(asked).slice(0, 200, () => {}) as readonly Row[];
+  const rows = rowsOf(question), name = (at: number): string => cellText(rows[at]!.cells().name);
+  rowsOf({ ...question, query: 'p7' });
+  assert.equal(name(150), 'p150');
+  edits.remove(10);
+  assert.throws(() => name(60), /not read before the document changed/);
+  side.step(false);
+  assert.equal(name(60), 'p60');
+});
+
+it('shares the cells of properties between the rows of a relationship that names 20,000 elements', () => {
+  const to = Array.from({ length: 20_000 }, (_, i) => `f/${i}`);
+  const side = openText(JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Relationship', spdxId: 'r', from: 'p', to, relationshipType: 'contains' }] }));
+  const edits = editingOf(side), { rowsFor } = kernelRows(side, edits.given), start = performance.now();
+  side.showProperties({ packages: [], vulnerabilities: [], files: [], licenses: [], relationships: ['to'], other: [] });
+  const rows = rowsFor({ tab: 'relationships', scope: null, type: '', sort: { column: propertyColumnId('to'), direction: 'asc' }, query: 'f/7', within: '', filters: NO_FILTERS }).slice(0, 1000, () => {}) as readonly Row[];
+  assert.deepEqual([...new Set(rows.slice(0, 100).map((row) => cellText(row.cells()[propertyColumnId('to')]).split(', ').length))], [20_000]);
+  assert.ok(performance.now() - start < 2000);
 });

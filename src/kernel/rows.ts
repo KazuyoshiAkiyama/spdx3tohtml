@@ -71,11 +71,21 @@ export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, 
       const middle = word(firstEnds, at);
       return { text: utf8.decode(bytes.subarray(startAt(secondEnds, at), middle)), second: utf8.decode(bytes.subarray(middle, word(secondEnds, at))), number: word(numbers, at) };
     };
+    // The rows of a relationship share its cells of properties, which can name thousands of elements. The kernel gives their parts with the first row.
+    const shared = new Map<number, Cell>();
+    const cellAt = (row: number, i: number, node: number): Cell => {
+      const at = row * columns.length + i, start = startAt(ends, at), column = columns[i]!;
+      return cellOf(column, kinds[column.name as KnownColumnId], node, Array.from({ length: word(ends, at) - start }, (_, i) => partAt(start + i)));
+    };
     return (row: number): Cells => Object.fromEntries(columns.map((column, i) => {
       const id = column.name as KnownColumnId, node = word(nodes, row);
       if (id === 'vex' || id === 'vulnerabilities') return [id, given[id](node)];
-      const at = row * columns.length + i, start = startAt(ends, at);
-      return [id, cellOf(column, kinds[id], node, Array.from({ length: word(ends, at) - start }, (_, i) => partAt(start + i)))];
+      if (kinds[id] !== undefined) return [id, cellAt(row, i, node)];
+      let first = row;
+      while (first > 0 && word(nodes, first - 1) === node) first -= 1;
+      const at = first * columns.length + i, cell = shared.get(at) ?? cellAt(first, i, node);
+      shared.set(at, cell);
+      return [id, cell];
     }));
   }
   function make(row: number): Cells {

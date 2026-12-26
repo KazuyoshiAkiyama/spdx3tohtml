@@ -6,7 +6,7 @@ import type { Json, JsonObject } from '../model/json.ts';
 import { otherOrder } from '../model/tab-rules.ts';
 import { TAB_IDS, type TabId } from '../model/tabs.ts';
 import { activeColumns, cellText, isPropertyColumn, type ColumnFilters, type ColumnId, type Facet, type TableSort } from '../model/tables.ts';
-import { argument, NONE, utf8, word, wordsAsBytes, type Kernel } from './kernel.ts';
+import { argument, NONE, word, wordsAsBytes, type Kernel } from './kernel.ts';
 
 export interface ViewAsk {
   tab: TabId;
@@ -74,10 +74,10 @@ function columnAt(kernel: Kernel, tab: TabId, column: string): number {
   return at;
 }
 
-// The texts of an answer by their ends. Of ASCII alone the ends are also those in the decoded text, and one long text is decoded sooner than many short ones.
+// The texts of an answer by their ends. One long text is decoded sooner than many short ones.
 function textsAt({ calls }: Kernel, ends: Uint32Array): string[] {
-  const from = calls.bytes(), all = utf8.decode(from), isAscii = all.length === from.length;
-  return Array.from(ends, (end, i) => { const start = i === 0 ? 0 : word(ends, i - 1); return isAscii ? all.slice(start, end) : utf8.decode(from.subarray(start, end)); });
+  const all = calls.text();
+  return Array.from(ends, (end, i) => all.slice(i === 0 ? 0 : word(ends, i - 1), end));
 }
 
 function makeRanks(kernel: Kernel, tab: number, column: number): void {
