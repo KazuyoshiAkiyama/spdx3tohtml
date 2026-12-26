@@ -53,7 +53,7 @@ async function drive(browser, side, file) {
 
   await page.goto(pathToFileURL(resolve(file)).href);
   await page.waitForSelector('.tabulator-row');
-  // For each tab the columns to sort by and those to filter by value. A tab without rows has no headings to click.
+  // For each tab the columns to sort by and those to filter by value. A tab without rows is only drawn.
   const TABS = {
     packages: [['version', 'version', 'name'], ['version', 'dependencies']], files: [['id', 'id', 'hashes'], ['name', 'package']],
     vulnerabilities: [['status', 'vulnerability'], ['status', 'product']], licenses: [['name', 'text'], ['kind', 'usedBy']],
