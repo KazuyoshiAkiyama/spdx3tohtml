@@ -615,8 +615,14 @@ impl View {
         )
     }
 
-    /// The shown rows from a place. The lists are the nodes and the two lists of `Row::at`, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS, and then those of the properties: the JSON of the value, and what it names.
-    pub fn rows(&mut self, tabs: &Tabs, from: usize, count: usize) -> ([Vec<u32>; 7], String) {
+    /// The shown rows from a place, with the cells of the first `drawn`. The lists are the nodes and the two lists of `Row::at`, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS, and then those of the properties: the JSON of the value, and what it names.
+    pub fn rows(
+        &mut self,
+        tabs: &Tabs,
+        from: usize,
+        count: usize,
+        drawn: usize,
+    ) -> ([Vec<u32>; 7], String) {
         let tab = self.tab;
         let rows: Vec<Row> = self
             .shown
@@ -628,7 +634,7 @@ impl View {
         let mut ends = Vec::new();
         let mut batch = Batch::default();
         let mut seen = Seen::new(tabs);
-        for &row in &rows {
+        for &row in rows.iter().take(drawn) {
             let object = row.object(tabs);
             for column in 0..self.open().columns.len() {
                 if column < TABS[tab as usize].len() {
@@ -723,10 +729,10 @@ extern "C" fn set_property(tab: u8, column: usize) {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn rows(from: usize, count: usize) {
+extern "C" fn rows(from: usize, count: usize, drawn: usize) {
     with(|state| {
         let Made { tabs, view, .. } = state.made();
-        let (lists, texts) = view.rows(tabs, from, count);
+        let (lists, texts) = view.rows(tabs, from, count, drawn);
         state.answer(lists, texts);
     })
 }

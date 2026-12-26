@@ -42,19 +42,19 @@ export function word(words: Uint32Array | Uint8Array, at: number): number {
   return found;
 }
 
-function joined(pieces: readonly Uint8Array[]): Bytes {
-  const all = new Uint8Array(pieces.reduce((sum, { length }) => sum + length, 0));
-  pieces.reduce((at, piece) => { all.set(piece, at); return at + piece.length; }, 0);
-  return all;
-}
-
 // Words, and texts with their length before them.
 export const wordsAsBytes = (list: Iterable<number>): Bytes => new Uint8Array(new Uint32Array(list).buffer);
-export const argument = (values: readonly (number | string)[]): Bytes => joined(values.flatMap((value) => {
-  if (typeof value === 'number') return [wordsAsBytes([value])];
-  const text = encoder.encode(value);
-  return [wordsAsBytes([text.length]), text];
-}));
+export function argument(values: readonly (number | string)[]): Bytes {
+  // A UTF-16 unit has at most 3 bytes in UTF-8.
+  const all = new Uint8Array(values.reduce<number>((sum, value) => sum + 4 + (typeof value === 'string' ? value.length * 3 : 0), 0)), words = new DataView(all.buffer);
+  let at = 0;
+  for (const value of values) {
+    const length = typeof value === 'string' ? encoder.encodeInto(value, all.subarray(at + 4)).written : 0;
+    words.setUint32(at, typeof value === 'string' ? length : value, true);
+    at += 4 + length;
+  }
+  return all.subarray(0, at);
+}
 
 // `onTrap` takes the error that stopped the kernel. Its state is lost then, and each later call fails too.
 export function callsOf(instance: WebAssembly.Instance, onTrap: (error: unknown) => void = () => {}) {

@@ -510,12 +510,3 @@ extern "C" fn set_classes() {
         }
     })
 }
-
-/// The place of a node in the document. A removal moves those after it.
-#[unsafe(no_mangle)]
-extern "C" fn place(node: u32) -> u32 {
-    with(|state| {
-        let place = state.document.position(NodeId::from(node));
-        place.expect("the node is there") as u32
-    })
-}

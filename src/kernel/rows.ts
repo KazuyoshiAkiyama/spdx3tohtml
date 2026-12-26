@@ -57,26 +57,38 @@ function cellOf({ name: id, property, fact }: Column, kind: CellKind | undefined
 // A finding has the comment, the id and the properties of its vulnerability, without a source, because its cells are not edited.
 const findingCells = (own: Cells, finding: Cells): Cells => ({ ...Object.fromEntries(Object.entries(own).map(([id, cell]) => [id, cell && withoutSource(cell)])), ...finding });
 
-export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, given: Given, scope: number | null = null): Row[] {
-  const { rows, ends, firstEnds, secondEnds, numbers, bytes } = rowBatch(side, from, count), kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab);
-  const startAt = (list: Uint32Array, at: number): number => (at === 0 ? 0 : word(list, at - 1));
-  const partAt = (at: number): Part => {
-    const middle = word(firstEnds, at);
-    return { text: utf8.decode(bytes.subarray(startAt(secondEnds, at), middle)), second: utf8.decode(bytes.subarray(middle, word(secondEnds, at))), number: word(numbers, at) };
-  };
+// The rows whose cells are made together. The grid draws about 40 of the 1000 rows of a page.
+const DRAWN = 50;
+
+// `again` asks the question of the rows again, because cells that are read later need it as the last one.
+export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, given: Given, scope: number | null = null, again: () => void = () => {}): Row[] {
+  const kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab), first = rowBatch(side, from, count, DRAWN), { rows } = first;
+  const batches = [cellsIn(first)];
+
+  function cellsIn({ rows: [nodes], ends, firstEnds, secondEnds, numbers, bytes }: ReturnType<typeof rowBatch>) {
+    const startAt = (list: Uint32Array, at: number): number => (at === 0 ? 0 : word(list, at - 1));
+    const partAt = (at: number): Part => {
+      const middle = word(firstEnds, at);
+      return { text: utf8.decode(bytes.subarray(startAt(secondEnds, at), middle)), second: utf8.decode(bytes.subarray(middle, word(secondEnds, at))), number: word(numbers, at) };
+    };
+    return (row: number): Cells => Object.fromEntries(columns.map((column, i) => {
+      const id = column.name as KnownColumnId, node = word(nodes, row);
+      if (id === 'vex' || id === 'vulnerabilities') return [id, given[id](node)];
+      const at = row * columns.length + i, start = startAt(ends, at);
+      return [id, cellOf(column, kinds[id], node, Array.from({ length: word(ends, at) - start }, (_, i) => partAt(start + i)))];
+    }));
+  }
+  function make(row: number): Cells {
+    const at = Math.floor(row / DRAWN);
+    if (!batches[at]) again();
+    const own = (batches[at] ??= cellsIn(rowBatch(side, from + at * DRAWN, DRAWN, DRAWN)))(row % DRAWN);
+    return tab === 'vulnerabilities' ? findingCells(own, given.finding(word(rows[1], row))) : own;
+  }
+
   return Array.from({ length: count }, (_, row) => {
     const node = word(rows[0], row), index = node === NONE ? null : node;
     let made: Cells | undefined;
-    const make = (): Cells => Object.fromEntries(columns.map((column, i) => {
-      const id = column.name as KnownColumnId;
-      if (id === 'vex' || id === 'vulnerabilities') return [id, given[id](node)];
-      const at = row * columns.length + i, from = startAt(ends, at);
-      return [id, cellOf(column, kinds[id], node, Array.from({ length: word(ends, at) - from }, (_, i) => partAt(from + i)))];
-    }));
-    return {
-      key: keyOf(tab, rows, row), index, marked: index !== null && index === scope && SCOPE_TABS.includes(tab),
-      cells: () => (made ??= tab === 'vulnerabilities' ? findingCells(make(), given.finding(word(rows[1], row))) : make()),
-    };
+    return { key: keyOf(tab, rows, row), index, marked: index !== null && index === scope && SCOPE_TABS.includes(tab), cells: () => (made ??= make(row)) };
   });
 }
 

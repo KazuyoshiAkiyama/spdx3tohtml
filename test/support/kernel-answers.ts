@@ -35,8 +35,8 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
       return scope === null ? counts : { ...counts, ...Object.fromEntries((['vulnerabilities', 'files', 'relationships'] as const).map((tab) => [tab, countIn(side, tab, nodeAt(scope))])) };
     },
     rows(tab, scope = null, keys = []) {
-      const count = ask(tab, { ...(scope !== null && { scope }), keys }), names = shown(tab);
-      return rowsOf(side, tab, 0, count, given, scope === null ? null : nodeAt(scope)).map((row, at) => ({ ...row, key: names[at]!, index: row.index === null ? null : placeOf(row.index), cells: () => placed(row.cells()) }));
+      const again = (): number => ask(tab, { ...(scope !== null && { scope }), keys }), count = again(), names = shown(tab);
+      return rowsOf(side, tab, 0, count, given, scope === null ? null : nodeAt(scope), again).map((row, at) => ({ ...row, key: names[at]!, index: row.index === null ? null : placeOf(row.index), cells: () => placed(row.cells()) }));
     },
     view(tab, { filters, ...asked }) {
       ask(tab, asked);

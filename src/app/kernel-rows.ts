@@ -36,7 +36,7 @@ export function kernelRows(side: Kernel, given: () => Given) {
       slice(start, end) {
         if (page?.start !== start) {
           ask(question);
-          page = { start, rows: rowsOf(side, question.tab, start, Math.min(end, length) - start, given(), question.scope) };
+          page = { start, rows: rowsOf(side, question.tab, start, Math.min(end, length) - start, given(), question.scope, () => ask(question)) };
         }
         return page.rows;
       },

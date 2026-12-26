@@ -74,10 +74,10 @@ function columnAt(kernel: Kernel, tab: TabId, column: string): number {
   return at;
 }
 
-// The texts of an answer by their ends.
+// The texts of an answer by their ends. Of ASCII alone the ends are also those in the decoded text, and one long text is decoded sooner than many short ones.
 function textsAt({ calls }: Kernel, ends: Uint32Array): string[] {
-  const from = calls.bytes();
-  return Array.from(ends, (end, i) => utf8.decode(from.subarray(i === 0 ? 0 : ends[i - 1], end)));
+  const from = calls.bytes(), all = utf8.decode(from), isAscii = all.length === from.length;
+  return Array.from(ends, (end, i) => { const start = i === 0 ? 0 : word(ends, i - 1); return isAscii ? all.slice(start, end) : utf8.decode(from.subarray(start, end)); });
 }
 
 function makeRanks(kernel: Kernel, tab: number, column: number): void {
@@ -189,9 +189,10 @@ export function findRow(kernel: Kernel, tab: TabId, wanted: { node: number } | {
 // The number of rows of a tab in a scope.
 export const countIn = ({ calls }: Kernel, tab: TabId, scope: number): number => calls.call('count', place(tab), scope);
 
-export function rowBatch(kernel: Kernel, from: number, count: number): RowBatch {
+// The rows of a page, and the parts of the cells of the first `drawn`.
+export function rowBatch(kernel: Kernel, from: number, count: number, drawn: number): RowBatch {
   const { call, list, bytes } = kernel.calls;
-  call('rows', from, count);
+  call('rows', from, count, drawn);
   return { rows: rowsIn(kernel), ends: list(3), firstEnds: list(4), secondEnds: list(5), numbers: list(6), bytes: bytes().slice() };
 }
 

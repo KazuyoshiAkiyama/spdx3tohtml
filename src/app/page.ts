@@ -9,7 +9,7 @@ import { focusIsLost, rememberFocusTarget, restoreFocus } from './focus.ts';
 import { text } from './i18n.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
-import { nextScreen, startScreen, type InteractionMode, type ScreenEvent } from './screen.ts';
+import { nextScreen, startScreen, type InteractionMode, type Screen, type ScreenEvent } from './screen.ts';
 import { searchField } from './search-field.ts';
 import type { ShellCommands, ShellHandle } from './shell.ts';
 import { columnCheck, createTablePage, type TablePage, type TablePageModel } from './table-page.ts';
@@ -59,14 +59,10 @@ export interface PageOptions {
 export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid: mountGrid, clipboard, layout = DEFAULT_LAYOUT, nav: navHost, searchDelay = SEARCH_DELAY }: PageOptions): { unmount: () => void } {
   const edits = editing(side, findings);
   side.showProperties(layoutPropertyKeys(layout));
-  const state = {
+  const state: View & { lang: Lang; screen: Screen; sorts: Partial<Record<TabId, TableSort>>; filters: Partial<Record<TabId, ColumnFilters>>; within: Partial<Record<TabId, string>> } = {
     query: '', type: '', scope: null, selected: null, selectedRow: null,
-    lang,
-    screen: startScreen(mode, 'table', 'table'),
-    sorts: {} as Partial<Record<TabId, TableSort>>,
-    filters: {} as Partial<Record<TabId, ColumnFilters>>,
-    within: {} as Partial<Record<TabId, string>>,
-  } as View & { lang: Lang; screen: ReturnType<typeof startScreen>; sorts: Partial<Record<TabId, TableSort>>; filters: Partial<Record<TabId, ColumnFilters>>; within: Partial<Record<TabId, string>> };
+    lang, screen: startScreen(mode, 'table', 'table'), sorts: {}, filters: {}, within: {},
+  };
   let undoStack: Snapshot[] = [], redoStack: Snapshot[] = [];
   let shell: ShellHandle | null = null;
   let table: TablePage | null = null;
