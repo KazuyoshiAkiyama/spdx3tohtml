@@ -11,4 +11,5 @@ mod packages;
 mod security;
 mod state;
 mod tabs;
+mod verification;
 mod view;

@@ -1,5 +1,6 @@
 export { NONE, Refused, seedHashes, type Kernel } from './kernel.ts';
 export { encoding, exportPieces, opening } from './document.ts';
+export { verificationCodes } from './verification.ts';
 export { askView, facetsOf, giveCells, shownNodes, type ViewAsk } from './view.ts';
 export { findingsAfter, readFindings, rowsOf, type Findings, type Given } from './rows.ts';
 export { change, editing, perVersion, removeNode } from './edits.ts';

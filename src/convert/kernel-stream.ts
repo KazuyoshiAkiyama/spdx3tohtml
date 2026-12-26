@@ -37,7 +37,7 @@ const CHUNK = 1 << 20;
 
 const STOPPED = 'The conversion stopped. The document needs more than the 4 GB of memory that WebAssembly has, or spdx3tohtml has a fault. Divide a large document into smaller ones. If the document is small, report the fault at https://github.com/KazuyoshiAkiyama/spdx3tohtml/issues';
 
-async function refusing<T>(prefix: string, work: () => Promise<T>): Promise<T> {
+export async function refusing<T>(prefix: string, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -47,7 +47,7 @@ async function refusing<T>(prefix: string, work: () => Promise<T>): Promise<T> {
 }
 
 // Lets the other work of the program run between two steps when the last pause is some time ago.
-async function* paced<T>(steps: AsyncIterable<T> | Iterable<T>): AsyncGenerator<T> {
+export async function* paced<T>(steps: AsyncIterable<T> | Iterable<T>): AsyncGenerator<T> {
   let last = performance.now();
   for await (const step of steps) {
     yield step;
@@ -69,7 +69,7 @@ async function* chunksOf(source: ChunkSource): AsyncGenerator<Uint8Array> {
   }
 }
 
-async function read(source: ChunkSource, instance: WebAssembly.Instance): Promise<{ reading: Reading; problems: InputProblems }> {
+export async function read(source: ChunkSource, instance: WebAssembly.Instance): Promise<{ reading: Reading; problems: InputProblems }> {
   seedHashes(instance);
   const reading = encoding(instance);
   for await (const chunk of paced(chunksOf(source))) reading.add(chunk);

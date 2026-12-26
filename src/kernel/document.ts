@@ -59,9 +59,13 @@ export function encoding(instance: WebAssembly.Instance) {
   };
 }
 
+export function* exportPieces({ calls }: Kernel, size = 4 << 20): Generator<Bytes> {
+  calls.call('export');
+  yield* pieces(calls, size);
+}
+
 // Each piece is a copy, because the next call can change the memory.
-export function* exportPieces({ calls: { call, bytes } }: Kernel, size = 4 << 20): Generator<Bytes> {
-  call('export');
+export function* pieces({ call, bytes }: Kernel['calls'], size: number): Generator<Bytes> {
   for (;;) {
     call('export_next', size);
     const piece = bytes().slice();

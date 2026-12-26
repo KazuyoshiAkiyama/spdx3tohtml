@@ -26,7 +26,7 @@ const LAYERS: readonly Layer[] = [
   { name: 'the assets', folders: [ASSETS], mayImport: CORE, node: ['node:fs', 'node:path', 'node:zlib'] },
   { name: 'the API', folders: ['src/index.ts'], mayImport: [CONVERT, ASSETS, ...CORE], node: ['node:path', 'node:url'] },
   { name: 'the parts', folders: ['src/parts/'], mayImport: ['src/parts/'], node: ['node:zlib'] },
-  { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', CONVERT, ASSETS, ...CORE, 'src/parts/'], node: 'any' },
+  { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', CONVERT, ASSETS, ...CORE, 'src/parts/', KERNEL_ENTRY], node: 'any' },
 ];
 
 const within = (path: string, prefixes: readonly string[]): boolean => prefixes.some((prefix) => path.startsWith(prefix));

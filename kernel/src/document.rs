@@ -3,15 +3,18 @@
 use crate::columns::TABS;
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
-use spdx3_rs::{ImageReader, JsonForm, Limit, Node, ReadError, Reader, WriteOptions, limits};
+use spdx3_rs::{
+    Document, ImageReader, JsonForm, JsonPieces, Key, Limit, Node, ReadError, Reader, WriteOptions,
+    limits,
+};
 use std::fmt::Write;
 use std::rc::Rc;
 
 /// About how many bytes of elements an answer has.
-const ELEMENTS_BYTES: usize = 1 << 16;
+pub const ELEMENTS_BYTES: usize = 1 << 16;
 
 /// The longest string of JavaScript in Node.js, `buffer.constants.MAX_STRING_LENGTH`.
-const JS_STRING: usize = (1 << 29) - 24;
+pub const JS_STRING: usize = (1 << 29) - 24;
 
 /// Starts an opening, and drops one that was not finished. The answer is room for an image of `length` bytes, which stays in its place until the first `open_image`.
 #[unsafe(no_mangle)]
@@ -161,6 +164,20 @@ fn refusal(error: &ReadError) -> String {
     format!("The input is refused: {what}. {advice}")
 }
 
+/// Appends the JSON of a node with only these properties.
+pub fn push_element(json: &mut String, node: Node, keys: &[(String, Key)]) {
+    let object = node.object();
+    let values = keys
+        .iter()
+        .filter_map(|(name, key)| Some((name, object.value(*key)?)));
+    json.push('{');
+    for (i, (name, value)) in values.enumerate() {
+        let comma = if i > 0 { "," } else { "" };
+        write!(json, "{comma}\"{name}\":{value}").expect("a string takes all");
+    }
+    json.push('}');
+}
+
 /// The input is the name of a class, then the names of properties, each on a line. Starts to give the elements of the class, and of those that inherit from it, of the document that was read, with only these properties.
 #[unsafe(no_mangle)]
 extern "C" fn elements_of() {
@@ -182,15 +199,10 @@ extern "C" fn elements_of_next() -> u32 {
         while array.len() < ELEMENTS_BYTES
             && let Some(node) = state.wanted.next().and_then(|at| state.read.node(at))
         {
-            array.push_str(if array.len() > 1 { ",{" } else { "{" });
-            let object = node.object();
-            let values = (state.wanted_keys.iter())
-                .filter_map(|(name, key)| Some((name, object.value(*key)?)));
-            for (i, (name, value)) in values.enumerate() {
-                let comma = if i > 0 { "," } else { "" };
-                write!(array, "{comma}\"{name}\":{value}").expect("a string takes all");
+            if array.len() > 1 {
+                array.push(',');
             }
-            array.push('}');
+            push_element(&mut array, node, &state.wanted_keys);
         }
         array.push(']');
         let is_too_long = array.len() > JS_STRING;
@@ -225,10 +237,29 @@ extern "C" fn image_next() -> u32 {
 /// Starts to write the document that is shown. Edits after that do not change what is written.
 #[unsafe(no_mangle)]
 extern "C" fn export() {
+    with(|state| state.pieces = Some(pieces(state.document.clone())))
+}
+
+/// Starts to write the document that was read, with `State::change`, and forgets it. 1 if the change is refused, and the answer is the reason.
+#[unsafe(no_mangle)]
+extern "C" fn export_read() -> u32 {
     with(|state| {
-        let options = WriteOptions::default().form(JsonForm::JavaScript).indent(2);
-        state.pieces = Some(state.document.clone().into_json_pieces(&options));
+        let mut document = std::mem::take(&mut state.read);
+        match document.apply(std::mem::take(&mut state.change)) {
+            Ok(_) => {
+                state.pieces = Some(pieces(document));
+                0
+            }
+            Err(error) => {
+                state.answer([], error.to_string());
+                1
+            }
+        }
     })
+}
+
+fn pieces(document: Document) -> JsonPieces {
+    document.into_json_pieces(&WriteOptions::default().form(JsonForm::JavaScript).indent(2))
 }
 
 /// The answer is the next piece of about `size` bytes, a line end as the last one, and then nothing.

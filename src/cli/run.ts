@@ -3,13 +3,12 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
-import { indentedPieces, type SpdxDocument } from '../model/document.ts';
 import { TOOL_VERSION } from '../model/version.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
-import { recomputeVerificationCodes } from './verification-code.ts';
+import { rehash, type Rehashed } from './verification-code.ts';
 import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { inputWarnings, readDocument, StreamError, writing, type ChunkSource, type Put } from '../convert/input.ts';
+import { inputWarnings, StreamError, type ChunkSource, type Put } from '../convert/input.ts';
 import { iconType, isRefusal, NOT_AN_ICON, OptionError, pageOptions, writePage, type PageOptions } from '../convert/page.ts';
 import { openOutput, OutputError, type Output } from './output.ts';
 import { StartError, type Assets } from '../assets.ts';
@@ -96,10 +95,10 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   if (parsed.kind === 'error') return fail(io, 1, parsed.message);
   if (parsed.kind === 'recompute') {
     if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, RECOMPUTE_HELP);
-    const read = await refusedInput(io, () => readDocument(inputSource(io, parsed.input)));
+    const read = await refusedInput(io, () => rehash(inputSource(io, parsed.input), assets));
     if (typeof read === 'number') return read;
     warn(io, inputWarnings(read.problems, 'the output', ''));
-    return recompute(io, parsed.input, parsed.output, read.document);
+    return recompute(io, parsed.input, parsed.output, read);
   }
   if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, HELP);
 
@@ -189,8 +188,7 @@ function warn(io: CliIo, lines: readonly string[]): void {
   for (const line of lines) io.stderr.write(`Warning: ${line}\n`);
 }
 
-async function recompute(io: CliIo, input: string | null, output: string | null, document: SpdxDocument): Promise<number> {
-  const result = recomputeVerificationCodes(document);
+async function recompute(io: CliIo, input: string | null, output: string | null, result: Rehashed): Promise<number> {
   const destination = output === null ? null : resolveInput(io.cwd, output);
   const clash = destination === null ? null : await outputClash(io, destination, input, []);
   if (clash !== null) return clash;
@@ -199,7 +197,7 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
     io.stderr.write(`Recomputed ${result.recomputed} package verification ${result.recomputed === 1 ? 'code' : 'codes'}, ${result.changed} changed, ${result.skipped.length} skipped\n`);
   };
   const written = await writeAtomically(io, destination, async (output) => {
-    await writeDocument(result.document, output.put);
+    await result.write(output.put);
     await output.end();
     if (destination === null && (await stopped(io)) === null) report();
   });
@@ -207,10 +205,6 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
   if (destination !== null) report();
   return 0;
 }
-
-const writeDocument = (document: SpdxDocument, put: Put): Promise<void> => writing('An item of @graph or the root without @graph', (async () => {
-  for (const piece of indentedPieces(document)) await put(piece);
-})());
 
 async function writeAtomically<T extends object | void>(io: CliIo, destination: string | null, write: (output: Output) => Promise<T>): Promise<T | number> {
   let output;

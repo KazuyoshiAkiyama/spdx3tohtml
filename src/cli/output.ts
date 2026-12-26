@@ -8,7 +8,7 @@ import { oneLine } from '../model/one-line.ts';
 
 export interface Output {
   temporary: string;
-  put(text: string): Promise<void>;
+  put(text: string | Uint8Array): Promise<void>;
   end(): Promise<void>;
   commit(): Promise<void>;
   abort(): Promise<void>;

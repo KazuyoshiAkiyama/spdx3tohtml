@@ -441,104 +441,50 @@ test/screen.test.ts: view-only shows no notice after a Delete in the graph
 test/screen.test.ts: view-only shows no notice after a double click on a cell
 test/screen.test.ts: view-only shows the panel alone when it is pinned over an open popup
 test/stream-input.test.ts: @graph three times: exit code 2, the message, and no output file
-test/stream-input.test.ts: @graph three times: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: @graph twice, the first not an array: exit code 2, the message, and no output file
-test/stream-input.test.ts: @graph twice, the first not an array: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: @graph twice, the first with an element that is not an object: exit code 2, the message, and no output file
-test/stream-input.test.ts: @graph twice, the first with an element that is not an object: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: @graph twice, the last not an array: exit code 2, the message, and no output file
-test/stream-input.test.ts: @graph twice, the last not an array: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: @graph twice: exit code 2, the message, and no output file
-test/stream-input.test.ts: @graph twice: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: __proto__ twice in the root: exit code 2, the message, and no output file
-test/stream-input.test.ts: __proto__ twice in the root: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a bad escape in an element: exit code 2, one line, and no output file
-test/stream-input.test.ts: a bad escape in an element: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a byte order mark before a truncated document: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a key that is not a string: exit code 2, one line, and no output file
-test/stream-input.test.ts: a key that is not a string: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a mismatched bracket: exit code 2, one line, and no output file
-test/stream-input.test.ts: a mismatched bracket: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a missing closing brace: exit code 2, one line, and no output file
-test/stream-input.test.ts: a missing closing brace: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a missing colon: exit code 2, one line, and no output file
-test/stream-input.test.ts: a missing colon: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a missing comma: exit code 2, one line, and no output file
-test/stream-input.test.ts: a missing comma: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a number at the root before a value nested 2001 levels: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a raw newline in a string: exit code 2, one line, and no output file
-test/stream-input.test.ts: a raw newline in a string: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a repeated key and a whole-number key out of order: exit code 2, the message, and no output file
-test/stream-input.test.ts: a repeated key and a whole-number key out of order: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a repeated root key after root values with brackets, quotes, and backslashes: exit code 2, the message, and no output file
-test/stream-input.test.ts: a repeated root key after root values with brackets, quotes, and backslashes: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a repeated root key and no @graph: exit code 2, the message, and no output file
-test/stream-input.test.ts: a repeated root key and no @graph: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a repeated root key before a syntax error: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a repeated root key in a root that is not JSON at its end: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a repeated root key that holds control characters: exit code 2, the message, and no output file
-test/stream-input.test.ts: a repeated root key that holds control characters: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a repeated root key with the same value: exit code 2, the message, and no output file
-test/stream-input.test.ts: a repeated root key with the same value: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a repeated root key, repeated after @graph: exit code 2, the message, and no output file
-test/stream-input.test.ts: a repeated root key, repeated after @graph: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a repeated root key, repeated before @graph: exit code 2, the message, and no output file
-test/stream-input.test.ts: a repeated root key, repeated before @graph: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a root key repeated in another spelling: exit code 2, the message, and no output file
-test/stream-input.test.ts: a root key repeated in another spelling: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a root that is not JSON and not an object: exit code 2, one line, and no output file
-test/stream-input.test.ts: a root that is not JSON and not an object: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a second root: exit code 2, one line, and no output file
-test/stream-input.test.ts: a second root: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a syntax error after a non-array @graph: exit code 2, one line, and no output file
-test/stream-input.test.ts: a syntax error after a non-array @graph: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a syntax error after a repeated root key: exit code 2, one line, and no output file
-test/stream-input.test.ts: a syntax error after a repeated root key: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a syntax error after a structure error in the graph: exit code 2, one line, and no output file
-test/stream-input.test.ts: a syntax error after a structure error in the graph: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a syntax error in an element after a non-object element: exit code 2, one line, and no output file
-test/stream-input.test.ts: a syntax error in an element after a non-object element: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a trailing comma in the graph: exit code 2, one line, and no output file
-test/stream-input.test.ts: a trailing comma in the graph: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a trailing comma in the root: exit code 2, one line, and no output file
-test/stream-input.test.ts: a trailing comma in the root: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a truncated document: exit code 2, one line, and no output file
-test/stream-input.test.ts: a truncated document: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a truncated element before a value nested 2001 levels: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a truncated string: exit code 2, one line, and no output file
-test/stream-input.test.ts: a truncated string: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a value nested 2001 levels after a syntax error: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a value nested 2001 levels after an element that is not an object: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a value nested 2001 levels in a root that is an array: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a value nested 2001 levels in a root value: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a value nested 2001 levels in a second @graph: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a value nested 2001 levels in an element: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a value too deep for JavaScript in a repeated root key after @graph: exit code 2, one line, and no output file
-test/stream-input.test.ts: a value too deep for JavaScript in a repeated root key after @graph: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a value too deep for JavaScript in a whole-number root key after @graph: exit code 2, one line, and no output file
-test/stream-input.test.ts: a value too deep for JavaScript in a whole-number root key after @graph: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a whole-number root key after @graph: exit code 2, the message, and no output file
 test/stream-input.test.ts: a whole-number root key after @graph: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: a whole-number root key before @graph, after another key: exit code 2, the message, and no output file
 test/stream-input.test.ts: a whole-number root key before @graph, after another key: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: a whole-number root key out of order and an element that is not an object: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: an element that is a number: exit code 2, one line, and no output file
-test/stream-input.test.ts: an element that is a number: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: an element that is an array: exit code 2, one line, and no output file
-test/stream-input.test.ts: an element that is an array: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: an element that is not an object and a non-array second @graph: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: an element that is null: exit code 2, one line, and no output file
-test/stream-input.test.ts: an element that is null: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: an empty input: exit code 2, one line, and no output file
-test/stream-input.test.ts: an empty input: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: an exact number that a repeated root key replaces with an inexact one: exit code 2, the message, and no output file
-test/stream-input.test.ts: an exact number that a repeated root key replaces with an inexact one: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: an inexact number that a repeated root key replaces: exit code 2, the message, and no output file
-test/stream-input.test.ts: an inexact number that a repeated root key replaces: the conversion, rehash, and --diff exit and report alike
+test/stream-input.test.ts: exits rehash with code 2 and writes nothing, to standard output or to a file
 test/stream-input.test.ts: garbage after the root: exit code 2, one line, and no output file
-test/stream-input.test.ts: garbage after the root: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: invalid UTF-8 in a key of the root, which repeats: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: invalid UTF-8 outside a string: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: reads 2000 levels and refuses 2001 with exit code 2 in the conversion, rehash, and --diff
 test/stream-input.test.ts: refuses a value too deep for JavaScript in an identifier of a package
 test/stream-input.test.ts: refuses it in rehash, in --serve, and in either document of --diff
@@ -546,13 +492,9 @@ test/stream-input.test.ts: repeated keys, __proto__ and whole-number keys inside
 test/stream-input.test.ts: repeated keys, __proto__ and whole-number keys inside an element: the page holds the JSON.parse form of the input, from a file and from one-byte chunks
 test/stream-input.test.ts: reports a root that the page cannot hold before a repeated key of the root
 test/stream-input.test.ts: text that is not JSON: exit code 2, one line, and no output file
-test/stream-input.test.ts: text that is not JSON: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: three byte order marks before a document: the conversion, rehash, and --diff exit and report alike
-test/stream-input.test.ts: trailing bytes nested 2001 levels after the root: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: two byte order marks: rehash writes the JSON.parse form, and all three warn alike
 test/stream-input.test.ts: two byte order marks: the page holds the JSON.parse form of the input, from a file and from one-byte chunks
 test/stream-input.test.ts: white space only: exit code 2, one line, and no output file
-test/stream-input.test.ts: white space only: the conversion, rehash, and --diff exit and report alike
 test/stream-input.test.ts: whole-number root keys in descending order: exit code 2, the message, and no output file
 test/stream-input.test.ts: whole-number root keys in descending order: the conversion, rehash, and --diff exit and report alike
 test/suggest.test.ts: marks as a combobox each text that the document or the class has a candidate for, in View mode too, and no other
@@ -760,6 +702,7 @@ test/table-view.test.ts: splits a nested document over the tabs, summarizes each
 test/table-view.test.ts: splits the incomplete sample over the tabs and shows its missing properties as empty cells
 test/table-view.test.ts: stays collapsed across the two views and a selection in the graph
 test/theme.test.ts: shows the icon beside the title in the header, and no image without one
+test/verification-code.test.ts: exits 2 on a root that is not an object, an @graph that is not an array, and an @graph item that is not an object
 test/vex-page.test.ts: filters the rows by status, the rows with no claim too, together with the filter of another column
 test/vex-page.test.ts: finds the packages of a vulnerability with the search and the filter of the column
 test/vex-page.test.ts: is absent by default, and draws one badge for each status of a package when a configuration names it

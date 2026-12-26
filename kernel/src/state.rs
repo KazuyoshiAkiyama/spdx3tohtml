@@ -67,6 +67,10 @@ pub struct State {
     /// The properties that they are given with.
     pub wanted_keys: Vec<(String, Key)>,
     pub image_pieces: Option<ImagePieces>,
+    /// The files of a package that were asked for and not given yet.
+    pub files: std::vec::IntoIter<NodeId>,
+    /// What `rehash` changes of `read`.
+    pub change: Change,
 }
 
 thread_local! {
