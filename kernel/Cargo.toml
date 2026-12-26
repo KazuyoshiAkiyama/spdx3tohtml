@@ -1,0 +1,20 @@
+[package]
+name = "spdx3tohtml-kernel"
+publish = false
+description = "The module of WebAssembly that spdx3tohtml puts into its pages"
+license = "MIT"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+spdx3-rs = { git = "https://github.com/KazuyoshiAkiyama/spdx3-rs", rev = "5a1fef9757445613b6a9b7c569b9df8efcdc79e6" }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

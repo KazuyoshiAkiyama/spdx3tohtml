@@ -14,13 +14,15 @@ interface Layer {
 
 const CORE = ['src/model/', 'src/html/', 'src/config/', 'src/notice/'];
 const PARTS_ENTRY = 'src/parts/index.ts';
+const KERNEL_ENTRY = 'src/kernel/index.ts';
 const CONVERT = 'src/convert/';
 const ASSETS = 'src/assets.ts';
 
 const LAYERS: readonly Layer[] = [
   { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
   { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ...CORE, PARTS_ENTRY, 'src/parts/node.ts'], node: ['node:buffer'] },
-  { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY], node: [] },
+  { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY, KERNEL_ENTRY], node: [] },
+  { name: 'the kernel', folders: ['src/kernel/'], mayImport: ['src/kernel/', 'src/model/', 'src/config/'], node: ['node:fs'] },
   { name: 'the assets', folders: [ASSETS], mayImport: CORE, node: ['node:fs', 'node:path', 'node:zlib'] },
   { name: 'the API', folders: ['src/index.ts'], mayImport: [CONVERT, ASSETS, ...CORE], node: ['node:path', 'node:url'] },
   { name: 'the parts', folders: ['src/parts/'], mayImport: ['src/parts/'], node: ['node:zlib'] },
@@ -87,5 +89,14 @@ describe('src/parts', () => {
     assert.ok(all.some(([, , to]) => to === 'src/parts/index.ts'));
     assert.ok(all.some(([from, specifier]) => from === 'src/parts/node.ts' && specifier === 'node:zlib'));
     assert.deepEqual(partsBreaches(['src', 'scripts', 'test']), []);
+  });
+});
+
+describe('src/kernel', () => {
+  it('is used only through its entries, and no file of it reads files but its Node.js entry, which no other one imports', () => {
+    const node = 'src/kernel/node.ts';
+    const all = imports(['src', 'scripts', 'test']), inside = (path: string | null): boolean => path?.startsWith('src/kernel/') ?? false;
+    assert.ok(all.some(([, , to]) => to === KERNEL_ENTRY));
+    assert.deepEqual(all.filter(([from, specifier, to]) => (inside(from) ? to === node || (specifier === 'node:fs' && from !== node) : inside(to) && to !== KERNEL_ENTRY && to !== node)), []);
   });
 });

@@ -1,0 +1,2 @@
+# A Text holds its document, whose caches do not change how it compares.
+ignore-interior-mutability = ["spdx3_rs::Text"]

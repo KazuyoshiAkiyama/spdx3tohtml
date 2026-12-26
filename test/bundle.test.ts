@@ -44,7 +44,7 @@ describe('app bundle', () => {
     const css = await readFile(repoPath('dist/app.css'), 'utf8');
     assert.match(css, /\.tabulator-row\b/);
     const names = (await readdir(repoPath('dist'))).sort((left, right) => left.localeCompare(right, 'en'));
-    assert.deepEqual(names, ['app.css', 'app.js', 'cli.js', 'command-notices.json', 'default-columns.yaml', GRAPH_SCRIPT.file, 'index.d.ts', 'index.js', 'license-texts.json.br', 'notices.json', PART_WORKER_FILE, VALIDATOR_SCRIPT.file]);
+    assert.deepEqual(names, ['app.css', 'app.js', 'cli.js', 'command-notices.json', 'default-columns.yaml', GRAPH_SCRIPT.file, 'index.d.ts', 'index.js', 'kernel.wasm', 'license-texts.json.br', 'notices.json', PART_WORKER_FILE, VALIDATOR_SCRIPT.file]);
   });
 
   it('loads esbuild only in scripts/bundle.ts, which leaves no esbuild process behind', () => {

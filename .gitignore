@@ -1,5 +1,6 @@
 node_modules/
 dist/
+kernel/target/
 .suikou/
 *.log
 .grok-task-prompt.md

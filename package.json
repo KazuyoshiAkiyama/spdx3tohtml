@@ -29,13 +29,15 @@
     "THIRD-PARTY.md"
   ],
   "scripts": {
-    "build": "vite build && node scripts/build.mjs && tsc --noEmit",
+    "build": "npm run build:kernel && npm run build:page",
+    "build:kernel": "node scripts/build-kernel.mjs",
+    "build:page": "vite build && node scripts/build.mjs && tsc --noEmit",
     "dev": "vite",
     "generate-validator": "node scripts/generate-validator.mjs",
     "generate-columns": "node scripts/generate-columns.mjs",
     "generate-third-party": "node scripts/generate-third-party.mjs",
     "prepack": "npm run build",
-    "pretest": "vite build && node scripts/build.mjs",
+    "pretest": "npm run build:kernel && vite build && node scripts/build.mjs",
     "test": "node scripts/tests.mjs",
     "pretest:heavy": "npm run pretest",
     "test:heavy": "node scripts/tests.mjs heavy",
