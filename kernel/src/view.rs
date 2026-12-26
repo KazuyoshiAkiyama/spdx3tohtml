@@ -534,30 +534,32 @@ impl View {
             .collect();
         cells.sort_unstable();
         struct Fact {
-            first: [u32; 2],
             text: Range<usize>,
             count: u32,
             is_identifier: bool,
             /// The cell that was counted last.
             cell: Option<Cell>,
         }
-        let different = cells.chunk_by(|a, b| a.0 == b.0).count();
+        let groups: Vec<_> = cells.chunk_by(|a, b| a.0 == b.0).collect();
+        // By their first rows, so that the values are found in the order of the rows.
+        let mut order: Vec<(u32, u32)> = (0..)
+            .zip(&groups)
+            .map(|(at, group)| (group[0].1, at))
+            .collect();
+        order.sort_unstable();
         let mut place_of: HashMap<String, usize, Seeded> =
-            HashMap::with_capacity_and_hasher(different, Seeded);
+            HashMap::with_capacity_and_hasher(groups.len(), Seeded);
         let mut facts: Vec<Fact> = Vec::new();
         let mut found = String::new();
-        for same in cells.chunk_by(|a, b| a.0 == b.0) {
-            let (cell, row) = same[0];
-            let mut within = 0;
+        for (_, at) in order {
+            let group = groups[at as usize];
+            let cell = group[0].0;
             self.cells.each_value(tabs, cell, |value, is_identifier| {
-                let first = [row, within];
-                within += 1;
                 let place = place_of.get(value).copied().unwrap_or_else(|| {
                     let start = found.len();
                     found.push_str(value);
                     place_of.insert(value.into(), facts.len());
                     facts.push(Fact {
-                        first,
                         text: start..found.len(),
                         count: 0,
                         is_identifier: false,
@@ -566,10 +568,9 @@ impl View {
                     facts.len() - 1
                 });
                 let fact = &mut facts[place];
-                fact.first = fact.first.min(first);
                 fact.is_identifier |= is_identifier;
                 if fact.cell.replace(cell) != Some(cell) {
-                    fact.count += same.len() as u32;
+                    fact.count += group.len() as u32;
                 }
             });
         }
@@ -597,19 +598,19 @@ impl View {
                 weights,
             )
         });
-        let mut order: Vec<(u32, [u32; 2], usize)> = (0..)
+        let mut order: Vec<(u32, u32)> = (0..)
             .zip(&facts)
             .map(|(at, fact)| {
                 let rank = match &ranks {
                     Some(_) if fact.text.is_empty() => BLANK,
-                    Some(ranks) => ranks[at],
+                    Some(ranks) => ranks[at as usize],
                     None => 0,
                 };
-                (rank, fact.first, at)
+                (rank, at)
             })
             .collect();
         order.sort_unstable();
-        let facts = || order.iter().map(|&(_, _, at)| &facts[at]);
+        let facts = || order.iter().map(|&(_, at)| &facts[at as usize]);
         let mut texts = String::with_capacity(found.len());
         let ends = join(&mut texts, facts().map(|fact| &found[fact.text.clone()]));
         let (counts, identifiers) = facts()

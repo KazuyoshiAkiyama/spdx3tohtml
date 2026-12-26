@@ -216,14 +216,19 @@ pub fn rows_of(tabs: &Tabs, tab: u8, given: &Given) -> Vec<Row> {
             rows
         }
         _ => {
-            let mut rows: Vec<Row> = nodes
+            let order_of = |node| match tab {
+                OTHER => tabs.kind(node).order,
+                _ => 0,
+            };
+            let mut ordered: Vec<(u32, u32)> = nodes
                 .filter(|&node| Some(node) != tabs.first_spdx_document)
-                .map(|node| Row { node, at: [0, 0] })
+                .map(|node| (order_of(node), node))
                 .collect();
-            if tab == OTHER {
-                rows.sort_by_key(|row| tabs.kind(row.node).order);
-            }
-            rows
+            ordered.sort_unstable();
+            let rows = ordered
+                .into_iter()
+                .map(|(_, node)| Row { node, at: [0, 0] });
+            rows.collect()
         }
     }
 }
@@ -331,13 +336,7 @@ impl Cells {
                 .or_else(|| tabs.string(object, Property::AtId))
         };
         let nodes = |nodes: Vec<u32>| nodes.into_iter().map(Cell::Node).collect();
-        let texts = |texts: Vec<Text>| {
-            texts
-                .into_iter()
-                .map(|text| Cell::Text(text.id()))
-                .collect()
-        };
-        let chips = |ends: Vec<End>| ends.into_iter().map(Cell::from).collect();
+        let text = |text: Text| Cell::Text(text.id());
         let list = match reads {
             Reads::Name | Reads::Label => {
                 let expression = match reads {
@@ -429,12 +428,11 @@ impl Cells {
             Reads::Property(key, has_references) => {
                 let value = key.and_then(|key| object.value(key));
                 let named = items_of(value.filter(|_| has_references)).filter_map(id_of);
-                let ends = named.map(|id| match id.nodes().next() {
-                    Some(node) => End::Node(node.at().into()),
-                    None => End::Unknown(id.id()),
-                });
-                let ends = distinct(ends);
-                if ends.is_empty() {
+                let named = distinct(named.map(|id| match id.nodes().next() {
+                    Some(node) => Cell::Node(node.at().into()),
+                    None => Cell::Id(id.id()),
+                }));
+                if named.is_empty() {
                     return match value {
                         None | Some(Value::Null) => Cell::Nothing,
                         Some(Value::Text(text)) if text == "" => Cell::Nothing,
@@ -442,21 +440,24 @@ impl Cells {
                         Some(_) => Cell::Unread,
                     };
                 }
-                chips(ends)
+                named
             }
-            Reads::References(property) => chips(distinct(
-                tabs.references(tabs.node(row), property).into_iter(),
-            )),
-            Reads::Joined(fact) => chips(distinct(tabs.joined(row, fact))),
+            Reads::References(property) => {
+                let named = tabs.references(tabs.node(row), property);
+                distinct(named.into_iter().map(Cell::from))
+            }
+            Reads::Joined(fact) => distinct(tabs.joined(row, fact).map(Cell::from)),
             Reads::Dependencies => nodes(tabs.dependencies(row)),
             Reads::Packages => nodes(tabs.contents.owners(row).collect()),
             Reads::PackageUrls => {
                 let own = tabs.strings(object, Property::PackageUrl);
-                texts(distinct(
-                    own.chain(tabs.identifiers(object, &["packageUrl", "purl"])),
-                ))
+                let others = tabs.identifiers(object, &["packageUrl", "purl"]);
+                distinct(own.chain(others).map(text))
             }
-            Reads::Identifiers(types) => texts(tabs.identifiers(object, types)),
+            Reads::Identifiers(types) => {
+                let found = tabs.identifiers(object, types);
+                found.into_iter().map(text).collect()
+            }
             Reads::Notice => {
                 let holders = [row]
                     .into_iter()
@@ -469,7 +470,7 @@ impl Cells {
                 });
                 return self.list(
                     Between::Lines,
-                    texts(distinct(said.filter(|text| !says_nothing(&text.to_str())))),
+                    distinct(said.filter(|text| !says_nothing(&text.to_str())).map(text)),
                 );
             }
         };

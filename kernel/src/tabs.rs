@@ -165,7 +165,7 @@ pub struct Tabs {
     /// The kinds by the string of the type. A list of types is looked up in `kinds`.
     known: HashMap<TextId, u32, Seeded>,
     /// The types in lists of types.
-    listed: Vec<TextId>,
+    listed: HashSet<TextId, Seeded>,
     /// Node -> its place in `kinds`.
     kind_of: Vec<u32>,
     /// The place in the document of the next node to read.
@@ -251,7 +251,7 @@ impl Tabs {
             keys,
             kinds: Vec::new(),
             known: HashMap::default(),
-            listed: Vec::new(),
+            listed: HashSet::default(),
             next: 0,
             kind_of,
             joined: Default::default(),
@@ -568,10 +568,10 @@ extern "C" fn classes() {
             .filter(|&&kind| kind != REMOVED)
             .for_each(|&kind| counts[kind as usize] += 1);
         let classes = tabs.kinds.iter().map(|kind| Cow::from(&kind.class));
-        let listed = distinct(tabs.listed.iter().copied());
-        let listed = listed
-            .into_iter()
-            .filter_map(|text| tabs.document.text(text).map(Text::to_str));
+        let listed = tabs
+            .listed
+            .iter()
+            .filter_map(|&text| tabs.document.text(text).map(Text::to_str));
         let mut names = String::new();
         let ends = join(&mut names, classes.chain(listed));
         state.answer([ends, counts], names);
