@@ -6,7 +6,7 @@ use spdx3_rs::{Target, json_string};
 use std::fmt::Write;
 
 /// The properties that vexFindings of src/model/vex.ts reads for the cells of src/kernel/rows.ts, beside the identifiers of a vulnerability.
-const READ: [&str; 10] = [
+const READ: [&str; 21] = [
     "type",
     "spdxId",
     "@id",
@@ -17,6 +17,17 @@ const READ: [&str; 10] = [
     "security_withdrawnTime",
     "externalIdentifierType",
     "identifier",
+    "security_justificationType",
+    "security_statusNotes",
+    "security_impactStatement",
+    "security_actionStatement",
+    "security_score",
+    "security_severity",
+    "security_probability",
+    "security_percentile",
+    "security_decisionType",
+    "security_catalogType",
+    "security_exploited",
 ];
 
 impl Tabs {

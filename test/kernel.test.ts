@@ -7,6 +7,10 @@ import { askView, change, editing, encoding, exportPieces, facetsOf, giveCells, 
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { createElement, setProperty } from '../src/model/edit.ts';
+import { isKindOf } from '../src/model/classify.ts';
+import { documentIndex } from '../src/model/index.ts';
+import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
+import { vexFindings } from '../src/model/vex.ts';
 import type { GridTab } from '../src/model/tabs.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
 import { answersOf } from './support/kernel-answers.ts';
@@ -139,6 +143,27 @@ describe('the kernel', () => {
     }
     assert.ok(pieces.length > 2);
     assert.equal(Buffer.concat(pieces).toString(), exported(side));
+  });
+
+  it('gives of each element about a vulnerability the properties that vexFindings reads, and no other', () => {
+    const keys = ['@id', ...CLASS_PROPERTIES.flatMap(([, facts]) => facts.map(({ key }) => key))].filter((key) => key !== 'security_withdrawnTime');
+    const all = Object.fromEntries(keys.map((key) => [key, 'x']));
+    const classes = CLASS_PARENTS.map(([name]) => name).filter((name) => isKindOf(name, 'security_VulnAssessmentRelationship'));
+    const graph = [
+      { ...all, type: 'security_Vulnerability', spdxId: 'v', externalIdentifier: ['i'] },
+      { ...all, type: 'ExternalIdentifier', spdxId: 'i' },
+      ...classes.map((type) => ({ ...all, type, spdxId: type, from: 'v', to: ['v'], security_withdrawnTime: '' })),
+    ];
+    const given = JSON.parse(runThrough(readFindings(openText(JSON.stringify({ '@graph': graph })))).graph) as object[];
+    const read = new Set<string>();
+    const recorded = graph.map((element) => new Proxy(element, { get: (target, key) => (read.add(String(key)), Reflect.get(target, key)) }));
+    const today = { root: { '@graph': recorded } };
+    assert.equal(documentIndex(today).relationships.length, classes.length);
+    read.clear();
+    vexFindings(today);
+    // The index, which reads all to count the objects inside, finds an element by its id.
+    for (const key of ['spdxId', '@id']) read.add(key);
+    assert.deepEqual([...new Set(given.flatMap((element) => Object.keys(element)))].sort(), [...read].sort());
   });
 
   it('names no folder of the machine that built it', () => {
