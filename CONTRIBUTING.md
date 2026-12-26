@@ -66,6 +66,26 @@ The selection saves the most on a change to the documents, to a configuration, o
 
 **Check.** `npm test` passes. It includes `test/manifest.test.ts`, whose rules fail when the manifest no longer matches the code, and whose messages name each file and the fix.
 
+## Renew the expected answers
+
+[test/expected/](test/expected) holds the answers of the program about the fixtures: rows, details, graphs, issues, exports, and kept edits. `test/expected.test.ts` compares them with the answers of the code. A changed answer is a fault, unless the change is the purpose of the commit.
+
+1. Read the message of the test. It names the document, the question, and the file with the new answer. To see the former answer, run this command on the commit before, with the document and the question of the message.
+
+```sh
+node scripts/expected.mjs minimum-elements.spdx.json rows
+```
+
+2. If the new answer is right, write the files again, and give the reason in the commit message.
+
+```sh
+node scripts/expected.mjs --write
+```
+
+The script keeps the edits of the files and writes only their results again. It chooses edits for a document that has none, so a new fixture gets its own. The answers about the AGL image, which only `test/expected.heavy.test.ts` reads, change only if the image is there. `node scripts/fetch-samples.mjs scripts/measure-samples.json` fetches it while its server keeps it.
+
+**Check.** `npm test` passes, and `git diff test/expected` shows only the answers that you meant to change.
+
 ## Compatibility
 
 The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) of the roadmap is the policy. It lists the items that are promised from 1.0 and what is not promised. This file repeats only the deprecation procedure.

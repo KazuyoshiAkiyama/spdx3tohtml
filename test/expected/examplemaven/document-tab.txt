@@ -1,0 +1,16 @@
+document name {"kind":"text","text":"examplemaven"}
+document spdxId {"kind":"text","text":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/document0"}
+document dataLicense {"chips":[{"id":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd43","index":36,"label":"CC0-1.0"}],"kind":"chips","withoutPackage":false}
+document rootElement {"chips":[{"id":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd4","index":47,"label":"examplemaven"}],"kind":"chips","withoutPackage":false}
+document profileConformance {"kind":"text","text":""}
+document namespaceMap {"first":"DocumentRef-original → http://spdx.org/documents/examplemaven-0.0.1#","kind":"overflow","values":["DocumentRef-original → http://spdx.org/documents/examplemaven-0.0.1#"]}
+document import {"kind":"number","value":1}
+creation created {"kind":"text","text":"2024-11-18T10:22:12Z"}
+creation createdBy {"chips":[{"id":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd40","index":43,"label":"Gary O'Neall"}],"kind":"chips","withoutPackage":false}
+creation createdUsing {"chips":[{"id":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/additionalToolSPDXRef-gnrtd41","index":32,"label":"spdx-maven-plugin"},{"id":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/additionalToolSPDXRef-gnrtd42","index":33,"label":"Parlay"}],"kind":"chips","withoutPackage":false}
+creation specVersion {"kind":"text","text":"3.0.1"}
+creation comment {"kind":"text","text":""}
+profiles Core {"kind":"number","value":40}
+profiles Software {"kind":"number","value":9}
+profiles Simple Licensing {"kind":"number","value":4}
+root @context {"kind":"text","text":"https://spdx.org/rdf/3.0.1/spdx-context.jsonld"}

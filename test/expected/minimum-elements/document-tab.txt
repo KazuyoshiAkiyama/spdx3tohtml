@@ -1,0 +1,16 @@
+document name {"kind":"text","text":"Minimum elements example"}
+document spdxId {"kind":"text","text":"https://example.org/spdx/minimum-elements/document"}
+document dataLicense {"chips":[],"kind":"chips","withoutPackage":false}
+document rootElement {"chips":[{"id":"https://example.org/spdx/minimum-elements/sbom","index":5,"label":"enriched-app SBOM"}],"kind":"chips","withoutPackage":false}
+document profileConformance {"kind":"text","text":"core, software"}
+document namespaceMap {"first":"","kind":"overflow","values":[]}
+document import {"kind":"number","value":0}
+creation created {"kind":"text","text":"2026-12-09T00:00:00Z"}
+creation createdBy {"chips":[{"id":"https://example.org/spdx/minimum-elements/agent/example-maintainer","index":1,"label":"Example Maintainer"}],"kind":"chips","withoutPackage":false}
+creation createdUsing {"chips":[{"id":"https://example.org/spdx/minimum-elements/tool/example-sbom-generator","index":3,"label":"example-sbom-generator 1.0"}],"kind":"chips","withoutPackage":false}
+creation specVersion {"kind":"text","text":"3.0.1"}
+creation comment {"kind":"text","text":""}
+profiles Core {"kind":"number","value":11}
+profiles Software {"kind":"number","value":5}
+profiles Simple Licensing {"kind":"number","value":2}
+root @context {"kind":"text","text":"https://spdx.org/rdf/3.0.1/spdx-context.jsonld"}

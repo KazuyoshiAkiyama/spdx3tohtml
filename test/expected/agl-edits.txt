@@ -1,0 +1,44 @@
+document external/agl/agl-ivi-demo-flutter-qemux86-64-20261213034422.spdx.json
+seed 1560960267
+> {"do":"set","at":90100,"key":"spdxId","value":"https://example.org/renamed-84101","nodes":[90100]}
+63204d551ad04130eaa97c667f1669730f577d7b655fc02ad9d3192e1ba8f7b6
+> {"do":"create","type":"dataset_DatasetPackage","name":"New dataset_DatasetPackage","nodes":[]}
+fee281be35492b6d4c85b5e4f6151a47e864f0188737b0a44c7e33045056dfad
+> {"do":"set","at":50669,"key":"name","value":"null","nodes":[50669]}
+79e75f81b96dae6d7688cc7eed4a8f3406ec12864f9bb4a75784cc1e5270beff
+> {"do":"set","at":33312,"key":"suppliedBy","value":"http://spdx.org/spdxdocs/bitbake-addba517-4804-5ae3-87c2-0c3a1a5812ba/bitbake/agent/OpenEmbedded","nodes":[33312]}
+c7b968dd56a4c468b2a07032f7e64ca057a08f0bd5c0723607888a6f7cd09c97
+> {"do":"set","at":51216,"key":"spdxId","value":"https://example.org/renamed-67602","nodes":[51216]}
+41dc793d1ee3ceba9b2517dbe49c39bb8217a78c3115551b28316321945bbf3b
+> {"do":"create","type":"software_Snippet","name":"New software_Snippet","about":59447,"nodes":[59447]}
+2157db6cfcf3f9780c42e50890b2bca1ec921ab4d4f6022d0ddaa110679b3443
+> {"do":"set","at":50403,"key":"to","value":["http://spdx.org/spdxdocs/grpc-native-1a1cc66b-a85a-5ee3-a2ed-35f1a2564dd3/8adac548f465275b5c42ced7ebaf791414547317df88cbde4a0d7c6b6baf5a69/relationship/7c6e2a63fe86f25493d2820913c8bbaf"],"nodes":[50403]}
+34a1d62f2712135d3b7ad09a99f1200ce36c5fa94f89f01167cc42fb5de56e19
+> {"do":"delete","at":35670,"withReferrers":false,"nodes":[35670]}
+refused
+> {"do":"set","at":16231,"key":"name","value":"line\nbreak\ttab","nodes":[16231]}
+c5b2f9e1a68f7346010db0db8deb194c7a236011e2567ea78374fef53729740d
+> {"do":"set","at":85856,"key":"name","value":"<b>&amp; </script>","nodes":[85856]}
+5d60e2d4ec889a08d47a6db5b13c736b484b85c84c0c98b013f265e6c51dfd1a
+> {"do":"delete","at":88509,"withReferrers":false,"nodes":[88509]}
+17c97f4aedb262fdc3c8a5033d8a0524682cacbe788c62c0de97bdac19cd93d5
+> {"do":"assign","selected":[77871,102424,44665,7557],"target":73635,"relationshipType":"hasDataFile","direction":"out","nodes":[77871,102425,44665,7557,73635]}
+2de22d9444041690240401a69bf38e13b9ea6ef679a554be9617281ba6b8b445
+> {"do":"set","at":80732,"key":"from","value":"http://spdx.org/spdxdocs/perl-e69ea50c-0fee-51fc-b69f-19e8fad11b03/02845ef277245c98906423027e5b0c531e6ee7912cf020f7e8563bdbceef7083/package/perl-ptest/file/5231","nodes":[80732]}
+45282cd0733d1a5baff8ea58ece71e8a065b8915189f249b59afca5a1319599b
+> {"do":"set","at":73068,"key":"spdxId","value":"https://example.org/renamed-441820","nodes":[73068]}
+c11ff66451366e750e2beaf0bab5d1c89fecd0c3a3150496f8d363288cede0b9
+> {"do":"assign","selected":[76912,5657,18629],"target":38487,"relationshipType":"hasAddedFile","direction":"in","nodes":[76912,5657,18629,38487]}
+ba6fc8caf59f726c2fc8bb04aa61ebac5c05f6aa509dc0c4f13e6fd5c140ba31
+> {"do":"create","type":"Person","name":"New Person","nodes":[]}
+83f4f34a372d9c353af8d04ffe568100289efc0f12bb797bccf2293904c22db4
+> {"do":"delete","at":36038,"withReferrers":false,"nodes":[36038]}
+548b2f00bba4322f6847a507f878ee0914cac78c4af460d28d085a38670be835
+> {"do":"create","type":"SpdxDocument","name":"New SpdxDocument","nodes":[]}
+7217336dc480ab1f95abe3b064d0a5186d02e17ed6322f6b149f5660863db5b2
+> {"do":"paste","of":"now","places":[30557,4642,65632,75514],"nodes":[30557,4642,65633,75515]}
+23dd32fbe8f4b2775d964afc372e7ff98eaae0100a2e54bf58ec7e803b487b2c
+> {"do":"set","at":101277,"key":"validUntilTime","value":"2034-05-12T15:21:11Z","nodes":[101279]}
+09c9ae7863db34268f8b0a08b5167f43e651980fae93983f904c9c4d096c20ce
+export with a new CreationInfo
+6f801dc591c4fb7ab4cc523d9b64c9b4b1b03a8a77b05506c3a37169b147e9fd

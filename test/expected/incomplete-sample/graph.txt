@@ -1,0 +1,106 @@
+graph {}
+  node {"color":"#4d5560","degree":1,"depth":1,"id":"n0","index":0,"key":"_:CreationInfo0","label":"_:CreationInfo0","order":1,"shape":"diamond","size":17,"type":"CreationInfo"}
+  node {"color":"#1f4b99","degree":0,"depth":1,"id":"n1","index":1,"key":"https://example.org/spdx/incomplete-sample/agent/example-vendor","label":"Example Vendor","order":2,"shape":"ellipse","size":32,"type":"Organization"}
+  node {"color":"#5c3d8f","degree":2,"depth":0,"id":"n2","index":2,"key":"https://example.org/spdx/incomplete-sample/document","label":"Incomplete sample","order":0,"shape":"round-rectangle","size":54,"type":"SpdxDocument"}
+  node {"color":"#2f6f4e","degree":6,"depth":1,"id":"n3","index":3,"key":"https://example.org/spdx/incomplete-sample/sbom","label":"Incomplete sample SBOM","order":4,"shape":"round-rectangle","size":54,"type":"software_Sbom"}
+  node {"color":"#2f6f4e","degree":7,"depth":2,"id":"n4","index":4,"key":"https://example.org/spdx/incomplete-sample/package/gateway-app","label":"gateway-app","order":5,"shape":"round-rectangle","size":46,"type":"software_Package"}
+  node {"color":"#2f6f4e","degree":3,"depth":2,"id":"n5","index":5,"key":"https://example.org/spdx/incomplete-sample/package/libcodec","label":"libcodec","order":6,"shape":"round-rectangle","size":46,"type":"software_Package"}
+  node {"color":"#2f6f4e","degree":1,"depth":2,"id":"n6","index":6,"key":"https://example.org/spdx/incomplete-sample/package/unnamed","label":"https://example.org/spdx/incomplete-sample/package/unnamed","order":7,"shape":"round-rectangle","size":46,"type":"software_Package"}
+  node {"color":"#7c3a6b","degree":3,"depth":2,"id":"n7","index":7,"key":"https://example.org/spdx/incomplete-sample/package/intent-model","label":"intent-model","order":8,"shape":"round-rectangle","size":46,"type":"ai_AIPackage"}
+  node {"color":"#2f6f4e","degree":2,"depth":3,"id":"n8","index":8,"key":"https://example.org/spdx/incomplete-sample/file/gateway-main","label":"src/main.c","order":9,"shape":"rectangle","size":23,"type":"software_File"}
+  node {"color":"#2f6f4e","degree":0,"depth":1,"id":"n9","index":9,"key":"https://example.org/spdx/incomplete-sample/file/orphan-notes","label":"notes/orphan.txt","order":10,"shape":"rectangle","size":32,"type":"software_File"}
+  node {"color":"#2f6f4e","degree":1,"depth":3,"id":"n10","index":10,"key":"https://example.org/spdx/incomplete-sample/file/unnamed","label":"https://example.org/spdx/incomplete-sample/file/unnamed","order":11,"shape":"rectangle","size":23,"type":"software_File"}
+  node {"color":"#2f6f4e","degree":0,"depth":1,"id":"n11","index":11,"key":"https://example.org/spdx/incomplete-sample/snippet/checksum-loop","label":"checksum loop","order":12,"shape":"rectangle","size":32,"type":"software_Snippet"}
+  node {"color":"#8a6a12","degree":2,"depth":3,"id":"n12","index":12,"key":"https://example.org/spdx/incomplete-sample/license/mit","label":"https://example.org/spdx/incomplete-sample/license/mit","order":13,"shape":"tag","size":23,"type":"simplelicensing_LicenseExpression"}
+  node {"color":"#8a6a12","degree":0,"depth":1,"id":"n13","index":13,"key":"https://example.org/spdx/incomplete-sample/license/vendor-eula","label":"Vendor EULA","order":14,"shape":"tag","size":32,"type":"expandedlicensing_CustomLicense"}
+  edge {"color":"#2a9d8f","id":"e14-3-4","index":14,"kind":"structure","label":"contains","source":"n3","target":"n4"}
+  edge {"color":"#2a9d8f","id":"e14-3-5","index":14,"kind":"structure","label":"contains","source":"n3","target":"n5"}
+  edge {"color":"#2a9d8f","id":"e14-3-6","index":14,"kind":"structure","label":"contains","source":"n3","target":"n6"}
+  edge {"color":"#2a9d8f","id":"e14-3-7","index":14,"kind":"structure","label":"contains","source":"n3","target":"n7"}
+  edge {"color":"#2a9d8f","id":"e15-4-8","index":15,"kind":"structure","label":"contains","source":"n4","target":"n8"}
+  edge {"color":"#2a9d8f","id":"e15-4-10","index":15,"kind":"structure","label":"contains","source":"n4","target":"n10"}
+  edge {"color":"#1f4b99","id":"e16-4-5","index":16,"kind":"structure","label":"dependsOn","source":"n4","target":"n5"}
+  edge {"color":"#1f4b99","id":"e16-4-7","index":16,"kind":"structure","label":"dependsOn","source":"n4","target":"n7"}
+  edge {"color":"#c4a35a","id":"e17-4-12","index":17,"kind":"structure","label":"hasDeclaredLicense","source":"n4","target":"n12"}
+  edge {"color":"#c4a35a","id":"e18-8-12","index":18,"kind":"structure","label":"hasDeclaredLicense","source":"n8","target":"n12"}
+  edge {"color":"#607089","id":"e21-7-5","index":21,"kind":"structure","label":"linksAgainst","source":"n7","target":"n5"}
+  edge {"color":"#607089","id":"p-rootElement-n2-n3","kind":"property","label":"rootElement","source":"n2","target":"n3"}
+  edge {"color":"#607089","id":"p-rootElement-n3-n4","kind":"property","label":"rootElement","source":"n3","target":"n4"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n2-n0","kind":"provenance","label":"creationInfo","source":"n2","target":"n0"}
+graph {"depth":1}
+  node {"color":"#4d5560","degree":1,"depth":1,"id":"n0","index":0,"key":"_:CreationInfo0","label":"_:CreationInfo0","order":1,"shape":"diamond","size":17,"type":"CreationInfo"}
+  node {"color":"#1f4b99","degree":0,"depth":1,"id":"n1","index":1,"key":"https://example.org/spdx/incomplete-sample/agent/example-vendor","label":"Example Vendor","order":2,"shape":"ellipse","size":32,"type":"Organization"}
+  node {"color":"#5c3d8f","degree":2,"depth":0,"id":"n2","index":2,"key":"https://example.org/spdx/incomplete-sample/document","label":"Incomplete sample","order":0,"shape":"round-rectangle","size":54,"type":"SpdxDocument"}
+  node {"badge":7,"collapsed":4,"collapsedBy":[{"count":4,"direction":"out","type":"contains"},{"count":1,"direction":"out","type":"rootElement"}],"color":"#2f6f4e","degree":6,"depth":1,"id":"n3","index":3,"key":"https://example.org/spdx/incomplete-sample/sbom","label":"Incomplete sample SBOM","order":4,"shape":"round-rectangle","size":54,"type":"software_Sbom"}
+  node {"color":"#2f6f4e","degree":0,"depth":1,"id":"n9","index":9,"key":"https://example.org/spdx/incomplete-sample/file/orphan-notes","label":"notes/orphan.txt","order":10,"shape":"rectangle","size":32,"type":"software_File"}
+  node {"color":"#2f6f4e","degree":0,"depth":1,"id":"n11","index":11,"key":"https://example.org/spdx/incomplete-sample/snippet/checksum-loop","label":"checksum loop","order":12,"shape":"rectangle","size":32,"type":"software_Snippet"}
+  node {"color":"#8a6a12","degree":0,"depth":1,"id":"n13","index":13,"key":"https://example.org/spdx/incomplete-sample/license/vendor-eula","label":"Vendor EULA","order":14,"shape":"tag","size":32,"type":"expandedlicensing_CustomLicense"}
+  edge {"color":"#607089","id":"p-rootElement-n2-n3","kind":"property","label":"rootElement","source":"n2","target":"n3"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n2-n0","kind":"provenance","label":"creationInfo","source":"n2","target":"n0"}
+graph {"style":"full"}
+  node {"color":"#4d5560","degree":20,"id":"n0","index":0,"key":"_:CreationInfo0","label":"_:CreationInfo0","order":1,"shape":"diamond","size":20,"type":"CreationInfo"}
+  node {"color":"#1f4b99","degree":2,"id":"n1","index":1,"key":"https://example.org/spdx/incomplete-sample/agent/example-vendor","label":"Example Vendor","order":2,"shape":"ellipse","size":27,"type":"Organization"}
+  node {"color":"#5c3d8f","degree":2,"id":"n2","index":2,"key":"https://example.org/spdx/incomplete-sample/document","label":"Incomplete sample","order":0,"shape":"round-rectangle","size":48,"type":"SpdxDocument"}
+  node {"color":"#2f6f4e","degree":4,"id":"n3","index":3,"key":"https://example.org/spdx/incomplete-sample/sbom","label":"Incomplete sample SBOM","order":4,"shape":"round-rectangle","size":52,"type":"software_Sbom"}
+  node {"color":"#2f6f4e","degree":7,"id":"n4","index":4,"key":"https://example.org/spdx/incomplete-sample/package/gateway-app","label":"gateway-app","order":5,"shape":"round-rectangle","size":58,"type":"software_Package"}
+  node {"color":"#2f6f4e","degree":5,"id":"n5","index":5,"key":"https://example.org/spdx/incomplete-sample/package/libcodec","label":"libcodec","order":6,"shape":"round-rectangle","size":54,"type":"software_Package"}
+  node {"color":"#2f6f4e","degree":2,"id":"n6","index":6,"key":"https://example.org/spdx/incomplete-sample/package/unnamed","label":"https://example.org/spdx/incomplete-sample/package/unnamed","order":7,"shape":"round-rectangle","size":48,"type":"software_Package"}
+  node {"color":"#7c3a6b","degree":4,"id":"n7","index":7,"key":"https://example.org/spdx/incomplete-sample/package/intent-model","label":"intent-model","order":8,"shape":"round-rectangle","size":52,"type":"ai_AIPackage"}
+  node {"color":"#2f6f4e","degree":3,"id":"n8","index":8,"key":"https://example.org/spdx/incomplete-sample/file/gateway-main","label":"src/main.c","order":9,"shape":"rectangle","size":29,"type":"software_File"}
+  node {"color":"#2f6f4e","degree":1,"id":"n9","index":9,"key":"https://example.org/spdx/incomplete-sample/file/orphan-notes","label":"notes/orphan.txt","order":10,"shape":"rectangle","size":26,"type":"software_File"}
+  node {"color":"#2f6f4e","degree":2,"id":"n10","index":10,"key":"https://example.org/spdx/incomplete-sample/file/unnamed","label":"https://example.org/spdx/incomplete-sample/file/unnamed","order":11,"shape":"rectangle","size":27,"type":"software_File"}
+  node {"color":"#2f6f4e","degree":1,"id":"n11","index":11,"key":"https://example.org/spdx/incomplete-sample/snippet/checksum-loop","label":"checksum loop","order":12,"shape":"rectangle","size":26,"type":"software_Snippet"}
+  node {"color":"#8a6a12","degree":3,"id":"n12","index":12,"key":"https://example.org/spdx/incomplete-sample/license/mit","label":"https://example.org/spdx/incomplete-sample/license/mit","order":13,"shape":"tag","size":29,"type":"simplelicensing_LicenseExpression"}
+  node {"color":"#8a6a12","degree":1,"id":"n13","index":13,"key":"https://example.org/spdx/incomplete-sample/license/vendor-eula","label":"Vendor EULA","order":14,"shape":"tag","size":26,"type":"expandedlicensing_CustomLicense"}
+  node {"color":"#4d5560","degree":6,"id":"n14","index":14,"key":"https://example.org/spdx/incomplete-sample/relationship/document-describes","label":"https://example.org/spdx/incomplete-sample/relationship/document-describes","order":15,"shape":"rhomboid","size":28,"type":"Relationship"}
+  node {"color":"#4d5560","degree":4,"id":"n15","index":15,"key":"https://example.org/spdx/incomplete-sample/relationship/gateway-contains","label":"https://example.org/spdx/incomplete-sample/relationship/gateway-contains","order":16,"shape":"rhomboid","size":26,"type":"Relationship"}
+  node {"color":"#4d5560","degree":4,"id":"n16","index":16,"key":"https://example.org/spdx/incomplete-sample/relationship/gateway-depends","label":"https://example.org/spdx/incomplete-sample/relationship/gateway-depends","order":17,"shape":"rhomboid","size":26,"type":"Relationship"}
+  node {"color":"#4d5560","degree":3,"id":"n17","index":17,"key":"https://example.org/spdx/incomplete-sample/relationship/gateway-declared","label":"https://example.org/spdx/incomplete-sample/relationship/gateway-declared","order":18,"shape":"rhomboid","size":25,"type":"Relationship"}
+  node {"color":"#4d5560","degree":3,"id":"n18","index":18,"key":"https://example.org/spdx/incomplete-sample/relationship/main-declared","label":"https://example.org/spdx/incomplete-sample/relationship/main-declared","order":19,"shape":"rhomboid","size":25,"type":"Relationship"}
+  node {"color":"#4d5560","degree":3,"id":"n19","index":19,"key":"https://example.org/spdx/incomplete-sample/relationship/codec-depends","label":"https://example.org/spdx/incomplete-sample/relationship/codec-depends","order":20,"shape":"rhomboid","size":25,"type":"Relationship"}
+  node {"color":"#4d5560","degree":2,"id":"n20","index":20,"key":"https://example.org/spdx/incomplete-sample/relationship/untyped","label":"https://example.org/spdx/incomplete-sample/relationship/untyped","order":21,"shape":"rhomboid","size":24,"type":"Relationship"}
+  node {"color":"#4d5560","degree":3,"id":"n21","index":21,"key":"https://example.org/spdx/incomplete-sample/relationship/unknown-type","label":"https://example.org/spdx/incomplete-sample/relationship/unknown-type","order":22,"shape":"rhomboid","size":25,"type":"Relationship"}
+  node {"color":"#607089","degree":1,"external":"https://example.org/spdx/incomplete-sample/package/not-in-this-document","id":"x0","index":-1,"key":"https://example.org/spdx/incomplete-sample/package/not-in-this-document","label":"https://example.org/spdx/incomplete-sample/package/not-in-this-document","order":1000000,"shape":"ellipse","size":26}
+  edge {"color":"#2a9d8f","id":"e14-f-n3","index":14,"kind":"structure","label":"contains","source":"n3","target":"n14"}
+  edge {"color":"#2a9d8f","id":"e14-t-n4","index":14,"kind":"structure","label":"contains","source":"n14","target":"n4"}
+  edge {"color":"#2a9d8f","id":"e14-t-n5","index":14,"kind":"structure","label":"contains","source":"n14","target":"n5"}
+  edge {"color":"#2a9d8f","id":"e14-t-n6","index":14,"kind":"structure","label":"contains","source":"n14","target":"n6"}
+  edge {"color":"#2a9d8f","id":"e14-t-n7","index":14,"kind":"structure","label":"contains","source":"n14","target":"n7"}
+  edge {"color":"#2a9d8f","id":"e15-f-n4","index":15,"kind":"structure","label":"contains","source":"n4","target":"n15"}
+  edge {"color":"#2a9d8f","id":"e15-t-n8","index":15,"kind":"structure","label":"contains","source":"n15","target":"n8"}
+  edge {"color":"#2a9d8f","id":"e15-t-n10","index":15,"kind":"structure","label":"contains","source":"n15","target":"n10"}
+  edge {"color":"#1f4b99","id":"e16-f-n4","index":16,"kind":"structure","label":"dependsOn","source":"n4","target":"n16"}
+  edge {"color":"#1f4b99","id":"e16-t-n5","index":16,"kind":"structure","label":"dependsOn","source":"n16","target":"n5"}
+  edge {"color":"#1f4b99","id":"e16-t-n7","index":16,"kind":"structure","label":"dependsOn","source":"n16","target":"n7"}
+  edge {"color":"#c4a35a","id":"e17-f-n4","index":17,"kind":"structure","label":"hasDeclaredLicense","source":"n4","target":"n17"}
+  edge {"color":"#c4a35a","id":"e17-t-n12","index":17,"kind":"structure","label":"hasDeclaredLicense","source":"n17","target":"n12"}
+  edge {"color":"#c4a35a","id":"e18-f-n8","index":18,"kind":"structure","label":"hasDeclaredLicense","source":"n8","target":"n18"}
+  edge {"color":"#c4a35a","id":"e18-t-n12","index":18,"kind":"structure","label":"hasDeclaredLicense","source":"n18","target":"n12"}
+  edge {"color":"#1f4b99","id":"e19-f-n5","index":19,"kind":"structure","label":"dependsOn","source":"n5","target":"n19"}
+  edge {"color":"#1f4b99","id":"e19-t-x0","index":19,"kind":"structure","label":"dependsOn","source":"n19","target":"x0"}
+  edge {"color":"#607089","id":"e20-f-n6","index":20,"kind":"structure","label":"","source":"n6","target":"n20"}
+  edge {"color":"#607089","id":"e21-f-n7","index":21,"kind":"structure","label":"linksAgainst","source":"n7","target":"n21"}
+  edge {"color":"#607089","id":"e21-t-n5","index":21,"kind":"structure","label":"linksAgainst","source":"n21","target":"n5"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n1-n0","kind":"provenance","label":"creationInfo","source":"n1","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n2-n0","kind":"provenance","label":"creationInfo","source":"n2","target":"n0"}
+  edge {"color":"#607089","id":"p-rootElement-n2-n3","kind":"property","label":"rootElement","source":"n2","target":"n3"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n3-n0","kind":"provenance","label":"creationInfo","source":"n3","target":"n0"}
+  edge {"color":"#607089","id":"p-rootElement-n3-n4","kind":"property","label":"rootElement","source":"n3","target":"n4"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n4-n0","kind":"provenance","label":"creationInfo","source":"n4","target":"n0"}
+  edge {"color":"#607089","id":"p-suppliedBy-n4-n1","kind":"property","label":"suppliedBy","source":"n4","target":"n1"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n5-n0","kind":"provenance","label":"creationInfo","source":"n5","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n7-n0","kind":"provenance","label":"creationInfo","source":"n7","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n8-n0","kind":"provenance","label":"creationInfo","source":"n8","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n9-n0","kind":"provenance","label":"creationInfo","source":"n9","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n10-n0","kind":"provenance","label":"creationInfo","source":"n10","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n11-n0","kind":"provenance","label":"creationInfo","source":"n11","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n12-n0","kind":"provenance","label":"creationInfo","source":"n12","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n13-n0","kind":"provenance","label":"creationInfo","source":"n13","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n14-n0","kind":"provenance","label":"creationInfo","source":"n14","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n15-n0","kind":"provenance","label":"creationInfo","source":"n15","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n16-n0","kind":"provenance","label":"creationInfo","source":"n16","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n17-n0","kind":"provenance","label":"creationInfo","source":"n17","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n18-n0","kind":"provenance","label":"creationInfo","source":"n18","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n19-n0","kind":"provenance","label":"creationInfo","source":"n19","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n20-n0","kind":"provenance","label":"creationInfo","source":"n20","target":"n0"}
+  edge {"color":"#0e7490","id":"p-creationInfo-n21-n0","kind":"provenance","label":"creationInfo","source":"n21","target":"n0"}

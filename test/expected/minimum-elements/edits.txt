@@ -1,0 +1,1297 @@
+seed 1
+> {"do":"create","type":"expandedlicensing_CustomLicense","name":"New expandedlicensing_CustomLicense","nodes":[]}
+- 41:         "software"
++ 41:         "software",
++ 42:         "expandedLicensing"
++ 220:     },
++ 221:     {
++ 222:       "type": "expandedlicensing_CustomLicense",
++ 223:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001",
++ 224:       "name": "New expandedlicensing_CustomLicense",
++ 225:       "simplelicensing_licenseText": "TODO",
++ 226:       "creationInfo": "_:CreationInfo0"
+> {"do":"removeProperty","at":6,"key":"software_downloadLocation","nodes":[6]}
+- 72:       "software_downloadLocation": "https://example.org/dist/enriched-app-1.2.3.tar.gz",
+> {"do":"assign","selected":[3,7],"target":18,"relationshipType":"hasExample","direction":"out","nodes":[3,7,18]}
++ 226:     },
++ 227:     {
++ 228:       "type": "Relationship",
++ 229:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000003001",
++ 230:       "from": "https://example.org/spdx/minimum-elements/tool/example-sbom-generator",
++ 231:       "to": [
++ 232:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001"
++ 233:       ],
++ 234:       "relationshipType": "hasExample",
++ 235:       "creationInfo": "_:CreationInfo0"
++ 236:     },
++ 237:     {
++ 238:       "type": "Relationship",
++ 239:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000003002",
++ 240:       "from": "https://example.org/spdx/minimum-elements/package/enriched-lib",
++ 241:       "to": [
++ 242:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001"
++ 243:       ],
++ 244:       "relationshipType": "hasExample",
++ 245:       "creationInfo": "_:CreationInfo0"
+> {"do":"set","at":10,"key":"spdxId","value":"https://example.org/renamed-67369","nodes":[10]}
+- 134:       "spdxId": "https://example.org/spdx/minimum-elements/file/src-main-c",
++ 134:       "spdxId": "https://example.org/renamed-67369",
+- 167:         "https://example.org/spdx/minimum-elements/file/src-main-c"
++ 167:         "https://example.org/renamed-67369"
+> {"do":"delete","at":16,"withReferrers":true,"nodes":[16]}
+- 202:       "spdxId": "https://example.org/spdx/minimum-elements/relationship/5",
+- 203:       "creationInfo": "_:CreationInfo0",
+- 204:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+- 205:       "relationshipType": "hasDeclaredLicense",
+- 206:       "to": [
+- 207:         "https://example.org/spdx/minimum-elements/license/Apache-2.0"
+- 208:       ]
+- 209:     },
+- 210:     {
+- 211:       "type": "Relationship",
+> {"do":"set","at":0,"key":"@id","value":"_:renamed-427381","nodes":[0]}
+- 6:       "@id": "_:CreationInfo0",
++ 6:       "@id": "_:renamed-427381",
+- 19:       "creationInfo": "_:CreationInfo0",
++ 19:       "creationInfo": "_:renamed-427381",
+- 25:       "creationInfo": "_:CreationInfo0",
++ 25:       "creationInfo": "_:renamed-427381",
+- 31:       "creationInfo": "_:CreationInfo0",
++ 31:       "creationInfo": "_:renamed-427381",
+- 37:       "creationInfo": "_:CreationInfo0",
++ 37:       "creationInfo": "_:renamed-427381",
+- 51:       "creationInfo": "_:CreationInfo0",
++ 51:       "creationInfo": "_:renamed-427381",
+- 64:       "creationInfo": "_:CreationInfo0",
++ 64:       "creationInfo": "_:renamed-427381",
+- 96:       "creationInfo": "_:CreationInfo0",
++ 96:       "creationInfo": "_:renamed-427381",
+- 121:       "creationInfo": "_:CreationInfo0",
++ 121:       "creationInfo": "_:renamed-427381",
+- 128:       "creationInfo": "_:CreationInfo0",
++ 128:       "creationInfo": "_:renamed-427381",
+- 135:       "creationInfo": "_:CreationInfo0",
++ 135:       "creationInfo": "_:renamed-427381",
+- 149:       "creationInfo": "_:CreationInfo0",
++ 149:       "creationInfo": "_:renamed-427381",
+- 163:       "creationInfo": "_:CreationInfo0",
++ 163:       "creationInfo": "_:renamed-427381",
+- 173:       "creationInfo": "_:CreationInfo0",
++ 173:       "creationInfo": "_:renamed-427381",
+- 183:       "creationInfo": "_:CreationInfo0",
++ 183:       "creationInfo": "_:renamed-427381",
+- 193:       "creationInfo": "_:CreationInfo0",
++ 193:       "creationInfo": "_:renamed-427381",
+- 203:       "creationInfo": "_:CreationInfo0",
++ 203:       "creationInfo": "_:renamed-427381",
+- 215:       "creationInfo": "_:CreationInfo0"
++ 215:       "creationInfo": "_:renamed-427381"
+- 225:       "creationInfo": "_:CreationInfo0"
++ 225:       "creationInfo": "_:renamed-427381"
+- 235:       "creationInfo": "_:CreationInfo0"
++ 235:       "creationInfo": "_:renamed-427381"
+> {"do":"set","at":6,"key":"originatedBy","value":["https://example.org/spdx/minimum-elements/agent/example-supplier","https://example.org/outside/72"],"nodes":[6]}
++ 46:       ],
++ 47:       "import": [
++ 48:         {
++ 49:           "type": "ExternalMap",
++ 50:           "externalSpdxId": "https://example.org/outside/72"
++ 51:         }
++ 97:       ],
++ 98:       "originatedBy": [
++ 99:         "https://example.org/spdx/minimum-elements/agent/example-supplier",
++ 100:         "https://example.org/outside/72"
+> {"do":"paste","of":"now","places":[5,15,3,7],"nodes":[5,15,3,7]}
++ 246:     },
++ 247:     {
++ 248:       "type": "Tool",
++ 249:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008001",
++ 250:       "creationInfo": "_:renamed-427381",
++ 251:       "name": "example-sbom-generator 1.0"
++ 252:     },
++ 253:     {
++ 254:       "type": "software_Sbom",
++ 255:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008002",
++ 256:       "creationInfo": "_:renamed-427381",
++ 257:       "name": "enriched-app SBOM",
++ 258:       "profileConformance": [
++ 259:         "core",
++ 260:         "software"
++ 261:       ],
++ 262:       "rootElement": [
++ 263:         "https://example.org/spdx/minimum-elements/package/enriched-app"
++ 264:       ]
++ 265:     },
++ 266:     {
++ 267:       "type": "software_Package",
++ 268:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008003",
++ 269:       "creationInfo": "_:renamed-427381",
++ 270:       "name": "enriched-lib",
++ 271:       "software_packageVersion": "4.5.6",
++ 272:       "software_primaryPurpose": "library",
++ 273:       "suppliedBy": "https://example.org/spdx/minimum-elements/agent/example-supplier",
++ 274:       "software_packageUrl": "pkg:generic/enriched-lib@4.5.6",
++ 275:       "software_copyrightText": "Copyright (c) 2024 Example Supplier Inc.",
++ 276:       "externalIdentifier": [
++ 277:         {
++ 278:           "type": "ExternalIdentifier",
++ 279:           "externalIdentifierType": "packageUrl",
++ 280:           "identifier": "pkg:generic/enriched-lib@4.5.6"
++ 281:         }
++ 282:       ],
++ 283:       "verifiedUsing": [
++ 284:         {
++ 285:           "type": "Hash",
++ 286:           "algorithm": "sha256",
++ 287:           "hashValue": "a132fdbad84b4588596e0b29da249cb0ff4b298601389837bc2cff2a9a9b0131"
++ 288:         }
++ 289:       ]
++ 290:     },
++ 291:     {
++ 292:       "type": "Relationship",
++ 293:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008004",
++ 294:       "creationInfo": "_:renamed-427381",
++ 295:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
++ 296:       "relationshipType": "hasConcludedLicense",
++ 297:       "to": [
++ 298:         "https://example.org/spdx/minimum-elements/license/Apache-2.0"
++ 299:       ]
+> {"do":"paste","of":"first","places":[13],"nodes":[13]}
++ 300:     },
++ 301:     {
++ 302:       "type": "Relationship",
++ 303:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009001",
++ 304:       "creationInfo": "_:renamed-427381",
++ 305:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
++ 306:       "relationshipType": "contains",
++ 307:       "to": [
++ 308:         "https://example.org/spdx/minimum-elements/file/src-util-c"
++ 309:       ]
+> {"do":"create","type":"SoftwareAgent","name":"New SoftwareAgent","about":2,"nodes":[2]}
++ 310:     },
++ 311:     {
++ 312:       "type": "SoftwareAgent",
++ 313:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000010001",
++ 314:       "name": "New SoftwareAgent",
++ 315:       "creationInfo": "_:renamed-427381"
+> {"do":"set","at":6,"key":"suppliedBy","value":"https://example.org/spdx/minimum-elements/agent/example-supplier","nodes":[6]}
+> {"do":"delete","at":17,"withReferrers":false,"nodes":[18]}
+- 221:       "type": "expandedlicensing_CustomLicense",
+- 222:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001",
+- 223:       "name": "New expandedlicensing_CustomLicense",
+- 224:       "simplelicensing_licenseText": "TODO",
+- 225:       "creationInfo": "_:renamed-427381"
+- 226:     },
+- 227:     {
+- 228:       "type": "Relationship",
+- 229:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000003001",
+- 230:       "from": "https://example.org/spdx/minimum-elements/tool/example-sbom-generator",
+- 231:       "to": [
+- 232:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001"
+- 233:       ],
+- 234:       "relationshipType": "hasExample",
+- 235:       "creationInfo": "_:renamed-427381"
+- 236:     },
+- 237:     {
+- 238:       "type": "Relationship",
+- 239:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000003002",
+- 240:       "from": "https://example.org/spdx/minimum-elements/package/enriched-lib",
+- 241:       "to": [
+- 242:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001"
+- 243:       ],
+- 244:       "relationshipType": "hasExample",
+- 245:       "creationInfo": "_:renamed-427381"
+- 246:     },
+- 247:     {
+> {"do":"set","at":21,"key":"name","value":"null","nodes":[25]}
+- 282:       ]
++ 282:       ],
++ 283:       "name": "null"
+> {"do":"set","at":0,"key":"@id","value":"_:renamed-868686","nodes":[0]}
+- 6:       "@id": "_:renamed-427381",
++ 6:       "@id": "_:renamed-868686",
+- 19:       "creationInfo": "_:renamed-427381",
++ 19:       "creationInfo": "_:renamed-868686",
+- 25:       "creationInfo": "_:renamed-427381",
++ 25:       "creationInfo": "_:renamed-868686",
+- 31:       "creationInfo": "_:renamed-427381",
++ 31:       "creationInfo": "_:renamed-868686",
+- 37:       "creationInfo": "_:renamed-427381",
++ 37:       "creationInfo": "_:renamed-868686",
+- 57:       "creationInfo": "_:renamed-427381",
++ 57:       "creationInfo": "_:renamed-868686",
+- 70:       "creationInfo": "_:renamed-427381",
++ 70:       "creationInfo": "_:renamed-868686",
+- 106:       "creationInfo": "_:renamed-427381",
++ 106:       "creationInfo": "_:renamed-868686",
+- 131:       "creationInfo": "_:renamed-427381",
++ 131:       "creationInfo": "_:renamed-868686",
+- 138:       "creationInfo": "_:renamed-427381",
++ 138:       "creationInfo": "_:renamed-868686",
+- 145:       "creationInfo": "_:renamed-427381",
++ 145:       "creationInfo": "_:renamed-868686",
+- 159:       "creationInfo": "_:renamed-427381",
++ 159:       "creationInfo": "_:renamed-868686",
+- 173:       "creationInfo": "_:renamed-427381",
++ 173:       "creationInfo": "_:renamed-868686",
+- 183:       "creationInfo": "_:renamed-427381",
++ 183:       "creationInfo": "_:renamed-868686",
+- 193:       "creationInfo": "_:renamed-427381",
++ 193:       "creationInfo": "_:renamed-868686",
+- 203:       "creationInfo": "_:renamed-427381",
++ 203:       "creationInfo": "_:renamed-868686",
+- 213:       "creationInfo": "_:renamed-427381",
++ 213:       "creationInfo": "_:renamed-868686",
+- 223:       "creationInfo": "_:renamed-427381",
++ 223:       "creationInfo": "_:renamed-868686",
+- 229:       "creationInfo": "_:renamed-427381",
++ 229:       "creationInfo": "_:renamed-868686",
+- 242:       "creationInfo": "_:renamed-427381",
++ 242:       "creationInfo": "_:renamed-868686",
+- 267:       "creationInfo": "_:renamed-427381",
++ 267:       "creationInfo": "_:renamed-868686",
+- 277:       "creationInfo": "_:renamed-427381",
++ 277:       "creationInfo": "_:renamed-868686",
+- 289:       "creationInfo": "_:renamed-427381"
++ 289:       "creationInfo": "_:renamed-868686"
+> {"do":"delete","at":20,"withReferrers":false,"nodes":[24]}
+- 266:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008004",
+- 267:       "creationInfo": "_:renamed-868686",
+- 268:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+- 269:       "relationshipType": "hasConcludedLicense",
+- 270:       "to": [
+- 271:         "https://example.org/spdx/minimum-elements/license/Apache-2.0"
+- 272:       ]
+- 273:     },
+- 274:     {
+- 275:       "type": "Relationship",
+> {"do":"set","at":4,"key":"name","value":"null","nodes":[4]}
+- 38:       "name": "Minimum elements example",
++ 38:       "name": "null",
+> {"do":"set","at":21,"key":"spdxId","value":"https://example.org/renamed-163012","nodes":[26]}
+- 277:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000010001",
++ 277:       "spdxId": "https://example.org/renamed-163012",
+> {"do":"delete","at":2,"withReferrers":true,"nodes":[2]}
+- 23:       "type": "Organization",
+- 24:       "spdxId": "https://example.org/spdx/minimum-elements/agent/example-supplier",
+- 25:       "creationInfo": "_:renamed-868686",
+- 26:       "name": "Example Supplier Inc."
+- 27:     },
+- 28:     {
+- 63:       "rootElement": [
+- 64:         "https://example.org/spdx/minimum-elements/package/enriched-app"
+- 65:       ]
+- 66:     },
+- 67:     {
+- 68:       "type": "software_Package",
+- 69:       "spdxId": "https://example.org/spdx/minimum-elements/package/enriched-app",
+- 70:       "creationInfo": "_:renamed-868686",
+- 71:       "name": "enriched-app",
+- 72:       "software_packageVersion": "1.2.3",
+- 73:       "software_primaryPurpose": "application",
+- 74:       "suppliedBy": "https://example.org/spdx/minimum-elements/agent/example-supplier",
+- 75:       "summary": "Example application package carrying the full minimum-element set",
+- 76:       "description": "Synthetic package enriched so every CISA minimum element and SPDX Lite field is present in one document.",
+- 77:       "software_packageUrl": "pkg:generic/enriched-app@1.2.3",
+- 78:       "software_copyrightText": "Copyright (c) 2026 Example Supplier Inc.",
+- 79:       "externalIdentifier": [
+- 80:         {
+- 81:           "type": "ExternalIdentifier",
+- 82:           "externalIdentifierType": "packageUrl",
+- 83:           "identifier": "pkg:generic/enriched-app@1.2.3"
+- 84:         },
+- 85:         {
+- 86:           "type": "ExternalIdentifier",
+- 87:           "externalIdentifierType": "cpe23",
+- 88:           "identifier": "cpe:2.3:a:example:enriched-app:1.2.3:*:*:*:*:*:*:*"
+- 89:         }
+- 90:       ],
+- 91:       "verifiedUsing": [
+- 92:         {
+- 93:           "type": "Hash",
+- 94:           "algorithm": "sha256",
+- 95:           "hashValue": "dad6bcaca5911cff8d7c9b8c9c681635298dc1f89d6ca72fc711e5b780a54c17"
+- 96:         }
+- 97:       ],
+- 98:       "originatedBy": [
+- 99:         "https://example.org/spdx/minimum-elements/agent/example-supplier",
+- 100:         "https://example.org/outside/72"
+- 101:       ]
+- 102:     },
+- 103:     {
+- 104:       "type": "software_Package",
+- 105:       "spdxId": "https://example.org/spdx/minimum-elements/package/enriched-lib",
+- 106:       "creationInfo": "_:renamed-868686",
+- 107:       "name": "enriched-lib",
+- 108:       "software_packageVersion": "4.5.6",
+- 109:       "software_primaryPurpose": "library",
+- 110:       "suppliedBy": "https://example.org/spdx/minimum-elements/agent/example-supplier",
+- 111:       "software_packageUrl": "pkg:generic/enriched-lib@4.5.6",
+- 112:       "software_copyrightText": "Copyright (c) 2024 Example Supplier Inc.",
+- 113:       "externalIdentifier": [
+- 114:         {
+- 115:           "type": "ExternalIdentifier",
+- 116:           "externalIdentifierType": "packageUrl",
+- 117:           "identifier": "pkg:generic/enriched-lib@4.5.6"
+- 118:         }
+- 119:       ],
+- 120:       "verifiedUsing": [
+- 121:         {
+- 122:           "type": "Hash",
+- 123:           "algorithm": "sha256",
+- 124:           "hashValue": "a132fdbad84b4588596e0b29da249cb0ff4b298601389837bc2cff2a9a9b0131"
+- 125:         }
+- 126:       ]
++ 57:       "rootElement": []
+- 171:       "type": "Relationship",
+- 172:       "spdxId": "https://example.org/spdx/minimum-elements/relationship/1",
+- 173:       "creationInfo": "_:renamed-868686",
+- 174:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+- 175:       "relationshipType": "contains",
+- 176:       "to": [
+- 177:         "https://example.org/renamed-67369"
+- 178:       ]
+- 179:     },
+- 180:     {
+- 181:       "type": "Relationship",
+- 182:       "spdxId": "https://example.org/spdx/minimum-elements/relationship/2",
+- 183:       "creationInfo": "_:renamed-868686",
+- 184:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+- 185:       "relationshipType": "contains",
+- 186:       "to": [
+- 187:         "https://example.org/spdx/minimum-elements/file/src-util-c"
+- 188:       ]
+- 189:     },
+- 190:     {
+- 191:       "type": "Relationship",
+- 192:       "spdxId": "https://example.org/spdx/minimum-elements/relationship/3",
+- 193:       "creationInfo": "_:renamed-868686",
+- 194:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+- 195:       "relationshipType": "dependsOn",
+- 196:       "to": [
+- 197:         "https://example.org/spdx/minimum-elements/package/enriched-lib"
+- 198:       ]
+- 199:     },
+- 200:     {
+- 201:       "type": "Relationship",
+- 202:       "spdxId": "https://example.org/spdx/minimum-elements/relationship/4",
+- 203:       "creationInfo": "_:renamed-868686",
+- 204:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+- 205:       "relationshipType": "hasConcludedLicense",
+- 206:       "to": [
+- 207:         "https://example.org/spdx/minimum-elements/license/Apache-2.0"
+- 208:       ]
+- 209:     },
+- 210:     {
+- 211:       "type": "Relationship",
+- 212:       "spdxId": "https://example.org/spdx/minimum-elements/relationship/6",
+- 213:       "creationInfo": "_:renamed-868686",
+- 214:       "from": "https://example.org/spdx/minimum-elements/package/enriched-lib",
+- 215:       "relationshipType": "hasConcludedLicense",
+- 216:       "to": [
+- 217:         "https://example.org/spdx/minimum-elements/license/MIT"
+- 218:       ]
+- 219:     },
+- 220:     {
+- 235:       "rootElement": [
+- 236:         "https://example.org/spdx/minimum-elements/package/enriched-app"
+- 237:       ]
+- 238:     },
+- 239:     {
+- 240:       "type": "software_Package",
+- 241:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008003",
+- 242:       "creationInfo": "_:renamed-868686",
+- 243:       "name": "enriched-lib",
+- 244:       "software_packageVersion": "4.5.6",
+- 245:       "software_primaryPurpose": "library",
+- 246:       "suppliedBy": "https://example.org/spdx/minimum-elements/agent/example-supplier",
+- 247:       "software_packageUrl": "pkg:generic/enriched-lib@4.5.6",
+- 248:       "software_copyrightText": "Copyright (c) 2024 Example Supplier Inc.",
+- 249:       "externalIdentifier": [
+- 250:         {
+- 251:           "type": "ExternalIdentifier",
+- 252:           "externalIdentifierType": "packageUrl",
+- 253:           "identifier": "pkg:generic/enriched-lib@4.5.6"
+- 254:         }
+- 255:       ],
+- 256:       "verifiedUsing": [
+- 257:         {
+- 258:           "type": "Hash",
+- 259:           "algorithm": "sha256",
+- 260:           "hashValue": "a132fdbad84b4588596e0b29da249cb0ff4b298601389837bc2cff2a9a9b0131"
+- 261:         }
+- 262:       ]
+- 263:     },
+- 264:     {
+- 265:       "type": "Relationship",
+- 266:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009001",
+- 267:       "creationInfo": "_:renamed-868686",
+- 268:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+- 269:       "relationshipType": "contains",
+- 270:       "to": [
+- 271:         "https://example.org/spdx/minimum-elements/file/src-util-c"
+- 272:       ],
+- 273:       "name": "null"
++ 116:       "rootElement": []
+> {"do":"delete","at":7,"withReferrers":false,"nodes":[10]}
+- 75:       "spdxId": "https://example.org/renamed-67369",
+- 76:       "creationInfo": "_:renamed-868686",
+- 77:       "name": "src/main.c",
+- 78:       "software_copyrightText": "Copyright (c) 2026 Example Supplier Inc.",
+- 79:       "verifiedUsing": [
+- 80:         {
+- 81:           "type": "Hash",
+- 82:           "algorithm": "sha256",
+- 83:           "hashValue": "e0cf5b28d9b6b600f0af2bc78e8fd30ec675fd731a5da86f0c4283ffc0e40176"
+- 84:         }
+- 85:       ]
+- 86:     },
+- 87:     {
+- 88:       "type": "software_File",
+> {"do":"create","type":"simplelicensing_SimpleLicensingText","name":"New simplelicensing_SimpleLicensingText","nodes":[]}
+- 36:         "expandedLicensing"
++ 36:         "expandedLicensing",
++ 37:         "simpleLicensing"
++ 109:       "creationInfo": "_:renamed-868686"
++ 110:     },
++ 111:     {
++ 112:       "type": "simplelicensing_SimpleLicensingText",
++ 113:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000020001",
++ 114:       "name": "New simplelicensing_SimpleLicensingText",
++ 115:       "simplelicensing_licenseText": "TODO",
+export with a new CreationInfo
+- 30:       "spdxId": "https://example.org/spdx/minimum-elements/document",
+- 31:       "creationInfo": "_:renamed-868686",
++ 30:       "spdxId": "https://example.org/spdx/minimum-elements/document.edited",
++ 31:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 40:         "https://example.org/spdx/minimum-elements/sbom"
++ 40:         "https://example.org/spdx/minimum-elements/sbom.edited"
+- 51:       "spdxId": "https://example.org/spdx/minimum-elements/sbom",
++ 51:       "spdxId": "https://example.org/spdx/minimum-elements/sbom.edited",
+- 91:       "creationInfo": "_:renamed-868686",
++ 91:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 96:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008002",
+- 97:       "creationInfo": "_:renamed-868686",
++ 96:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008002.edited",
++ 97:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 109:       "creationInfo": "_:renamed-868686"
++ 109:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 116:       "creationInfo": "_:renamed-868686"
++ 116:       "creationInfo": "_:spdx3tohtmlCreationInfo"
++ 117:     },
++ 118:     {
++ 119:       "type": "CreationInfo",
++ 120:       "@id": "_:spdx3tohtmlCreationInfo",
++ 121:       "created": "2026-02-03T04:05:06Z",
++ 122:       "createdBy": [
++ 123:         "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-agent"
++ 124:       ],
++ 125:       "createdUsing": [
++ 126:         "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-tool"
++ 127:       ],
++ 128:       "specVersion": "3.0.1",
++ 129:       "comment": "Edited with spdx3tohtml 1.0.0. Original document: https://example.org/spdx/minimum-elements/document"
++ 130:     },
++ 131:     {
++ 132:       "type": "SoftwareAgent",
++ 133:       "spdxId": "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-agent",
++ 134:       "creationInfo": "_:spdx3tohtmlCreationInfo",
++ 135:       "name": "spdx3tohtml"
++ 136:     },
++ 137:     {
++ 138:       "type": "Tool",
++ 139:       "spdxId": "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-tool",
++ 140:       "creationInfo": "_:spdx3tohtmlCreationInfo",
++ 141:       "name": "spdx3tohtml 1.0.0"
+seed 2
+> {"do":"relate","from":"https://example.org/spdx/minimum-elements/sbom","to":["https://example.org/spdx/minimum-elements/file/src-main-c"],"relationshipType":"hasPrerequisite","type":"LifecycleScopedRelationship","nodes":[]}
++ 219:     },
++ 220:     {
++ 221:       "type": "LifecycleScopedRelationship",
++ 222:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001",
++ 223:       "from": "https://example.org/spdx/minimum-elements/sbom",
++ 224:       "to": [
++ 225:         "https://example.org/spdx/minimum-elements/file/src-main-c"
++ 226:       ],
++ 227:       "relationshipType": "hasPrerequisite",
++ 228:       "creationInfo": "_:CreationInfo0"
+> {"do":"paste","of":"first","places":[2,14,4,8],"nodes":[2,14,4,8]}
+- 41:         "software"
++ 41:         "software",
++ 42:         "simpleLicensing"
++ 230:     },
++ 231:     {
++ 232:       "type": "Organization",
++ 233:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000002001",
++ 234:       "creationInfo": "_:CreationInfo0",
++ 235:       "name": "Example Supplier Inc."
++ 236:     },
++ 237:     {
++ 238:       "type": "simplelicensing_LicenseExpression",
++ 239:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000002002",
++ 240:       "creationInfo": "_:CreationInfo0",
++ 241:       "name": "Apache-2.0",
++ 242:       "simplelicensing_licenseExpression": "Apache-2.0"
++ 243:     },
++ 244:     {
++ 245:       "type": "Relationship",
++ 246:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000002003",
++ 247:       "creationInfo": "_:CreationInfo0",
++ 248:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
++ 249:       "relationshipType": "dependsOn",
++ 250:       "to": [
++ 251:         "https://example.org/spdx/minimum-elements/package/enriched-lib"
++ 252:       ]
+> {"do":"set","at":8,"key":"summary","value":"quote \" backslash \\ slash / apostrophe '","nodes":[8]}
+- 124:       "simplelicensing_licenseExpression": "Apache-2.0"
++ 124:       "simplelicensing_licenseExpression": "Apache-2.0",
++ 125:       "summary": "quote \" backslash \\ slash / apostrophe '"
+> {"do":"create","type":"Bundle","name":"New Bundle","nodes":[]}
++ 254:     },
++ 255:     {
++ 256:       "type": "Bundle",
++ 257:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000004001",
++ 258:       "name": "New Bundle",
++ 259:       "creationInfo": "_:CreationInfo0"
+> {"do":"set","at":0,"key":"@id","value":"_:renamed-940102","nodes":[0]}
+- 6:       "@id": "_:CreationInfo0",
++ 6:       "@id": "_:renamed-940102",
+- 19:       "creationInfo": "_:CreationInfo0",
++ 19:       "creationInfo": "_:renamed-940102",
+- 25:       "creationInfo": "_:CreationInfo0",
++ 25:       "creationInfo": "_:renamed-940102",
+- 31:       "creationInfo": "_:CreationInfo0",
++ 31:       "creationInfo": "_:renamed-940102",
+- 37:       "creationInfo": "_:CreationInfo0",
++ 37:       "creationInfo": "_:renamed-940102",
+- 51:       "creationInfo": "_:CreationInfo0",
++ 51:       "creationInfo": "_:renamed-940102",
+- 64:       "creationInfo": "_:CreationInfo0",
++ 64:       "creationInfo": "_:renamed-940102",
+- 97:       "creationInfo": "_:CreationInfo0",
++ 97:       "creationInfo": "_:renamed-940102",
+- 122:       "creationInfo": "_:CreationInfo0",
++ 122:       "creationInfo": "_:renamed-940102",
+- 130:       "creationInfo": "_:CreationInfo0",
++ 130:       "creationInfo": "_:renamed-940102",
+- 137:       "creationInfo": "_:CreationInfo0",
++ 137:       "creationInfo": "_:renamed-940102",
+- 151:       "creationInfo": "_:CreationInfo0",
++ 151:       "creationInfo": "_:renamed-940102",
+- 165:       "creationInfo": "_:CreationInfo0",
++ 165:       "creationInfo": "_:renamed-940102",
+- 175:       "creationInfo": "_:CreationInfo0",
++ 175:       "creationInfo": "_:renamed-940102",
+- 185:       "creationInfo": "_:CreationInfo0",
++ 185:       "creationInfo": "_:renamed-940102",
+- 195:       "creationInfo": "_:CreationInfo0",
++ 195:       "creationInfo": "_:renamed-940102",
+- 205:       "creationInfo": "_:CreationInfo0",
++ 205:       "creationInfo": "_:renamed-940102",
+- 215:       "creationInfo": "_:CreationInfo0",
++ 215:       "creationInfo": "_:renamed-940102",
+- 230:       "creationInfo": "_:CreationInfo0"
++ 230:       "creationInfo": "_:renamed-940102"
+- 235:       "creationInfo": "_:CreationInfo0",
++ 235:       "creationInfo": "_:renamed-940102",
+- 241:       "creationInfo": "_:CreationInfo0",
++ 241:       "creationInfo": "_:renamed-940102",
+- 248:       "creationInfo": "_:CreationInfo0",
++ 248:       "creationInfo": "_:renamed-940102",
+- 259:       "creationInfo": "_:CreationInfo0"
++ 259:       "creationInfo": "_:renamed-940102"
+> {"do":"paste","of":"now","places":[6,11,8,2],"nodes":[6,11,8,2]}
++ 260:     },
++ 261:     {
++ 262:       "type": "Organization",
++ 263:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006001",
++ 264:       "creationInfo": "_:renamed-940102",
++ 265:       "name": "Example Supplier Inc."
++ 266:     },
++ 267:     {
++ 268:       "type": "software_Package",
++ 269:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006002",
++ 270:       "creationInfo": "_:renamed-940102",
++ 271:       "name": "enriched-app",
++ 272:       "software_packageVersion": "1.2.3",
++ 273:       "software_primaryPurpose": "application",
++ 274:       "suppliedBy": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006001",
++ 275:       "summary": "Example application package carrying the full minimum-element set",
++ 276:       "description": "Synthetic package enriched so every CISA minimum element and SPDX Lite field is present in one document.",
++ 277:       "software_packageUrl": "pkg:generic/enriched-app@1.2.3",
++ 278:       "software_downloadLocation": "https://example.org/dist/enriched-app-1.2.3.tar.gz",
++ 279:       "software_copyrightText": "Copyright (c) 2026 Example Supplier Inc.",
++ 280:       "externalIdentifier": [
++ 281:         {
++ 282:           "type": "ExternalIdentifier",
++ 283:           "externalIdentifierType": "packageUrl",
++ 284:           "identifier": "pkg:generic/enriched-app@1.2.3"
++ 285:         },
++ 286:         {
++ 287:           "type": "ExternalIdentifier",
++ 288:           "externalIdentifierType": "cpe23",
++ 289:           "identifier": "cpe:2.3:a:example:enriched-app:1.2.3:*:*:*:*:*:*:*"
++ 290:         }
++ 291:       ],
++ 292:       "verifiedUsing": [
++ 293:         {
++ 294:           "type": "Hash",
++ 295:           "algorithm": "sha256",
++ 296:           "hashValue": "dad6bcaca5911cff8d7c9b8c9c681635298dc1f89d6ca72fc711e5b780a54c17"
++ 297:         }
++ 298:       ]
++ 299:     },
++ 300:     {
++ 301:       "type": "simplelicensing_LicenseExpression",
++ 302:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006003",
++ 303:       "creationInfo": "_:renamed-940102",
++ 304:       "name": "Apache-2.0",
++ 305:       "simplelicensing_licenseExpression": "Apache-2.0",
++ 306:       "summary": "quote \" backslash \\ slash / apostrophe '"
++ 307:     },
++ 308:     {
++ 309:       "type": "software_File",
++ 310:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006004",
++ 311:       "creationInfo": "_:renamed-940102",
++ 312:       "name": "src/util.c",
++ 313:       "software_copyrightText": "Copyright (c) 2026 Example Supplier Inc.",
++ 314:       "verifiedUsing": [
++ 315:         {
++ 316:           "type": "Hash",
++ 317:           "algorithm": "sha256",
++ 318:           "hashValue": "40aa21688f1ac58ddf8ef5f0f4e472e6075411f5c4f75b9c1d512b7e03a2cbab"
++ 319:         }
++ 320:       ]
++ 321:     },
++ 322:     {
++ 323:       "type": "Relationship",
++ 324:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006005",
++ 325:       "creationInfo": "_:renamed-940102",
++ 326:       "from": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006002",
++ 327:       "relationshipType": "contains",
++ 328:       "to": [
++ 329:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006004"
++ 330:       ]
++ 331:     },
++ 332:     {
++ 333:       "type": "Relationship",
++ 334:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006006",
++ 335:       "creationInfo": "_:renamed-940102",
++ 336:       "from": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006002",
++ 337:       "relationshipType": "hasConcludedLicense",
++ 338:       "to": [
++ 339:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006003"
++ 340:       ]
++ 341:     },
++ 342:     {
++ 343:       "type": "Relationship",
++ 344:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006007",
++ 345:       "creationInfo": "_:renamed-940102",
++ 346:       "from": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006002",
++ 347:       "relationshipType": "hasDeclaredLicense",
++ 348:       "to": [
++ 349:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006003"
++ 350:       ]
+> {"do":"create","type":"Annotation","name":"New Annotation","nodes":[]}
++ 351:     },
++ 352:     {
++ 353:       "type": "Annotation",
++ 354:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000007001",
++ 355:       "name": "New Annotation",
++ 356:       "annotationType": "other",
++ 357:       "subject": "NoAssertionElement",
++ 358:       "creationInfo": "_:renamed-940102"
+> {"do":"create","type":"software_Snippet","name":"New software_Snippet","nodes":[]}
++ 359:     },
++ 360:     {
++ 361:       "type": "software_Snippet",
++ 362:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008001",
++ 363:       "name": "New software_Snippet",
++ 364:       "software_snippetFromFile": "urn:spdx:spdx3tohtml:todo",
++ 365:       "creationInfo": "_:renamed-940102"
+> {"do":"create","type":"expandedlicensing_ListedLicenseException","name":"New expandedlicensing_ListedLicenseException","about":2,"nodes":[2]}
+- 42:         "simpleLicensing"
++ 42:         "simpleLicensing",
++ 43:         "expandedLicensing"
++ 366:       "creationInfo": "_:renamed-940102"
++ 367:     },
++ 368:     {
++ 369:       "type": "expandedlicensing_ListedLicenseException",
++ 370:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009001",
++ 371:       "name": "New expandedlicensing_ListedLicenseException",
++ 372:       "expandedlicensing_additionText": "TODO",
+> {"do":"set","at":27,"key":"description","value":" padded  spaces ","nodes":[27]}
+- 331:       ]
++ 331:       ],
++ 332:       "description": " padded  spaces "
+> {"do":"set","at":28,"key":"spdxId","value":"https://example.org/renamed-838832","nodes":[28]}
+- 336:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006006",
++ 336:       "spdxId": "https://example.org/renamed-838832",
+> {"do":"relate","from":"https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006007","to":["https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000007001"],"relationshipType":"hasDependencyManifest","type":"Relationship","nodes":[]}
++ 375:     },
++ 376:     {
++ 377:       "type": "Relationship",
++ 378:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000012001",
++ 379:       "from": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006007",
++ 380:       "to": [
++ 381:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000007001"
++ 382:       ],
++ 383:       "relationshipType": "hasDependencyManifest",
++ 384:       "creationInfo": "_:renamed-940102"
+> {"do":"set","at":32,"key":"spdxId","value":"https://example.org/renamed-313349","nodes":[32]}
+- 371:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009001",
++ 371:       "spdxId": "https://example.org/renamed-313349",
+> {"do":"paste","of":"now","places":[31,15,7,22],"nodes":[31,15,7,22]}
++ 385:     },
++ 386:     {
++ 387:       "type": "software_Package",
++ 388:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000014001",
++ 389:       "creationInfo": "_:renamed-940102",
++ 390:       "name": "enriched-lib",
++ 391:       "software_packageVersion": "4.5.6",
++ 392:       "software_primaryPurpose": "library",
++ 393:       "suppliedBy": "https://example.org/spdx/minimum-elements/agent/example-supplier",
++ 394:       "software_packageUrl": "pkg:generic/enriched-lib@4.5.6",
++ 395:       "software_copyrightText": "Copyright (c) 2024 Example Supplier Inc.",
++ 396:       "externalIdentifier": [
++ 397:         {
++ 398:           "type": "ExternalIdentifier",
++ 399:           "externalIdentifierType": "packageUrl",
++ 400:           "identifier": "pkg:generic/enriched-lib@4.5.6"
++ 401:         }
++ 402:       ],
++ 403:       "verifiedUsing": [
++ 404:         {
++ 405:           "type": "Hash",
++ 406:           "algorithm": "sha256",
++ 407:           "hashValue": "a132fdbad84b4588596e0b29da249cb0ff4b298601389837bc2cff2a9a9b0131"
++ 408:         }
++ 409:       ]
++ 410:     },
++ 411:     {
++ 412:       "type": "Relationship",
++ 413:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000014002",
++ 414:       "creationInfo": "_:renamed-940102",
++ 415:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
++ 416:       "relationshipType": "hasConcludedLicense",
++ 417:       "to": [
++ 418:         "https://example.org/spdx/minimum-elements/license/Apache-2.0"
++ 419:       ]
++ 420:     },
++ 421:     {
++ 422:       "type": "Bundle",
++ 423:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000014003",
++ 424:       "name": "New Bundle",
++ 425:       "creationInfo": "_:renamed-940102"
++ 426:     },
++ 427:     {
++ 428:       "type": "software_Snippet",
++ 429:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000014004",
++ 430:       "name": "New software_Snippet",
++ 431:       "software_snippetFromFile": "urn:spdx:spdx3tohtml:todo",
++ 432:       "creationInfo": "_:renamed-940102"
+> {"do":"set","at":35,"key":"endTime","value":"2028-11-01T09:08:34Z","nodes":[35]}
+- 419:       ]
++ 419:       ],
++ 420:       "endTime": "2028-11-01T09:08:34Z"
+> {"do":"delete","at":20,"withReferrers":true,"nodes":[20]}
+- 240:       "type": "simplelicensing_LicenseExpression",
+- 241:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000002002",
+- 242:       "creationInfo": "_:renamed-940102",
+- 243:       "name": "Apache-2.0",
+- 244:       "simplelicensing_licenseExpression": "Apache-2.0"
+- 245:     },
+- 246:     {
+> {"do":"delete","at":30,"withReferrers":true,"nodes":[31]}
+- 356:       "type": "software_Snippet",
+- 357:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008001",
+- 358:       "name": "New software_Snippet",
+- 359:       "software_snippetFromFile": "urn:spdx:spdx3tohtml:todo",
+- 360:       "creationInfo": "_:renamed-940102"
+- 361:     },
+- 362:     {
+> {"do":"assign","selected":[18,35,9,3],"target":15,"relationshipType":"modifiedBy","direction":"out","nodes":[18,37,9,3,15]}
++ 420:     },
++ 421:     {
++ 422:       "type": "Relationship",
++ 423:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000018001",
++ 424:       "from": "https://example.org/spdx/minimum-elements/tool/example-sbom-generator",
++ 425:       "to": [
++ 426:         "https://example.org/spdx/minimum-elements/relationship/4"
++ 427:       ],
++ 428:       "relationshipType": "modifiedBy",
++ 429:       "creationInfo": "_:renamed-940102"
++ 430:     },
++ 431:     {
++ 432:       "type": "Relationship",
++ 433:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000018002",
++ 434:       "from": "https://example.org/spdx/minimum-elements/license/MIT",
++ 435:       "to": [
++ 436:         "https://example.org/spdx/minimum-elements/relationship/4"
++ 437:       ],
++ 438:       "relationshipType": "modifiedBy",
++ 439:       "creationInfo": "_:renamed-940102"
++ 440:     },
++ 441:     {
++ 442:       "type": "Relationship",
++ 443:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000018003",
++ 444:       "from": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001",
++ 445:       "to": [
++ 446:         "https://example.org/spdx/minimum-elements/relationship/4"
++ 447:       ],
++ 448:       "relationshipType": "modifiedBy",
++ 449:       "creationInfo": "_:renamed-940102"
++ 450:     },
++ 451:     {
++ 452:       "type": "Relationship",
++ 453:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000018004",
++ 454:       "from": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000014004",
++ 455:       "to": [
++ 456:         "https://example.org/spdx/minimum-elements/relationship/4"
++ 457:       ],
++ 458:       "relationshipType": "modifiedBy",
++ 459:       "creationInfo": "_:renamed-940102"
+> {"do":"set","at":29,"key":"spdxId","value":"https://example.org/renamed-781939","nodes":[30]}
+- 349:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000007001",
++ 349:       "spdxId": "https://example.org/renamed-781939",
+- 367:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000007001"
++ 367:         "https://example.org/renamed-781939"
+> {"do":"relate","from":"https://example.org/spdx/minimum-elements/relationship/2","to":["https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006005"],"relationshipType":"availableFrom","type":"Relationship","nodes":[]}
++ 460:     },
++ 461:     {
++ 462:       "type": "Relationship",
++ 463:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000020001",
++ 464:       "from": "https://example.org/spdx/minimum-elements/relationship/2",
++ 465:       "to": [
++ 466:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000006005"
++ 467:       ],
++ 468:       "relationshipType": "availableFrom",
++ 469:       "creationInfo": "_:renamed-940102"
+export with a new CreationInfo
+- 36:       "spdxId": "https://example.org/spdx/minimum-elements/document",
+- 37:       "creationInfo": "_:renamed-940102",
++ 36:       "spdxId": "https://example.org/spdx/minimum-elements/document.edited",
++ 37:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 46:         "https://example.org/spdx/minimum-elements/sbom"
++ 46:         "https://example.org/spdx/minimum-elements/sbom.edited"
+- 51:       "spdxId": "https://example.org/spdx/minimum-elements/sbom",
++ 51:       "spdxId": "https://example.org/spdx/minimum-elements/sbom.edited",
+- 226:       "from": "https://example.org/spdx/minimum-elements/sbom",
++ 226:       "from": "https://example.org/spdx/minimum-elements/sbom.edited",
+- 231:       "creationInfo": "_:renamed-940102"
++ 231:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 236:       "creationInfo": "_:renamed-940102",
++ 236:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 242:       "creationInfo": "_:renamed-940102",
++ 242:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 253:       "creationInfo": "_:renamed-940102"
++ 253:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 258:       "creationInfo": "_:renamed-940102",
++ 258:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 264:       "creationInfo": "_:renamed-940102",
++ 264:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 297:       "creationInfo": "_:renamed-940102",
++ 297:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 305:       "creationInfo": "_:renamed-940102",
++ 305:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 319:       "creationInfo": "_:renamed-940102",
++ 319:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 330:       "creationInfo": "_:renamed-940102",
++ 330:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 340:       "creationInfo": "_:renamed-940102",
++ 340:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 353:       "creationInfo": "_:renamed-940102"
++ 353:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 360:       "creationInfo": "_:renamed-940102"
++ 360:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 370:       "creationInfo": "_:renamed-940102"
++ 370:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 375:       "creationInfo": "_:renamed-940102",
++ 375:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 400:       "creationInfo": "_:renamed-940102",
++ 400:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 412:       "creationInfo": "_:renamed-940102"
++ 412:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 419:       "creationInfo": "_:renamed-940102"
++ 419:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 429:       "creationInfo": "_:renamed-940102"
++ 429:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 439:       "creationInfo": "_:renamed-940102"
++ 439:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 449:       "creationInfo": "_:renamed-940102"
++ 449:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 459:       "creationInfo": "_:renamed-940102"
++ 459:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 469:       "creationInfo": "_:renamed-940102"
++ 469:       "creationInfo": "_:spdx3tohtmlCreationInfo"
++ 470:     },
++ 471:     {
++ 472:       "type": "CreationInfo",
++ 473:       "@id": "_:spdx3tohtmlCreationInfo",
++ 474:       "created": "2026-02-03T04:05:06Z",
++ 475:       "createdBy": [
++ 476:         "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-agent"
++ 477:       ],
++ 478:       "createdUsing": [
++ 479:         "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-tool"
++ 480:       ],
++ 481:       "specVersion": "3.0.1",
++ 482:       "comment": "Edited with spdx3tohtml 1.0.0. Original document: https://example.org/spdx/minimum-elements/document"
++ 483:     },
++ 484:     {
++ 485:       "type": "SoftwareAgent",
++ 486:       "spdxId": "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-agent",
++ 487:       "creationInfo": "_:spdx3tohtmlCreationInfo",
++ 488:       "name": "spdx3tohtml"
++ 489:     },
++ 490:     {
++ 491:       "type": "Tool",
++ 492:       "spdxId": "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-tool",
++ 493:       "creationInfo": "_:spdx3tohtmlCreationInfo",
++ 494:       "name": "spdx3tohtml 1.0.0"
+seed 3
+> {"do":"create","type":"dataset_DatasetPackage","name":"New dataset_DatasetPackage","nodes":[]}
+- 41:         "software"
++ 41:         "software",
++ 42:         "dataset"
++ 220:     },
++ 221:     {
++ 222:       "type": "dataset_DatasetPackage",
++ 223:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001",
++ 224:       "name": "New dataset_DatasetPackage",
++ 225:       "dataset_datasetType": [
++ 226:         "noAssertion"
++ 227:       ],
++ 228:       "software_downloadLocation": "urn:spdx:spdx3tohtml:todo",
++ 229:       "software_primaryPurpose": "other",
++ 230:       "builtTime": "2026-01-01T00:00:00Z",
++ 231:       "originatedBy": [
++ 232:         "urn:spdx:spdx3tohtml:todo"
++ 233:       ],
++ 234:       "releaseTime": "2026-01-01T00:00:00Z",
++ 235:       "creationInfo": "_:CreationInfo0"
+> {"do":"set","at":14,"key":"spdxId","value":"https://example.org/renamed-481180","nodes":[14]}
+- 183:       "spdxId": "https://example.org/spdx/minimum-elements/relationship/3",
++ 183:       "spdxId": "https://example.org/renamed-481180",
+> {"do":"paste","of":"first","places":[10,4],"nodes":[10,4]}
++ 236:     },
++ 237:     {
++ 238:       "type": "software_File",
++ 239:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000003001",
++ 240:       "creationInfo": "_:CreationInfo0",
++ 241:       "name": "src/main.c",
++ 242:       "software_copyrightText": "Copyright (c) 2026 Example Supplier Inc.",
++ 243:       "verifiedUsing": [
++ 244:         {
++ 245:           "type": "Hash",
++ 246:           "algorithm": "sha256",
++ 247:           "hashValue": "e0cf5b28d9b6b600f0af2bc78e8fd30ec675fd731a5da86f0c4283ffc0e40176"
++ 248:         }
++ 249:       ]
+> {"do":"set","at":14,"key":"spdxId","value":"https://example.org/renamed-476728","nodes":[14]}
+- 183:       "spdxId": "https://example.org/renamed-481180",
++ 183:       "spdxId": "https://example.org/renamed-476728",
+> {"do":"removeProperty","at":7,"key":"software_copyrightText","nodes":[7]}
+- 103:       "software_copyrightText": "Copyright (c) 2024 Example Supplier Inc.",
+> {"do":"delete","at":13,"withReferrers":false,"nodes":[13]}
+- 172:       "spdxId": "https://example.org/spdx/minimum-elements/relationship/2",
+- 173:       "creationInfo": "_:CreationInfo0",
+- 174:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+- 175:       "relationshipType": "contains",
+- 176:       "to": [
+- 177:         "https://example.org/spdx/minimum-elements/file/src-util-c"
+- 178:       ]
+- 179:     },
+- 180:     {
+- 181:       "type": "Relationship",
+> {"do":"removeProperty","at":6,"key":"verifiedUsing","nodes":[6]}
+- 85:       ],
+- 86:       "verifiedUsing": [
+- 87:         {
+- 88:           "type": "Hash",
+- 89:           "algorithm": "sha256",
+- 90:           "hashValue": "dad6bcaca5911cff8d7c9b8c9c681635298dc1f89d6ca72fc711e5b780a54c17"
+- 91:         }
+> {"do":"assign","selected":[14,1],"target":13,"relationshipType":"contains","direction":"out","nodes":[15,1,14]}
++ 232:     },
++ 233:     {
++ 234:       "type": "Relationship",
++ 235:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008001",
++ 236:       "from": "https://example.org/spdx/minimum-elements/agent/example-maintainer",
++ 237:       "to": [
++ 238:         "https://example.org/renamed-476728"
++ 239:       ],
++ 240:       "relationshipType": "contains",
++ 241:       "creationInfo": "_:CreationInfo0"
++ 242:     },
++ 243:     {
++ 244:       "type": "Relationship",
++ 245:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008002",
++ 246:       "from": "https://example.org/spdx/minimum-elements/relationship/4",
++ 247:       "to": [
++ 248:         "https://example.org/renamed-476728"
++ 249:       ],
++ 250:       "relationshipType": "contains",
++ 251:       "creationInfo": "_:CreationInfo0"
+> {"do":"paste","of":"now","places":[14,16,12],"nodes":[15,17,12]}
++ 252:     },
++ 253:     {
++ 254:       "type": "Relationship",
++ 255:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009001",
++ 256:       "creationInfo": "_:CreationInfo0",
++ 257:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
++ 258:       "relationshipType": "contains",
++ 259:       "to": [
++ 260:         "https://example.org/spdx/minimum-elements/file/src-main-c"
++ 261:       ]
++ 262:     },
++ 263:     {
++ 264:       "type": "Relationship",
++ 265:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009002",
++ 266:       "creationInfo": "_:CreationInfo0",
++ 267:       "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
++ 268:       "relationshipType": "hasConcludedLicense",
++ 269:       "to": [
++ 270:         "https://example.org/spdx/minimum-elements/license/Apache-2.0"
++ 271:       ]
++ 272:     },
++ 273:     {
++ 274:       "type": "Relationship",
++ 275:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009003",
++ 276:       "creationInfo": "_:CreationInfo0",
++ 277:       "from": "https://example.org/spdx/minimum-elements/package/enriched-lib",
++ 278:       "relationshipType": "hasConcludedLicense",
++ 279:       "to": [
++ 280:         "https://example.org/spdx/minimum-elements/license/MIT"
++ 281:       ]
+> {"do":"create","type":"ai_AIPackage","name":"New ai_AIPackage","nodes":[]}
+- 42:         "dataset"
++ 42:         "dataset",
++ 43:         "ai"
++ 283:     },
++ 284:     {
++ 285:       "type": "ai_AIPackage",
++ 286:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000010001",
++ 287:       "name": "New ai_AIPackage",
++ 288:       "software_downloadLocation": "urn:spdx:spdx3tohtml:todo",
++ 289:       "software_packageVersion": "TODO",
++ 290:       "software_primaryPurpose": "other",
++ 291:       "releaseTime": "2026-01-01T00:00:00Z",
++ 292:       "suppliedBy": "urn:spdx:spdx3tohtml:todo",
++ 293:       "creationInfo": "_:CreationInfo0"
+> {"do":"set","at":10,"key":"originatedBy","value":["https://example.org/spdx/minimum-elements/agent/example-supplier"],"nodes":[10]}
++ 138:       ],
++ 139:       "originatedBy": [
++ 140:         "https://example.org/spdx/minimum-elements/agent/example-supplier"
+> {"do":"delete","at":17,"withReferrers":false,"nodes":[18]}
+- 208:       "type": "dataset_DatasetPackage",
+- 209:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000001001",
+- 210:       "name": "New dataset_DatasetPackage",
+- 211:       "dataset_datasetType": [
+- 212:         "noAssertion"
+- 213:       ],
+- 214:       "software_downloadLocation": "urn:spdx:spdx3tohtml:todo",
+- 215:       "software_primaryPurpose": "other",
+- 216:       "builtTime": "2026-01-01T00:00:00Z",
+- 217:       "originatedBy": [
+- 218:         "urn:spdx:spdx3tohtml:todo"
+- 219:       ],
+- 220:       "releaseTime": "2026-01-01T00:00:00Z",
+- 221:       "creationInfo": "_:CreationInfo0"
+- 222:     },
+- 223:     {
+> {"do":"paste","of":"now","places":[17,16,22,18],"nodes":[19,17,24,20]}
++ 281:     },
++ 282:     {
++ 283:       "type": "Relationship",
++ 284:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000013001",
++ 285:       "creationInfo": "_:CreationInfo0",
++ 286:       "from": "https://example.org/spdx/minimum-elements/package/enriched-lib",
++ 287:       "relationshipType": "hasConcludedLicense",
++ 288:       "to": [
++ 289:         "https://example.org/spdx/minimum-elements/license/MIT"
++ 290:       ]
++ 291:     },
++ 292:     {
++ 293:       "type": "software_File",
++ 294:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000013002",
++ 295:       "creationInfo": "_:CreationInfo0",
++ 296:       "name": "src/main.c",
++ 297:       "software_copyrightText": "Copyright (c) 2026 Example Supplier Inc.",
++ 298:       "verifiedUsing": [
++ 299:         {
++ 300:           "type": "Hash",
++ 301:           "algorithm": "sha256",
++ 302:           "hashValue": "e0cf5b28d9b6b600f0af2bc78e8fd30ec675fd731a5da86f0c4283ffc0e40176"
++ 303:         }
++ 304:       ]
++ 305:     },
++ 306:     {
++ 307:       "type": "Relationship",
++ 308:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000013003",
++ 309:       "from": "https://example.org/spdx/minimum-elements/agent/example-maintainer",
++ 310:       "to": [
++ 311:         "https://example.org/renamed-476728"
++ 312:       ],
++ 313:       "relationshipType": "contains",
++ 314:       "creationInfo": "_:CreationInfo0"
++ 315:     },
++ 316:     {
++ 317:       "type": "Relationship",
++ 318:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000013004",
++ 319:       "creationInfo": "_:CreationInfo0",
++ 320:       "from": "https://example.org/spdx/minimum-elements/package/enriched-lib",
++ 321:       "relationshipType": "hasConcludedLicense",
++ 322:       "to": [
++ 323:         "https://example.org/spdx/minimum-elements/license/MIT"
++ 324:       ]
+> {"do":"set","at":1,"key":"spdxId","value":"https://example.org/renamed-537592","nodes":[1]}
+- 9:         "https://example.org/spdx/minimum-elements/agent/example-maintainer"
++ 9:         "https://example.org/renamed-537592"
+- 18:       "spdxId": "https://example.org/spdx/minimum-elements/agent/example-maintainer",
++ 18:       "spdxId": "https://example.org/renamed-537592",
+- 224:       "from": "https://example.org/spdx/minimum-elements/agent/example-maintainer",
++ 224:       "from": "https://example.org/renamed-537592",
+- 309:       "from": "https://example.org/spdx/minimum-elements/agent/example-maintainer",
++ 309:       "from": "https://example.org/renamed-537592",
+> {"do":"relate","from":"https://example.org/spdx/minimum-elements/relationship/5","to":["https://example.org/spdx/minimum-elements/license/Apache-2.0"],"relationshipType":"hasOptionalComponent","type":"Relationship","nodes":[]}
++ 325:     },
++ 326:     {
++ 327:       "type": "Relationship",
++ 328:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000015001",
++ 329:       "from": "https://example.org/spdx/minimum-elements/relationship/5",
++ 330:       "to": [
++ 331:         "https://example.org/spdx/minimum-elements/license/Apache-2.0"
++ 332:       ],
++ 333:       "relationshipType": "hasOptionalComponent",
++ 334:       "creationInfo": "_:CreationInfo0"
+> {"do":"assign","selected":[18,21,2],"target":22,"relationshipType":"copiedTo","direction":"out","nodes":[20,23,2,24]}
++ 335:     },
++ 336:     {
++ 337:       "type": "Relationship",
++ 338:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000016001",
++ 339:       "from": "https://example.org/spdx/minimum-elements/agent/example-supplier",
++ 340:       "to": [
++ 341:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009003"
++ 342:       ],
++ 343:       "relationshipType": "copiedTo",
++ 344:       "creationInfo": "_:CreationInfo0"
++ 345:     },
++ 346:     {
++ 347:       "type": "Relationship",
++ 348:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000016002",
++ 349:       "from": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000008001",
++ 350:       "to": [
++ 351:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009003"
++ 352:       ],
++ 353:       "relationshipType": "copiedTo",
++ 354:       "creationInfo": "_:CreationInfo0"
++ 355:     },
++ 356:     {
++ 357:       "type": "Relationship",
++ 358:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000016003",
++ 359:       "from": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009002",
++ 360:       "to": [
++ 361:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009003"
++ 362:       ],
++ 363:       "relationshipType": "copiedTo",
++ 364:       "creationInfo": "_:CreationInfo0"
+> {"do":"set","at":22,"key":"spdxId","value":"https://example.org/renamed-773923","nodes":[24]}
+- 263:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009003",
++ 263:       "spdxId": "https://example.org/renamed-773923",
+- 341:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009003"
++ 341:         "https://example.org/renamed-773923"
+- 351:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009003"
++ 351:         "https://example.org/renamed-773923"
+- 361:         "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000009003"
++ 361:         "https://example.org/renamed-773923"
+> {"do":"delete","at":28,"withReferrers":false,"nodes":[30]}
+- 328:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000015001",
+- 329:       "from": "https://example.org/spdx/minimum-elements/relationship/5",
+- 330:       "to": [
+- 331:         "https://example.org/spdx/minimum-elements/license/Apache-2.0"
+- 332:       ],
+- 333:       "relationshipType": "hasOptionalComponent",
+- 334:       "creationInfo": "_:CreationInfo0"
+- 335:     },
+- 336:     {
+- 337:       "type": "Relationship",
+> {"do":"set","at":10,"key":"suppliedBy","value":"https://example.org/renamed-537592","nodes":[10]}
+- 141:       ]
++ 141:       ],
++ 142:       "suppliedBy": "https://example.org/renamed-537592"
+> {"do":"create","type":"expandedlicensing_ListedLicense","name":"New expandedlicensing_ListedLicense","about":17,"nodes":[19]}
+- 43:         "ai"
++ 43:         "ai",
++ 44:         "expandedLicensing"
++ 356:       "creationInfo": "_:CreationInfo0"
++ 357:     },
++ 358:     {
++ 359:       "type": "expandedlicensing_ListedLicense",
++ 360:       "spdxId": "https://example.org/spdx/minimum-elements/spdx3tohtml-00000000-0000-4000-8000-000000020001",
++ 361:       "name": "New expandedlicensing_ListedLicense",
++ 362:       "simplelicensing_licenseText": "TODO",
+export with a new CreationInfo
+- 36:       "spdxId": "https://example.org/spdx/minimum-elements/document",
+- 37:       "creationInfo": "_:CreationInfo0",
++ 36:       "spdxId": "https://example.org/spdx/minimum-elements/document.edited",
++ 37:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 47:         "https://example.org/spdx/minimum-elements/sbom"
++ 47:         "https://example.org/spdx/minimum-elements/sbom.edited"
+- 52:       "spdxId": "https://example.org/spdx/minimum-elements/sbom",
++ 52:       "spdxId": "https://example.org/spdx/minimum-elements/sbom.edited",
+- 212:       "creationInfo": "_:CreationInfo0",
++ 212:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 231:       "creationInfo": "_:CreationInfo0"
++ 231:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 241:       "creationInfo": "_:CreationInfo0"
++ 241:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 246:       "creationInfo": "_:CreationInfo0",
++ 246:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 256:       "creationInfo": "_:CreationInfo0",
++ 256:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 266:       "creationInfo": "_:CreationInfo0",
++ 266:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 282:       "creationInfo": "_:CreationInfo0"
++ 282:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 287:       "creationInfo": "_:CreationInfo0",
++ 287:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 297:       "creationInfo": "_:CreationInfo0",
++ 297:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 316:       "creationInfo": "_:CreationInfo0"
++ 316:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 321:       "creationInfo": "_:CreationInfo0",
++ 321:       "creationInfo": "_:spdx3tohtmlCreationInfo",
+- 336:       "creationInfo": "_:CreationInfo0"
++ 336:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 346:       "creationInfo": "_:CreationInfo0"
++ 346:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 356:       "creationInfo": "_:CreationInfo0"
++ 356:       "creationInfo": "_:spdx3tohtmlCreationInfo"
+- 363:       "creationInfo": "_:CreationInfo0"
++ 363:       "creationInfo": "_:spdx3tohtmlCreationInfo"
++ 364:     },
++ 365:     {
++ 366:       "type": "CreationInfo",
++ 367:       "@id": "_:spdx3tohtmlCreationInfo",
++ 368:       "created": "2026-02-03T04:05:06Z",
++ 369:       "createdBy": [
++ 370:         "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-agent"
++ 371:       ],
++ 372:       "createdUsing": [
++ 373:         "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-tool"
++ 374:       ],
++ 375:       "specVersion": "3.0.1",
++ 376:       "comment": "Edited with spdx3tohtml 1.0.0. Original document: https://example.org/spdx/minimum-elements/document"
++ 377:     },
++ 378:     {
++ 379:       "type": "SoftwareAgent",
++ 380:       "spdxId": "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-agent",
++ 381:       "creationInfo": "_:spdx3tohtmlCreationInfo",
++ 382:       "name": "spdx3tohtml"
++ 383:     },
++ 384:     {
++ 385:       "type": "Tool",
++ 386:       "spdxId": "https://example.org/spdx/minimum-elements/document.edited-spdx3tohtml-tool",
++ 387:       "creationInfo": "_:spdx3tohtmlCreationInfo",
++ 388:       "name": "spdx3tohtml 1.0.0"
