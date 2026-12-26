@@ -272,11 +272,7 @@ extern "C" fn export_read() -> u32 {
             }
             Err(error) => {
                 let what = match &error {
-                    EditError::TooLarge { limit, .. }
-                    | EditError::Json {
-                        error: ReadError::TooLarge { limit, .. },
-                        ..
-                    } => limit.to_string(),
+                    EditError::TooLarge { limit, .. } => limit.to_string(),
                     _ => error.to_string(),
                 };
                 state.answer([], format!("The output is refused: {what}, with the new package verification codes. {REPORT}"));

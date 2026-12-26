@@ -215,6 +215,8 @@ describe('spdx3tohtml rehash', () => {
     const others = [null, 3, 'urn:gone', [hash(B)], hash(A.slice(1)), hash(`${A}0`), hash(`${'g'.repeat(40)}`), hash(5), hash(B, { type: 'x_Hash' }), hash(B, { algorithm: 'sha256' })];
     assert.deepEqual(await codes(holding(...others, hash(A), hash(B))), { values: [CODE_A], skipped: [] });
     assert.deepEqual(await codes([...holding('_:h', hash(B)), hash(A, { '@id': '_:h' })]), { values: [CODE_A], skipped: [] });
+    assert.deepEqual(await codes([...holding('urn:h', hash(B)), hash(A, { spdxId: 'urn:h' })]), { values: [CODE_A], skipped: [] });
+    assert.deepEqual(await codes([pkg('urn:p', 'p', code(STALE)), { type: 'software_File', spdxId: 'urn:a', verifiedUsing: [hash(A)] }, contains('urn:r', 'urn:p', ['urn:a'])]), { values: [CODE_A], skipped: [] }, 'a file without a name');
     assert.deepEqual(await codes(holding(...others)), { values: [STALE], skipped: ['Warning: skipped p: 1 of 1 files have no SHA-1 hash, the first is a.c'] });
     assert.deepEqual((await codes([pkg('urn:p', 'p', code(STALE)), file('urn:a', '', null), contains('urn:r', 'urn:p', ['urn:a'])])).skipped, ['Warning: skipped p: 1 of 1 files have no SHA-1 hash, the first is urn:a']);
   });

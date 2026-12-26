@@ -263,7 +263,24 @@ describe('rehash with the kernel', () => {
       { type: 'Relationship', spdxId: 'urn:s', relationshipType: 'contains', from: [...Array<string>(count).fill('urn:p'), ...directories], to: [...directories, ...many('f')] },
     ] });
     assert.equal((await rehash([text], assets)).recomputed, 1);
-    assert.ok(performance.now() - start < 3000);
+    assert.ok(performance.now() - start < 1000);
+  });
+
+  it('asks once for a node that many files name', async () => {
+    const asked: number[] = [], { exports } = kernel.start(), { input, elements_named } = exports as Record<string, (length?: number) => number>;
+    let length = 0;
+    const counting = changed({ ...exports, input: (bytes: number) => input!(length = bytes), elements_named: () => { asked.push(length); return elements_named!(); } });
+    const { '@graph': graph } = JSON.parse(document(3000)) as { '@graph': Record<string, unknown>[] };
+    const text = JSON.stringify({ '@graph': [...graph.map((node) => (node['type'] === 'software_File' ? { ...node, verifiedUsing: ['_:h'] } : node)), { type: 'Hash', '@id': '_:h', algorithm: 'sha1', hashValue: SHA1 }] });
+    const { recomputed, skipped } = await rehash([text], counting);
+    assert.deepEqual([recomputed, skipped, asked.length > 2, asked.filter((bytes) => bytes > 0).length], [1, [], true, 1]);
+  });
+
+  it('finds the hashes of files that are nodes with long ids', async () => {
+    const id = (i: number): string => `urn:${'h'.repeat(100)}/${i}`, { '@graph': graph } = JSON.parse(document(3000)) as { '@graph': Record<string, unknown>[] };
+    const text = JSON.stringify({ '@graph': [...graph.map((node, i) => (node['type'] === 'software_File' ? { ...node, verifiedUsing: [id(i)] } : node)), ...graph.map((_, i) => ({ type: 'Hash', spdxId: id(i), algorithm: 'sha1', hashValue: SHA1 }))] });
+    const { recomputed, skipped } = await rehash([text], assets);
+    assert.deepEqual([recomputed, skipped], [1, []]);
   });
 
   it('computes and writes in steps, and lets other work run between them', async (t) => {

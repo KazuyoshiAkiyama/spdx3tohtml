@@ -56,20 +56,20 @@ export async function rehash(source: ChunkSource, assets: Pick<Assets, 'kernel'>
     const { reading, problems } = await read(source, instance), operations: Operation[] = [], skipped: string[] = [];
     let recomputed = 0, changed = 0;
 
-    // `lookup` has what the items of verifiedUsing refer to.
+    // What the items of verifiedUsing refer to. Each node crosses once, because many files can name a long one.
+    const named: JsonObject[] = [], places = new Map<string | undefined, number>();
+    const lookup: NodeLookup = { at: (place) => named[place], first: (id) => places.get(id) };
     async function* elementsOf(type: string) {
       for await (const { nodes, elements } of paced(reading.elements(type, READ))) {
         const references = elements.flatMap(({ verifiedUsing = [] }) => verifiedUsing).map(referenceOf);
-        const named = reading.named(new Set(references.filter((id) => id !== undefined)));
-        const places = new Map(named.map((node, at) => [elementId(node), at]));
-        const lookup: NodeLookup = { at: (place) => named[place], first: (id) => places.get(id) };
-        yield elements.map((element, i) => ({ node: nodes[i]!, element, lookup }));
+        for (const node of reading.named(new Set(references.filter((id) => id !== undefined && !places.has(id)) as string[]))) places.set(elementId(node), named.push(node) - 1);
+        yield elements.map((element, i) => ({ node: nodes[i]!, element }));
       }
     }
 
     const packages: { node: number; element: JsonObject; methods: Json[]; codes: number[] }[] = [];
     for await (const elements of elementsOf('software_Package')) {
-      for (const { node, element, lookup } of elements) {
+      for (const { node, element } of elements) {
         const { verifiedUsing = [] } = element, methods = Array.isArray(verifiedUsing) ? verifiedUsing : [verifiedUsing];
         const codes = [...methods.keys()].filter((at) => inlineOrReferencedNodes(lookup, [methods[at]!])[0]?.['type'] === 'PackageVerificationCode');
         if (codes.length > 0) packages.push({ node, element, methods, codes });
@@ -78,7 +78,7 @@ export async function rehash(source: ChunkSource, assets: Pick<Assets, 'kernel'>
     const files = new Map<number, CountedFile>();
     if (packages.length > 0) {
       for await (const elements of elementsOf('software_File')) {
-        for (const { node, element, lookup } of elements) {
+        for (const { node, element } of elements) {
           const { name } = element;
           files.set(node, { label: nodeLabel(element), name: typeof name === 'string' ? name : undefined, sha1: sha1Of(lookup, element) });
         }
