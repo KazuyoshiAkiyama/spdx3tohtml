@@ -1,4 +1,4 @@
-// Edge cases that the tests of the kernel compare besides the fixtures.
+// Edge cases that the tests compare besides the fixtures.
 const document = (graph: readonly object[]): string => JSON.stringify({ '@context': 'c', '@graph': graph });
 const pack = (id: string, more: object = {}) => ({ type: 'software_Package', spdxId: id, name: id, ...more });
 const file = (id: string, more: object = {}) => ({ type: 'software_File', spdxId: id, name: `${id}.c`, ...more });
@@ -17,6 +17,9 @@ const PIECES = ['a', 'A', 'b', 'B', 'Ab', 'z', '0', '00', '7', '07', '10', '1234
 const mixed = () => Array.from({ length: 1 + random(9) }, () => PIECES[random(PIECES.length)]).join('');
 const mixedFile = (i: number) => file(`${mixed()}${i % 3 === 0 ? '' : `/${mixed()}`}`, { name: mixed(), comment: mixed(), software_copyrightText: mixed(), verifiedUsing: [hash(mixed(), mixed())] });
 
+// By decision, its answers differ from those of today's code.
+export const HALVES = 'halves of characters';
+
 export const DOCUMENTS: Readonly<Record<string, string>> = {
   'texts in ASCII': document([...Array.from({ length: 3000 }, (_, i) => mixedFile(i)), ...Array.from({ length: 300 }, (_, i) => pack(`p/${mixed()}${i}`, { name: mixed(), software_packageVersion: mixed(), software_attributionText: [mixed(), mixed()] }))]),
   'texts for the collator': document([...['a', 'A', 'Á', 'file2', 'file10', 'file02', 'ΑΣ', 'ΑΣ, b', 'İ', '\u0000', 'a\u0000b', '', 'z\u0007', `x${'9'.repeat(300)}`, `x${'9'.repeat(299)}`, '\ufeffbom'].map((name, i) => file(`n/${i}`, { name, verifiedUsing: [hash(`${name}\u{1f600}abcdefghi\u{1f600}jk`, i % 2 ? 'é' : undefined)] })),
@@ -26,7 +29,7 @@ export const DOCUMENTS: Readonly<Record<string, string>> = {
     pack('p1'), pack('p2', { spdxId: 'p1' }), pack('p3'), file('v1', { type: 'security_Vulnerability', name: undefined, externalIdentifier: ['_:cve', { type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2026-0002' }] }),
     { '@id': '_:cve', type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2026-0001' }, file('v2', { type: 'security_Vulnerability' }), file('v3', { type: 'security_Vulnerability', name: 'CVE-2026-0001' }),
     relation('a1', 'v1', ['p1', 'p3', 'gone'], 'affects', { type: 'security_VexAffectedVulnAssessmentRelationship' }), relation('a2', 'v2', ['p3', 'v2'], 'fixedIn', { type: 'security_VexFixedVulnAssessmentRelationship' }),
-    relation('a3', 'v3', 'p3', 'doesNotAffect', { type: 'security_VexNotAffectedVulnAssessmentRelationship' }), relation('a4', 'v1', 'p1', 'hasAssessmentFor', { type: 'security_CvssV3VulnAssessmentRelationship', security_score: 7.5 }), relation('h1', 'p1', ['v2', 'gone2'], 'hasAssociatedVulnerability'),
+    relation('a3', 'v3', 'p3', 'doesNotAffect', { type: 'security_VexNotAffectedVulnAssessmentRelationship' }), relation('a5', 'v2', 'p1', 'fixedIn', { type: 'security_VexFixedVulnAssessmentRelationship', security_withdrawnTime: '2026-01-01T00:00:00Z' }), relation('a4', 'v1', 'p1', 'hasAssessmentFor', { type: 'security_CvssV3VulnAssessmentRelationship', security_score: 7.5 }), relation('h1', 'p1', ['v2', 'gone2'], 'hasAssociatedVulnerability'),
   ]),
   'texts of packages': document([
     pack('p1', { '@id': 'other', software_copyrightText: 'one\r\ntwo', software_attributionText: ['NONE', ' NOASSERTION ', 'three\nfour', '\ufeffNONE\u00a0', '\u0085NONE'], comment: '\nsecond line', software_downloadLocation: 'https://example.org/a b', software_homePage: 'https://example.org/ä' }),
@@ -46,7 +49,7 @@ export const DOCUMENTS: Readonly<Record<string, string>> = {
   'type lists': document([{ type: ['Zeta', 'alpha'], spdxId: '1' }, { type: ['software_Package'], spdxId: '2' }, { type: ['software_Package', 'x_Extra'], spdxId: '3' }, { type: ['software_Package', 'Relationship'], spdxId: '4', from: '2', to: ['3'], relationshipType: 'contains' }, { spdxId: '5' }, { type: 7, spdxId: '6' }, { type: [], spdxId: '7' }, { type: 'SpdxDocument', spdxId: '8' }, { type: 'SpdxDocument', spdxId: '9' }]),
   'many relationship types': document([pack('Y'), ...Array.from({ length: 70_000 }, (_, i) => relation(`r${i}`, 'Y', ['Y'], `t${i}`))]),
   values: '{"@graph":[{"a":null,"b":false,"c":true,"n":[1e400,-0,1.0,1e21,1e-7,12345678901234567890,0.1,-1.5e-9,123456789012345678901234,5e-324,1.7976931348623157e308,100,-20,1e2],"o":{},"l":[],"s":"a\\"b\\\\c\\n\\t\\u0001\\u007f\\u2028\\/"}]}',
-  'halves of characters': '{"@graph":[{"type":"software_File","spdxId":"u/\\ud800x","name":"A\\ud800B"},{"type":"software_File","spdxId":"v","name":"\\ud83d\\ude00 \\udc00\\ud800","\\udfff":1}]}',
+  [HALVES]: '{"@graph":[{"type":"software_File","spdxId":"u/\\ud800x","name":"A\\ud800B"},{"type":"software_File","spdxId":"v","name":"\\ud83d\\ude00 \\udc00\\ud800","\\udfff":1}]}',
   'characters outside ASCII': document([file('Ünï/Ä', { name: 'İstanbul ΟΔΟΣ K' }), file('urn:É/b', { comment: 'straße ẞ 日本語' }), relation('r', 'urn:É/b', ['Ünï/Ä'])]),
   'relationship of several ends': document([pack('a'), pack('b'), pack('c'), relation('r', ['a', 'b'], ['b', 'c']), relation('r2', ['a', 'b'], ['b', 'c'], 'dependsOn'), relation('r3', [], []), relation('r4', 'a', ['b', 'b', 'a'], 'dependsOn')]),
   'to before from': document([pack('a'), pack('b'), { type: 'Relationship', spdxId: 'r', creationInfo: '_:c', to: ['b'], from: 'a', relationshipType: 'contains' }]),
@@ -96,10 +99,10 @@ export const LONG_LISTS: Readonly<Record<string, string>> = {
   'a package with many vulnerabilities': document([pack('x'), ...ids.map((id, i) => ({ type: 'security_Vulnerability', spdxId: id, name: `CVE-2026-${10_000 + i}` })), relation('r', 'x', ids, 'hasAssociatedVulnerability')]),
 };
 
-// Documents in which files contain files: a chain, and a tree of 50 levels, below a package or a collection.
+// Documents in which files contain files, below a package or a collection: a chain, and 50 chains side by side.
 const HELD = 100_000;
 const nested = (holder: { type: string; spdxId: string; element?: string[] }, parentOf: (i: number) => number) => document([holder, pack('p2'), ...Array.from({ length: HELD }, (_, i) => file(`f/${i}`)), relation('top', holder.spdxId, ['f/0']), relation('q', 'p2', [`f/${HELD / 2}`]), ...Array.from({ length: HELD - 1 }, (_, i) => relation(`r/${i}`, `f/${parentOf(i + 1)}`, [`f/${i + 1}`]))]);
-const SHAPES: Readonly<Record<string, (i: number) => number>> = { chain: (i) => i - 1, tree: (i) => (i < 50 ? i - 1 : i - 50) };
+const SHAPES: Readonly<Record<string, (i: number) => number>> = { chain: (i) => i - 1, '50 chains': (i) => (i < 50 ? i - 1 : i - 50) };
 export const NESTED: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(SHAPES).flatMap(([shape, parentOf]) => [
   [`${shape} in a package`, nested(pack('p1'), parentOf)],
   [`${shape} in a collection that names each file`, nested({ type: 'software_Sbom', spdxId: 'B', element: Array.from({ length: HELD }, (_, i) => `f/${i}`) }, parentOf)],

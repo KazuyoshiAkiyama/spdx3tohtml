@@ -17,6 +17,7 @@ import type { Findings } from '../../src/model/validate.ts';
 import type { UnmatchedProduct } from '../../src/model/vex.ts';
 import { fixture, repoPath } from '../fixture.ts';
 import { canonical } from '../normalized.ts';
+import { DOCUMENTS, HALVES, HEAVY } from './kernel-documents.ts';
 
 // Every number that names an element is its place in @graph at that time.
 export type Edit =
@@ -189,6 +190,7 @@ export function documents(): ExpectedDocument[] {
     // The lone surrogate of hostile-strings.json is read as U+FFFD.
     ...files.map((name) => ({ name, text: fixture(name).replace(/^\ufeff/, '').replaceAll('\\ud800', '\\ufffd') })),
     ...Object.entries(MADE).map(([name, graph]) => ({ name, text: JSON.stringify({ '@context': 'c', '@graph': graph }) })),
+    ...Object.entries(DOCUMENTS).filter(([name]) => !HEAVY.includes(name) && name !== HALVES).map(([name, text]) => ({ name, text })),
     ...pairs(),
   ];
 }
@@ -472,7 +474,7 @@ function readKept(heavy: boolean): Map<string, Map<string, string>> {
     found.set(name, (found.get(name) ?? new Map<string, string>()).set(question, text));
   };
   for (const line of kept(inFiles(heavy, HASHES)).split('\n')) {
-    const [hash, name, question] = line.split(' ');
+    const [, hash, name, question] = /^(\S+) (.+) (\S+)$/.exec(line) ?? [];
     if (hash && name && question) add(name, question, hash);
   }
   for (const part of kept(inFiles(heavy, EDITS)).split(/^(?=document )/m)) {
