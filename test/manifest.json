@@ -19,7 +19,7 @@
   },
   "sources": [
     { "match": "fixtures/corpus/**", "categories": ["corpus", "stream"] },
-    { "match": "{package.json,package-lock.json,src/model/version.ts,tsconfig.json,vite.config.ts,scripts/{build.mjs,bundle.ts},test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/kernel/**,kernel/**,scripts/build-kernel.mjs,src/html/documents.ts,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,links,catalog,part-index,element-columns,tabs}.ts}", "categories": ["all"] },
+    { "match": "{package.json,package-lock.json,src/model/version.ts,tsconfig.json,vite.config.ts,scripts/{build.mjs,bundle.ts},test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs,support/replaced.ts},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/kernel/**,kernel/**,scripts/build-kernel.mjs,src/html/documents.ts,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,links,catalog,part-index,element-columns,tabs}.ts}", "categories": ["all"] },
     { "match": "src/model/{openvex,validate-openvex.generated}.*", "categories": ["vex", "cli"] },
     { "match": "src/model/validate*", "categories": ["validate", "model", "page"] },
     { "match": "src/model/{edit,integrity}.ts", "categories": ["edit", "model", "page"] },
@@ -213,6 +213,8 @@
     "Every task with the keyboard alone, and axe-core, which fails on a serious or critical violation": ["page", "cli", "table", "graph", "edit", "export-and-shell"],
     "The move to a validation issue, on a page with both views and on a page with one": ["validate", "page", "cli"],
     "The VEX column, which only a configuration shows": ["vex", "config", "page", "cli"],
-    "The page of a diff, with one element of each change": ["diff", "page", "cli"]
+    "The page of a diff, with one element of each change": ["diff", "page", "cli"],
+    "The light tests of the page, on the page on the kernel": ["page", "table", "edit", "cli"],
+    "Both pages of the rich sample in a browser, with the same mouse and keys": ["page", "table", "edit"]
   }
 }

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire, stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { REPLACED } from './support/replaced.ts';
 import { PART_WORKER_FILE, PART_WORKER_MODULE as PART_WORKER } from '../src/app/part-worker-asset.ts';
 
 const PART_WORKER_BUNDLE = new URL(`../dist/${PART_WORKER_FILE}`, import.meta.url);
@@ -10,13 +11,13 @@ function partWorkerSource() {
   return readFileSync(PART_WORKER_BUNDLE, 'utf8');
 }
 
-// With PAGE=kernel the tests of the page mount the page on the kernel.
-const MOUNTS = process.env.PAGE === 'kernel' ? { [new URL('../src/app/mount.ts', import.meta.url).href]: new URL('support/kernel-mount.ts', import.meta.url).href } : {};
+const fileUrl = (path) => new URL(`../${path}`, import.meta.url).href;
+const replaced = Object.fromEntries(process.env.PAGE === 'kernel' ? Object.entries(REPLACED).map(([path, by]) => [fileUrl(path), fileUrl(by)]) : []);
 
 export function resolve(specifier, context, nextResolve) {
   if (specifier === PART_WORKER) return { url: PART_WORKER, shortCircuit: true };
   const found = nextResolve(specifier, context);
-  return { ...found, url: MOUNTS[found.url] ?? found.url };
+  return { ...found, url: replaced[found.url] ?? found.url };
 }
 
 const require = createRequire(import.meta.url);

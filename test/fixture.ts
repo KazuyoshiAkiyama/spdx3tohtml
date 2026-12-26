@@ -13,12 +13,13 @@ export function fixture(name: string): string {
   return readFileSync(join(root, 'fixtures', name), 'utf8');
 }
 
+// With PAGE=kernel, dist/ is the build that scripts/kernel-tests.mjs makes.
 export function repoPath(...parts: string[]): string {
-  return join(root, ...parts);
+  return join(root, process.env['PAGE'] === 'kernel' ? join(...parts).replace(/^dist\b/, 'dist-kernel') : join(...parts));
 }
 
 export function noticesJson(): string {
-  return readFileSync(join(root, 'dist', 'notices.json'), 'utf8');
+  return readFileSync(repoPath('dist', 'notices.json'), 'utf8');
 }
 
 export function defaultConfigText(): string {

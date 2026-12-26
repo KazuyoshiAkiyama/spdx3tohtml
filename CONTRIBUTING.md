@@ -43,16 +43,16 @@ Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replace
 
 ## Build the kernel
 
-`kernel/` is a Rust crate that reads an SPDX document and answers the questions of the page. Its build is the WebAssembly module `dist/kernel.wasm`. `src/kernel/` holds the TypeScript that calls it. The page and the command move onto the kernel step by step. Until the last step, users get the page and the command without it.
+`kernel/` is a Rust crate that reads an SPDX document and answers the questions of the page. Its build is the WebAssembly module `dist/kernel.wasm`. `src/kernel/` holds the TypeScript that calls it. The page and the command move onto the kernel step by step. Until the last step, the page and the command that users get do not use it.
 
-`npm run build` and `npm test` build the kernel first. They need [rustup](https://rustup.rs), which installs the version of Rust that `kernel/rust-toolchain.toml` names, with its WebAssembly target. The first build fetches [spdx3-rs](https://github.com/KazuyoshiAkiyama/spdx3-rs) at the commit that `kernel/Cargo.toml` names.
+`npm run build` and `npm test` build the kernel first. They need [rustup](https://rustup.rs), which installs the version of Rust that `kernel/rust-toolchain.toml` names, with its WebAssembly target. The first build fetches [spdx3-rs](https://github.com/KazuyoshiAkiyama/spdx3-rs) at the commit that `kernel/Cargo.toml` names. An install of spdx3tohtml from its git repository runs this build too, so it needs rustup. An install from npm does not.
 
 **Without Rust.** You can change and test everything except `kernel/`:
 
-1. Download the artifact `kernel.wasm` of the job `kernel` from the last [CI run of `main`](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml?query=branch%3Amain), and unpack it to `dist/kernel.wasm`.
+1. Download the artifact `kernel.wasm` of the job `kernel` from the last [CI run of `main`](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml?query=branch%3Amain), and unpack it to `kernel/kernel.wasm`. The download needs a login to GitHub, and GitHub deletes an artifact after 90 days.
 2. Run `npm run build:page` in place of `npm run build`, and `node scripts/tests.mjs` in place of `npm test`.
 
-**Move a part of the page.** `npm run test:kernel` runs the light tests that mount the page, on the page on the kernel. `test/support/not-yet.ts` lists the tests and the answers that wait for a later step. An entry that passes is an error, so take it out in the change that makes it pass. To run one file, use `PAGE=kernel node scripts/tests.mjs test/<name>.test.ts`.
+**Move a part of the page or the command.** `npm run test:kernel` runs the light tests of the page against the page on the kernel. Run `npm run build` first. `test/support/replaced.ts` lists the modules that the tests get in another form. A module of the command goes there too: the script then also runs the tests of the command and of `convert()`, against a build in `dist-kernel/`. `test/support/not-yet.ts` lists the answers that wait for a later step, and how many cases of a test file fail until then. Another number is an error, so change it with the code. To run some files, use `npm run test:kernel -- test/<name>.test.ts`.
 
 **Change Rust or spdx3-rs.** The module contains code of the Rust standard library and of other packages. When you change the version of Rust or of spdx3-rs, write their notices again:
 
@@ -68,7 +68,7 @@ node scripts/gen-examples.mjs
 
 ## Run the tests
 
-`npm test` builds the command and the page, and then runs the light tests. The heavy tests are each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. When a file or a group of tests takes 2 s or more together, the light tests keep one case for each behavior, and the heavy tests cover the rest. For example, `test/edit-property.test.ts` runs seeds 1 and 2, and `test/edit-property.heavy.test.ts` runs seeds 3 to 8. A heavy test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tests.
+`npm test` builds the kernel, the command, and the page, and then runs the light tests. The heavy tests are each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. When a file or a group of tests takes 2 s or more together, the light tests keep one case for each behavior, and the heavy tests cover the rest. For example, `test/edit-property.test.ts` runs seeds 1 and 2, and `test/edit-property.heavy.test.ts` runs seeds 3 to 8. A heavy test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tests.
 
 ```sh
 npm test
@@ -305,6 +305,7 @@ The project uses these words with one meaning each, in the page, the code, and t
 | Group | A name that the writer of a page gives to a set of objects so that they share parts. In spdx3tohtml it is the table tab of the objects. |
 | Heap limit | The JavaScript memory that the browser gives the page. A document over the heap limit opens without the features that need the whole document in memory. |
 | Heavy test | A test that alone takes 2 s or more, uses 1 GiB or more, or reads a fetched sample. It runs before a release. Every other test is a light test. |
+| Image | The bytes in which spdx3-rs stores a document that was read. The kernel opens them without JSON. |
 | Level | How much a missing value of a column matters in an SBOM: required, recommended, or optional. The color of the heading shows it. |
 | Model issue | A property with fewer or more values than the SPDX 3.0.1 model allows, which the JSON Schema does not report. |
 | New identity | The new CreationInfo, and the new identifiers of the SpdxDocument and its SBOMs, that an export gives to an edited document. |
