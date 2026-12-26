@@ -425,9 +425,13 @@ impl Tabs {
             return 0;
         };
         let named = id.nodes().next().expect("the license has the id");
+        // Only those of a relationship are references, and they have keys of their own.
+        let ends = [Property::From, Property::To]
+            .map(|end| self.keys[end as usize].map(LinkKey::Property));
         let mut users: HashSet<End, Seeded> = HashSet::default();
         for link in named.referrers() {
             match link.key {
+                key if ends.contains(&Some(key)) => {}
                 LinkKey::Property(_) => {
                     users.insert(first(link.from));
                 }

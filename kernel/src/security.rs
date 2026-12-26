@@ -31,26 +31,6 @@ const READ: [&str; 21] = [
     "security_exploited",
 ];
 
-/// The properties that documentSections and displayName of src/model/ read.
-const DOCUMENT_READ: [&str; 16] = [
-    "type",
-    "spdxId",
-    "@id",
-    "name",
-    "simplelicensing_licenseExpression",
-    "dataLicense",
-    "rootElement",
-    "profileConformance",
-    "namespaceMap",
-    "import",
-    "creationInfo",
-    "created",
-    "createdBy",
-    "createdUsing",
-    "specVersion",
-    "comment",
-];
-
 impl Tabs {
     /// The JSON of a graph of the nodes with the properties that pass.
     fn graph_of(&self, nodes: &[u32], is_read: impl Fn(u32, &str) -> bool) -> String {
@@ -75,28 +55,33 @@ impl Tabs {
 
     /// The first SpdxDocument, its CreationInfo and what these name, as nodes in document order and as the JSON of a graph.
     fn document_part(&self) -> (Vec<u32>, String) {
-        let mut found: Vec<u32> = self.first_spdx_document.into_iter().collect();
-        let mut next = 0;
-        // What an element has under these keys, and then its CreationInfo.
-        while next < found.len().min(2) {
-            for key in [
-                "creationInfo",
-                "dataLicense",
-                "rootElement",
-                "createdBy",
-                "createdUsing",
-            ] {
-                let ends = self.references_of(self.node(found[next]), self.document.key(key));
-                let named: Vec<u32> = nodes_of(ends).collect();
-                if next == 0 || key.starts_with("created") {
-                    found.extend(named);
-                }
+        let named = |node: u32, key: &str| {
+            nodes_of(self.references_of(self.node(node), self.document.key(key)))
+        };
+        let mut found = Vec::new();
+        if let Some(document) = self.first_spdx_document {
+            let infos: Vec<u32> = named(document, "creationInfo").collect();
+            found.extend(
+                ["dataLicense", "rootElement"]
+                    .map(|key| named(document, key))
+                    .into_iter()
+                    .flatten(),
+            );
+            // The CreationInfo can also stand inside the document.
+            for holder in [document].into_iter().chain(infos) {
+                found.push(holder);
+                found.extend(
+                    ["createdBy", "createdUsing"]
+                        .map(|key| named(holder, key))
+                        .into_iter()
+                        .flatten(),
+                );
             }
-            next += 1;
         }
         found.sort_unstable();
         found.dedup();
-        let graph = self.graph_of(&found, |_, key| DOCUMENT_READ.contains(&key));
+        // The members of a collection are many, and the tab does not show them.
+        let graph = self.graph_of(&found, |_, key| key != Property::Element.name());
         (found, graph)
     }
 
