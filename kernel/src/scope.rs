@@ -1,4 +1,4 @@
-//! What belongs to an element that limits the tabs and the graph, with the rules of scopeMembers in src/model/scope.ts.
+//! What belongs to an element that limits the graph, with the rules of scopeMembers in src/model/scope.ts.
 
 use crate::packages::Seen;
 use crate::state::with;
