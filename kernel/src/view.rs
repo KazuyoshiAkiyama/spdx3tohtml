@@ -1,11 +1,11 @@
 //! The rows that a tab shows: search of the document, order, search of the table, filters, as viewRows of src/model/table-view.ts.
 
+use crate::argument::Argument;
 use crate::cells::{Batch, Cell, Cells, Given, Needle};
 use crate::collate::{Item, Weights, in_ascii, ranks};
-use crate::columns::{Row, TABS, rows_of};
+use crate::columns::{TABS, rows_of};
 use crate::packages::Seen;
-use crate::passage::Argument;
-use crate::state::{Made, weights_of, with, words_of};
+use crate::state::{Made, Seeded, weights_of, with, words_of};
 use crate::tabs::{TAB_COUNT, Tabs};
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -18,7 +18,7 @@ const NO_COLUMN: u32 = u32::MAX;
 const BLANK: u32 = u32::MAX;
 
 struct Sheet {
-    rows: Vec<Row>,
+    rows: Vec<u32>,
     columns: Vec<Column>,
 }
 
@@ -86,7 +86,7 @@ impl View {
         let mut made = vec![Vec::with_capacity(rows.len()); missing.len()];
         let mut seen = Seen::new(tabs);
         for &row in &rows {
-            let object = tabs.node(row.node).object();
+            let object = tabs.node(row).object();
             for (made, &column) in made.iter_mut().zip(&missing) {
                 made.push(self.cells.cell(tabs, tab, column, row, object, &mut seen));
             }
@@ -133,7 +133,7 @@ impl View {
             .open()
             .rows
             .iter()
-            .map(|row| is_hit[row.node as usize])
+            .map(|&row| is_hit[row as usize])
             .collect();
         let columns = TABS[self.tab as usize];
         let (own, others): (Vec<usize>, Vec<usize>) =
@@ -153,7 +153,7 @@ impl View {
         for at in 0..hit.len() {
             if hit[at] && !found[at] {
                 let row = self.open().rows[at];
-                let object = tabs.node(row.node).object();
+                let object = tabs.node(row).object();
                 found[at] = own.iter().any(|&column| {
                     let cell = self
                         .cells
@@ -167,8 +167,8 @@ impl View {
 
     /// The question: tab, column of the order or NO_COLUMN, 1 for descending, search of the document, search of the table, and for each filter its column, its text, and the number of its values or NO_VALUES before them.
     /// Texts to search are trimmed and in lower case. The rank of the column must be there.
-    /// The answer is the number of rows before and after the filters.
-    pub fn ask(&mut self, tabs: &Tabs, mut question: Argument) -> [u32; 2] {
+    /// The answer is the number of rows.
+    pub fn ask(&mut self, tabs: &Tabs, mut question: Argument) -> u32 {
         const NO_VALUES: u32 = u32::MAX;
         let (tab, order, descending) =
             (question.word() as u8, question.word(), question.word() == 1);
@@ -234,7 +234,7 @@ impl View {
             self.filters.push((column, found));
         }
         self.shown = self.filtered(None);
-        [self.searched.len() as u32, self.shown.len() as u32]
+        self.shown.len() as u32
     }
 
     /// The rows that all filters let through, but for the filter of one column.
@@ -247,13 +247,9 @@ impl View {
         rows
     }
 
-    /// The nodes of the shown rows.
-    pub fn nodes(&self) -> Vec<u32> {
+    pub fn shown_nodes(&self) -> Vec<u32> {
         let rows = &self.open().rows;
-        self.shown
-            .iter()
-            .map(|&row| rows[row as usize].node)
-            .collect()
+        self.shown.iter().map(|&row| rows[row as usize]).collect()
     }
 
     /// Ranks the texts of a column. The answer is empty if that is done. Else JS has to rank the texts, whose ends are the answer.
@@ -313,7 +309,7 @@ impl View {
             .collect();
         // Ids share their starts, which are found by their place in memory. The first head is empty.
         let mut heads = vec![""];
-        let mut head_of = HashMap::new();
+        let mut head_of: HashMap<_, _, Seeded> = HashMap::default();
         let items: Option<Vec<Item>> = made.as_ref().map(|made| {
             let mut made = made.iter();
             parts
@@ -392,7 +388,7 @@ impl View {
             /// The cell that was counted last.
             cell: Option<Cell>,
         }
-        let mut place_of: HashMap<String, usize> = HashMap::new();
+        let mut place_of: HashMap<String, usize, Seeded> = HashMap::default();
         let mut facts: Vec<Fact> = Vec::new();
         let mut found = String::new();
         for same in cells.chunk_by(|a, b| a.0 == b.0) {
@@ -465,24 +461,20 @@ impl View {
         )
     }
 
-    /// The shown rows from a place. The lists are 3 words for each row, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS.
+    /// The shown rows from a place. The lists are the nodes of the rows, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS.
     pub fn rows(&mut self, tabs: &Tabs, from: usize, count: usize) -> ([Vec<u32>; 5], String) {
-        let rows: Vec<Row> = self
+        let rows: Vec<u32> = self
             .shown
             .iter()
             .skip(from)
             .take(count)
             .map(|&row| self.open().rows[row as usize])
             .collect();
-        let words = rows
-            .iter()
-            .flat_map(|row| [row.node, row.from, row.to])
-            .collect();
         let mut ends = Vec::new();
         let mut batch = Batch::default();
         let mut seen = Seen::new(tabs);
-        for row in rows {
-            let object = tabs.node(row.node).object();
+        for &row in &rows {
+            let object = tabs.node(row).object();
             for column in 0..TABS[self.tab as usize].len() {
                 let cell = self
                     .cells
@@ -494,7 +486,7 @@ impl View {
         }
         (
             [
-                words,
+                rows,
                 ends,
                 batch.first_ends,
                 batch.second_ends,
@@ -505,14 +497,13 @@ impl View {
     }
 }
 
-/// The input is the question of `View::ask`. The answer is the number of rows before and after the filters.
+/// The input is the question of `View::ask`. Gives the number of rows.
 #[unsafe(no_mangle)]
-extern "C" fn view() {
+extern "C" fn view() -> u32 {
     with(|state| {
         let question = std::mem::take(&mut state.input);
         let Made { tabs, view, .. } = state.made();
-        let counts = view.ask(tabs, Argument(&question));
-        state.answer([counts.to_vec()], []);
+        view.ask(tabs, Argument(&question))
     })
 }
 
@@ -520,7 +511,7 @@ extern "C" fn view() {
 #[unsafe(no_mangle)]
 extern "C" fn shown() {
     with(|state| {
-        let nodes = state.made().view.nodes();
+        let nodes = state.made().view.shown_nodes();
         state.answer([nodes], []);
     })
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { removeNode } from '../src/kernel/index.ts';
 import { openText } from '../src/kernel/node.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
@@ -14,7 +15,7 @@ import { answersOf, openToday } from './support/today.ts';
 describe('the kernel gives what the code of today gives', () => {
   for (const name of HEAVY) it(`for ${name}`, () => compareDocument(name, DOCUMENTS[name]!));
 
-  // Each takes about 20 s, so one text to search for is enough.
+  // One text to search for, because these documents are large.
   for (const [name, text] of Object.entries({ ...NESTED, ...LONG_LISTS })) it(`for ${name}`, () => compareViews(name, answersOf(parseDocument(text)), answersOfKernel(openText(text)), ['e']));
 
   const fixtures = documents().filter(({ name, before, vex }) => !ONE_ELEMENT.includes(name) && !before && !vex);
@@ -36,7 +37,7 @@ describe('the kernel gives what the code of today gives', () => {
     const graph = [{ type: 'software_Package', spdxId: 'p' }, ...files.flatMap((spdxId) => [{ type: 'software_File', spdxId }, { type: 'Relationship', spdxId: `r/${spdxId}`, from: 'p', to: [spdxId], relationshipType: 'contains' }])];
     const text = JSON.stringify({ '@graph': [...graph, { type: 'software_Sbom', spdxId: 's', element: graph.map(({ spdxId }) => spdxId) }] });
     const side = openText(text), start = performance.now();
-    side.remove(0);
+    removeNode(side, 0);
     assert.ok(performance.now() - start < 500);
     assert.equal(answersOfKernel(side).exported(), indented(removeElementCascade(parseDocument(text), 0).document));
   });

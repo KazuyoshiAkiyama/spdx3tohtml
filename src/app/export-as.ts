@@ -220,7 +220,7 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
   };
 }
 
-function fileStem(title: string): string {
+export function fileStem(title: string): string {
   const cleaned = title.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 80);
   return cleaned === '' ? 'spdx3tohtml' : cleaned;
 }

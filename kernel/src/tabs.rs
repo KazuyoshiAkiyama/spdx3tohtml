@@ -1,6 +1,7 @@
 //! One state of the document: which nodes are in which tab, how relationships join them, and which packages hold which files. Nodes are numbers of `NodeId`, which ascend in the order of the document.
 
 use crate::packages::Contents;
+use crate::state::Seeded;
 use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Target, Text, TextId, Value};
 use std::collections::{HashMap, HashSet};
@@ -130,7 +131,7 @@ pub struct Tabs {
     keys: Vec<Option<Key>>,
     kinds: Vec<Kind>,
     /// The kinds by the string of the type. A list of types is looked up in `kinds`.
-    known: HashMap<TextId, u32>,
+    known: HashMap<TextId, u32, Seeded>,
     /// Node -> its place in `kinds`.
     kind_of: Vec<u32>,
     /// The place in the document of the next node to read.
@@ -138,8 +139,7 @@ pub struct Tabs {
     joined: [Joined; FACTS.len()],
     /// The relationships from what has a vulnerability to it.
     pub vulnerability_links: Vec<u32>,
-    /// The first SpdxDocument.
-    pub first_document: Option<u32>,
+    pub first_spdx_document: Option<u32>,
     pub counts: [u32; TAB_COUNT],
     /// Values such as a hash can stand in nodes of their own.
     pub has_values_apart: bool,
@@ -209,12 +209,12 @@ impl Tabs {
             document,
             keys,
             kinds: Vec::new(),
-            known: HashMap::new(),
+            known: HashMap::default(),
             next: 0,
             kind_of,
             joined: Default::default(),
             vulnerability_links: Vec::new(),
-            first_document: None,
+            first_spdx_document: None,
             counts: [0; TAB_COUNT],
             has_values_apart: false,
             contents: Contents::default(),
@@ -232,7 +232,7 @@ impl Tabs {
             kind_of,
             joined,
             vulnerability_links,
-            first_document,
+            first_spdx_document,
             counts,
             ..
         } = self;
@@ -287,8 +287,8 @@ impl Tabs {
             } else {
                 1
             };
-            if first_document.is_none() && !kind.is_relationship && kind.is("SpdxDocument") {
-                *first_document = Some(number);
+            if first_spdx_document.is_none() && !kind.is_relationship && kind.is("SpdxDocument") {
+                *first_spdx_document = Some(number);
                 counts[DOCUMENT as usize] += 1;
                 counts[kind.tab as usize] -= 1;
             }
@@ -397,7 +397,7 @@ impl Tabs {
 pub fn distinct<T: Copy + Eq + Hash>(items: impl Iterator<Item = T>) -> Vec<T> {
     let mut found: Vec<T> = items.collect();
     if found.len() > 1 {
-        let mut seen = HashSet::new();
+        let mut seen: HashSet<T, Seeded> = HashSet::default();
         found.retain(|&item| seen.insert(item));
     }
     found

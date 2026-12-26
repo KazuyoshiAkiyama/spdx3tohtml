@@ -1,6 +1,7 @@
 // The kernel in Node.js.
 import { readFileSync } from 'node:fs';
-import { encoding, opening, seedHashes, type Kernel, type Report } from './kernel.ts';
+import { encoding, opening, type Report } from './document.ts';
+import { seedHashes, type Kernel } from './kernel.ts';
 
 const compiled = new WebAssembly.Module(readFileSync(new URL('../../dist/kernel.wasm', import.meta.url)));
 

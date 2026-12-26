@@ -1,4 +1,4 @@
-//! The one state of the kernel, and the way of each exported function into it.
+//! The one state of the kernel, and how each exported function gets it.
 
 use crate::cells::Given;
 use crate::collate::Weights;
@@ -6,7 +6,9 @@ use crate::tabs::Tabs;
 use crate::view::View;
 use spdx3_rs::{Change, Document, ImageReader, JsonPieces, Reader, Undo, set_hash_seed};
 use std::cell::RefCell;
+use std::hash::{BuildHasher, DefaultHasher, Hasher};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The states that can be taken back, as HISTORY_LIMIT of src/app/page-commands.ts.
 const HISTORY: usize = 100;
@@ -48,16 +50,31 @@ pub struct State {
     pub versions: Vec<Version>,
     /// The place of the version that is shown.
     pub now: usize,
-    /// The ways between each version and the next one.
-    pub ways: Vec<Undo>,
+    /// The undo between each version and the next one.
+    pub undos: Vec<Undo>,
     pub version_count: u32,
     pub made_count: u32,
     pub pieces: Option<JsonPieces>,
-    pub reader: Option<Reader>,
+    pub reader: Reader,
 }
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::default();
+}
+
+static SEED: AtomicU64 = AtomicU64::new(0);
+
+/// The hashes of each table of the kernel, because WebAssembly gives those of the standard library no random number.
+#[derive(Clone, Default)]
+pub struct Seeded;
+
+impl BuildHasher for Seeded {
+    type Hasher = DefaultHasher;
+    fn build_hasher(&self) -> DefaultHasher {
+        let mut hasher = DefaultHasher::new();
+        hasher.write_u64(SEED.load(Ordering::Relaxed));
+        hasher
+    }
 }
 
 /// Each exported function works in here, and none calls another one.
@@ -93,7 +110,7 @@ impl State {
         ];
     }
 
-    /// Puts a version behind the one that is shown, in place of those that were taken back.
+    /// Adds a version after the shown one, in place of those that were taken back.
     pub fn apply(&mut self, change: Change) -> u32 {
         match self.document.apply(change) {
             Ok(undo) => {
@@ -101,8 +118,8 @@ impl State {
                     [undo.changed().iter().map(|&node| node.into()).collect()],
                     [],
                 );
-                self.ways.truncate(self.now);
-                self.ways.push(undo);
+                self.undos.truncate(self.now);
+                self.undos.push(undo);
                 let given = self.versions[self.now].given.clone();
                 self.versions.truncate(self.now + 1);
                 self.add_version(given);
@@ -124,7 +141,7 @@ impl State {
         });
         let oldest = self.versions.len().saturating_sub(HISTORY + 1);
         self.versions.drain(..oldest);
-        self.ways.drain(..oldest);
+        self.undos.drain(..oldest);
         self.show(self.versions.len() - 1);
     }
 
@@ -159,10 +176,11 @@ impl State {
     }
 }
 
-/// For `spdx3_rs::set_hash_seed`, before a document is opened or read.
+/// The random number of all hashes, before a document is opened or read.
 #[unsafe(no_mangle)]
 extern "C" fn seed(seed: u64) {
     set_hash_seed(seed);
+    SEED.store(seed, Ordering::Relaxed);
 }
 
 /// Room for an argument of `length` bytes.
@@ -194,7 +212,7 @@ extern "C" fn facts() {
         );
         let Made { number, tabs, .. } = state.made();
         let document = tabs
-            .first_document
+            .first_spdx_document
             .map_or("null".into(), |node| node.to_string());
         let facts = format!(
             r#"{{"counts":{:?},"document":{document},"versions":{versions:?},"now":{now},"made":{number}}}"#,
@@ -204,23 +222,23 @@ extern "C" fn facts() {
     })
 }
 
-/// Shows the version before with 0, or the one behind with 1, if it is there.
+/// Shows the version before with 0, or the one after with 1, if it is there.
 #[unsafe(no_mangle)]
 extern "C" fn step(forward: u32) {
     with(|state| {
-        let way = if forward == 1 {
+        let at = if forward == 1 {
             Some(state.now)
         } else {
             state.now.checked_sub(1)
         };
-        if let Some(way) = way
-            && let Some(undo) = state.ways.get_mut(way)
+        if let Some(at) = at
+            && let Some(undo) = state.undos.get_mut(at)
         {
             state
                 .document
                 .revert(undo)
-                .expect("the ways are taken in their order");
-            state.show(if forward == 1 { way + 1 } else { way });
+                .expect("the undos are taken in their order");
+            state.show(if forward == 1 { at + 1 } else { at });
         }
     })
 }

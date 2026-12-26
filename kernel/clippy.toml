@@ -1,2 +1,4 @@
 # A Text holds its document, whose caches do not change how it compares.
 ignore-interior-mutability = ["spdx3_rs::Text"]
+# `Seeded` of src/state.rs gives a table its hashes.
+disallowed-methods = ["std::collections::HashMap::new", "std::collections::HashSet::new"]

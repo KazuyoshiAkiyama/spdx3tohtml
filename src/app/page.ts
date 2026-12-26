@@ -1,9 +1,10 @@
-// The page on the kernel: the tabs Packages and Files with the table, the header and the dialogs of today's page.
+// The page on the kernel: the tabs Packages and Files, in the shell of the page of the command.
 import { createApp } from 'vue';
 import App from './App.vue';
 import { buildClipStatus, copyCommands, type ClipboardApi } from './clipboard.ts';
 import { el } from './dom.ts';
 import { download } from './download.ts';
+import { fileStem } from './export-as.ts';
 import { focusIsLost, rememberFocusTarget, restoreFocus } from './focus.ts';
 import { text } from './i18n.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
@@ -12,25 +13,20 @@ import { nextScreen, startScreen, type InteractionMode, type ScreenEvent } from 
 import { searchField } from './search-field.ts';
 import type { ShellCommands, ShellHandle } from './shell.ts';
 import { columnCheck, createTablePage, type TabCounts, type TablePage, type TablePageModel } from './table-page.ts';
+import { PAGE_ROWS } from './table-pager.ts';
 import type { Grid, GridMount } from './table.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import type { Lang } from '../html/page.ts';
 import { ADD_ROW, activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableSort } from '../model/tables.ts';
 import type { GridTab, TabId } from '../model/tabs.ts';
 import type { Notices } from '../notice/notices.ts';
-import { editing, perVersion, Refused, type Findings, type Kernel } from '../kernel/index.ts';
+import { askView, editing, exportPieces, facetsOf, perVersion, Refused, shownNodes, type Findings, type Kernel } from '../kernel/index.ts';
 import { kernelRows } from './kernel-rows.ts';
 import { turn } from './open-kernel.ts';
 
 const SEARCH_DELAY = 200;
-const PAGE_ROWS = 1000; // As in table-pager.ts, which does not export it.
 const NOT_HERE: Record<Lang, string> = { en: 'Not part of this page yet', ja: 'このページにはまだ含まれていません' };
 const REFUSED: Record<Lang, string> = { en: 'The change was refused', ja: '変更できませんでした' };
-
-// The rule of fileStem in export-as.ts, which it does not export.
-function fileStem(title: string): string {
-  return title.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 80) || 'spdx3tohtml';
-}
 
 export interface PageOptions {
   root: HTMLElement;
@@ -46,8 +42,7 @@ export interface PageOptions {
   searchDelay?: number;
 }
 
-// Gives what takes the page away.
-export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid: mountGrid, clipboard, hash = '', searchDelay = SEARCH_DELAY }: PageOptions): () => void {
+export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid: mountGrid, clipboard, hash = '', searchDelay = SEARCH_DELAY }: PageOptions): { unmount: () => void } {
   const edits = editing(side, findings);
   const state = {
     lang,
@@ -125,7 +120,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       rows: isHere(tab) ? rowsFor({ tab, sort, query: state.query, within, filters }) : [],
       total: counts[tab] ?? 0,
       search: tableField.pending() ?? within,
-      facets: (column) => side.facets(tab, column),
+      facets: (column) => facetsOf(side, tab, column),
       editor: edits.editor,
       selectedRowKey: null, scope: null, graphFilter: { query: state.query, type: '' }, panel: [], document: facts.document, diff: null,
     };
@@ -134,8 +129,8 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   // showNewElement of page-commands.ts: what hides the element goes, and the table turns to its row.
   function showNewElement(tab: GridTab, node: number): void {
     const isHidden = (query: string, within: string, filters: ColumnFilters): boolean => {
-      side.view({ tab, query, within, filters });
-      return !side.shown().includes(node);
+      askView(side, { tab, query, within, filters });
+      return !shownNodes(side).includes(node);
     };
     const within = state.within[tab] ?? '', filters = state.filters[tab] ?? NO_FILTERS;
     if (within !== '' && isHidden('', within, NO_FILTERS)) state.within = { ...state.within, [tab]: '' };
@@ -145,9 +140,9 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       showQuery();
     }
     render();
-    // The pager finds no row in PagedRows, so the page is turned with its field.
-    const field = root.querySelector<HTMLInputElement>('[data-role="page-number"]')!, page = String(Math.floor(side.shown().indexOf(node) / PAGE_ROWS) + 1);
-    if (field.value !== page) {
+    // The pager finds no row in PagedRows, so the page is turned with its field, which a table of one page does not have.
+    const field = root.querySelector<HTMLInputElement>('[data-role="page-number"]'), page = String(Math.floor(shownNodes(side).indexOf(node) / PAGE_ROWS) + 1);
+    if (field && field.value !== page) {
       field.value = page;
       field.dispatchEvent(new Event('change'));
     }
@@ -205,7 +200,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       try {
         // Each piece goes to the browser as a blob, which can lie on the disk, and a turn lets the page answer.
         const pieces: Blob[] = [];
-        for (const piece of side.exportPieces()) {
+        for (const piece of exportPieces(side)) {
           pieces.push(new Blob([piece]));
           await turn();
         }
@@ -280,8 +275,10 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     initialLang: state.lang, initialScreen: state.screen, title, icon: document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '', exportable: true, commands, onReady: wire,
   });
   app.mount(root);
-  return () => {
-    closed.abort();
-    app.unmount();
+  return {
+    unmount() {
+      closed.abort();
+      app.unmount();
+    },
   };
 }

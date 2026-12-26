@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
 import { fromBase64 } from '../src/app/open-kernel.ts';
-import { editing, perVersion, readFindings, type Kernel } from '../src/kernel/index.ts';
+import { askView, change, editing, encoding, exportPieces, facetsOf, giveCells, opening, perVersion, readFindings, shownNodes, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { parseDocument } from '../src/model/document.ts';
+import { createElement, setProperty } from '../src/model/edit.ts';
 import type { GridTab } from '../src/model/tabs.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
 import { answersOf } from './support/kernel-answers.ts';
@@ -14,9 +15,9 @@ import { compareEdits } from './support/kernel-edits.ts';
 import { compareDocument } from './support/kernel-views.ts';
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
-const exported = (side: Kernel): string => Buffer.concat([...side.exportPieces()]).toString();
+const exported = (side: Kernel): string => Buffer.concat([...exportPieces(side)]).toString();
 const editingOf = (side: Kernel) => editing(side, runThrough(readFindings(side)));
-const setName = (side: Kernel, name: string): void => void side.edit([{ do: 'set', node: 0, key: 'name', text: JSON.stringify(name) }]);
+const setName = (side: Kernel, name: string): void => void change(side, [{ do: 'set', node: 0, key: 'name', text: JSON.stringify(name) }]);
 const PAIR = DOCUMENTS['order of X and Y']!;
 
 describe('the kernel gives what the code of today gives', () => {
@@ -40,37 +41,37 @@ describe('the kernel', () => {
   it('sorts texts that share many bytes, for which a sort that calls itself has no stack', () => {
     const count = 2800;
     const side = openText(JSON.stringify({ '@graph': Array.from({ length: count }, (_, i) => ({ type: 'software_File', spdxId: `${'a'.repeat(8 * (count - 1 - i))}1` })) }));
-    side.view({ tab: 'files', sort: { column: 'id', direction: 'asc' } });
-    assert.deepEqual(side.shown(), Uint32Array.from({ length: count }, (_, i) => count - 1 - i));
+    askView(side, { tab: 'files', sort: { column: 'id', direction: 'asc' } });
+    assert.deepEqual(shownNodes(side), Uint32Array.from({ length: count }, (_, i) => count - 1 - i));
   });
 
   it('puts cells that JS gives again in the place of the ones before, also in a column that was read', () => {
     const side = openText(PAIR), column = 'vulnerabilities', tab = 'packages';
     for (const value of ['zzz', 'aaa']) {
-      side.give([{ tab, column, element: 0, items: [{ shown: value, value }] }]);
-      const found = ['aaa', 'zzz'].filter((contains) => side.view({ tab, sort: { column, direction: 'asc' }, filters: { [column]: { contains, values: null } } }).shown === 1);
-      assert.deepEqual([found, side.facets(tab, column).map((facet) => facet.value)], [[value], [value, '']]);
+      giveCells(side, [{ tab, column, element: 0, items: [{ shown: value, value }] }]);
+      const found = ['aaa', 'zzz'].filter((contains) => askView(side, { tab, sort: { column, direction: 'asc' }, filters: { [column]: { contains, values: null } } }) === 1);
+      assert.deepEqual([found, facetsOf(side, tab, column).map((facet) => facet.value)], [[value], [value, '']]);
     }
   });
 
   it('gives the values of a filter after an undo that leads to a version whose last question was for another tab', () => {
     const answers = answersOf(openText(DOCUMENTS['cells of Files']!)), side = openText(DOCUMENTS['cells of Files']!), edits = editingOf(side);
-    side.view({ tab: 'packages' });
+    askView(side, { tab: 'packages' });
     edits.set({ index: 0, key: 'name' }, 'another');
-    side.view({ tab: 'packages' });
-    side.view({ tab: 'files' });
+    askView(side, { tab: 'packages' });
+    askView(side, { tab: 'files' });
     edits.undo();
-    for (const column of ['concluded', 'supplier', 'files'] as const) assert.deepEqual(side.facets('packages', column), answers.facets('packages' satisfies GridTab, {}, column));
+    for (const column of ['concluded', 'supplier', 'files'] as const) assert.deepEqual(facetsOf(side, 'packages', column), answers.facets('packages' satisfies GridTab, {}, column));
   });
 
   it('keeps the shown version and 100 before it, and what is kept for versions goes with them', () => {
     const side = openText(PAIR), kept = new Map<number, number>(), numbers = perVersion(side, kept);
-    const change = (i: number): void => { setName(side, `${i}`); numbers.set(i); };
-    for (let i = 0; i < 130; i++) change(i);
+    const rename = (i: number): void => { setName(side, `${i}`); numbers.set(i); };
+    for (let i = 0; i < 130; i++) rename(i);
     assert.deepEqual([side.facts().versions.length, kept.size], [101, 101]);
     for (let i = 0; i < 60; i++) side.step(false);
     assert.equal(numbers.get(), 69);
-    change(-1);
+    rename(-1);
     assert.deepEqual([side.facts().versions.length, kept.size, side.facts().canRedo], [42, 42, false]);
   });
 
@@ -81,6 +82,38 @@ describe('the kernel', () => {
     const side = opened(PAIR), { versions, canUndo } = side.facts();
     side.step(false);
     assert.deepEqual([versions.length, canUndo, exported(side)], [1, false, indented(parseDocument(PAIR))]);
+  });
+
+  it('opens a second document after an opening that was dropped, wherever it stopped', () => {
+    const { image } = encode([bytesOf(fixture('agl-base-files.spdx.json'))]), second = encode([bytesOf(PAIR)]).image;
+    let step = 0;
+    for (let isOpen = false; !isOpen; step++) {
+      const instance = newInstance(), first = opening(instance, image.length);
+      first.add(image);
+      const steps = first.steps();
+      for (let i = 0; i <= step; i++) isOpen = steps.next().done === true;
+      assert.equal(exported(openImage(second, instance)), indented(parseDocument(PAIR)), `after step ${step}`);
+    }
+    assert.ok(step > 3);
+  });
+
+  it('reads a document after one that was dropped and after one that was refused', () => {
+    const instance = newInstance();
+    encoding(instance).add(bytesOf('{"@graph":[{"type":'));
+    const refused = encoding(instance);
+    assert.throws(() => refused.add(bytesOf('{]')));
+    const reading = encoding(instance);
+    reading.add(bytesOf(PAIR));
+    assert.equal(exported(openImage(reading.end().image)), indented(parseDocument(PAIR)));
+  });
+
+  it('finds a CreationInfo and an id that only an object inside an element has, as the code of today does', () => {
+    const inside = { type: 'CreationInfo', created: '2026-01-01T00:00:00Z', createdBy: [{ type: 'Person', spdxId: 'inside' }] };
+    const text = JSON.stringify({ '@graph': [{ type: 'SpdxDocument', spdxId: 'd' }, { type: 'software_Package', spdxId: 'p', creationInfo: inside }, { type: 'software_Package', spdxId: 'q' }] });
+    const side = openText(text), edits = editingOf(side), id = (): string => 'new';
+    edits.set({ index: 2, key: 'suppliedBy' }, 'inside');
+    edits.add('software_File', 'x', id);
+    assert.equal(exported(side), indented(createElement(setProperty(parseDocument(text), 2, 'suppliedBy', 'inside'), { type: 'software_File', name: 'x' }, id)));
   });
 
   it('renames also in references that are objects, which is a decided difference from the code of today', () => {
@@ -100,9 +133,9 @@ describe('the kernel', () => {
 
   it('gives pieces of the export that stay as they are while its memory grows', () => {
     const side = openText(fixture('minimum-elements.spdx.json')), pieces = [];
-    for (const piece of side.exportPieces(1 << 10)) {
+    for (const piece of exportPieces(side, 1 << 10)) {
       pieces.push(piece);
-      if (pieces.length === 2) side.passage.put(new Uint8Array(8 << 20));
+      if (pieces.length === 2) side.calls.put(new Uint8Array(8 << 20));
     }
     assert.ok(pieces.length > 2);
     assert.equal(Buffer.concat(pieces).toString(), exported(side));

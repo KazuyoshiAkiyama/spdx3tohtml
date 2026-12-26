@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-/// The weight of each ASCII character, which is 0 if the collator skips it, and behind them for the next characters the ASCII one that the collator holds equal, or 0.
+/// The weight of each ASCII character, which is 0 if the collator skips it, and after them for the next characters the ASCII one that the collator holds equal, or 0.
 pub type Weights = [u8; 384];
 
 /// The text in ASCII that the collator holds equal. None if there is none with a character for each.
@@ -24,7 +24,7 @@ pub struct Item<'a> {
     pub rest: [&'a str; 3],
 }
 
-/// `number` tells what follows a digit that starts a number: its count, or as many digits.
+/// `number` is 0 outside a number, COUNT when the count of its digits comes next, and then the digits that are left.
 #[derive(Clone, Copy)]
 struct Entry {
     /// The next 8 bytes of the key.
@@ -48,7 +48,7 @@ struct Texts<'a> {
 
 /// Texts that the collator holds equal get the same number. None if a text needs the collator.
 pub fn ranks(items: &[Item], heads: &[&str], weights: &Weights) -> Option<Vec<u32>> {
-    // The digits at the end of a text behind a number of digits. None for a text that needs the collator.
+    // The digits at the end of a text that follows a number of digits. None for a text that needs the collator.
     let digits_after = |digits: usize, text: &&str| {
         text.bytes().try_fold(digits, |digits, byte| {
             let digits = if byte.is_ascii_digit() { digits + 1 } else { 0 };

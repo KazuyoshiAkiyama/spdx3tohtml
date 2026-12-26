@@ -1,6 +1,7 @@
 //! Cells and their texts. Search, order, filters and drawing read a cell in the same way.
 
-use crate::columns::{Reads, Row, TABS};
+use crate::columns::{Reads, TABS};
+use crate::state::Seeded;
 use crate::tabs::{End, Tabs};
 use spdx3_rs::{Hits, Text, TextId};
 use std::borrow::Cow;
@@ -62,7 +63,7 @@ struct GivenText {
     value: usize,
 }
 
-/// The texts and cells from JS, behind those of KINDS.
+/// The texts and cells from JS, after those of KINDS.
 pub struct Given {
     texts: Vec<GivenText>,
     /// Tab, column and node, then the place of a text, sorted.
@@ -106,7 +107,7 @@ impl Given {
 
 pub struct Cells {
     lists: Vec<Rc<List>>,
-    place_of: HashMap<Rc<List>, u32>,
+    place_of: HashMap<Rc<List>, u32, Seeded>,
     pub given: Rc<Given>,
 }
 
@@ -205,7 +206,7 @@ impl Cells {
     pub fn new(given: Rc<Given>) -> Cells {
         Cells {
             lists: Vec::new(),
-            place_of: HashMap::new(),
+            place_of: HashMap::default(),
             given,
         }
     }
@@ -278,7 +279,6 @@ impl Cells {
             }
         }
     }
-    /// Has the cell no text?
     pub fn is_blank(&self, tabs: &Tabs, cell: Cell) -> bool {
         match cell {
             Cell::Text(_) | Cell::Hash(..) => false,
@@ -306,7 +306,6 @@ impl Cells {
         }
     }
 
-    /// Does the shown text hold the needle?
     pub fn holds(&self, tabs: &Tabs, cell: Cell, needle: &Needle) -> bool {
         match cell {
             Cell::Nothing => false,
@@ -356,7 +355,7 @@ impl Cells {
         tabs: &Tabs,
         tab: u8,
         column: usize,
-        row: Row,
+        row: u32,
         cell: Cell,
         batch: &mut Batch,
     ) {
@@ -365,7 +364,7 @@ impl Cells {
             // 1 and 2 for the property that holds the id, 0 for none.
             (Reads::Id, Cell::Id(_)) => batch.part(
                 [&self.text(tabs, cell), ""],
-                if tabs.node(row.node).object().text("spdxId").is_some() {
+                if tabs.node(row).object().text("spdxId").is_some() {
                     1
                 } else {
                     2

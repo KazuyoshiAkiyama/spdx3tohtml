@@ -3,13 +3,14 @@
 use crate::columns::TABS;
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
-use spdx3_rs::{ImageReader, JsonForm, WriteOptions};
+use spdx3_rs::{ImageReader, JsonForm, Reader, WriteOptions};
 use std::rc::Rc;
 
-/// Room for an image of `length` bytes, which stays in its place until the first `open_image`.
+/// Starts an opening, and drops one that was not finished. The answer is room for an image of `length` bytes, which stays in its place until the first `open_image`.
 #[unsafe(no_mangle)]
 extern "C" fn image_room(length: usize) -> *mut u8 {
     with(|state| {
+        state.image_reader = None;
         state.image = vec![0; length];
         state.image.as_mut_ptr()
     })
@@ -58,40 +59,44 @@ extern "C" fn open_tabs() -> u32 {
     })
 }
 
-/// The input is the next bytes of a document. 1 if it is refused, and the answer is the reason.
+/// Starts to read a document, and drops one that was not finished or was refused.
+#[unsafe(no_mangle)]
+extern "C" fn start_reading() {
+    with(|state| state.reader = Reader::default());
+}
+
+/// The input is the next bytes of the document. 1 if it is refused, and the answer is the reason.
 #[unsafe(no_mangle)]
 extern "C" fn read_bytes() -> u32 {
     with(|state| {
-        let result = state.reader.get_or_insert_default().push(&state.input);
+        let result = state.reader.push(&state.input);
         let error = result.err().map(|error| error.to_string());
         state.answer([], error.clone().unwrap_or_default());
         error.is_some() as u32
     })
 }
 
-/// The answer is what the reader noticed and the image of the document of `read`, or with 1 the reason why it is refused.
+/// The answer is what the reader noticed and the image of the document from `read_bytes`, or with 1 the reason why it is refused.
 #[unsafe(no_mangle)]
 extern "C" fn image() -> u32 {
-    with(
-        |state| match state.reader.take().unwrap_or_default().finish() {
-            Ok(document) => {
-                let report = document.report();
-                state.answer(
-                    [vec![
-                        report.replaced_utf8 as u32,
-                        report.replaced_surrogates as u32,
-                        report.inexact_numbers as u32,
-                    ]],
-                    document.to_image(),
-                );
-                0
-            }
-            Err(error) => {
-                state.answer([], error.to_string());
-                1
-            }
-        },
-    )
+    with(|state| match std::mem::take(&mut state.reader).finish() {
+        Ok(document) => {
+            let report = document.report();
+            state.answer(
+                [vec![
+                    report.replaced_utf8 as u32,
+                    report.replaced_surrogates as u32,
+                    report.inexact_numbers as u32,
+                ]],
+                document.to_image(),
+            );
+            0
+        }
+        Err(error) => {
+            state.answer([], error.to_string());
+            1
+        }
+    })
 }
 
 /// Starts to write the document that is shown. Edits after that do not change what is written.

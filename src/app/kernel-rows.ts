@@ -2,7 +2,7 @@
 import type { PagedRows } from './table-pager.ts';
 import type { Row } from '../model/tables.ts';
 import type { GridTab } from '../model/tabs.ts';
-import { rowsOf, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
+import { askView, rowsOf, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
 
 const VERSIONS_DRAWN = 10;
 
@@ -14,7 +14,7 @@ export function kernelRows(side: Kernel, given: () => Given): (question: Questio
   return (question) => {
     const { made } = side.facts(), known = answers.get(made);
     if (known && (Object.keys(question) as (keyof Question)[]).every((part) => question[part] === known.question[part])) return known.rows;
-    const { shown } = side.view(question);
+    const shown = askView(side, question);
     let page: { start: number; rows: readonly Row[] } | null = null;
     const rows: PagedRows = {
       length: shown,

@@ -1,13 +1,13 @@
 //! The kernel: one document in linear memory, with the states that its edits lead to. JS writes an argument into `input(length)`, calls, and reads the answer that `result()` leads to.
 //! Each file has the functions that it exports at its end. An exported name must not be one of the C library, because `cargo test` links it into a program: `read` would take the place of its own.
 
+mod argument;
 mod cells;
 mod collate;
 mod columns;
 mod document;
 mod edits;
 mod packages;
-mod passage;
 mod security;
 mod state;
 mod tabs;

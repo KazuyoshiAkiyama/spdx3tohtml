@@ -1,20 +1,20 @@
 import type { Mounted, MountOptions } from '../../src/app/mount.ts';
 import { mount as mountPage } from '../../src/app/page.ts';
-import { perVersion, readFindings, type Kernel } from '../../src/kernel/index.ts';
+import { exportPieces, perVersion, readFindings, type Kernel } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { parseDocument, type SpdxDocument } from '../../src/model/document.ts';
 import { parseNotices } from '../../src/notice/notices.ts';
 import { indented } from '../fixture.ts';
 
-let unmount = (): void => {};
+let page: ReturnType<typeof mountPage> | undefined;
 
-const exported = (side: Kernel): SpdxDocument => parseDocument(Buffer.concat([...side.exportPieces()]).toString());
+const exported = (side: Kernel): SpdxDocument => parseDocument(Buffer.concat([...exportPieces(side)]).toString());
 
 // Stands in for src/app/mount.ts with PAGE=kernel. The options that the page on the kernel does not have yet are left out.
 export function mount({ root, document, parts, lang = 'en', mode = 'view', grid, clipboard, searchDelay }: MountOptions): Mounted {
-  unmount();
+  page?.unmount();
   const side = openText(indented(document)), read = perVersion<SpdxDocument>(side);
-  unmount = mountPage({
+  page = mountPage({
     root, side, findings: runThrough(readFindings(side)), title: parts.title, notices: parseNotices(parts.notices), lang, mode, grid,
     clipboard: () => clipboard ?? undefined, ...(searchDelay !== undefined && { searchDelay }),
   });

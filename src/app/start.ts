@@ -14,7 +14,7 @@ async function start(root: HTMLElement): Promise<void> {
     return;
   }
   try {
-    // The task that compiles this script has little time left for more.
+    // The script, the opening and the first drawing are tasks of their own, so that none of them is long.
     await turn();
     const opened = await openKernel(say);
     await turn();

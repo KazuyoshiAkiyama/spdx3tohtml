@@ -95,23 +95,9 @@ const FILE_COLUMNS: &[(&str, Reads)] = &[
     ("contentType", Reads::Text(Property::ContentType)),
 ];
 
-/// A row of a tab: a node, and for a relationship the places in `from` and `to`, or 0.
-#[derive(Clone, Copy)]
-pub struct Row {
-    pub node: u32,
-    pub from: u32,
-    pub to: u32,
-}
-
-/// The rows of a tab in document order.
-pub fn rows_of(tabs: &Tabs, tab: u8) -> Vec<Row> {
-    tabs.nodes_where(|kind| kind.tab == tab)
-        .map(|node| Row {
-            node,
-            from: 0,
-            to: 0,
-        })
-        .collect()
+/// The rows of a tab, as their nodes in document order.
+pub fn rows_of(tabs: &Tabs, tab: u8) -> Vec<u32> {
+    tabs.nodes_where(|kind| kind.tab == tab).collect()
 }
 
 impl Tabs {
@@ -190,7 +176,7 @@ impl Cells {
         tabs: &'a Tabs,
         tab: u8,
         column: usize,
-        row: Row,
+        row: u32,
         object: Object<'a>,
         seen: &mut Seen,
     ) -> Cell {
@@ -212,18 +198,12 @@ impl Cells {
                 return match (name, id) {
                     (Some(name), id) if id != Some(name) => Cell::Text(name.id()),
                     (_, Some(id)) => Cell::Id(id.id()),
-                    (_, None) => tabs
-                        .kind(row.node)
-                        .class_text
-                        .map_or(Cell::Nothing, Cell::Text),
+                    (_, None) => tabs.kind(row).class_text.map_or(Cell::Nothing, Cell::Text),
                 };
             }
             Reads::Id => return id().map_or(Cell::Nothing, |id| Cell::Id(id.id())),
             Reads::Type => {
-                return tabs
-                    .kind(row.node)
-                    .class_text
-                    .map_or(Cell::Nothing, Cell::Text);
+                return tabs.kind(row).class_text.map_or(Cell::Nothing, Cell::Text);
             }
             Reads::Text(property) => return tabs.cell(tabs.text(object, property)),
             Reads::FirstLine(property) => {
@@ -257,7 +237,7 @@ impl Cells {
                     tabs.text(object, Property::FileKind)
                         .is_some_and(|kind| kind == "directory")
                 };
-                return Cell::Given(if tabs.kind(row.node).is_snippet {
+                return Cell::Given(if tabs.kind(row).is_snippet {
                     SNIPPET
                 } else if is_directory() {
                     DIRECTORY
@@ -267,23 +247,20 @@ impl Cells {
             }
             Reads::FileCount => {
                 return Cell::Number(
-                    tabs.contents(row.node, seen)
+                    tabs.contents(row, seen)
                         .iter()
                         .filter(|&&member| tabs.kind(member).tab == FILES)
                         .count() as u32,
                 );
             }
-            Reads::DependencyCount => return Cell::Number(tabs.dependencies(row.node).len() as u32),
-            Reads::Given => self
-                .given
-                .cell([tab as u32, column as u32, row.node])
-                .collect(),
+            Reads::DependencyCount => return Cell::Number(tabs.dependencies(row).len() as u32),
+            Reads::Given => self.given.cell([tab as u32, column as u32, row]).collect(),
             Reads::References(property) => chips(distinct(
-                tabs.references(tabs.node(row.node), property).into_iter(),
+                tabs.references(tabs.node(row), property).into_iter(),
             )),
-            Reads::Joined(fact) => chips(distinct(tabs.joined(row.node, fact))),
-            Reads::Dependencies => nodes(tabs.dependencies(row.node)),
-            Reads::Packages => nodes(tabs.contents.owners(row.node).collect()),
+            Reads::Joined(fact) => chips(distinct(tabs.joined(row, fact))),
+            Reads::Dependencies => nodes(tabs.dependencies(row)),
+            Reads::Packages => nodes(tabs.contents.owners(row).collect()),
             Reads::PackageUrls => {
                 let own = tabs.strings(object, Property::PackageUrl);
                 texts(distinct(
@@ -292,9 +269,9 @@ impl Cells {
             }
             Reads::Identifiers(types) => texts(tabs.identifiers(object, types)),
             Reads::Notice => {
-                let holders = [row.node]
+                let holders = [row]
                     .into_iter()
-                    .chain(tabs.contents(row.node, seen))
+                    .chain(tabs.contents(row, seen))
                     .map(|holder| tabs.node(holder).object());
                 let said = holders.flat_map(|holder| {
                     [Property::Copyright, Property::Attribution]

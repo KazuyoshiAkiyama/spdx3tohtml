@@ -1,14 +1,49 @@
-// The edits of the table, made by the code of today's page on the few elements that they read. Removing is in the kernel, because any number of elements can name the removed one.
+// The edits of the table, made by the TypeScript of src/model/ on the few elements that they read. Removing is in the kernel, because any number of elements can name the removed one.
 import { cellEditor, PROTECTED, type CellEditor, type CellValue } from '../model/cell-edit.ts';
 import type { CellSource } from '../model/cell.ts';
 import { isReadOnly } from '../model/classify.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../model/document.ts';
 import { changesReadOnly, createElement, setProperty } from '../model/edit.ts';
 import { referenceIds } from '../model/integrity.ts';
-import type { Kernel, Operation } from './kernel.ts';
+import { argument, wordsAsBytes, type Kernel } from './kernel.ts';
 import { findingsAfter, type Findings, type Given } from './rows.ts';
 
-export type Editing = ReturnType<typeof editing>;
+// The names have the order of `change_of` in kernel/src/edits.rs. `text` is JSON, or the id of a rename.
+const OPERATIONS = ['append', 'set', 'unset', 'rename'] as const;
+export interface Operation {
+  do: typeof OPERATIONS[number];
+  node?: number;
+  key?: string;
+  text?: string;
+}
+
+function elements({ calls }: Kernel, nodes: Iterable<number>): string {
+  calls.put(wordsAsBytes(nodes));
+  calls.call('elements');
+  return calls.text();
+}
+
+function frame({ calls }: Kernel): number[] {
+  calls.call('frame');
+  return [...calls.words()];
+}
+
+// The nodes that have the id, and whether those or an object inside a node have it.
+function defined({ calls }: Kernel, id: string): { nodes: Uint32Array; isDefined: boolean } {
+  calls.put(new TextEncoder().encode(id));
+  return { isDefined: calls.call('defined') === 1, nodes: calls.words() };
+}
+
+// Gives the nodes that the operations were for.
+export function change({ calls }: Kernel, operations: readonly Operation[]): Uint32Array {
+  calls.put(argument(operations.flatMap(({ do: name, node = 0, key = '', text = '' }) => [OPERATIONS.indexOf(name), node, key, text])));
+  calls.accepted(calls.call('edit'));
+  return calls.words();
+}
+
+export function removeNode({ calls }: Kernel, node: number): void {
+  calls.accepted(calls.call('remove_node', node));
+}
 
 // What is kept for each version, as long as the kernel has the version. get and set are for the shown one.
 export function perVersion<T>(side: Kernel, kept = new Map<number, T>()) {
@@ -22,7 +57,7 @@ export function perVersion<T>(side: Kernel, kept = new Map<number, T>()) {
   };
 }
 
-// shortcut: a document that lists its elements in `element` crosses as a whole with each new one, until a list needs Change::insert.
+// shortcut: a document that lists its elements in `element` crosses as a whole with each new one, until the kernel offers Change::insert of spdx3-rs.
 export function editing(side: Kernel, first: Findings) {
   const findings = perVersion<Findings>(side);
   findings.set(first);
@@ -33,8 +68,8 @@ export function editing(side: Kernel, first: Findings) {
   };
   // `ids` are defined in the document, outside of the nodes.
   const partOf = (nodes: Iterable<number>, ids: readonly string[] = []): SpdxDocument => {
-    const elements = side.elements(nodes).slice(1, -1), stubs = ids.map((spdxId) => JSON.stringify({ spdxId }));
-    return parseDocument(`{"@graph":[${[elements, ...stubs].filter((text) => text !== '').join()}]}`);
+    const known = elements(side, nodes).slice(1, -1), stubs = ids.map((spdxId) => JSON.stringify({ spdxId }));
+    return parseDocument(`{"@graph":[${[known, ...stubs].filter((text) => text !== '').join()}]}`);
   };
   const elementOf = (node: number) => graphOf(partOf([node]))[0]!;
 
@@ -49,9 +84,9 @@ export function editing(side: Kernel, first: Findings) {
     });
   }
 
-  function make(change: () => void): void {
+  function make(edit: () => void): void {
     const before = now();
-    change();
+    edit();
     findings.set(findingsAfter(side, before));
   }
 
@@ -62,31 +97,31 @@ export function editing(side: Kernel, first: Findings) {
     // False if the value is refused, as editCell of src/app/edit-commands.ts.
     set({ index, key }: CellSource, value: CellValue): boolean {
       const isId = key === 'spdxId' || key === '@id';
-      const others = isId && typeof value === 'string' && side.defined(value).nodes.some((node) => node !== index);
+      const others = isId && typeof value === 'string' && defined(side, value).nodes.some((node) => node !== index);
       if (PROTECTED.has(key) && (typeof value !== 'string' || value.trim() === '' || others)) return false;
       const element = elementOf(index), former = element[key], { document } = side.facts();
-      if (isId && typeof former === 'string' && former !== value && !isReadOnly(element) && side.defined(former).nodes.length === 1) {
-        make(() => side.edit([{ do: 'rename', node: index, text: String(value) }]));
+      if (isId && typeof former === 'string' && former !== value && !isReadOnly(element) && defined(side, former).nodes.length === 1) {
+        make(() => change(side, [{ do: 'rename', node: index, text: String(value) }]));
         return true;
       }
       const nodes = [...new Set([index, document ?? index])].sort((a, b) => a - b), at = nodes.indexOf(index);
-      const ids = referenceIds(key, value).filter((id) => side.defined(id).isDefined);
+      const ids = referenceIds(key, value).filter((id) => defined(side, id).isDefined);
       const before = partOf(nodes, ids), after = setProperty(before, at, key, value);
       if (changesReadOnly(before, after, at)) return false;
-      make(() => side.edit(operationsOf(nodes, before, after)));
+      make(() => change(side, operationsOf(nodes, before, after)));
       return true;
     },
     // Gives the node of the new element.
     add(type: string, name: string, newId?: () => string): number {
-      const nodes = side.frame(), before = partOf(nodes);
+      const nodes = frame(side), before = partOf(nodes);
       let node = 0;
-      make(() => { node = side.edit(operationsOf(nodes, before, createElement(before, { type, name }, newId))).at(-1)!; });
+      make(() => { node = change(side, operationsOf(nodes, before, createElement(before, { type, name }, newId))).at(-1)!; });
       return node;
     },
     // False for an element that cannot be edited.
     remove(node: number): boolean {
       if (isReadOnly(elementOf(node))) return false;
-      make(() => side.remove(node));
+      make(() => removeNode(side, node));
       return true;
     },
     undo: () => side.step(false),

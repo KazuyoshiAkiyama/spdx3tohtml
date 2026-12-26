@@ -11,7 +11,7 @@ impl<'a> Argument<'a> {
     pub fn word(&mut self) -> u32 {
         u32::from_le_bytes(self.take(4).try_into().expect("a word has 4 bytes"))
     }
-    /// A text behind its length.
+    /// A text after its length.
     pub fn text(&mut self) -> &'a str {
         let length = self.word() as usize;
         std::str::from_utf8(self.take(length)).expect("TextEncoder writes UTF-8")

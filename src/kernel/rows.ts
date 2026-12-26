@@ -7,7 +7,8 @@ import { TAB_CELL_KINDS, type KnownColumnId, type Row } from '../model/tables.ts
 import type { GridTab } from '../model/tabs.ts';
 import { vexFindings, type VexFindings } from '../model/vex.ts';
 import { webAddress } from '../model/web-address.ts';
-import { NONE, word, type Column, type GivenCell, type Kernel } from './kernel.ts';
+import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
+import { giveCells, rowBatch, type GivenCell } from './view.ts';
 
 interface Part {
   text: string;
@@ -17,8 +18,6 @@ interface Part {
 
 // The cells of the two columns that TypeScript computes, by element.
 export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>>;
-
-const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
 
 const HASH_SHOWN = 12;
 
@@ -39,14 +38,14 @@ function cellOf({ name: id, property }: Column, kind: CellKind, index: number, p
 }
 
 export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, given: Given): Row[] {
-  const { rows, ends, firstEnds, secondEnds, numbers, bytes } = side.rows(from, count), kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab);
+  const { rows, ends, firstEnds, secondEnds, numbers, bytes } = rowBatch(side, from, count), kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab);
   const startAt = (list: Uint32Array, at: number): number => (at === 0 ? 0 : word(list, at - 1));
   const partAt = (at: number): Part => {
     const middle = word(firstEnds, at);
     return { text: utf8.decode(bytes.subarray(startAt(secondEnds, at), middle)), second: utf8.decode(bytes.subarray(middle, word(secondEnds, at))), number: word(numbers, at) };
   };
   return Array.from({ length: count }, (_, row) => {
-    const index = word(rows, row * 3);
+    const index = word(rows, row);
     let made: Cells | undefined;
     const make = (): Cells => Object.fromEntries(columns.map((column, i) => {
       const id = column.name as KnownColumnId;
@@ -80,9 +79,15 @@ function findingsOf(nodes: Uint32Array, graph: string, found: VexFindings): Find
   return { nodes, graph, cells, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }) } };
 }
 
-// The rule of today runs on the part of the document that it reads. A caller can end the task between the steps, but not inside vexFindings.
+// The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph.
+function security({ calls }: Kernel): { nodes: Uint32Array; graph: string } {
+  calls.call('security');
+  return { nodes: calls.words(), graph: calls.text() };
+}
+
+// The rule of src/model/vex.ts runs on the part of the document that it reads. A caller can end the task between the steps, but not inside vexFindings.
 export function* readFindings(side: Kernel): Generator<void, Findings> {
-  const { nodes, graph } = side.security();
+  const { nodes, graph } = security(side);
   yield;
   const document = parseDocument(`{"@graph":${graph}}`);
   yield;
@@ -91,15 +96,15 @@ export function* readFindings(side: Kernel): Generator<void, Findings> {
   const found = vexFindings(document);
   yield;
   const findings = findingsOf(nodes, graph, found);
-  side.give(findings.cells);
+  giveCells(side, findings.cells);
   return findings;
 }
 
 // The findings after an edit.
 export function findingsAfter(side: Kernel, before: Findings): Findings {
-  const { nodes, graph } = side.security();
+  const { nodes, graph } = security(side);
   if (graph === before.graph && nodes.join() === before.nodes.join()) return before;
   const findings = findingsOf(nodes, graph, vexFindings(parseDocument(`{"@graph":${graph}}`)));
-  side.give(findings.cells);
+  giveCells(side, findings.cells);
   return findings;
 }

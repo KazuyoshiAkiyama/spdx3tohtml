@@ -3,7 +3,7 @@ import type { Row } from '../model/tables.ts';
 import { action, el } from './dom.ts';
 import { text } from './i18n.ts';
 
-const PAGE_ROWS = 1000;
+export const PAGE_ROWS = 1000;
 
 export type PageRows = readonly Row[] | 'reading' | 'failed';
 

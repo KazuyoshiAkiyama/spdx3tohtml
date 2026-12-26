@@ -1,12 +1,12 @@
 //! Edits as changes of the library, with the rules of src/model/edit.ts.
 
-use crate::passage::Argument;
+use crate::argument::Argument;
 use crate::state::{with, words_of};
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{Change, LinkKey, NodeId, Object, Text, Value};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
-/// The operations: the place of its name in OPERATIONS of src/kernel/kernel.ts, the node, the property and the JSON of each.
+/// The operations: the place of its name in OPERATIONS of src/kernel/edits.ts, the node, the property and the JSON of each.
 pub fn change_of(mut operations: Argument) -> Change {
     let mut change = Change::new();
     while !operations.is_empty() {
@@ -20,7 +20,8 @@ pub fn change_of(mut operations: Argument) -> Change {
             0 => change.append(text),
             1 => change.set(node, key, text),
             2 => change.unset(node, key),
-            _ => change.rename(node, text),
+            3 => change.rename(node, text),
+            _ => unreachable!("an operation has a place in OPERATIONS"),
         };
     }
     change
@@ -42,7 +43,7 @@ impl Tabs {
                 })
             })
         });
-        let mut found: Vec<u32> = self.first_document.into_iter().chain(info).collect();
+        let mut found: Vec<u32> = self.first_spdx_document.into_iter().chain(info).collect();
         found.sort_unstable();
         found.dedup();
         found
@@ -72,7 +73,7 @@ impl Tabs {
     pub fn removal(&self, node: u32) -> Change {
         let mut removed = BTreeSet::from([node]);
         let mut changed = BTreeSet::new();
-        let mut gone: HashSet<Text> = HashSet::new();
+        let mut gone: BTreeSet<Text> = BTreeSet::new();
         let mut queue = vec![node];
         while let Some(node) = queue.pop() {
             let node = self.node(node);
@@ -133,7 +134,7 @@ impl Tabs {
         &self,
         object: Object<'a>,
         property: Property,
-        gone: &HashSet<Text>,
+        gone: &BTreeSet<Text>,
     ) -> impl Iterator<Item = Value<'a>> {
         self.items(object, property)
             .filter(|item| !item.as_text().is_some_and(|id| gone.contains(&id)))
