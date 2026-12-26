@@ -1,43 +1,28 @@
-// The questions of the page to the view of the kernel, and their rows.
+// The rows that the table shows on the kernel.
 import { PAGE_ROWS, type PagedRows } from './table-pager.ts';
-import type { Row } from '../model/tables.ts';
+import type { Facet, Row } from '../model/tables.ts';
 import type { GridTab } from '../model/tabs.ts';
-import { askView, rowsOf, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
+import { rowsOf, tableView, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
 
 const VERSIONS_DRAWN = 10;
 
 export type Question = Required<ViewAsk> & { tab: GridTab };
+interface Shown {
+  question: Question;
+  rows: PagedRows;
+  facets(column: string): readonly Facet[];
+}
 
 const isSame = (a: Question, b: Question): boolean => (Object.keys(a) as (keyof Question)[]).every((part) => a[part] === b[part]);
 
-// What was kept last for each of the last VERSIONS_DRAWN versions, by what the kernel made of them. Undo comes back to them.
-function lastOfEach<T extends { question: Question }>(side: Kernel, make: (question: Question) => T): (question: Question) => T {
-  const kept = new Map<number, T>();
+// The grid draws again what is another object, so the rows stay the same one until the question changes. Undo comes back to those of the last VERSIONS_DRAWN versions.
+export function kernelRows(side: Kernel, given: () => Given): (question: Question) => Shown {
+  const kept = new Map<number, Shown>();
   return (question) => {
     const { made } = side.facts(), known = kept.get(made);
     if (known && isSame(question, known.question)) return known;
-    const found = make(question);
-    kept.set(made, found);
-    if (kept.size > VERSIONS_DRAWN) kept.delete(kept.keys().next().value!);
-    return found;
-  };
-}
-
-export function kernelRows(side: Kernel, given: () => Given) {
-  // Each answer of the kernel is about its last question, so whoever reads one asks first.
-  const asked = lastOfEach(side, (question) => ({ question, count: askView(side, question) }));
-  const ask = (question: Question): number => asked(question).count;
-  // The rows stay the same object until the question of the table changes, also when others were asked between.
-  const drawn = lastOfEach(side, (question) => {
-    const length = ask(question), { made } = side.facts();
-    const again = (): void => {
-      if (side.facts().made !== made) throw new Error('The cells of these rows were not read before the document changed');
-      ask(question);
-    };
-    const read = (start: number, end: number): readonly Row[] => {
-      ask(question);
-      return rowsOf(side, question.tab, start, Math.min(end, length) - start, given(), question.scope, again);
-    };
+    const view = tableView(side, question), length = view.count();
+    const read = (start: number, end: number): readonly Row[] => rowsOf(side, view, start, Math.min(end, length) - start, given(), question.scope);
     let page: { start: number; rows: readonly Row[] } | null = null;
     const rows: PagedRows = {
       length,
@@ -52,7 +37,9 @@ export function kernelRows(side: Kernel, given: () => Given) {
         return found;
       },
     };
-    return { question, rows };
-  });
-  return { ask, rowsFor: (question: Question): PagedRows => drawn(question).rows };
+    const shown = { question, rows, facets: view.facets };
+    kept.set(made, shown);
+    if (kept.size > VERSIONS_DRAWN) kept.delete(kept.keys().next().value!);
+    return shown;
+  };
 }

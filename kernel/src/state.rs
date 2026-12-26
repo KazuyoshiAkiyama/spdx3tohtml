@@ -174,16 +174,20 @@ impl State {
                 .finished();
             Made {
                 number: self.made_count,
+                view: View::new(&tabs.document, given.clone(), &self.properties),
                 tabs,
-                view: View::new(given.clone(), self.properties.clone()),
             }
         });
     }
 
     /// Forgets the rows and the cells of the version that is shown.
     pub fn renew_view(&mut self) {
-        let given = self.versions[self.now].given.clone();
-        self.made().view = View::new(given, self.properties.clone());
+        let (given, properties) = (
+            self.versions[self.now].given.clone(),
+            self.properties.clone(),
+        );
+        let Made { tabs, view, .. } = self.made();
+        *view = View::new(&tabs.document, given, &properties);
     }
 
     pub fn made(&mut self) -> &mut Made {

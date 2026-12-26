@@ -10,7 +10,7 @@ import { argument, NONE, word, wordsAsBytes, type Kernel } from './kernel.ts';
 
 export interface ViewAsk {
   tab: TabId;
-  // The node that the tab is limited to, or null.
+  // The node of the scope, or null. Only a package limits the rows, and only of Vulnerabilities, Files and Relationships.
   scope?: number | null;
   type?: string;
   sort?: TableSort | null;
@@ -20,7 +20,7 @@ export interface ViewAsk {
 }
 
 // The lists of `View::rows` in kernel/src/view.rs, and the texts of the parts.
-interface RowBatch {
+export interface RowBatch {
   rows: ShownRows;
   ends: Uint32Array;
   firstEnds: Uint32Array;
@@ -32,7 +32,7 @@ interface RowBatch {
 // The node of each row, or NONE, and the two lists of `Row::at` in kernel/src/columns.rs.
 type ShownRows = readonly [Uint32Array, Uint32Array, Uint32Array];
 
-// What a text from JS is, as `Is` of kernel/src/cells.rs. A number goes before the texts, by its value.
+// What a text from JS is, as `TextKind` of kernel/src/cells.rs. A number goes before the texts, by its value.
 const TEXT = 0, NUMBER = 2;
 export const IDENTIFIER = 1;
 
@@ -41,7 +41,7 @@ export interface GivenCell {
   tab: TabId;
   column: string;
   element: number;
-  items: readonly { shown: string; value: string; is?: number }[];
+  items: readonly { shown: string; value: string; textKind?: number }[];
 }
 
 const ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
@@ -90,7 +90,7 @@ function makeRanks(kernel: Kernel, tab: number, column: number): void {
   call('set_ranks', tab, column);
 }
 
-// The classes of the nodes, how many nodes have each, and the types that lists of types name.
+// The classes of the nodes, where one comes twice if some of its nodes are relationships, how many nodes each entry has, and the types that lists of types name.
 export function classesOf(kernel: Kernel): { classes: string[]; counts: Uint32Array; listed: string[] } {
   const { call, list } = kernel.calls;
   call('classes');
@@ -133,38 +133,68 @@ export function showProperties(kernel: Kernel, keys: PropertyKeys): void {
   kernel.addColumns(TAB_IDS.map((tab) => (tab === 'document' ? [] : [...new Set(keys[tab])].sort().map((key) => ({ name: propertyColumnId(key), property: key, fact: tabProperties(tab).get(key) })))));
 }
 
-// Gives the number of rows. The functions below are about the rows of the last question.
-export function askView(kernel: Kernel, { tab, scope = null, type = '', sort = null, query = '', within = '', filters = {} }: ViewAsk): number {
+// A question about the rows of a tab. It goes with each call about them, and the kernel keeps its answer to the last question about each version.
+export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null, type = '', sort = null, query = '', within = '', filters = {} }: ViewAsk & { tab: Tab }) {
+  const { call, put, list, bytes } = kernel.calls;
   const needle = (text: string): string => text.trim().toLowerCase(), order = sort ? columnAt(kernel, tab, sort.column) : NONE, filtered = activeColumns(filters);
-  if (tab === 'other') arrangeClasses(kernel);
-  kernel.columnsOf(tab).forEach(({ name }, at) => {
-    const column = name as ColumnId;
-    if (isPropertyColumn(column) && (needle(query) !== '' || needle(within) !== '' || at === order || filtered.includes(column))) makeProperty(kernel, tab, at);
-  });
-  if (sort) makeRanks(kernel, place(tab), order);
-  kernel.calls.put(argument([place(tab), scope ?? NONE, type, order, sort?.direction === 'desc' ? 1 : 0, needle(query), needle(within),
-    ...filtered.flatMap((column) => { const { contains, values } = filters[column]!; return [columnAt(kernel, tab, column), needle(contains), values?.length ?? NONE, ...values ?? []]; })]));
-  return kernel.calls.call('view');
-}
+  const isSearched = needle(query) !== '' || needle(within) !== '';
+  const properties = kernel.columnsOf(tab).flatMap(({ name }, at) => (isPropertyColumn(name as ColumnId) && (isSearched || at === order || filtered.includes(name as ColumnId)) ? [at] : []));
+  const question = argument([place(tab), scope ?? NONE, type, order, sort?.direction === 'desc' ? 1 : 0, needle(query), needle(within),
+    ...filtered.flatMap((column) => { const { contains, values } = filters[column]!; return [columnAt(kernel, tab, column), needle(contains), values?.length ?? NONE, ...values ?? []]; })]);
 
-export function shownNodes({ calls }: Kernel): Uint32Array {
-  calls.call('shown');
-  return calls.words();
+  // Gives the number of rows. What is there already is not made again.
+  function count(): number {
+    if (tab === 'other') arrangeClasses(kernel);
+    for (const at of properties) makeProperty(kernel, tab, at);
+    if (sort) makeRanks(kernel, place(tab), order);
+    put(question);
+    return call('view');
+  }
+  return {
+    tab,
+    count,
+    // The first row that shows the element, or has the key, and how many show it.
+    find(wanted: { node: number } | { key: string }): { at: number; index: number | null; key: string; rowCount: number } | null {
+      count();
+      const rowCount = call('find_row', ...('node' in wanted ? [wanted.node, NONE, NONE] : numbersOfKey(tab, wanted.key)));
+      const found = [...list(0)] as [] | [at: number, node: number, first: number, second: number];
+      if (found.length === 0) return null;
+      const [at, node, first, second] = found, key = keyOf(tab, node, first, second);
+      return 'key' in wanted && key !== wanted.key ? null : { at, index: node === NONE ? null : node, key, rowCount };
+    },
+    // The rows of a page, and the parts of the cells of the first `drawn`.
+    rows(from: number, length: number, drawn: number): RowBatch {
+      count();
+      call('rows', from, length, drawn);
+      return { rows: [list(0), list(1), list(2)], ends: list(3), firstEnds: list(4), secondEnds: list(5), numbers: list(6), bytes: bytes().slice() };
+    },
+    facets(column: string): Facet[] {
+      const at = columnAt(kernel, tab, column);
+      count();
+      if (isPropertyColumn(column as ColumnId)) makeProperty(kernel, tab, at);
+      put(weights());
+      const isSorted = call('facets', at) === 1;
+      const values = textsAt(kernel, list(0)), counts = list(1), identifiers = list(2);
+      const found = values.map((value, i) => ({ value, count: word(counts, i), ...((identifiers[i] === 1 || column === 'id') && { identifier: true as const }) }));
+      if (isSorted) return found;
+      const ranks = ranksOf(values), rankOf = (i: number): number => (values[i] === '' ? NONE : word(ranks, i));
+      // Values that the collator holds equal keep the order of the kernel, which is that of the rows.
+      return Array.from(found.keys()).sort((a, b) => rankOf(a) - rankOf(b)).map((i) => found[i]!);
+    },
+  };
 }
-
-const rowsIn = ({ calls: { list } }: Kernel): ShownRows => [list(0), list(1), list(2)];
+export type TableView<Tab extends TabId = TabId> = ReturnType<typeof tableView<Tab>>;
 
 // The key that tabRows of src/model/tables.ts gives a row.
-export function keyOf(tab: TabId, [nodes, first, second]: ShownRows, at: number, nameOf: (node: number) => number = (node) => node): string {
-  if (tab === 'vulnerabilities') return String(word(first, at));
-  const name = nameOf(word(nodes, at));
-  return tab === 'relationships' ? `${name}:${word(first, at)}:${word(second, at)}` : String(name);
+export function keyOf(tab: TabId, node: number, first: number, second: number): string {
+  if (tab === 'vulnerabilities') return String(first);
+  return tab === 'relationships' ? `${node}:${first}:${second}` : String(node);
 }
 
-export function shownKeys(kernel: Kernel, tab: TabId, nameOf?: (node: number) => number): string[] {
-  kernel.calls.call('shown');
-  const rows = rowsIn(kernel);
-  return Array.from(rows[0], (_, at) => keyOf(tab, rows, at, nameOf));
+// The numbers of `Row` in kernel/src/columns.rs, where NONE fits all. Only the key of a row that has them tells whether the text was a key.
+function numbersOfKey(tab: TabId, key: string): [number, number, number] {
+  const [node = NONE, first = NONE, second = NONE] = key.split(':').map(Number);
+  return tab === 'vulnerabilities' ? [NONE, node, NONE] : [node, first, second];
 }
 
 export function elementAt({ calls }: Kernel, node: number): JsonObject {
@@ -173,50 +203,20 @@ export function elementAt({ calls }: Kernel, node: number): JsonObject {
   return (JSON.parse(calls.text()) as JsonObject[])[0]!;
 }
 
-// The first node that has the id, or null.
-export function nodeOfId({ calls }: Kernel, id: string | null): number | null {
+export function firstNodeOfId({ calls }: Kernel, id: string | null): number | null {
   if (id === null) return null;
   calls.put(new TextEncoder().encode(id));
   calls.call('defined');
   return calls.words()[0] ?? null;
 }
 
-// The first row of the last question that shows the element, or has the key.
-export function findRow(kernel: Kernel, tab: TabId, wanted: { node: number } | { key: string }): { at: number; index: number | null; key: string } | null {
-  kernel.calls.call('shown');
-  const rows = rowsIn(kernel), [nodes] = rows;
-  const at = 'node' in wanted ? nodes.indexOf(wanted.node) : nodes.findIndex((_, at) => keyOf(tab, rows, at) === wanted.key);
-  if (at < 0) return null;
-  const node = word(nodes, at);
-  return { at, index: node === NONE ? null : node, key: keyOf(tab, rows, at) };
-}
-
-// The number of rows of a tab in a scope.
+// The number of rows of a tab in a scope, as `View::in_scope` of kernel/src/view.rs.
 export const countIn = ({ calls }: Kernel, tab: TabId, scope: number): number => calls.call('count', place(tab), scope);
-
-// The rows of a page, and the parts of the cells of the first `drawn`.
-export function rowBatch(kernel: Kernel, from: number, count: number, drawn: number): RowBatch {
-  const { call, list, bytes } = kernel.calls;
-  call('rows', from, count, drawn);
-  return { rows: rowsIn(kernel), ends: list(3), firstEnds: list(4), secondEnds: list(5), numbers: list(6), bytes: bytes().slice() };
-}
-
-// `tab` is that of the last question.
-export function facetsOf(kernel: Kernel, tab: TabId, column: string): Facet[] {
-  const { call, put, list } = kernel.calls, at = columnAt(kernel, tab, column);
-  if (isPropertyColumn(column as ColumnId)) makeProperty(kernel, tab, at);
-  put(weights());
-  call('facets', at);
-  const values = textsAt(kernel, list(0)), counts = list(1), identifiers = list(2), ranked = list(3), ranks = ranked.length > 0 ? ranked : ranksOf(values);
-  const rankOf = (i: number): number => (values[i] === '' ? NONE : word(ranks, i));
-  // Values that the collator holds equal keep the order of the kernel, which is that of the rows.
-  return Array.from(values.keys()).sort((a, b) => rankOf(a) - rankOf(b)).map((i) => ({ value: values[i]!, count: word(counts, i), ...((identifiers[i] === 1 || column === 'id') && { identifier: true }) }));
-}
 
 // The findings, as the nodes of their vulnerability and product or NONE, and the cells take the place of the ones before, in the state that is shown.
 export function giveCells(kernel: Kernel, findings: readonly (readonly [number, number])[], cells: readonly GivenCell[]): void {
   const places = cells.map((cell) => ({ ...cell, tab: place(cell.tab), column: columnAt(kernel, cell.tab, cell.column) }));
   places.sort((a, b) => a.tab - b.tab || a.column - b.column || a.element - b.element);
-  kernel.calls.put(argument([findings.length, ...findings.flat(), ...places.flatMap(({ tab, column, element, items }) => items.flatMap(({ shown, value, is = TEXT }) => [tab, column, element, shown, value, is]))]));
+  kernel.calls.put(argument([findings.length, ...findings.flat(), ...places.flatMap(({ tab, column, element, items }) => items.flatMap(({ shown, value, textKind = TEXT }) => [tab, column, element, shown, value, textKind]))]));
   kernel.calls.call('give');
 }

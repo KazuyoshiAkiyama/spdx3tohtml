@@ -66,13 +66,13 @@ export function compareEdits(name: string, text: string, { steps, every, seed }:
       const isRemoved = edits.remove(nodes[index]!);
       same(`${label}: is it removed`, !isReadOnly(graph[index]!), isRemoved);
       if (isRemoved) make(removeElementCascade(document, index).document, nodesLeft(document, index, false, nodes));
-    } else if (action === 'undo') { edits.undo(); now = Math.max(0, now - 1); } else { edits.redo(); now = Math.min(states.length - 1, now + 1); }
+    } else if (action === 'undo') { side.step(false); now = Math.max(0, now - 1); } else { side.step(true); now = Math.min(states.length - 1, now + 1); }
 
     const today = states[now]!, { document: at } = tableIndexOf(today.document), places = new Map(today.nodes.map((node, at) => [node, at]));
     const kernel = answersOfKernel(side, { placeOf: (node) => places.get(node) ?? -1, given: edits.given() });
     const facts = side.facts(), counts = answersOf(today.document).counts(null);
     same(`${label}: export`, indented(today.document), kernel.exported());
-    same(`${label}: counts, document, undo and redo`, [counts, at === null ? null : today.nodes[at], now > 0, now < states.length - 1], [facts.counts, facts.document, facts.canUndo, facts.canRedo]);
+    same(`${label}: counts, document, undo and redo`, [counts, at === null ? null : today.nodes[at], now > 0, now < states.length - 1], [facts.counts, facts.document, facts.version !== facts.versions[0], facts.version !== facts.versions.at(-1)]);
     if (step % every === every - 1) compareViews(label, today.document, kernel);
   }
 }

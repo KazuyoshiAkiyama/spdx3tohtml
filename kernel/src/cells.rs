@@ -1,9 +1,9 @@
 //! Cells and their texts. Search, order, filters and drawing read a cell in the same way.
 
-use crate::columns::{Reads, SUMMARY, TABS};
+use crate::columns::{Reads, SUMMARY};
 use crate::state::Seeded;
 use crate::tabs::{End, Tabs};
-use spdx3_rs::{Hits, Text, TextId};
+use spdx3_rs::{Hits, Object, Text, TextId};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -21,6 +21,8 @@ pub enum Cell {
     Number(u32),
     /// A place in `Given::texts`.
     Given(u32),
+    /// The value of a property that JS has to put in words.
+    Unread,
     Node(u32),
     /// The title of a kind of nodes.
     Profile(u32),
@@ -68,10 +70,16 @@ const KINDS: [&str; 5] = [
 /// What a text from JS is. A number goes before the texts, by its value.
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
-pub enum Is {
+pub enum TextKind {
     Text = 0,
     Identifier = 1,
     Number = 2,
+}
+
+impl From<u32> for TextKind {
+    fn from(word: u32) -> TextKind {
+        [TextKind::Text, TextKind::Identifier, TextKind::Number][word as usize]
+    }
 }
 
 /// A text that is not in the document.
@@ -81,7 +89,7 @@ struct GivenText {
     lower: String,
     /// The length of the part that a filter counts.
     value: usize,
-    is: Is,
+    kind: TextKind,
 }
 
 /// The texts and cells from JS, after those of KINDS.
@@ -103,25 +111,25 @@ impl Default for Given {
         };
         KINDS
             .iter()
-            .for_each(|kind| _ = given.add_text(kind, kind.len(), Is::Text));
+            .for_each(|kind| _ = given.add_text(kind, kind.len(), TextKind::Text));
         given
     }
 }
 
 impl Given {
-    pub fn add_text(&mut self, shown: &str, value: usize, is: Is) -> Cell {
+    pub fn add_text(&mut self, shown: &str, value: usize, kind: TextKind) -> Cell {
         self.texts.push(GivenText {
             shown: shown.into(),
             lower: shown.to_lowercase(),
             value,
-            is,
+            kind,
         });
         Cell::Given(self.texts.len() as u32 - 1)
     }
     /// Adds a text to the cell at a place. The cells must come in ascending order.
-    pub fn add(&mut self, place: [u32; 3], shown: &str, value: &str, is: Is) {
+    pub fn add(&mut self, place: [u32; 3], shown: &str, value: &str, kind: TextKind) {
         self.cells.push((place, self.texts.len() as u32));
-        self.add_text(shown, value.len(), is);
+        self.add_text(shown, value.len(), kind);
     }
     pub fn cell(&self, place: [u32; 3]) -> impl Iterator<Item = Cell> {
         let first = self.cells.partition_point(|&(other, _)| other < place);
@@ -290,16 +298,16 @@ impl Cells {
             _ => std::slice::from_ref(cell),
         }
     }
-    pub fn is(&self, cell: Cell) -> Is {
+    pub fn kind(&self, cell: Cell) -> TextKind {
         match cell {
-            Cell::Given(text) => self.given.texts[text as usize].is,
-            _ => Is::Text,
+            Cell::Given(text) => self.given.texts[text as usize].kind,
+            _ => TextKind::Text,
         }
     }
 
     pub fn text<'a>(&'a self, tabs: &'a Tabs, cell: Cell) -> Cow<'a, str> {
         match cell {
-            Cell::Nothing => "".into(),
+            Cell::Nothing | Cell::Unread => "".into(),
             Cell::Text(text) | Cell::Id(text) => string(tabs, text),
             Cell::FirstLine(text) => first_line(&string(tabs, text)).to_string().into(),
             Cell::Number(number) => number.to_string().into(),
@@ -403,8 +411,10 @@ impl Cells {
                     visit(&value, tabs.node(node).id().is_some_and(|id| id == *value))
                 }
                 Cell::Given(text) => {
-                    let GivenText { value: end, is, .. } = self.given.texts[text as usize];
-                    visit(&value[..end], is == Is::Identifier)
+                    let GivenText {
+                        value: end, kind, ..
+                    } = self.given.texts[text as usize];
+                    visit(&value[..end], kind == TextKind::Identifier)
                 }
                 Cell::Id(_) => visit(&value, value == self.text(tabs, item)),
                 _ => visit(&value, false),
@@ -426,72 +436,66 @@ impl Cells {
         }
     }
 
-    /// Adds the parts of a cell as src/kernel/rows.ts reads them.
+    /// Adds the parts of a cell as src/kernel/rows.ts reads them. The object is that of its row.
     pub fn draw(
         &self,
         tabs: &Tabs,
-        tab: u8,
-        column: usize,
-        row: u32,
+        reads: Reads,
+        object: Option<Object>,
         cell: Cell,
         batch: &mut Batch,
     ) {
-        match (&TABS[tab as usize][column].1, cell) {
-            (Reads::Given, _) | (Reads::Product, Cell::Nothing | Cell::List(_)) => {}
-            // The place of the property in SUMMARY.
-            (Reads::Summary, Cell::Text(_)) => {
-                let object = tabs.node(row).object();
-                let place = SUMMARY
-                    .iter()
-                    .position(|&property| tabs.text(object, property).is_some());
-                batch.part([&self.text(tabs, cell), ""], place.unwrap_or(0) as u32)
-            }
-            // 1 and 2 for the property that holds the id, 0 for none.
-            (Reads::Id, Cell::Id(_)) => batch.part(
-                [&self.text(tabs, cell), ""],
-                if tabs.node(row).object().text("spdxId").is_some() {
-                    1
-                } else {
-                    2
-                },
-            ),
-            (_, Cell::Number(number)) => batch.part(["", ""], number),
-            (_, Cell::FirstLine(text)) => batch.part([&string(tabs, text), ""], 0),
-            (_, Cell::Hash(algorithm, _)) => batch.part(
-                [&self.text(tabs, cell), ""],
-                string(tabs, algorithm).encode_utf16().count() as u32 + 2,
-            ),
-            (Reads::Hashes, _) => {
-                for hash in self.items(&cell).as_chunks::<2>().0 {
-                    let lead = if hash[0] == Cell::Nothing {
-                        String::new()
-                    } else {
-                        format!("{}: ", self.text(tabs, hash[0]))
-                    };
-                    batch.part(
-                        [&format!("{lead}{}", self.text(tabs, hash[1])), ""],
-                        lead.encode_utf16().count() as u32,
-                    );
+        let text = |cell| self.text(tabs, cell);
+        match (reads, cell) {
+            (Reads::Property(key, _), _) => {
+                if let Some(value) = object.zip(key).and_then(|(object, key)| object.value(key)) {
+                    batch.part([&value.to_string(), ""], 0);
+                }
+                if let Cell::List(_) = cell {
+                    self.draw_chips(tabs, cell, batch);
                 }
             }
-            (Reads::Notice, _) => self
-                .items(&cell)
-                .iter()
-                .for_each(|&item| batch.part([&self.text(tabs, item), ""], 0)),
-            (
-                Reads::References(_)
-                | Reads::Joined(_)
-                | Reads::Dependencies
-                | Reads::Packages
-                | Reads::From
-                | Reads::To
-                | Reads::Product,
-                _,
-            ) => self.draw_chips(tabs, cell, batch),
-            _ => batch.part(
-                [&self.text(tabs, cell), ""],
-                matches!(cell, Cell::Id(_)) as u32,
-            ),
+            (Reads::Given, _) | (Reads::Product, Cell::List(_)) | (_, Cell::Nothing) => {}
+            (Reads::Summary, _) => {
+                let has =
+                    |&property: &_| object.is_some_and(|of| tabs.text(of, property).is_some());
+                let place = SUMMARY.iter().position(has).unwrap_or(0);
+                batch.part([&text(cell), ""], place as u32)
+            }
+            // Which property holds the id.
+            (Reads::Id, _) => {
+                let is_at_id = object.is_some_and(|object| object.text("spdxId").is_none());
+                batch.part([&text(cell), ""], 1 + is_at_id as u32)
+            }
+            (_, Cell::Number(number)) => batch.part(["", ""], number),
+            (_, Cell::FirstLine(whole)) => batch.part([&string(tabs, whole), ""], 0),
+            (_, Cell::Hash(algorithm, _)) => {
+                let algorithm = string(tabs, algorithm).encode_utf16().count();
+                batch.part([&text(cell), ""], algorithm as u32 + 2)
+            }
+            (_, Cell::Id(_)) => batch.part([&text(cell), &text(cell)], u32::MAX),
+            (_, Cell::Node(_)) => self.draw_chips(tabs, cell, batch),
+            (_, Cell::List(list)) => {
+                let List { between, items } = &*self.lists[list as usize];
+                match (between, &items[..]) {
+                    (Between::Hashes, _) => {
+                        for hash in items.as_chunks::<2>().0 {
+                            let mut lead = text(hash[0]).into_owned();
+                            if hash[0] != Cell::Nothing {
+                                lead += ": ";
+                            }
+                            let end = lead.encode_utf16().count() as u32;
+                            batch.part([&(lead + &text(hash[1])), ""], end);
+                        }
+                    }
+                    (Between::Lines, _) => items
+                        .iter()
+                        .for_each(|&item| batch.part([&text(item), ""], 0)),
+                    (Between::Commas, [Cell::Text(_), ..]) => batch.part([&text(cell), ""], 0),
+                    (Between::Commas, _) => self.draw_chips(tabs, cell, batch),
+                }
+            }
+            _ => batch.part([&text(cell), ""], 0),
         }
     }
 }

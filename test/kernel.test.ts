@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
 import { kernelRows, type Question } from '../src/app/kernel-rows.ts';
 import { fromBase64 } from '../src/app/open-kernel.ts';
-import { askView, change, editing, encoding, exportPieces, facetsOf, giveCells, opening, perVersion, readFindings, showProperties, shownNodes, type Kernel } from '../src/kernel/index.ts';
+import { change, editing, encoding, exportPieces, giveCells, opening, perVersion, readFindings, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { createElement, setProperty } from '../src/model/edit.ts';
@@ -13,9 +13,8 @@ import { documentIndex } from '../src/model/index.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
 import { cellText, NO_FILTERS, propertyColumnId, type Row } from '../src/model/tables.ts';
 import { vexFindings } from '../src/model/vex.ts';
-import type { GridTab } from '../src/model/tabs.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
-import { answersOf } from './support/kernel-answers.ts';
+import { answersOf, shownNodes } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, REFUSED } from './support/kernel-documents.ts';
 import { compareEdits } from './support/kernel-edits.ts';
 import { compareDocument } from './support/kernel-views.ts';
@@ -47,16 +46,15 @@ describe('the kernel', () => {
   it('sorts texts that share many bytes, for which a sort that calls itself has no stack', () => {
     const count = 2800;
     const side = openText(JSON.stringify({ '@graph': Array.from({ length: count }, (_, i) => ({ type: 'software_File', spdxId: `${'a'.repeat(8 * (count - 1 - i))}1` })) }));
-    askView(side, { tab: 'files', sort: { column: 'id', direction: 'asc' } });
-    assert.deepEqual(shownNodes(side), Uint32Array.from({ length: count }, (_, i) => count - 1 - i));
+    assert.deepEqual(shownNodes(tableView(side, { tab: 'files', sort: { column: 'id', direction: 'asc' } })), Array.from({ length: count }, (_, i) => count - 1 - i));
   });
 
-  // By decision (.audit/wasm/criteria.md) this order is not that of today's code, which compares a number with a text as two texts.
+  // Table sort in src/model/table-view.ts compares a number with a text as two texts. The kernel puts numbers first.
   it('sorts the numbers of a column by their value before its texts, and rows without a value last', () => {
     const key = 'security_score', column = propertyColumnId(key), values = ['b', 10, '1', undefined, 9, 'a'];
     const side = openText(JSON.stringify({ '@graph': values.map((value, i) => ({ type: 'security_CvssV3VulnAssessmentRelationship', spdxId: `r${i}`, from: 'v', to: ['p'], [key]: value })) }));
     showProperties(side, { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [key], other: [] });
-    const sorted = (direction: 'asc' | 'desc'): unknown[] => { askView(side, { tab: 'relationships', sort: { column, direction } }); return [...shownNodes(side)].map((node) => values[node]); };
+    const sorted = (direction: 'asc' | 'desc'): unknown[] => shownNodes(tableView(side, { tab: 'relationships', sort: { column, direction } })).map((node) => values[node]);
     assert.deepEqual([sorted('asc'), sorted('desc')], [[9, 10, '1', 'a', 'b', undefined], ['b', 'a', '1', 10, 9, undefined]]);
   });
 
@@ -64,19 +62,19 @@ describe('the kernel', () => {
     const side = openText(PAIR), column = 'vulnerabilities', tab = 'packages';
     for (const value of ['zzz', 'aaa']) {
       giveCells(side, [], [{ tab, column, element: 0, items: [{ shown: value, value }] }]);
-      const found = ['aaa', 'zzz'].filter((contains) => askView(side, { tab, sort: { column, direction: 'asc' }, filters: { [column]: { contains, values: null } } }) === 1);
-      assert.deepEqual([found, facetsOf(side, tab, column).map((facet) => facet.value)], [[value], [value, '']]);
+      const found = ['aaa', 'zzz'].filter((contains) => tableView(side, { tab, sort: { column, direction: 'asc' }, filters: { [column]: { contains, values: null } } }).count() === 1);
+      assert.deepEqual([found, tableView(side, { tab }).facets(column).map((facet) => facet.value)], [[value], [value, '']]);
     }
   });
 
-  it('gives the values of a filter after an undo that leads to a version whose last question was for another tab', () => {
-    const answers = answersOf(openText(DOCUMENTS['cells of Files']!)), side = openText(DOCUMENTS['cells of Files']!), edits = editingOf(side);
-    askView(side, { tab: 'packages' });
-    edits.set({ index: 0, key: 'name' }, 'another');
-    askView(side, { tab: 'packages' });
-    askView(side, { tab: 'files' });
-    edits.undo();
-    for (const column of ['concluded', 'supplier', 'files'] as const) assert.deepEqual(facetsOf(side, 'packages', column), answers.facets('packages' satisfies GridTab, {}, column));
+  it('gives the values of a filter after an undo, and after a question about another tab', () => {
+    const answers = answersOf(openText(DOCUMENTS['cells of Files']!)), side = openText(DOCUMENTS['cells of Files']!), packages = tableView(side, { tab: 'packages' });
+    packages.count();
+    editingOf(side).set({ index: 0, key: 'name' }, 'another');
+    packages.count();
+    tableView(side, { tab: 'files' }).count();
+    side.step(false);
+    for (const column of ['concluded', 'supplier', 'files'] as const) assert.deepEqual(packages.facets(column), answers.facets('packages', {}, column));
   });
 
   it('keeps the shown version and 100 before it, and what is kept for versions goes with them', () => {
@@ -87,16 +85,16 @@ describe('the kernel', () => {
     for (let i = 0; i < 60; i++) side.step(false);
     assert.equal(numbers.get(), 69);
     rename(-1);
-    assert.deepEqual([side.facts().versions.length, kept.size, side.facts().canRedo], [42, 42, false]);
+    assert.deepEqual([side.facts().versions.length, kept.size, side.facts().version === side.facts().versions.at(-1)], [42, 42, true]);
   });
 
   it('opens a second document after a damaged one and after an edited one, with nothing of them', () => {
     const instance = newInstance(), opened = (text: string): Kernel => openImage(encode([bytesOf(text)]).image, instance);
     assert.throws(() => openImage(new Uint8Array(9), instance), /cannot be read/);
     setName(opened(DOCUMENTS['vulnerabilities']!), 'x');
-    const side = opened(PAIR), { versions, canUndo } = side.facts();
+    const side = opened(PAIR);
     side.step(false);
-    assert.deepEqual([versions.length, canUndo, exported(side)], [1, false, indented(parseDocument(PAIR))]);
+    assert.deepEqual([side.facts().versions.length, exported(side)], [1, indented(parseDocument(PAIR))]);
   });
 
   it('opens a second document after an opening that was dropped, wherever it stopped', () => {
@@ -140,7 +138,7 @@ describe('the kernel', () => {
     const side = openText(graph('a')), edits = editingOf(side);
     edits.set({ index: 0, key: 'spdxId' }, 'new');
     assert.equal(exported(side), indented(parseDocument(graph('new'))));
-    edits.undo();
+    side.step(false);
     assert.equal(exported(side), indented(parseDocument(graph('a'))));
   });
 
@@ -199,11 +197,11 @@ describe('the image in the page', () => {
 
 it('gives cells that are read late to the right rows, and none to the rows of a document that has changed', () => {
   const side = openText(JSON.stringify({ '@graph': Array.from({ length: 200 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:p${i}`, name: `p${i}` })) }));
-  const edits = editingOf(side), { rowsFor } = kernelRows(side, edits.given);
+  const edits = editingOf(side), shown = kernelRows(side, edits.given);
   const question: Question = { tab: 'packages', scope: null, type: '', sort: null, query: '', within: '', filters: NO_FILTERS };
-  const rowsOf = (asked: Question): readonly Row[] => rowsFor(asked).slice(0, 200, () => {}) as readonly Row[];
+  const rowsOf = (asked: Question): readonly Row[] => shown(asked).rows.slice(0, 200, () => {}) as readonly Row[];
   // The pages of two tables that take turns.
-  const [all, found] = [question, { ...question, query: 'p7' }].map((asked) => rowsFor(asked)), names = (from: number): string[] => [all!, found!].map((rows) => cellText((rows.slice(from, 1000, () => {}) as readonly Row[])[0]!.cells().name));
+  const [all, found] = [question, { ...question, query: 'p7' }].map((asked) => shown(asked).rows), names = (from: number): string[] => [all!, found!].map((rows) => cellText((rows.slice(from, 1000, () => {}) as readonly Row[])[0]!.cells().name));
   assert.deepEqual([names(0), names(1)], [['p0', 'p7'], ['p1', 'p70']]);
   const rows = rowsOf(question), name = (at: number): string => cellText(rows[at]!.cells().name);
   rowsOf({ ...question, query: 'p7' });
@@ -217,9 +215,9 @@ it('gives cells that are read late to the right rows, and none to the rows of a 
 it('shares the cells of properties between the rows of a relationship that names 20,000 elements', () => {
   const to = Array.from({ length: 20_000 }, (_, i) => `f/${i}`);
   const side = openText(JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Relationship', spdxId: 'r', from: 'p', to, relationshipType: 'contains' }] }));
-  const edits = editingOf(side), { rowsFor } = kernelRows(side, edits.given), start = performance.now();
+  const edits = editingOf(side), shown = kernelRows(side, edits.given), start = performance.now();
   showProperties(side, { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: ['to'], other: [] });
-  const rows = rowsFor({ tab: 'relationships', scope: null, type: '', sort: { column: propertyColumnId('to'), direction: 'asc' }, query: 'f/7', within: '', filters: NO_FILTERS }).slice(0, 1000, () => {}) as readonly Row[];
+  const rows = shown({ tab: 'relationships', scope: null, type: '', sort: { column: propertyColumnId('to'), direction: 'asc' }, query: 'f/7', within: '', filters: NO_FILTERS }).rows.slice(0, 1000, () => {}) as readonly Row[];
   assert.deepEqual([...new Set(rows.slice(0, 100).map((row) => cellText(row.cells()[propertyColumnId('to')]).split(', ').length))], [20_000]);
   assert.ok(performance.now() - start < 2000);
 });

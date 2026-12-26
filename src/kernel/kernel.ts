@@ -19,9 +19,7 @@ export interface Facts {
   version: number;
   // The numbers of all versions that the kernel still has.
   versions: readonly number[];
-  canUndo: boolean;
-  canRedo: boolean;
-  // Another number means that the kernel forgot the last question to the version. So does giveCells(), which keeps the number.
+  // Another number means that the kernel made the rows of the version again.
   made: number;
 }
 
@@ -41,14 +39,27 @@ export function word(words: Uint32Array | Uint8Array, at: number): number {
   return found;
 }
 
-// Words, and texts with their length before them.
 export const wordsAsBytes = (list: Iterable<number>): Bytes => new Uint8Array(new Uint32Array(list).buffer);
+
+// A filter can have a value for each file, and for a short text the call of encodeInto takes longer than this loop.
+const SHORT = 256;
+function writeText(text: string, all: Uint8Array, at: number): number {
+  for (let i = 0; text.length <= SHORT; i++) {
+    if (i === text.length) return i;
+    const code = text.charCodeAt(i);
+    if (code > 127) break;
+    all[at + i] = code;
+  }
+  return encoder.encodeInto(text, all.subarray(at)).written;
+}
+
+// Words, and texts with their length before them.
 export function argument(values: readonly (number | string)[]): Bytes {
   // A UTF-16 unit has at most 3 bytes in UTF-8.
   const all = new Uint8Array(values.reduce<number>((sum, value) => sum + 4 + (typeof value === 'string' ? value.length * 3 : 0), 0)), words = new DataView(all.buffer);
   let at = 0;
   for (const value of values) {
-    const length = typeof value === 'string' ? encoder.encodeInto(value, all.subarray(at + 4)).written : 0;
+    const length = typeof value === 'string' ? writeText(value, all, at + 4) : 0;
     words.setUint32(at, typeof value === 'string' ? length : value, true);
     at += 4 + length;
   }
@@ -90,15 +101,12 @@ export function seedHashes(instance: WebAssembly.Instance): void {
 
 export function kernelOf(calls: ReturnType<typeof callsOf>, columns: readonly (readonly Column[])[]) {
   const { call, put, text } = calls;
-  let shown = columns, shownAdded = '';
+  let shown = columns;
   return {
     calls,
     columnsOf: (tab: TabId): readonly Column[] => shown[TAB_IDS.indexOf(tab)] ?? [],
     // The columns of properties of each tab, after its others. showProperties of view.ts makes them, because the command needs no tables.
     addColumns(added: readonly (readonly Column[])[]): void {
-      const wanted = JSON.stringify(added);
-      if (wanted === shownAdded) return;
-      shownAdded = wanted;
       shown = added.map((of, at) => [...columns[at] ?? [], ...of]);
       put(argument(added.flatMap((of, tab) => of.flatMap(({ property, fact }) => [tab, property, fact?.kind === 'ref' ? 1 : 0]))));
       call('set_properties');
@@ -106,7 +114,7 @@ export function kernelOf(calls: ReturnType<typeof callsOf>, columns: readonly (r
     facts(): Facts {
       call('facts');
       const { counts, document, versions, now, made } = JSON.parse(text()) as { counts: number[]; document: number | null; versions: number[]; now: number; made: number };
-      return { counts: Object.fromEntries(TAB_IDS.map((tab, i) => [tab, counts[i]])) as Record<TabId, number>, document, version: versions[now]!, versions, canUndo: now > 0, canRedo: now < versions.length - 1, made };
+      return { counts: Object.fromEntries(TAB_IDS.map((tab, i) => [tab, counts[i]])) as Record<TabId, number>, document, version: versions[now]!, versions, made };
     },
     step(forward: boolean): void { call('step', Number(forward)); },
   };

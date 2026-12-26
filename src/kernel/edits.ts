@@ -124,7 +124,5 @@ export function editing(side: Kernel, first: Findings) {
       make(() => removeNode(side, node));
       return true;
     },
-    undo: () => side.step(false),
-    redo: () => side.step(true),
   };
 }

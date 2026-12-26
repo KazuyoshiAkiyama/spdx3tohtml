@@ -5,8 +5,9 @@ use crate::cells::{
 };
 use crate::packages::Seen;
 use crate::tabs::*;
-use spdx3_rs::{LinkKey, Object, Text, Value};
+use spdx3_rs::{Key, LinkKey, Object, Text, Value};
 
+#[derive(Clone, Copy)]
 pub enum Reads {
     Name,
     /// The license expression, or else the name.
@@ -39,20 +40,26 @@ pub enum Reads {
     Product,
     /// JS computes these cells and hands them in.
     Given,
+    /// Any property, if an object of the document has it, and whether it holds references.
+    Property(Option<Key>, bool),
 }
 
 impl Reads {
     /// The property that a cell is made of. An edit of the cell sets it.
-    pub fn property(&self) -> Option<Property> {
+    pub fn property(self) -> Option<Property> {
         match self {
             Reads::Text(property) | Reads::FirstLine(property) | Reads::References(property) => {
-                Some(*property)
+                Some(property)
             }
             Reads::Hashes => Some(Property::Hashes),
             Reads::From => Some(Property::From),
             Reads::To => Some(Property::To),
             _ => None,
         }
+    }
+
+    pub fn is_property(&self) -> bool {
+        matches!(self, Reads::Property(..))
     }
 
     /// Does a cell hold the text only if a string of its own node does? A text with a character that stands between two strings can lie across them.
@@ -194,22 +201,19 @@ pub fn rows_of(tabs: &Tabs, tab: u8, given: &Given) -> Vec<Row> {
             .zip(0..)
             .map(|(&[node, _], at)| Row { node, at: [at, 0] })
             .collect(),
-        RELATIONSHIPS => nodes
-            .flat_map(|node| {
-                let (mut from, mut to) = (0, 0);
-                for link in tabs.node(node).links() {
-                    from += (link.key == LinkKey::From) as u32;
-                    to += (link.key == LinkKey::To) as u32;
-                }
-                let (from, to) = (from.max(1), to.max(1));
-                (0..from).flat_map(move |from| {
-                    (0..to).map(move |to| Row {
+        RELATIONSHIPS => {
+            // At its full size, because a list that grows copies itself many times.
+            let mut rows = Vec::with_capacity(tabs.counts[tab as usize] as usize);
+            for (node, &[from, to]) in nodes.zip(&tabs.end_counts) {
+                for from in 0..from.max(1) {
+                    rows.extend((0..to.max(1)).map(|to| Row {
                         node,
                         at: [from, to],
-                    })
-                })
-            })
-            .collect(),
+                    }));
+                }
+            }
+            rows
+        }
         _ => {
             let mut rows: Vec<Row> = nodes
                 .filter(|&node| Some(node) != tabs.first_spdx_document)
@@ -292,6 +296,20 @@ fn only_id(object: Object<'_>) -> Option<Text<'_>> {
     }
 }
 
+/// refIds of src/model/document.ts: not what an object inside the value names.
+fn named_ids(value: Value<'_>) -> Vec<Text<'_>> {
+    let items = match value {
+        Value::Array(items) => items.iter().collect(),
+        _ => vec![value],
+    };
+    let ids = items.into_iter().filter_map(|item| match item {
+        Value::Text(id) => Some(id),
+        Value::Object(object) => object.text("spdxId").or_else(|| object.text("@id")),
+        _ => None,
+    });
+    ids.collect()
+}
+
 /// Is it one of NO_TEXT in src/model/tables.ts, with white space of JavaScript around it?
 fn says_nothing(text: &str) -> bool {
     let is_space = |character: char| {
@@ -301,23 +319,27 @@ fn says_nothing(text: &str) -> bool {
 }
 
 impl Cells {
-    /// The cell of a row, whose node has this object.
+    /// The cell of a row, whose node has this object. The place is the tab and the column.
     pub fn cell<'a>(
         &mut self,
         tabs: &'a Tabs,
-        tab: u8,
-        column: usize,
+        place: [u32; 2],
+        reads: Reads,
         Row { node: row, at }: Row,
         object: Option<Object<'a>>,
         seen: &mut Seen,
     ) -> Cell {
-        let reads = &TABS[tab as usize][column].1;
         if let Reads::Given | Reads::Product = reads {
-            let key = if tab == VULNERABILITIES { at[0] } else { row };
+            let [tab, column] = place;
+            let key = if tab == VULNERABILITIES as u32 {
+                at[0]
+            } else {
+                row
+            };
             return match (reads, self.given.findings.get(at[0] as usize)) {
                 (Reads::Product, Some(&[_, product])) if product != NO_NODE => Cell::Node(product),
                 _ => {
-                    let items = self.given.cell([tab as u32, column as u32, key]).collect();
+                    let items = self.given.cell([tab, column, key]).collect();
                     self.list(Between::Commas, items)
                 }
             };
@@ -337,7 +359,7 @@ impl Cells {
                 .collect()
         };
         let chips = |ends: Vec<End>| ends.into_iter().map(Cell::from).collect();
-        let list = match *reads {
+        let list = match reads {
             Reads::Name | Reads::Label => {
                 let expression = match reads {
                     Reads::Label => tabs.text(object, Property::Expression),
@@ -424,6 +446,27 @@ impl Cells {
                     .into_iter()
                     .find_map(|property| tabs.text(object, property));
                 return tabs.cell(text);
+            }
+            Reads::Property(key, has_references) => {
+                let value = key.and_then(|key| object.value(key));
+                let named = value
+                    .into_iter()
+                    .filter(|_| has_references)
+                    .flat_map(named_ids);
+                let ends = named.map(|id| match id.nodes().next() {
+                    Some(node) => End::Node(node.at().into()),
+                    None => End::Unknown(id.id()),
+                });
+                let ends = distinct(ends);
+                if ends.is_empty() {
+                    return match value {
+                        None | Some(Value::Null) => Cell::Nothing,
+                        Some(Value::Text(text)) if text == "" => Cell::Nothing,
+                        Some(Value::Text(text)) => Cell::Text(text.id()),
+                        Some(_) => Cell::Unread,
+                    };
+                }
+                chips(ends)
             }
             Reads::References(property) => chips(distinct(
                 tabs.references(tabs.node(row), property).into_iter(),

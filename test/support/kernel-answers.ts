@@ -1,4 +1,4 @@
-import { askView, classesOf, countIn, documentTab, elementAt, exportPieces, facetsOf, nodeOfId, NONE, readFindings, Refused, rowsOf, showProperties, shownKeys, shownNodes, type Given, type Kernel } from '../../src/kernel/index.ts';
+import { classesOf, countIn, documentTab, elementAt, exportPieces, firstNodeOfId, keyOf, NONE, readFindings, Refused, rowsOf, showProperties, tableView, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { elementId } from '../../src/model/document.ts';
 import type { PropertyKeys } from '../../src/model/tables.ts';
@@ -6,6 +6,15 @@ import type { GridTab } from '../../src/model/tabs.ts';
 import type { Answers, Open, TableAsk } from './expected.ts';
 
 const NO_KEYS: PropertyKeys = { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [], other: [] };
+
+// The nodes that a table shows, and the keys of its rows. The numbers of nodes can go through a function first.
+export function shownNodes(view: TableView): number[] {
+  return [...view.rows(0, view.count(), 0).rows[0]];
+}
+export function shownKeys(view: TableView, nameOf = (node: number): number => node): string[] {
+  const { rows: [nodes, first, second] } = view.rows(0, view.count(), 0);
+  return Array.from(nodes, (node, at) => keyOf(view.tab, nameOf(node), first[at]!, second[at]!));
+}
 
 function notYet(): never {
   throw new Error('The kernel does not answer this yet');
@@ -21,35 +30,30 @@ interface Places {
 export function answersOf(side: Kernel, { placeOf = (node) => node, given = runThrough(readFindings(side)).given }: Places = {}): Answers {
   // A removal moves the places after it down, so the number of a node is its place or higher.
   const nodeAt = (place: number): number => { let node = place; while (placeOf(node) !== place) node += 1; return node; };
-  const viewOf = (tab: GridTab, { keys: _, sort = null, ...asked }: Omit<TableAsk, 'sort'> & { sort?: TableAsk['sort'] | null }): number => askView(side, { tab, sort, ...asked, ...(asked.scope !== undefined && { scope: nodeAt(asked.scope) }) });
-  const ask = (tab: GridTab, asked: Parameters<typeof viewOf>[1]): number => {
-    showProperties(side, { ...NO_KEYS, [tab]: asked.keys ?? [] });
-    return viewOf(tab, asked);
+  let shownProperties = '';
+  const viewOf = (tab: GridTab, { keys = [], scope, ...asked }: TableAsk): TableView<GridTab> => {
+    // Each call of showProperties drops the cells that were made.
+    if (shownProperties !== `${tab} ${keys.join()}`) showProperties(side, { ...NO_KEYS, [tab]: keys });
+    shownProperties = `${tab} ${keys.join()}`;
+    return tableView(side, { tab, ...asked, ...(scope !== undefined && { scope: nodeAt(scope) }) });
   };
-  const shown = (tab: GridTab): string[] => shownKeys(side, tab, placeOf);
   const placed = <T>(cells: T): T => JSON.parse(JSON.stringify(cells), (key, value) => ((key === 'index' || key === 'target') && typeof value === 'number' && value !== NONE ? placeOf(value) : value));
   return {
     size: () => classesOf(side).counts.reduce((sum, count) => sum + count, 0),
-    offersScope: (place) => (['packages', 'files', 'licenses'] as const).some((tab) => { const at = nodeAt(place); ask(tab, {}); return shownNodes(side).includes(at) && nodeOfId(side, elementId(elementAt(side, at)) ?? null) === at; }),
+    offersScope: (place) => (['packages', 'files', 'licenses'] as const).some((tab) => { const at = nodeAt(place); return shownNodes(viewOf(tab, {})).includes(at) && firstNodeOfId(side, elementId(elementAt(side, at)) ?? null) === at; }),
     counts(scope) {
       const { counts } = side.facts();
       return scope === null ? counts : { ...counts, ...Object.fromEntries((['vulnerabilities', 'files', 'relationships'] as const).map((tab) => [tab, countIn(side, tab, nodeAt(scope))])) };
     },
     rows(tab, scope = null, keys = []) {
-      const asked = { ...(scope !== null && { scope }), keys }, count = ask(tab, asked), names = shown(tab);
-      return rowsOf(side, tab, 0, count, given, scope === null ? null : nodeAt(scope), () => viewOf(tab, asked)).map((row, at) => ({ ...row, key: names[at]!, index: row.index === null ? null : placeOf(row.index), cells: () => placed(row.cells()) }));
+      const view = viewOf(tab, { ...(scope !== null && { scope }), keys }), count = view.count(), names = shownKeys(view, placeOf);
+      return rowsOf(side, view, 0, count, given, scope === null ? null : nodeAt(scope)).map((row, at) => ({ ...row, key: names[at]!, index: row.index === null ? null : placeOf(row.index), cells: () => placed(row.cells()) }));
     },
     view(tab, { filters, ...asked }) {
-      ask(tab, asked);
-      const searched = shown(tab);
-      if (!filters) return { searched, shown: searched };
-      ask(tab, { ...asked, filters });
-      return { searched, shown: shown(tab) };
+      const searched = shownKeys(viewOf(tab, asked), placeOf);
+      return { searched, shown: filters ? shownKeys(viewOf(tab, { ...asked, filters }), placeOf) : searched };
     },
-    facets(tab, asked, column) {
-      ask(tab, asked);
-      return facetsOf(side, tab, column);
-    },
+    facets: (tab, asked, column) => viewOf(tab, asked).facets(column),
     documentTab: () => placed(documentTab(side)),
     details: notYet,
     suggestions: notYet,

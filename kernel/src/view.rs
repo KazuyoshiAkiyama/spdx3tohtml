@@ -1,13 +1,13 @@
-//! The rows that a tab shows: search of the document, order, search of the table, filters, as viewRows of src/model/table-view.ts.
+//! The rows that a tab shows: scope, type, search of the document, order, search of the table, filters, as tabRows of src/model/tables.ts and viewRows of src/model/table-view.ts.
 
 use crate::argument::Argument;
-use crate::cells::{Batch, Between, Cell, Cells, Given, Is, Needle};
+use crate::cells::{Batch, Cell, Cells, Given, Needle, TextKind};
 use crate::collate::{Item, Weights, in_ascii, ranks};
-use crate::columns::{NO_NODE, Row, TABS, rows_of};
+use crate::columns::{NO_NODE, Reads, Row, TABS, rows_of};
 use crate::packages::Seen;
 use crate::state::{Made, Seeded, weights_of, with, words_of};
 use crate::tabs::*;
-use spdx3_rs::{Object, Value};
+use spdx3_rs::{Document, Object};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -24,6 +24,8 @@ pub type Properties = Rc<[Vec<(String, bool)>; TAB_COUNT]>;
 struct Sheet {
     rows: Vec<Row>,
     columns: Vec<Column>,
+    /// The last package that the tab was limited to, and its rows.
+    scoped: Option<(u32, Vec<u32>)>,
 }
 
 /// Made at the first search, sort or filter that needs it.
@@ -36,8 +38,11 @@ struct Column {
 /// What is shown of one state of the document. Rows have numbers in document order.
 pub struct View {
     cells: Cells,
-    properties: Properties,
+    /// The columns of TABS and then those of `Properties`.
+    columns: [Vec<Reads>; TAB_COUNT],
     sheets: [Option<Sheet>; TAB_COUNT],
+    /// The question that the fields below answer.
+    asked: Vec<u8>,
     tab: u8,
     /// Rows after the search of the table and before the filters.
     searched: Vec<u32>,
@@ -54,17 +59,22 @@ impl Row {
     }
 }
 
-/// The kind of a text as `GivenCell` of src/kernel/view.ts writes it.
-fn is_of(word: u32) -> Is {
-    [Is::Text, Is::Identifier, Is::Number][word as usize]
-}
-
 impl View {
-    pub fn new(given: Rc<Given>, properties: Properties) -> View {
+    pub fn new(document: &Document, given: Rc<Given>, properties: &Properties) -> View {
         View {
             cells: Cells::new(given),
-            properties,
+            columns: std::array::from_fn(|tab| {
+                let shown = properties[tab].iter().map(|(name, has_references)| {
+                    Reads::Property(document.key(name), *has_references)
+                });
+                TABS[tab]
+                    .iter()
+                    .map(|&(_, reads)| reads)
+                    .chain(shown)
+                    .collect()
+            }),
             sheets: Default::default(),
+            asked: Vec::new(),
             tab: 0,
             searched: Vec::new(),
             shown: Vec::new(),
@@ -80,21 +90,26 @@ impl View {
     }
 
     fn sheet(&mut self, tabs: &Tabs, tab: u8) -> &mut Sheet {
-        let count = TABS[tab as usize].len() + self.properties[tab as usize].len();
+        let columns = &self.columns[tab as usize];
         self.sheets[tab as usize].get_or_insert_with(|| Sheet {
             rows: rows_of(tabs, tab, &self.cells.given),
-            columns: (0..count).map(|_| Column::default()).collect(),
+            columns: columns.iter().map(|_| Column::default()).collect(),
+            scoped: None,
         })
     }
 
     /// The rows that belong to a package, or all.
     pub fn in_scope(&mut self, tabs: &Tabs, tab: u8, scope: u32) -> Vec<u32> {
-        let count = self.sheet(tabs, tab).rows.len() as u32;
+        let sheet = self.sheet(tabs, tab);
+        let count = sheet.rows.len() as u32;
         if ![VULNERABILITIES, FILES, RELATIONSHIPS].contains(&tab)
             || scope == NO_NODE
             || tabs.kind(scope).tab != PACKAGES
         {
             return (0..count).collect();
+        }
+        if let Some((_, rows)) = sheet.scoped.as_ref().filter(|(of, _)| *of == scope) {
+            return rows.clone();
         }
         let mut within = vec![false; tabs.node_end()];
         within[scope as usize] = true;
@@ -115,81 +130,35 @@ impl View {
                 }),
             }
         };
-        (0..count).filter(passes).collect()
+        let found: Vec<u32> = (0..count).filter(passes).collect();
+        self.sheet(tabs, tab).scoped = Some((scope, found.clone()));
+        found
     }
 
     /// Makes the column of a property. JS has to put the values in words that are no text and no reference: the answer is their rows and their JSON.
     pub fn read_property(&mut self, tabs: &Tabs, tab: u8, column: usize) -> (Vec<u32>, String) {
+        let Reads::Property(key, _) = self.columns[tab as usize][column] else {
+            unreachable!("only the column of a property is read");
+        };
         if self.sheet(tabs, tab).columns[column].cells.is_some() {
             return Default::default();
         }
-        let rows = std::mem::take(&mut self.sheet(tabs, tab).rows);
-        let (mut left, mut json) = (Vec::new(), String::from("["));
-        let mut made = Vec::with_capacity(rows.len());
-        for (row, at) in rows.iter().zip(0..) {
-            // A relationship can name thousands of elements, and has a row for each.
-            if let Some(&same @ Cell::List(_)) = made.last()
-                && rows[made.len() - 1].node == row.node
-            {
-                made.push(same);
-                continue;
-            }
-            let (value, references) = self.property(tabs, tab, column, row.node);
-            made.push(match value {
-                _ if references != Cell::Nothing => references,
-                None | Some(Value::Null) => Cell::Nothing,
-                Some(Value::Text(text)) if text == "" => Cell::Nothing,
-                Some(Value::Text(text)) => Cell::Text(text.id()),
-                Some(value) => {
-                    json.push_str(if left.is_empty() { "" } else { "," });
-                    json.push_str(&value.to_string());
-                    left.push(at);
-                    Cell::Nothing
-                }
-            });
-        }
-        json.push(']');
+        self.make_columns(tabs, tab, [column]);
         let sheet = self.sheet(tabs, tab);
-        sheet.rows = rows;
-        sheet.columns[column].cells = Some(made);
-        (left, json)
-    }
-
-    /// The value of a property that has a column, and what it names.
-    fn property<'a>(
-        &mut self,
-        tabs: &'a Tabs,
-        tab: u8,
-        column: usize,
-        node: u32,
-    ) -> (Option<Value<'a>>, Cell) {
-        let (name, has_references) =
-            &self.properties[tab as usize][column - TABS[tab as usize].len()];
-        if node == NO_NODE {
-            return (None, Cell::Nothing);
-        }
-        let value = tabs.node(node).object().get(name);
-        // refIds of src/model/document.ts: not what an object inside the value names.
-        let ids = value
-            .filter(|_| *has_references)
-            .into_iter()
-            .flat_map(|value| {
-                let items: Vec<Value> = match value {
-                    Value::Array(items) => items.iter().collect(),
-                    _ => vec![value],
-                };
-                items.into_iter().filter_map(|item| match item {
-                    Value::Text(id) => Some(id),
-                    Value::Object(object) => object.text("spdxId").or_else(|| object.text("@id")),
-                    _ => None,
-                })
-            });
-        let ends = ids.map(|id| match id.nodes().next() {
-            Some(node) => Cell::Node(node.at().into()),
-            None => Cell::Id(id.id()),
-        });
-        let chips = distinct(ends);
-        (value, self.cells.list(Between::Commas, chips))
+        let cells = sheet.columns[column].cells.iter().flatten();
+        let unread: Vec<u32> = (0..)
+            .zip(cells)
+            .filter(|&(_, &cell)| cell == Cell::Unread)
+            .map(|(row, _)| row)
+            .collect();
+        let values: Vec<String> = unread
+            .iter()
+            .filter_map(|&row| {
+                let object = sheet.rows[row as usize].object(tabs)?;
+                Some(object.value(key?)?.to_string())
+            })
+            .collect();
+        (unread, format!("[{}]", values.join(",")))
     }
 
     /// Takes the texts of the rows of `read_property`.
@@ -198,8 +167,8 @@ impl View {
         let cells = sheet.columns[column].cells.as_mut().expect("it is made");
         let given = Rc::make_mut(&mut self.cells.given);
         while !texts.is_empty() {
-            let (row, is, text) = (texts.word(), texts.word(), texts.text());
-            cells[row as usize] = given.add_text(text, text.len(), is_of(is));
+            let (row, kind, text) = (texts.word(), texts.word(), texts.text());
+            cells[row as usize] = given.add_text(text, text.len(), kind.into());
         }
     }
 
@@ -216,11 +185,25 @@ impl View {
         let rows = std::mem::take(&mut sheet.rows);
         let mut made = vec![Vec::with_capacity(rows.len()); missing.len()];
         let mut seen = Seen::new(tabs);
+        let mut last = None;
         for &row in &rows {
             let object = row.object(tabs);
             for (made, &column) in made.iter_mut().zip(&missing) {
-                made.push(self.cells.cell(tabs, tab, column, row, object, &mut seen));
+                let reads = self.columns[tab as usize][column];
+                made.push(match made.last() {
+                    // A relationship can name thousands of elements, and has a row for each.
+                    Some(&same) if last == Some(row.node) && reads.is_property() => same,
+                    _ => self.cells.cell(
+                        tabs,
+                        [tab as u32, column as u32],
+                        reads,
+                        row,
+                        object,
+                        &mut seen,
+                    ),
+                });
             }
+            last = Some(row.node);
         }
         let sheet = self.sheet(tabs, tab);
         sheet.rows = rows;
@@ -266,13 +249,9 @@ impl View {
             .iter()
             .map(|row| is_hit.get(row.node as usize) == Some(&true))
             .collect();
-        let columns = TABS[self.tab as usize];
+        let columns = &self.columns[self.tab as usize];
         let (own, others): (Vec<usize>, Vec<usize>) =
-            (0..self.open().columns.len()).partition(|&column| {
-                columns
-                    .get(column)
-                    .is_some_and(|(_, reads)| reads.is_own(tabs, needle.text))
-            });
+            (0..columns.len()).partition(|&column| columns[column].is_own(tabs, needle.text));
         let mut found = if whole_nodes {
             hit.clone()
         } else {
@@ -290,9 +269,15 @@ impl View {
                 let row = self.open().rows[at];
                 let object = row.object(tabs);
                 found[at] = own.iter().any(|&column| {
-                    let cell = self
-                        .cells
-                        .cell(tabs, self.tab, column, row, object, &mut seen);
+                    let reads = self.columns[self.tab as usize][column];
+                    let cell = self.cells.cell(
+                        tabs,
+                        [self.tab as u32, column as u32],
+                        reads,
+                        row,
+                        object,
+                        &mut seen,
+                    );
                     self.cells.holds(tabs, cell, needle)
                 });
             }
@@ -302,9 +287,13 @@ impl View {
 
     /// The question: tab, node of the scope or NO_NODE, type or nothing, column of the order or NO_COLUMN, 1 for descending, search of the document, search of the table, and for each filter its column, its text, and the number of its values or NO_VALUES before them.
     /// Texts to search are trimmed and in lower case. The rank of the column and the columns of properties that it reads must be there.
-    /// The answer is the number of rows.
-    pub fn ask(&mut self, tabs: &Tabs, mut question: Argument) -> u32 {
+    /// The answer is the number of rows. The one to the last question is kept.
+    pub fn ask(&mut self, tabs: &Tabs, asked: Vec<u8>) -> u32 {
         const NO_VALUES: u32 = u32::MAX;
+        if asked == self.asked {
+            return self.shown.len() as u32;
+        }
+        let mut question = Argument(&asked);
         let (tab, scope, class) = (question.word() as u8, question.word(), question.text());
         let (order, descending) = (question.word(), question.word() == 1);
         let (query, within) = (question.text(), question.text());
@@ -375,6 +364,7 @@ impl View {
             self.filters.push((column, found));
         }
         self.shown = self.filtered(None);
+        self.asked = asked;
         self.shown.len() as u32
     }
 
@@ -388,18 +378,25 @@ impl View {
         rows
     }
 
-    /// The nodes of the shown rows, and the two lists of `Row::at`.
-    pub fn shown_rows(&self) -> [Vec<u32>; 3] {
+    /// The place of the first shown row that has these numbers, where NO_NODE fits all, then its numbers, and how many rows have them.
+    pub fn find_row(&self, wanted: [u32; 3]) -> (Vec<u32>, u32) {
         let rows = &self.open().rows;
-        let list = |part: fn(&Row) -> u32| {
-            let shown = self.shown.iter();
-            shown.map(|&row| part(&rows[row as usize])).collect()
-        };
-        [
-            list(|row| row.node),
-            list(|row| row.at[0]),
-            list(|row| row.at[1]),
-        ]
+        let mut fitting = (0..).zip(&self.shown).filter_map(|(at, &row)| {
+            let Row {
+                node,
+                at: [first, second],
+            } = rows[row as usize];
+            let numbers = [node, first, second];
+            let fits = |(number, wanted)| wanted == NO_NODE || number == wanted;
+            numbers
+                .into_iter()
+                .zip(wanted)
+                .all(fits)
+                .then_some([at, node, first, second])
+        });
+        let first = fitting.next();
+        let count = fitting.count() as u32 + first.is_some() as u32;
+        (first.into_iter().flatten().collect(), count)
     }
 
     /// Ranks the texts of a column. The answer is empty if that is done. Else JS has to rank the texts, and the answer is the end of each and whether it is a number.
@@ -442,7 +439,7 @@ impl View {
             }
         }
         self.waiting = rows;
-        let is_number = |&cell: &Cell| self.cells.is(cell) == Is::Number;
+        let is_number = |&cell: &Cell| self.cells.kind(cell) == TextKind::Number;
         let numbers: Vec<u32> = different
             .iter()
             .map(|cell| is_number(cell) as u32)
@@ -515,13 +512,13 @@ impl View {
         sheet.columns[column].ranks = Some(of_rows);
     }
 
-    /// The values that the filter of a column offers, in the order of their first rows and of their places in that cell. The lists are the end of each text, the number of its rows, 1 for an identifier, and its rank. The last one is empty if JS has to rank the texts.
+    /// The values that the filter of a column offers, by rank, or if JS has to rank them in the order of their first rows and of their places in that cell. The lists are the end of each text, the number of its rows, and 1 for an identifier. Then whether they are by rank.
     pub fn facets(
         &mut self,
         tabs: &Tabs,
         column: usize,
         weights: &Weights,
-    ) -> ([Vec<u32>; 4], String) {
+    ) -> ([Vec<u32>; 3], String, bool) {
         self.make_columns(tabs, self.tab, [column]);
         let of_rows = self.open().columns[column]
             .cells
@@ -534,6 +531,7 @@ impl View {
             .zip(0..)
             .collect();
         cells.sort_unstable();
+        #[derive(Clone)]
         struct Fact {
             first: [u32; 2],
             text: Range<usize>,
@@ -597,6 +595,12 @@ impl View {
                 weights,
             )
         });
+        if let Some(ranks) = &ranks {
+            let place = |(rank, fact): (&u32, &Fact)| if fact.text.is_empty() { BLANK } else { *rank };
+            let mut order: Vec<(u32, usize)> = ranks.iter().zip(&facts).map(place).zip(0..).collect();
+            order.sort_unstable();
+            facts = order.into_iter().map(|(_, at)| facts[at].clone()).collect();
+        }
         let mut texts = String::with_capacity(found.len());
         let ends = join(
             &mut texts,
@@ -606,10 +610,7 @@ impl View {
             .iter()
             .map(|fact| (fact.count, fact.is_identifier as u32))
             .unzip();
-        (
-            [ends, counts, identifiers, ranks.unwrap_or_default()],
-            texts,
-        )
+        ([ends, counts, identifiers], texts, ranks.is_some())
     }
 
     /// The shown rows from a place, with the cells of the first `drawn`. The lists are the nodes and the two lists of `Row::at`, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS, and then those of the properties: the JSON of the value, and what it names. A row after one of the same node has no parts of properties, because a relationship can name thousands of elements and has a row for each.
@@ -634,16 +635,12 @@ impl View {
         for (at, &row) in rows.iter().take(drawn).enumerate() {
             let object = row.object(tabs);
             let is_repeated = at > 0 && rows[at - 1].node == row.node;
-            for column in 0..self.open().columns.len() {
-                if column < TABS[tab as usize].len() {
-                    let cell = self.cells.cell(tabs, tab, column, row, object, &mut seen);
-                    self.cells
-                        .draw(tabs, tab, column, row.node, cell, &mut batch);
-                } else if !is_repeated
-                    && let (Some(value), names) = self.property(tabs, tab, column, row.node)
-                {
-                    batch.part([&value.to_string(), ""], 0);
-                    self.cells.draw_chips(tabs, names, &mut batch);
+            for (column, &reads) in (0..).zip(&self.columns[tab as usize]) {
+                if !(is_repeated && reads.is_property()) {
+                    let cell =
+                        self.cells
+                            .cell(tabs, [tab as u32, column], reads, row, object, &mut seen);
+                    self.cells.draw(tabs, reads, object, cell, &mut batch);
                 }
                 ends.push(batch.numbers.len() as u32);
             }
@@ -669,20 +666,21 @@ extern "C" fn view() -> u32 {
     with(|state| {
         let question = std::mem::take(&mut state.input);
         let Made { tabs, view, .. } = state.made();
-        view.ask(tabs, Argument(&question))
+        view.ask(tabs, question)
     })
 }
 
-/// The answer is that of `View::shown_rows`.
+/// The answer is that of `View::find_row`.
 #[unsafe(no_mangle)]
-extern "C" fn shown() {
+extern "C" fn find_row(node: u32, first: u32, second: u32) -> u32 {
     with(|state| {
-        let rows = state.made().view.shown_rows();
-        state.answer(rows, []);
+        let (row, count) = state.made().view.find_row([node, first, second]);
+        state.answer([row], []);
+        count
     })
 }
 
-/// The number of rows of a tab that belong to a package.
+/// The number of rows of a tab in a scope, as `View::in_scope`.
 #[unsafe(no_mangle)]
 extern "C" fn count(tab: u8, scope: u32) -> u32 {
     with(|state| {
@@ -760,12 +758,13 @@ extern "C" fn set_ranks(tab: u8, column: usize) {
 
 /// The input is the weights of the characters. The answer is that of `View::facets`.
 #[unsafe(no_mangle)]
-extern "C" fn facets(column: usize) {
+extern "C" fn facets(column: usize) -> u32 {
     with(|state| {
         let weights = weights_of(&state.input);
         let Made { tabs, view, .. } = state.made();
-        let (lists, texts) = view.facets(tabs, column, &weights);
+        let (lists, texts, is_ranked) = view.facets(tabs, column, &weights);
         state.answer(lists, texts);
+        is_ranked as u32
     })
 }
 
@@ -783,7 +782,7 @@ extern "C" fn give() {
                 [argument.word(), argument.word(), argument.word()],
                 argument.text(),
                 argument.text(),
-                is_of(argument.word()),
+                argument.word().into(),
             );
         }
         let now = state.now;

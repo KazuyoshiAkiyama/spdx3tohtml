@@ -9,7 +9,7 @@ import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs
 import { overriddenClaims, SPDX_SOURCE, vexFindings, type Finding } from '../model/vex.ts';
 import { webAddress } from '../model/web-address.ts';
 import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
-import { classesOf, giveCells, IDENTIFIER, keyOf, rowBatch, type GivenCell } from './view.ts';
+import { classesOf, giveCells, IDENTIFIER, keyOf, type GivenCell, type RowBatch, type TableView } from './view.ts';
 
 interface Part {
   text: string;
@@ -17,7 +17,7 @@ interface Part {
   number: number;
 }
 
-// The cells that TypeScript computes: two columns of the packages, by element, and those of a finding, by its number. The product of a finding is not there if a node is.
+// The cells that TypeScript computes: two columns of the packages, by element, and those of a finding, by its number. A finding has no product here if the product is a link to an element.
 export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>> & { finding(at: number): Cells };
 
 const SUMMARY_KEYS = ['summary', 'statement', 'description', 'comment'];
@@ -46,7 +46,7 @@ function cellOf({ name: id, property, fact }: Column, kind: CellKind | undefined
   if (id === 'notice') return { kind: 'overflow', first: firstLine(text), values: parts.map((part) => part.text) };
   if (id === 'hashes') return { kind: 'overflow', first: text.length > number + HASH_SHOWN ? `${text.slice(0, number + HASH_SHOWN)}…` : text, values: parts.map((part) => part.text), ...source };
   if (id === 'id') return { kind: 'text', text, identifier: true, ...(number === 0 ? {} : { source: { index, key: number === 1 ? 'spdxId' : '@id' } }) };
-  if (id === 'name') return { ...(kind === 'link' ? { kind } : { kind: 'text', source: { index, key: 'name' } }), text, ...(number === 1 && { identifier: true }) };
+  if (id === 'name') return { ...(kind === 'link' ? { kind } : { kind: 'text', source: { index, key: 'name' } }), text, ...(number === NONE && { identifier: true }) };
   if (id === 'product') return { kind: 'link', text, ...(text === second && { identifier: true }), target: number };
   if (id === 'summary') return { kind: 'text', text, ...(text !== '' && { source: { index, key: SUMMARY_KEYS[number]! } }) };
   if (id === 'copyright' || id === 'comment') { const cut = firstLine(text); return { kind: 'text', text: cut, ...(cut === text ? {} : { whole: text }), ...source }; }
@@ -60,18 +60,18 @@ const findingCells = (own: Cells, finding: Cells): Cells => ({ ...Object.fromEnt
 // The rows whose cells are made together. The grid draws about 40 of the 1000 rows of a page.
 const DRAWN = 50;
 
-// `again` asks the question of the rows again, because cells that are read later need it as the last one.
-export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, given: Given, scope: number | null = null, again: () => void = () => {}): Row[] {
-  const kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab), first = rowBatch(side, from, count, DRAWN), { rows } = first;
+export function rowsOf(side: Kernel, view: TableView<GridTab>, from: number, count: number, given: Given, scope: number | null = null): Row[] {
+  const { tab } = view, { made } = side.facts();
+  const kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab), first = view.rows(from, count, DRAWN), { rows } = first;
   const batches = [cellsIn(first)];
 
-  function cellsIn({ rows: [nodes], ends, firstEnds, secondEnds, numbers, bytes }: ReturnType<typeof rowBatch>) {
+  function cellsIn({ rows: [nodes], ends, firstEnds, secondEnds, numbers, bytes }: RowBatch) {
     const startAt = (list: Uint32Array, at: number): number => (at === 0 ? 0 : word(list, at - 1));
     const partAt = (at: number): Part => {
       const middle = word(firstEnds, at);
       return { text: utf8.decode(bytes.subarray(startAt(secondEnds, at), middle)), second: utf8.decode(bytes.subarray(middle, word(secondEnds, at))), number: word(numbers, at) };
     };
-    // The rows of a relationship share its cells of properties, which can name thousands of elements. The kernel gives their parts with the first row.
+    // Rows of one node share its cells of properties, which can name thousands of elements. The kernel gives their parts with the first of them in a batch.
     const shared = new Map<number, Cell>();
     const cellAt = (row: number, i: number, node: number): Cell => {
       const at = row * columns.length + i, start = startAt(ends, at), column = columns[i]!;
@@ -90,15 +90,15 @@ export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, 
   }
   function make(row: number): Cells {
     const at = Math.floor(row / DRAWN);
-    if (!batches[at]) again();
-    const own = (batches[at] ??= cellsIn(rowBatch(side, from + at * DRAWN, DRAWN, DRAWN)))(row % DRAWN);
+    if (!batches[at] && side.facts().made !== made) throw new Error('The cells of these rows were not read before the document changed');
+    const own = (batches[at] ??= cellsIn(view.rows(from + at * DRAWN, DRAWN, DRAWN)))(row % DRAWN);
     return tab === 'vulnerabilities' ? findingCells(own, given.finding(word(rows[1], row))) : own;
   }
 
   return Array.from({ length: count }, (_, row) => {
     const node = word(rows[0], row), index = node === NONE ? null : node;
     let made: Cells | undefined;
-    return { key: keyOf(tab, rows, row), index, marked: index !== null && index === scope && SCOPE_TABS.includes(tab), cells: () => (made ??= make(row)) };
+    return { key: keyOf(tab, node, word(rows[1], row), word(rows[2], row)), index, marked: index !== null && index === scope && SCOPE_TABS.includes(tab), cells: () => (made ??= make(row)) };
   });
 }
 
@@ -106,8 +106,6 @@ export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, 
 export interface Findings {
   nodes: Uint32Array;
   graph: string;
-  pairs: (readonly [number, number])[];
-  cells: GivenCell[];
   given: Given;
 }
 
@@ -135,7 +133,8 @@ function cellsOfFinding(finding: Finding, elements: readonly JsonObject[]): Cell
   };
 }
 
-function findingsOf(nodes: Uint32Array, graph: string, document: SpdxDocument): Findings {
+// Gives the kernel the cells for its order and its searches.
+function findingsOf(side: Kernel, nodes: Uint32Array, graph: string, document: SpdxDocument): Findings {
   const found = vexFindings(document), elements = graphOf(document);
   const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
   const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
@@ -150,10 +149,11 @@ function findingsOf(nodes: Uint32Array, graph: string, document: SpdxDocument): 
     ...Array.from(byProduct.keys(), (element) => ({ tab: 'packages' as const, column: 'vulnerabilities', element, items: labels(element).map(({ label, status }) => ({ value: label, shown: status === undefined ? label : `${label} ${status}` })) })),
     ...rows.flatMap((cells, element) => Object.entries(cells).flatMap(([column, cell]) => {
       const shown = cellText(cell);
-      return shown === '' ? [] : [{ tab: 'vulnerabilities' as const, column, element, items: [{ shown, value: shown, ...(cell?.kind === 'text' && cell.identifier && { is: IDENTIFIER }) }] }];
+      return shown === '' ? [] : [{ tab: 'vulnerabilities' as const, column, element, items: [{ shown, value: shown, ...(cell?.kind === 'text' && cell.identifier && { textKind: IDENTIFIER }) }] }];
     })),
   ];
-  return { nodes, graph, pairs, cells, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]! } };
+  giveCells(side, pairs, cells);
+  return { nodes, graph, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]! } };
 }
 
 // The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph.
@@ -172,18 +172,14 @@ export function* readFindings(side: Kernel): Generator<void, Findings> {
   yield;
   vexFindings(document);
   yield;
-  const findings = findingsOf(nodes, graph, document);
-  giveCells(side, findings.pairs, findings.cells);
-  return findings;
+  return findingsOf(side, nodes, graph, document);
 }
 
 // The findings after an edit.
 export function findingsAfter(side: Kernel, before: Findings): Findings {
   const { nodes, graph } = security(side);
   if (graph === before.graph && nodes.join() === before.nodes.join()) return before;
-  const findings = findingsOf(nodes, graph, parseDocument(`{"@graph":${graph}}`));
-  giveCells(side, findings.pairs, findings.cells);
-  return findings;
+  return findingsOf(side, nodes, graph, parseDocument(`{"@graph":${graph}}`));
 }
 
 // The tab Document. The rules of documentSections run on the elements that it names.

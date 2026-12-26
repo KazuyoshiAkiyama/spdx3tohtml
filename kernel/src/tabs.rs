@@ -150,6 +150,8 @@ pub struct Tabs {
     /// The place in the document of the next node to read.
     next: usize,
     joined: [Joined; FACTS.len()],
+    /// How many `from` and `to` each relationship has, in document order.
+    pub end_counts: Vec<[u32; 2]>,
     /// The relationships from what has a vulnerability to it.
     pub vulnerability_links: Vec<u32>,
     pub first_spdx_document: Option<u32>,
@@ -182,8 +184,12 @@ fn tab_of(class: &str, is_relationship: bool) -> u8 {
     }
 }
 
-/// Adds what the relationship joins, and gives the number of its rows.
-fn read_relationship(node: Node, kind: Option<Text>, joined: &mut [Joined; FACTS.len()]) -> u32 {
+/// Adds what the relationship joins, and gives the numbers of its `from` and `to`.
+fn read_relationship(
+    node: Node,
+    kind: Option<Text>,
+    joined: &mut [Joined; FACTS.len()],
+) -> [u32; 2] {
     let mut joined = kind
         .and_then(|kind| FACTS.iter().position(|fact| kind == *fact))
         .map(|fact| &mut joined[fact]);
@@ -210,7 +216,7 @@ fn read_relationship(node: Node, kind: Option<Text>, joined: &mut [Joined; FACTS
             _ => {}
         }
     }
-    sources.max(1) * targets.max(1)
+    [sources, targets]
 }
 
 impl Tabs {
@@ -227,6 +233,7 @@ impl Tabs {
             next: 0,
             kind_of,
             joined: Default::default(),
+            end_counts: Vec::new(),
             vulnerability_links: Vec::new(),
             first_spdx_document: None,
             counts: [0; TAB_COUNT],
@@ -246,6 +253,7 @@ impl Tabs {
             next,
             kind_of,
             joined,
+            end_counts,
             vulnerability_links,
             first_spdx_document,
             counts,
@@ -306,7 +314,9 @@ impl Tabs {
                 if kind.is_some_and(|kind| kind == "hasAssociatedVulnerability") {
                     vulnerability_links.push(number);
                 }
-                read_relationship(node, kind, joined)
+                let [from, to] = read_relationship(node, kind, joined);
+                end_counts.push([from, to]);
+                from.max(1) * to.max(1)
             } else {
                 1
             };
