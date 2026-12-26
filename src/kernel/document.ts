@@ -1,6 +1,7 @@
 // The document as it comes in and goes out, which is kernel/src/document.rs.
-import type { JsonObject } from '../model/json.ts';
-import { callsOf, kernelOf, word, type Bytes, type Column, type Kernel } from './kernel.ts';
+import type { Json, JsonObject } from '../model/json.ts';
+import { operationsArgument, type Operation } from './edits.ts';
+import { argument, callsOf, kernelOf, Refused, word, type Bytes, type Column, type Kernel } from './kernel.ts';
 
 // Takes an image of the library of `length` bytes in chunks. A new start drops an opening that did not end. steps() opens it: the caller ends the task between two steps, or runs them through.
 export function opening(instance: WebAssembly.Instance, length: number, onTrap?: (error: unknown) => void) {
@@ -29,9 +30,26 @@ export interface Report {
   inexactNumbers: number;
 }
 
-// Reads one document at a time: a new start drops the one before. elements() gives only these properties. The last item of end() is the report. Some pieces of image() are empty, and the document is gone after it.
+export type ContainedFile = [id: string, name: string | null, sha1: string | null];
+
+const TOO_LONG = 'The input is refused: the properties of one element have more than 512 MB. No SBOM needs this much, so report it to the maker of the program that wrote the input';
+
+// JSON.stringify can write a number with more characters than the input has.
+export function elementJson(value: Json): string {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    throw new Refused(TOO_LONG);
+  }
+}
+
+// Reads one document at a time: a new start drops the one before. elements() gives only these properties, and named() the same of the first element with each id. The last item of end() is the report. Some pieces of image() are empty. The document is gone after image() and json().
 export function encoding(instance: WebAssembly.Instance) {
-  const { call, put, words, bytes, text, accepted } = callsOf(instance);
+  const calls = callsOf(instance), { call, put, words, bytes, text, accepted } = calls;
+  const given = (name: string): { nodes: Uint32Array; elements: JsonObject[] } => {
+    if (call(name) !== 0) throw new Refused(TOO_LONG);
+    return { nodes: words(), elements: JSON.parse(text()) as JsonObject[] };
+  };
   call('start_reading');
   return {
     add(chunk: Uint8Array): void { put(chunk); accepted(call('read_bytes')); },
@@ -42,12 +60,24 @@ export function encoding(instance: WebAssembly.Instance) {
       const found = words();
       yield { replaced: word(found, 0) === 1, halves: word(found, 1), inexactNumbers: word(found, 2) };
     },
-    *elements(type: string, properties: readonly string[]): Generator<JsonObject[]> {
+    *elements(type: string, properties: readonly string[]): Generator<{ nodes: Uint32Array; elements: JsonObject[] }> {
       put(new TextEncoder().encode([type, ...properties].join('\n')));
       call('elements_of');
       for (;;) {
-        accepted(call('elements_of_next'));
-        const found = JSON.parse(text()) as JsonObject[];
+        const found = given('elements_of_next');
+        if (found.elements.length === 0) return;
+        yield found;
+      }
+    },
+    named(ids: Iterable<string>): JsonObject[] {
+      put(argument([...ids]));
+      return given('elements_named').elements;
+    },
+    *files(node: number): Generator<ContainedFile[]> {
+      call('files_of', node);
+      for (;;) {
+        call('next_files');
+        const found = JSON.parse(text()) as ContainedFile[];
         if (found.length === 0) return;
         yield found;
       }
@@ -55,6 +85,11 @@ export function encoding(instance: WebAssembly.Instance) {
     *image(): Generator<Bytes> {
       call('image');
       while (call('image_next') === 1) yield bytes().slice();
+    },
+    *json(operations: readonly Operation[]): Generator<Bytes> {
+      put(operationsArgument(operations));
+      accepted(call('export_read'));
+      yield* pieces(calls, 1 << 20);
     },
   };
 }
@@ -65,7 +100,7 @@ export function* exportPieces({ calls }: Kernel, size = 4 << 20): Generator<Byte
 }
 
 // Each piece is a copy, because the next call can change the memory.
-export function* pieces({ call, bytes }: Kernel['calls'], size: number): Generator<Bytes> {
+function* pieces({ call, bytes }: Kernel['calls'], size: number): Generator<Bytes> {
   for (;;) {
     call('export_next', size);
     const piece = bytes().slice();

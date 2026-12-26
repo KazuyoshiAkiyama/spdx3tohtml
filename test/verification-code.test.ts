@@ -241,7 +241,7 @@ describe('spdx3tohtml rehash', () => {
     const shared = { ...code(STALE), '@id': '_:code' };
     const graph = [
       file('urn:a', 'a.c', A), file('urn:a', 'other.c', B), pkg('urn:p', 'p', code(STALE)), contains('urn:r', 'urn:p', ['urn:a']), pkg('urn:p', 'again', code(STALE)),
-      { type: 'software_Package', name: 'no id', verifiedUsing: [code(STALE), '_:gone', '_:code'] },
+      { type: 'software_Package', name: 'no id', verifiedUsing: [code(STALE), '_:gone', '_:code', [code(STALE)]] },
       { type: 'software_Package', spdxId: 'urn:q', verifiedUsing: [{ '@id': '_:code' }] },
       shared,
     ];

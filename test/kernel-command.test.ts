@@ -185,7 +185,7 @@ describe('the conversion with the kernel', () => {
     const reading = encoding(newInstance());
     reading.add(bytesOf(many(200_000)));
     [...reading.end()];
-    const elements = [...reading.elements('software_File', ['spdxId', 'name'])], pieces = [...reading.image()].map(({ length }) => length);
+    const elements = [...reading.elements('software_File', ['spdxId', 'name'])].map((some) => some.elements), pieces = [...reading.image()].map(({ length }) => length);
     assert.deepEqual([elements.flat().length, Math.max(...elements.map((some) => JSON.stringify(some).length)) < 70_000], [200_000, true]);
     assert.ok(Math.max(...pieces) <= 2 << 20 && pieces.length > 5, `${pieces.length} pieces of at most ${Math.max(...pieces)} bytes`);
   });
@@ -194,7 +194,7 @@ describe('the conversion with the kernel', () => {
     const reading = encoding(newInstance()), license = { type: 'simplelicensing_LicenseExpression', simplelicensing_licenseExpression: 'MIT' };
     reading.add(bytesOf(JSON.stringify({ '@graph': [{ comment: 'x', ...license }, {}, { type: license.type }] })));
     [...reading.end()];
-    assert.deepEqual([...reading.elements(license.type, LICENSES_READ.properties)], [[license, { type: license.type }]]);
+    assert.deepEqual([...reading.elements(license.type, LICENSES_READ.properties)], [{ nodes: new Uint32Array([0, 2]), elements: [license, { type: license.type }] }]);
   });
 
   it('frees its memory', async () => {

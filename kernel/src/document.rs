@@ -1,11 +1,13 @@
 //! The document as it comes in and goes out: as JSON, and as the image of the library.
 
+use crate::argument::Argument;
 use crate::columns::TABS;
+use crate::edits::change_of;
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{
-    Document, ImageReader, JsonForm, JsonPieces, Key, Limit, Node, ReadError, Reader, WriteOptions,
-    limits,
+    Document, ImageReader, JsonForm, JsonPieces, Limit, Node, NodeId, ReadError, Reader,
+    WriteOptions, limits,
 };
 use std::fmt::Write;
 use std::rc::Rc;
@@ -14,7 +16,7 @@ use std::rc::Rc;
 pub const ELEMENTS_BYTES: usize = 1 << 16;
 
 /// The longest string of JavaScript in Node.js, `buffer.constants.MAX_STRING_LENGTH`.
-pub const JS_STRING: usize = (1 << 29) - 24;
+const JS_STRING: usize = (1 << 29) - 24;
 
 /// Starts an opening, and drops one that was not finished. The answer is room for an image of `length` bytes, which stays in its place until the first `open_image`.
 #[unsafe(no_mangle)]
@@ -164,20 +166,6 @@ fn refusal(error: &ReadError) -> String {
     format!("The input is refused: {what}. {advice}")
 }
 
-/// Appends the JSON of a node with only these properties.
-pub fn push_element(json: &mut String, node: Node, keys: &[(String, Key)]) {
-    let object = node.object();
-    let values = keys
-        .iter()
-        .filter_map(|(name, key)| Some((name, object.value(*key)?)));
-    json.push('{');
-    for (i, (name, value)) in values.enumerate() {
-        let comma = if i > 0 { "," } else { "" };
-        write!(json, "{comma}\"{name}\":{value}").expect("a string takes all");
-    }
-    json.push('}');
-}
-
 /// The input is the name of a class, then the names of properties, each on a line. Starts to give the elements of the class, and of those that inherit from it, of the document that was read, with only these properties.
 #[unsafe(no_mangle)]
 extern "C" fn elements_of() {
@@ -191,26 +179,57 @@ extern "C" fn elements_of() {
     })
 }
 
-/// The answer is a JSON array of the next elements, and empty after the last one. 1 if an element is too long for JavaScript, and the answer is what to tell the user.
+/// Answers with a JSON array of the next nodes until it has `size` bytes, with only the properties of `elements_of`, and with their numbers. 1 if it is too long for JavaScript.
+fn answer_elements(
+    state: &mut State,
+    nodes: &mut impl Iterator<Item = NodeId>,
+    size: usize,
+) -> u32 {
+    let mut given = Vec::new();
+    let mut array = String::from("[");
+    while array.len() < size
+        && let Some(node) = nodes.next().and_then(|at| state.read.node(at))
+    {
+        given.push(node.at().into());
+        let object = node.object();
+        let values = state
+            .wanted_keys
+            .iter()
+            .filter_map(|(name, key)| Some((name, object.value(*key)?)));
+        array.push_str(if array.len() > 1 { ",{" } else { "{" });
+        for (i, (name, value)) in values.enumerate() {
+            let comma = if i > 0 { "," } else { "" };
+            write!(array, "{comma}\"{name}\":{value}").expect("a string takes all");
+        }
+        array.push('}');
+    }
+    array.push(']');
+    let is_too_long = array.len() > JS_STRING;
+    state.answer([given], array);
+    is_too_long as u32
+}
+
+/// The answer is that of `answer_elements`, and empty after the last one.
 #[unsafe(no_mangle)]
 extern "C" fn elements_of_next() -> u32 {
     with(|state| {
-        let mut array = String::from("[");
-        while array.len() < ELEMENTS_BYTES
-            && let Some(node) = state.wanted.next().and_then(|at| state.read.node(at))
-        {
-            if array.len() > 1 {
-                array.push(',');
-            }
-            push_element(&mut array, node, &state.wanted_keys);
+        let mut wanted = std::mem::take(&mut state.wanted);
+        let is_too_long = answer_elements(state, &mut wanted, ELEMENTS_BYTES);
+        state.wanted = wanted;
+        is_too_long
+    })
+}
+
+/// The input is ids. The answer is that of `answer_elements` for the first node with each id that has one.
+#[unsafe(no_mangle)]
+extern "C" fn elements_named() -> u32 {
+    with(|state| {
+        let mut ids = Argument(&state.input);
+        let mut nodes = Vec::new();
+        while !ids.is_empty() {
+            nodes.extend(state.read.get(ids.text()).map(Node::at));
         }
-        array.push(']');
-        let is_too_long = array.len() > JS_STRING;
-        if is_too_long {
-            array = "The input is refused: the license or the package URLs of one element have more than 512 MB. No SBOM needs this much, so report it to the maker of the program that wrote the input".into();
-        }
-        state.answer([], array);
-        is_too_long as u32
+        answer_elements(state, &mut nodes.into_iter(), usize::MAX)
     })
 }
 
@@ -240,12 +259,12 @@ extern "C" fn export() {
     with(|state| state.pieces = Some(pieces(state.document.clone())))
 }
 
-/// Starts to write the document that was read, with `State::change`, and forgets it. 1 if the change is refused, and the answer is the reason.
+/// The input is the operations of `change_of`. Starts to write the document that was read with them, and forgets it. 1 if they are refused, and the answer is the reason.
 #[unsafe(no_mangle)]
 extern "C" fn export_read() -> u32 {
     with(|state| {
         let mut document = std::mem::take(&mut state.read);
-        match document.apply(std::mem::take(&mut state.change)) {
+        match document.apply(change_of(Argument(&state.input))) {
             Ok(_) => {
                 state.pieces = Some(pieces(document));
                 0

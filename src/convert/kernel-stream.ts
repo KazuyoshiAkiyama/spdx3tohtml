@@ -105,7 +105,7 @@ export async function streamPage({ source, page, diff, assets, licenseTexts, vex
       ...(vex.length > 0 ? [{ ...PACKAGES_READ, add: unmatched.add }] : []),
     ];
     for (const { classes, properties, add } of wanted) {
-      for (const name of classes) for await (const elements of paced(reading.elements(name, properties))) elements.forEach(add);
+      for (const name of classes) for await (const { elements } of paced(reading.elements(name, properties))) elements.forEach(add);
     }
     const texts = collector.texts();
     // Nothing is written before this line, so a failure until here leaves no part of a page.

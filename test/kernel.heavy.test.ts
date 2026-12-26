@@ -38,11 +38,11 @@ describe('the kernel gives what the code of today gives', () => {
       const reading = encoding(newInstance());
       for (const bytes of [Buffer.from(start), ...Array<Buffer>(17).fill(piece), last]) reading.add(bytes);
       [...reading.end()];
-      return [...reading.elements('software_Package', properties)].flat();
+      return [...reading.elements('software_Package', properties)].flatMap(({ elements }) => elements);
     };
     const start = '{"@graph":[{"type":"software_Package","externalIdentifier":[';
     assert.deepEqual(elements(start, ['type']), [{ type: 'software_Package' }]);
-    assert.throws(() => elements(start, ['externalIdentifier']), /^Error: The input is refused: the license or the package URLs of one element have more than 512 MB\. /);
+    assert.throws(() => elements(start, ['externalIdentifier']), /^Error: The input is refused: the properties of one element have more than 512 MB\. /);
   });
 
   it('for the removal of a package with 8,000 relationships, in less than half a second', () => {

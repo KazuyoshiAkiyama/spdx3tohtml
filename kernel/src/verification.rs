@@ -1,7 +1,7 @@
-//! What `rehash` needs of the document that was read: the packages with a package verification code, and the files that count for it.
+//! The files of a package, for `rehash`.
 
 use crate::columns::only_id;
-use crate::document::{ELEMENTS_BYTES, JS_STRING, push_element};
+use crate::document::ELEMENTS_BYTES;
 use crate::state::{Seeded, with};
 use spdx3_rs::{LinkKey, Node, NodeId, Object, Target, Text, Value};
 use std::collections::HashSet;
@@ -75,38 +75,12 @@ fn files(package: Node) -> Vec<NodeId> {
     files
 }
 
-/// Goes on to the next of the packages that `elements_of` found that has a package verification code. The answer is its node with the places of the codes in `verifiedUsing`, and its JSON, or nothing after the last one. 1 if the JSON is too long for JavaScript, and the answer is what to tell the user.
-#[unsafe(no_mangle)]
-extern "C" fn next_code() -> u32 {
-    with(|state| {
-        state.answer([], []);
-        while let Some(node) = state.wanted.next().and_then(|at| state.read.node(at)) {
-            let mut answer = vec![node.at().into()];
-            answer.extend((0..).zip(methods(node)).filter_map(|(place, method)| {
-                has(method?, "type", "PackageVerificationCode").then_some(place)
-            }));
-            if answer.len() == 1 {
-                continue;
-            }
-            let mut json = String::new();
-            push_element(&mut json, node, &state.wanted_keys);
-            if json.len() > JS_STRING {
-                state.answer([], "The input is refused: the verifiedUsing of one package has more than 512 MB. No SBOM needs this much, so report it to the maker of the program that wrote the input");
-                return 1;
-            }
-            state.answer([answer], json);
-            break;
-        }
-        0
-    })
-}
-
-/// Starts to give the files that count for the codes of a package.
+/// Starts to give the files of a package, as `files` finds them.
 #[unsafe(no_mangle)]
 extern "C" fn files_of(node: u32) {
     with(|state| {
         let package = state.read.node(NodeId::from(node));
-        state.files = files(package.expect("`next_code` gave it")).into_iter();
+        state.files = files(package.expect("`elements_of_next` gave it")).into_iter();
     })
 }
 
@@ -127,14 +101,5 @@ extern "C" fn next_files() {
         }
         array.push(']');
         state.answer([], array);
-    })
-}
-
-/// The input is the JSON of a new `verifiedUsing`, which `export_read` writes.
-#[unsafe(no_mangle)]
-extern "C" fn set_verified_using(node: u32) {
-    with(|state| {
-        let json = str::from_utf8(&state.input).expect("JS writes UTF-8");
-        state.change.set(NodeId::from(node), "verifiedUsing", json);
     })
 }
