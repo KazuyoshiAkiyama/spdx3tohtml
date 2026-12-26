@@ -14,6 +14,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
   packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'comment', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
@@ -46,6 +47,7 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
     },
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph(),
     ...(layout === undefined ? {} : { layout }),
   });

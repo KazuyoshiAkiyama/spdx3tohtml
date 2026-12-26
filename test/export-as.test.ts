@@ -8,7 +8,7 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { checkModelConformance, validateDocument } from './support/validation.ts';
+import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
@@ -57,6 +57,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     host,
     now: () => new Date('2027-01-02T03:04:05.000Z'),
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph(),
   });
   const find = finder(root);

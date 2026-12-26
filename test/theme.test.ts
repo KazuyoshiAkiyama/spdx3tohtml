@@ -13,12 +13,13 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { runCli } from './support/cli.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { loadValidator } from './support/validation.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
   '@graph': [{ type: 'software_Package', spdxId: 'urn:p', name: 'pkg' }],
 });
-const assets = { css: 'body{margin:0}', js: '', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{margin:0}', js: '', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
 
@@ -58,6 +59,7 @@ function mounted(parts: { title: string; icon?: string }): HTMLElement {
     parts: pageParts(parts),
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph(),
   });
   return root;

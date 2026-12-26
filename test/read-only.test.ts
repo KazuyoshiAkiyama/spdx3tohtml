@@ -6,7 +6,7 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount } from '../src/app/mount.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { checkModelConformance, validateDocument } from './support/validation.ts';
+import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
@@ -34,6 +34,7 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
     mode,
     lang: 'en',
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_host, _elements, _layout, onSelect) => {
       select = onSelect;
       return fakeGraph();

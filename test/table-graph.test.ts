@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { fixture } from './fixture.ts';
 import { cellSelector, NESTED, open, rel, SAMPLE } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { loadValidator } from './support/validation.ts';
 
 describe('graph of a package', () => {
   it('opens the graph scoped to the package from its name and from the row menu', () => {
@@ -160,6 +161,7 @@ describe('graph of a package', () => {
     const camera = { x: 0.25, y: 0.75, ratio: 2 };
     const placed: unknown[] = [];
     const { cell, fire, find, tab, click, row, root, inspected, page } = open(SAMPLE, {
+      loadValidator,
       attachGraph: () => fakeGraph({ view: () => ({ ...camera }), setView: (view) => placed.push(view) }),
     });
     const scoped = (): string | null => root.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null;
@@ -214,6 +216,7 @@ describe('graph of a package', () => {
     let current = camera;
     const placed: unknown[] = [];
     const { cell, fire, find, tab, click, row, page } = open(SAMPLE, {
+      loadValidator,
       attachGraph: () => fakeGraph({ view: () => ({ ...current }), setView: (view) => placed.push(view) }),
     });
     const openGraphOf = (name: string): void => {
@@ -422,6 +425,7 @@ describe('the scope of a package graph opened from the table', () => {
       let current = cameras.whole;
       const placed: unknown[] = [];
       const page = open(SAMPLE, {
+        loadValidator,
         attachGraph: () => fakeGraph({ view: () => ({ ...current }), setView: (view) => placed.push(view) }),
       });
       const { root, click, find, fire, row, drawn } = page;
@@ -477,6 +481,7 @@ describe('the scope of a package graph opened from the table', () => {
     let current = cameras.whole;
     const placed: unknown[] = [];
     const page = open(SAMPLE, {
+      loadValidator,
       attachGraph: () => fakeGraph({ view: () => ({ ...current }), setView: (view) => placed.push(view) }),
     });
     const { click, fire, row } = page;

@@ -135,7 +135,7 @@ export async function pageOptions(sources: PageSources): Promise<{ page: PageOpt
   return { page: { title, theme, lang, edit, view, licenseTexts, icon, columns, vex, diff }, warnings };
 }
 
-type PageAssets = Pick<PageInput, 'css' | 'js' | 'graph' | 'notices'> & { licenseTexts: () => LicenseTexts };
+type PageAssets = Pick<PageInput, 'css' | 'js' | 'graph' | 'validator' | 'notices'> & { licenseTexts: () => LicenseTexts };
 
 export async function writePage(source: ChunkSource, put: Put, options: PageOptions, assets: PageAssets): Promise<string[]> {
   const { icon, columns, vex } = options;
@@ -150,6 +150,7 @@ export async function writePage(source: ChunkSource, put: Put, options: PageOpti
       css: `${assets.css}${themeCss(options.theme)}`,
       js: assets.js,
       graph: assets.graph,
+      validator: assets.validator,
       notices: assets.notices,
       lang: options.lang,
       ...(icon === null ? {} : { icon }),

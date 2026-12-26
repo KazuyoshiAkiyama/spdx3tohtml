@@ -11,6 +11,9 @@ describe('a page that validates after it is shown', () => {
   it('shows the table first and never a result before the validation ends', (t) => {
     const page = openPage(SOURCE, t);
     const section = page.find('#validation');
+    assert.equal(page.loaded(), 0, 'the validator waits until the rows are painted');
+    page.run(page.frames);
+    assert.equal(page.loaded(), 1);
     assert.equal(section.dataset['state'], 'pending');
     assert.equal(section.getAttribute('aria-busy'), 'true');
     assert.ok(page.root.querySelectorAll(ROW).length > 0, 'the rows are in the page');
@@ -34,6 +37,7 @@ describe('a page that validates after it is shown', () => {
     for (const at of [2, 128]) graph[at] = { ...graph[at], name: 5 };
     for (const at of [64, 191]) delete graph[at].name;
     const page = openPage(JSON.stringify(root), t);
+    page.run(page.frames);
     page.run(page.soon);
     const texts = (list: string): (string | null)[] => [...page.root.querySelectorAll(`[data-role="${list}"] button`)].map((button) => button.textContent);
     const member = (at: number): string[] => [`/@graph/${at}/name must be string`, ...['type', 'spdxId', 'name', 'creationInfo'].map((key) => `/@graph/${at} must NOT have unevaluated properties: ${key}`)];
@@ -46,6 +50,7 @@ describe('a page that validates after it is shown', () => {
     // A package leads the graph, so a result that showed the first element would turn the table back to page 1.
     root['@graph'].push(...root['@graph'].splice(0, 2));
     const page = openPage(JSON.stringify(root), t);
+    page.run(page.frames);
     // linkedom's focus() and blur() only send events and never move activeElement, so these two track the focus.
     let focused: HTMLElement | null = null;
     t.mock.method(globalThis.HTMLElement.prototype, 'focus', function focus(this: HTMLElement) {
@@ -92,6 +97,7 @@ describe('a page that validates after it is shown', () => {
 
   it('exports the same document before the validation ends, and says that the result was not known', async (t) => {
     const page = openPage(SOURCE, t);
+    page.run(page.frames);
     assert.equal(await exportFile(page), indented(page.doc));
     assert.match(page.find('[data-role="export-notice-text"]').textContent ?? '', /exported before the validation finished/);
     page.run(page.soon);
@@ -101,6 +107,7 @@ describe('a page that validates after it is shown', () => {
 
   it('says nothing of the validation when it exports after the validation ends', async (t) => {
     const page = openPage(SOURCE, t);
+    page.run(page.frames);
     page.run(page.soon);
     assert.equal(await exportFile(page), indented(page.doc));
     assert.doesNotMatch(page.find('[data-role="export-notice-text"]').textContent ?? '', /exported before the validation finished/);

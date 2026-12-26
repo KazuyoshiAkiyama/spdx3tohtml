@@ -1,3 +1,4 @@
+import type { ValidateFunction } from 'ajv';
 import { createApp } from 'vue';
 import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
 import { NO_EXPANSION, startLimit, withoutFadingNodes } from '../model/depth.ts';
@@ -29,7 +30,7 @@ import App from './App.vue';
 import { popupOpen, nextScreen, editNoticeShown, startScreen, type InteractionMode, type ViewName, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellCommands, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
-import { validationPanel } from './validation-view.ts';
+import { validationPanel, type Schedule } from './validation-view.ts';
 import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderBreadcrumb, scopeName, type EmptyReason } from './graph-chrome.ts';
 import { reportText, type Report } from './report.ts';
 import { documentExtras, focusField, renderDetails } from './details-panel.ts';
@@ -45,10 +46,6 @@ import { pageCommands, type PageState, type Session, type UndoHistory } from './
 import { columnCheck, createTablePage, type TablePageModel } from './table-page.ts';
 
 const SEARCH_DELAY = 200;
-interface Schedule {
-  soon(task: () => void): void;
-  afterPaint(task: () => void): void;
-}
 
 export interface MountOptions {
   root: HTMLElement;
@@ -68,6 +65,7 @@ export interface MountOptions {
   schedule?: Schedule;
   nav?: NavHost | null | undefined;
   attachGraph: GraphAttach;
+  loadValidator: () => ValidateFunction;
   grid: GridMount;
 }
 
@@ -166,7 +164,7 @@ export function mount(options: MountOptions): Mounted {
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
   doc.documentElement.lang = state.lang;
   const edits = editCommands({ root: options.root, state, shellOf: () => shell, select, allowEdit, edited, adopt, showNewElement, redrawDetails, render });
-  const checks = validationPanel({ owner: doc, lang, schedule, onIssue: user(goToIssue), paint });
+  const checks = validationPanel({ owner: doc, lang, schedule, loadValidator: options.loadValidator, onIssue: user(goToIssue), paint });
   const exporting = exportCommands({
     owner: doc,
     original: options.document,

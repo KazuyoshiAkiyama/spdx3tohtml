@@ -15,7 +15,7 @@ import { defaultConfigText, embeddedJson, licenseTexts, noticesJson, repoPath } 
 import { streams } from './support/cli.ts';
 import { tempDir } from './support/temp.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
 describe('run', () => {
   it('writes help and version without reading an input', async () => {

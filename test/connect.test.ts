@@ -7,7 +7,7 @@ import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { UUID, fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { checkModelConformance, validateDocument } from './support/validation.ts';
+import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
 import { freshRoot, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
@@ -27,6 +27,7 @@ function page(source = fixture('agl-base-files.spdx.json')) {
     page: 'graph',
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, elements, _layout, select, _box, _wheel, connect) => {
       seen.push(elements);
       onSelect = select;

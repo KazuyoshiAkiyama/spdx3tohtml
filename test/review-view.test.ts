@@ -9,6 +9,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
 type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
@@ -44,6 +45,7 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
     searchDelay: 0,
     mode: 'edit',
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, elements, _layout, onSelect, onBox) => {
       selectNode = onSelect;
       selectBox = onBox;
@@ -165,6 +167,7 @@ describe('failure of the graph view', () => {
     ]);
     let attempts = 0;
     const page = open(source, {
+      loadValidator,
       attachGraph: () => {
         attempts += 1;
         throw new Error('Can not create second element with ID `e2-0-1`');

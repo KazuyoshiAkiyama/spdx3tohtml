@@ -1,3 +1,4 @@
+import type { ValidateFunction } from 'ajv';
 import type { SpdxDocument } from '../model/document.ts';
 import { allIssuesInChunks, type Findings, type ValidationIssue } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
@@ -15,21 +16,28 @@ export type IssuePlace = Pick<ValidationIssue, 'graphIndex' | 'field'>;
 const VALIDATION_CHUNK = 64;
 const VALIDATION_SLICE_MS = 12;
 
+export interface Schedule {
+  soon(task: () => void): void;
+  afterPaint(task: () => void): void;
+}
+
 interface ValidationContext {
   owner: Document;
   lang: () => Lang;
-  schedule: { soon(task: () => void): void } | null;
+  schedule: Schedule | null;
+  loadValidator(): ValidateFunction;
   onIssue(place: IssuePlace): void;
   paint(): void;
 }
 
-export function validationPanel({ owner, lang, schedule, onIssue, paint }: ValidationContext): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
+export function validationPanel({ owner, lang, schedule, loadValidator, onIssue, paint }: ValidationContext): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
   let validation: Validation | null = null;
   let validationShown: Validation | null = null;
   let shownLang: Lang | null = null;
 
   function validate(host: HTMLElement, doc: SpdxDocument): void {
-    const run = allIssuesInChunks(doc, VALIDATION_CHUNK);
+    const isFirst = validation === null;
+    const run = allIssuesInChunks(doc, VALIDATION_CHUNK, loadValidator);
     const pending: Validation = { kind: 'pending', root: doc.root };
     validation = pending;
     const superseded = (): boolean => validation !== pending;
@@ -53,7 +61,9 @@ export function validationPanel({ owner, lang, schedule, onIssue, paint }: Valid
       }
       if (!first) showValidation(host, validation);
     };
-    advance(true);
+    // The first validation compiles the validator, so it waits for the rows: Tabulator builds them after the first frame, and the second shows them.
+    if (schedule && isFirst) schedule.afterPaint(() => schedule.afterPaint(() => advance(false)));
+    else advance(true);
   }
 
   function showValidation(host: HTMLElement, shown: Validation): void {

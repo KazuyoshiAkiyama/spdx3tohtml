@@ -6,6 +6,7 @@ import { fixture } from '../fixture.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { freshRoot, pageParts } from './page.ts';
 import { mountPlainGrid } from './plain-grid.ts';
+import { loadValidator } from './validation.ts';
 
 export const NEUTRAL = '#607089';
 
@@ -23,6 +24,7 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
     page: 'graph',
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, elements, _layout, select, _box, onDepthWheel) => {
       seen.push(elements);
       onSelect = select;

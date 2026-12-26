@@ -10,6 +10,7 @@ import { openableDialogs, question, finder } from './support/page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
 
 const rel = (id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> => ({ type: 'Relationship', spdxId: id, from, relationshipType, to });
 
@@ -73,11 +74,12 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', diff }
     root,
     document: parseDocument(source),
     lang,
-    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(edit ? {} : { edit: false }) },
+    parts: { title: 't', css: '', js: '', graph: '', validator: '', notices: noticesJson(), ...(edit ? {} : { edit: false }) },
     ...(edit ? { mode } : {}),
     ...(diff ? { diff } : {}),
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph(),
   });
   openableDialogs(root);

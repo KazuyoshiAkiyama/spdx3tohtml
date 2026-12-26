@@ -9,6 +9,7 @@ describe('a page that validates after it is shown', () => {
 
   it('keeps one validation running when undo and redo return to a document that is still being checked', (t) => {
     const page = openPage(SOURCE, t);
+    page.run(page.frames);
     page.click('button[data-role="mode-edit"]');
     page.find(ROW).dispatchEvent(new (globalThis.document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true }));
     page.click('button[data-role="delete-object"]');

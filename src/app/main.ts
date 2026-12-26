@@ -5,9 +5,9 @@ import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { initialLang, text } from './i18n.ts';
 import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
-import { GRAPH_SCRIPT } from '../html/page.ts';
+import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../html/page.ts';
 import type { GraphAttach } from './graph-binding.ts';
-import { mount } from './mount.ts';
+import { mount, type MountOptions } from './mount.ts';
 import { mountStoredDocument } from './stored-document-page.ts';
 import { mountTabulator } from './table.ts';
 import { openDocument, readWholeDocument } from './open.ts';
@@ -22,22 +22,31 @@ const licenseTexts = document.getElementById('license-texts')?.textContent ?? ''
 const css = document.querySelector('style')?.textContent ?? '';
 const js = document.getElementById('app-script')?.textContent ?? '';
 const graph = document.getElementById(GRAPH_SCRIPT.id)?.textContent ?? '';
+const validator = document.getElementById(VALIDATOR_SCRIPT.id)?.textContent ?? '';
 const viewAttribute = root?.getAttribute('data-view');
 const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
 declare global {
   var Spdx3ToHtmlGraph: typeof import('./graph.ts') | undefined;
+  var Spdx3ToHtmlValidator: typeof import('../model/validate-spdx.generated.js') | undefined;
 }
 
 // A script element added at run time runs at once, under script-src 'unsafe-inline' alone.
+function runScript(code: string): void {
+  const script = document.createElement('script');
+  script.textContent = code;
+  document.head.append(script);
+}
+
 const attachGraph: GraphAttach = (...args) => {
-  if (!globalThis[GRAPH_SCRIPT.global]) {
-    const script = document.createElement('script');
-    script.textContent = graph;
-    document.head.append(script);
-  }
+  if (!globalThis[GRAPH_SCRIPT.global]) runScript(graph);
   return globalThis[GRAPH_SCRIPT.global]!.attachSigma(...args);
+};
+
+const loadValidator: MountOptions['loadValidator'] = () => {
+  if (!globalThis[VALIDATOR_SCRIPT.global]) runScript(validator);
+  return globalThis[VALIDATOR_SCRIPT.global]!.default;
 };
 
 const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument(document, role, ROOT_ID[role]);
@@ -79,7 +88,7 @@ async function start(root: HTMLElement): Promise<void> {
     mount({
       root,
       document: data,
-      parts: { title: document.title, css, js, graph, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
+      parts: { title: document.title, css, js, graph, validator, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
       ...(layout ? { layout } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
@@ -87,6 +96,7 @@ async function start(root: HTMLElement): Promise<void> {
       lang,
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint: (task) => requestAnimationFrame(() => setTimeout(task, 0)) },
       attachGraph,
+      loadValidator,
       grid: mountTabulator,
     });
   } catch (error) {

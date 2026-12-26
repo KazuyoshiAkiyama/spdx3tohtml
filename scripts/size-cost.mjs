@@ -3,6 +3,7 @@
 //   app | app4x             the inline app script of a page of fixtures/minimum-elements.spdx.json (4x: CPU throttled)
 //   style                   the style element of the same page
 //   graph                   the element that contains the graph code as text, which the page does not run at load
+//   validator               the same for the text of the validator
 //   lcp | fcp               largest contentful paint; whether the app script ends before first contentful paint
 //   inline-pad1 | inline-pad2 | inline-code | worker   sweeps across memory and cache boundaries
 //   split                   a script near 1 MiB placed before and after the 1 MiB offset of the file
@@ -15,7 +16,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { GRAPH_SCRIPT } from '../src/html/page.ts';
+import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
 
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('./node_modules/playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -111,9 +112,10 @@ try {
       for (let i = 0; i < RUNS; i++) ts.push(await timed(file));
       print({ size, fileBytes: html.length, ...stats(ts) });
     }
-  } else if (['app', 'app4x', 'style', 'graph', 'fcp'].includes(mode)) {
+  } else if (['app', 'app4x', 'style', 'graph', 'validator', 'fcp'].includes(mode)) {
     const html = tinyPage();
-    const [open, close, bundle] = { style: ['<style>', '</style>', 'app.css'], graph: [`<script type="text/plain" id="${GRAPH_SCRIPT.id}">`, '</script>', GRAPH_SCRIPT.file] }[mode] ?? ['<script id="app-script">', '</script>', 'app.js'];
+    const textScript = ({ id, file }) => [`<script type="text/plain" id="${id}">`, '</script>', file];
+    const [open, close, bundle] = { style: ['<style>', '</style>', 'app.css'], graph: textScript(GRAPH_SCRIPT), validator: textScript(VALIDATOR_SCRIPT) }[mode] ?? ['<script id="app-script">', '</script>', 'app.js'];
     const at = html.indexOf(open);
     const end = html.indexOf(close, at) + close.length;
     const element = html.slice(at, end);
@@ -163,7 +165,7 @@ try {
     }
     print(stats(ts));
   } else {
-    console.error('usage: node scripts/size-cost.mjs <app|app4x|style|graph|lcp|fcp|inline-pad1|inline-pad2|inline-code|worker|split> [runs]');
+    console.error('usage: node scripts/size-cost.mjs <app|app4x|style|graph|validator|lcp|fcp|inline-pad1|inline-pad2|inline-code|worker|split> [runs]');
     process.exitCode = 2;
   }
 } finally {

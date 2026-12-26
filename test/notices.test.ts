@@ -13,6 +13,7 @@ import { noticesJson, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { loadValidator } from './support/validation.ts';
 
 const ROOT = '/repo';
 const MIT = (holder: string): string => `MIT License\n\nCopyright (c) ${holder}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy`;
@@ -182,6 +183,7 @@ function mountPage(parts: Partial<MountOptions['parts']>) {
     parts: pageParts(parts),
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: () => fakeGraph(),
   });
   const find = finder(root);

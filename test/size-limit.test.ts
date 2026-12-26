@@ -38,6 +38,7 @@ describe('the size of the files that the page embeds', () => {
       css: '',
       js: readFileSync(repoPath('dist', 'app.js'), 'utf8'),
       graph: readFileSync(repoPath('dist', COST.graph.file), 'utf8'),
+      validator: readFileSync(repoPath('dist', 'validator.js'), 'utf8'),
       notices: readFileSync(repoPath('dist', 'notices.json'), 'utf8'),
       licenseTexts: brotliDecompressSync(readFileSync(repoPath('dist', 'license-texts.json.br'))).toString(),
     });

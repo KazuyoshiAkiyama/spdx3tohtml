@@ -7,6 +7,7 @@ import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { loadValidator } from './support/validation.ts';
 
 function page() {
   const document = globalThis.document;
@@ -22,6 +23,7 @@ function page() {
     page: 'graph',
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, elements, layout, select) => {
       seen.push({ elements, layout });
       onSelect = select;

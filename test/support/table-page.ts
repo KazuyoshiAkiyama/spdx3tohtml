@@ -5,6 +5,7 @@ import { mount, type MountOptions } from '../../src/app/mount.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { freshRoot, pageParts, finder } from './page.ts';
 import { mountPlainGrid } from './plain-grid.ts';
+import { loadValidator } from './validation.ts';
 
 export const docOf = (graph: unknown[]): string => JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph });
 
@@ -143,6 +144,7 @@ export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {})
     parts: pageParts(),
     searchDelay: 0,
     grid: mountPlainGrid,
+    loadValidator,
     attachGraph: (_container, elements) => {
       attached += 1;
       seen.push(elements);

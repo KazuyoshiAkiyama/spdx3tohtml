@@ -10,7 +10,7 @@ import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseT
 import { tempDir } from './support/temp.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 
 let cwd = '';

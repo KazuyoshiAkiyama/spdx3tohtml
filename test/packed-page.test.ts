@@ -21,6 +21,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { loadValidator } from './support/validation.ts';
 
 const assets = loadAssets(repoPath('dist'));
 const RICH = fixture('rich-sample.spdx.json');
@@ -88,7 +89,7 @@ async function opened(html: string, name: string, worker: unknown = InProcessBlo
   const status = document.querySelector('#app [role="status"]');
   if (status) Object.defineProperty(status, 'textContent', { set: (value: string) => void shown.push(value), get: () => shown.at(-1) ?? '' });
   // main.ts imports the graph, whose library reads WebGL constants when it loads.
-  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker });
+  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker, requestAnimationFrame: () => 0 });
   await import(`../src/app/main.ts?${name}`);
   const app = document.getElementById('app');
   await until(() => !status?.isConnected);
@@ -284,6 +285,7 @@ describe('Export HTML', () => {
         pick: async () => ({ name: 'rich.html', write: async (content: Blob) => void picks.push(await content.text()) }),
       },
       grid: mountPlainGrid,
+      loadValidator,
       attachGraph: () => fakeGraph(),
     });
     openableDialogs(root);
