@@ -59,15 +59,15 @@ The command names an OpenVEX file and the older document by the last part of the
 
 Some messages name the option of the command, as in `--vex needs a table, and --view graph writes none`. The option `view: 'graph'` together with `vex` gives this message.
 
-The options are checked in the order of the command, so two wrong options give the error that the command gives. The options are checked before the input is read. `write` receives its first piece only after the whole input is read and accepted, so an input that is refused never leaves part of a page.
+The options are checked in the order of the command, so two wrong options give the error that the command gives. The options are checked before `write` receives its first piece. An input that is not valid can fail after `write` has received the start of the page, because `convert` reads the input while it writes the page.
 
 `convert` also checks the type of each argument and each option when it runs, for callers in JavaScript without types. A wrong type, such as `edit: 'off'` or a `vex` that is not an array, gives an `InputError` before `write` receives its first piece. The command has no such messages, because it reads every option as text.
 
 `convert` passes every other error on as it is. When `write` throws or rejects, `convert` rejects with that same error object and calls `write` no more. When the iteration of `input` or of `diff.input` throws, for example because a stream was destroyed or aborted, `convert` rejects with that same error object too. An error that your own code throws never becomes an `InputError`.
 
-When `write` fails, or when the memory ends while the page is written, `write` has received part of a page. The command writes to a temporary file and renames it at the end, and a caller that must not leave part of a page does the same.
+When `convert` rejects, `write` may have received part of a page. The command writes to a temporary file and renames it at the end, and a caller that must not leave part of a page does the same.
 
-`convert` has no option to stop. To stop a conversion, destroy the stream of `input` and throw from `write`. Until the whole input is read, only the first of the two ends it, because `write` is not called.
+`convert` has no option to stop. To stop a conversion, throw from `write`.
 
 ## Warnings
 
@@ -75,17 +75,15 @@ When `write` fails, or when the memory ends while the page is written, `write` h
 
 ## Memory and streaming
 
-`convert` reads the input in parts into the memory of a WebAssembly module, and then writes the page in parts. It does not hold the input or the page as one string. Each conversion has a memory of its own, which Node.js frees after the conversion. The older document of `diff` is read first, and what the page contains of it stays in memory as one compressed string.
+`convert` reads the input in parts and writes the parts of the page while it reads, as the command does. It does not hold the input or the page as one string, and [Convert a large input](cli.md#convert-a-large-input) gives the limits. The older document of `diff` is read in parts too, before the page starts, and it is kept whole in memory.
 
-Other work of your program runs between the steps of a conversion. [Convert a large input](cli.md#convert-a-large-input) gives the limits.
-
-When the module loads, it reads about 1.9 MB of scripts and stylesheet from `dist`. It keeps them for every call. The first call reads the WebAssembly module, about 180 kB of compressed data. With `licenseTexts` on, a call reads and decompresses the texts of the SPDX License List when the input has a license identifier, about 390 kB of compressed data.
+When the module loads, it reads about 1.9 MB of scripts and stylesheet from `dist`. It keeps them for every call. With `licenseTexts` on, a call reads and decompresses the texts of the SPDX License List when the first license identifier of the input appears, about 390 kB of compressed data.
 
 ## Examples
 
 ### Serve a page from a Node.js server
 
-The server converts a file for each request and writes the page into the response. `write` waits for the `drain` event when the response buffers more than its limit. When the client closes the connection, the signal ends the reading of the file and the wait.
+The server converts a file for each request and writes the page into the response. `write` waits for the `drain` event when the response buffers more than its limit.
 
 ```js
 import { once } from 'node:events';
@@ -94,13 +92,11 @@ import { createServer } from 'node:http';
 import { convert, InputError } from 'spdx3tohtml';
 
 createServer(async (request, response) => {
-  const closed = new AbortController(), { signal } = closed;
-  response.on('close', () => closed.abort());
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
   try {
-    await convert(createReadStream('sbom.spdx.json', { signal }), async (piece) => {
-      signal.throwIfAborted();
-      if (!response.write(piece)) await once(response, 'drain', { signal });
+    await convert(createReadStream('sbom.spdx.json'), async (piece) => {
+      if (response.destroyed) throw new Error('The client closed the connection');
+      if (!response.write(piece)) await once(response, 'drain');
     }, { title: 'SBOM' });
     response.end();
   } catch (error) {
@@ -111,7 +107,7 @@ createServer(async (request, response) => {
 }).listen(8080, '127.0.0.1');
 ```
 
-The status code goes out with the first piece, after the whole input is accepted. So the client gets 400 for every refused input. Only a failure while the page is written ends the connection without the end of the page.
+The status code goes out with the first piece. An input that fails later ends the connection without the end of the page. To send 400 for every refused input, convert into a temporary file first, then send the file.
 
 ### Write a page in a build script
 
