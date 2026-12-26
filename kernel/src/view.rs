@@ -618,14 +618,21 @@ impl View {
         ([ends, counts, identifiers], texts, ranks.is_some())
     }
 
-    /// The whole text of a column in each shown row. A value that JS puts in words comes as its JSON, and the second list has the places of these texts.
-    pub fn texts(&mut self, tabs: &Tabs, column: usize) -> ([Vec<u32>; 2], String) {
+    /// The whole text of a column in the shown rows from a place. A value that JS puts in words comes as its JSON, and the second list has the places of these texts.
+    pub fn texts(
+        &mut self,
+        tabs: &Tabs,
+        column: usize,
+        from: usize,
+        count: usize,
+    ) -> ([Vec<u32>; 2], String) {
         self.make_columns(tabs, self.tab, [column]);
         let reads = self.columns[self.tab as usize][column];
         let Sheet { rows, columns, .. } = self.open();
         let cells = columns[column].cells.as_ref().expect("the column was made");
         let (mut texts, mut in_json) = (String::new(), Vec::new());
-        let shown = (0..).zip(&self.shown).map(|(at, &row)| {
+        let asked = self.shown.iter().skip(from).take(count);
+        let shown = (0..).zip(asked).map(|(at, &row)| {
             let row = row as usize;
             match (cells[row], reads) {
                 (Cell::FirstLine(whole), _) => string(tabs, whole),
@@ -765,10 +772,10 @@ extern "C" fn rows(from: usize, count: usize, drawn: usize) {
 
 /// The answer is that of `View::texts`.
 #[unsafe(no_mangle)]
-extern "C" fn texts(column: usize) {
+extern "C" fn texts(column: usize, from: usize, count: usize) {
     with(|state| {
         let Made { tabs, view, .. } = state.made();
-        let (lists, texts) = view.texts(tabs, column);
+        let (lists, texts) = view.texts(tabs, column, from, count);
         state.answer(lists, texts);
     })
 }

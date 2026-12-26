@@ -135,6 +135,9 @@ export function showProperties(kernel: Kernel, keys: PropertyKeys): void {
   kernel.addColumns(TAB_IDS.map((tab) => (tab === 'document' ? [] : [...new Set(keys[tab])].sort().map((key) => ({ name: propertyColumnId(key), property: key, fact: tabProperties(tab).get(key) })))));
 }
 
+// The rows whose texts cross together. Not all at once, because the memory of the kernel never gets smaller.
+const TEXTS_AT_ONCE = 1 << 16;
+
 // A question about the rows of a tab. It goes with each call about them, and the kernel keeps its answer to the last question about each version.
 export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null, type = '', sort = null, query = '', within = '', filters = {} }: ViewAsk & { tab: Tab }) {
   const { call, put, list, bytes } = kernel.calls;
@@ -174,13 +177,15 @@ export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null
     },
     // What a copy of the column has, in the order of the rows.
     texts(column: string): string[] {
-      const at = columnAt(kernel, tab, column), property = kernel.columnsOf(tab)[at]!;
-      count();
+      const at = columnAt(kernel, tab, column), property = kernel.columnsOf(tab)[at]!, length = count(), found: string[][] = [];
       if (isPropertyColumn(column as ColumnId)) makeProperty(kernel, tab, at);
-      call('texts', at);
-      const found = textsAt(kernel, list(0));
-      for (const row of list(1)) found[row] = wholeText(inWords(property, JSON.parse(found[row]!) as Json));
-      return found;
+      for (let from = 0; from < length; from += TEXTS_AT_ONCE) {
+        call('texts', at, from, TEXTS_AT_ONCE);
+        const texts = textsAt(kernel, list(0));
+        for (const row of list(1)) texts[row] = wholeText(inWords(property, JSON.parse(texts[row]!) as Json));
+        found.push(texts);
+      }
+      return found.flat();
     },
     facets(column: string): Facet[] {
       const at = columnAt(kernel, tab, column);
