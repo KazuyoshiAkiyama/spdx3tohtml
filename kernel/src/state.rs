@@ -2,8 +2,8 @@
 
 use crate::cells::Given;
 use crate::collate::Weights;
-use crate::tabs::Tabs;
-use crate::view::View;
+use crate::tabs::{Tabs, VULNERABILITIES};
+use crate::view::{Properties, View};
 use spdx3_rs::{Change, Document, ImageReader, JsonPieces, Reader, Undo, set_hash_seed};
 use std::cell::RefCell;
 use std::hash::{BuildHasher, DefaultHasher, Hasher};
@@ -56,6 +56,7 @@ pub struct State {
     pub made_count: u32,
     pub pieces: Option<JsonPieces>,
     pub reader: Reader,
+    pub properties: Properties,
 }
 
 thread_local! {
@@ -163,9 +164,15 @@ impl State {
             Made {
                 number: self.made_count,
                 tabs,
-                view: View::new(given.clone()),
+                view: View::new(given.clone(), self.properties.clone()),
             }
         });
+    }
+
+    /// Forgets the rows and the cells of the version that is shown.
+    pub fn renew_view(&mut self) {
+        let given = self.versions[self.now].given.clone();
+        self.made().view = View::new(given, self.properties.clone());
     }
 
     pub fn made(&mut self) -> &mut Made {
@@ -210,13 +217,16 @@ extern "C" fn facts() {
                 .map(|version| version.number)
                 .collect::<Vec<_>>(),
         );
+        let findings = state.versions[now].given.findings.len();
         let Made { number, tabs, .. } = state.made();
+        let mut counts = tabs.counts;
+        counts[VULNERABILITIES as usize] = findings as u32;
         let document = tabs
             .first_spdx_document
             .map_or("null".into(), |node| node.to_string());
         let facts = format!(
             r#"{{"counts":{:?},"document":{document},"versions":{versions:?},"now":{now},"made":{number}}}"#,
-            tabs.counts
+            counts
         );
         state.answer([], facts);
     })

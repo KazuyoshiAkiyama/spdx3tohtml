@@ -8,26 +8,40 @@ const VERSIONS_DRAWN = 10;
 
 export type Question = Required<ViewAsk> & { tab: GridTab };
 
-export function kernelRows(side: Kernel, given: () => Given): (question: Question) => PagedRows {
-  // The last question to what the kernel made of each of the last VERSIONS_DRAWN versions, and its rows, which stay the same object until the question changes. Undo comes back to them.
-  const answers = new Map<number, { question: Question; rows: PagedRows }>();
+const isSame = (a: Question, b: Question): boolean => (Object.keys(a) as (keyof Question)[]).every((part) => a[part] === b[part]);
+
+// What was kept last for each of the last VERSIONS_DRAWN versions, by what the kernel made of them. Undo comes back to them.
+function lastOfEach<T extends { question: Question }>(side: Kernel, make: (question: Question) => T): (question: Question) => T {
+  const kept = new Map<number, T>();
   return (question) => {
-    const { made } = side.facts(), known = answers.get(made);
-    if (known && (Object.keys(question) as (keyof Question)[]).every((part) => question[part] === known.question[part])) return known.rows;
-    const shown = askView(side, question);
+    const { made } = side.facts(), known = kept.get(made);
+    if (known && isSame(question, known.question)) return known;
+    const found = make(question);
+    kept.set(made, found);
+    if (kept.size > VERSIONS_DRAWN) kept.delete(kept.keys().next().value!);
+    return found;
+  };
+}
+
+export function kernelRows(side: Kernel, given: () => Given) {
+  // Each answer of the kernel is about its last question, so whoever reads one asks first.
+  const asked = lastOfEach(side, (question) => ({ question, count: askView(side, question) }));
+  const ask = (question: Question): number => asked(question).count;
+  // The rows stay the same object until the question of the table changes, also when others were asked between.
+  const drawn = lastOfEach(side, (question) => {
+    const length = ask(question);
     let page: { start: number; rows: readonly Row[] } | null = null;
     const rows: PagedRows = {
-      length: shown,
+      length,
       slice(start, end) {
         if (page?.start !== start) {
-          const count = Math.min(end, shown) - start;
-          page = { start, rows: rowsOf(side, question.tab, start, count, given()) };
+          ask(question);
+          page = { start, rows: rowsOf(side, question.tab, start, Math.min(end, length) - start, given(), question.scope) };
         }
         return page.rows;
       },
     };
-    answers.set(made, { question, rows });
-    if (answers.size > VERSIONS_DRAWN) answers.delete(answers.keys().next().value!);
-    return rows;
-  };
+    return { question, rows };
+  });
+  return { ask, rowsFor: (question: Question): PagedRows => drawn(question).rows };
 }

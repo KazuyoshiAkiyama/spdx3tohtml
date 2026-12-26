@@ -30,7 +30,7 @@ const embedded = (id, bytes) => `<script type="text/plain" id="${id}" data-lengt
 const html = readFileSync(today, 'latin1');
 const data = html.search(/<script type="application\/octet-stream" class="jsonld-part"|<script type="application\/json"[^>]*data-version=/);
 const head = html.slice(0, data), tail = html.slice(html.indexOf('<script type="application/json" id="license-notices">'), html.indexOf('<script id="app-script">'));
-const unread = /id="(column-config|vex-statements)"/.exec(tail);
+const unread = /id="(vex-statements)"/.exec(tail);
 if (unread) throw new Error(`The page has ${unread[1]}, which the page on the kernel does not read yet`);
 const policy = CONTENT_SECURITY_POLICY.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'").replace(' worker-src blob:;', '');
 writeFileSync(output, Buffer.from([

@@ -1,4 +1,6 @@
 // The calls into the kernel, and what each part of the program needs of it. The other files have the questions of one part, as the files of kernel/src/ do.
+import type { PropertyFact } from '../model/schema-facts.generated.ts';
+import { propertyColumnId, tabProperties, type PropertyKeys } from '../model/tables.ts';
 import { TAB_IDS, type TabId } from '../model/tabs.ts';
 
 export type Bytes = Uint8Array<ArrayBuffer>;
@@ -7,6 +9,8 @@ export interface Column {
   name: string;
   // The property that its cells are made of and edit, or ''. The Id cell has '' too: its key comes with the cell.
   property: string;
+  // Of a column that shows a property as propertyCell of src/model/cell.ts: what the schema says of it.
+  fact?: PropertyFact | undefined;
 }
 
 export interface Facts {
@@ -86,10 +90,21 @@ export function seedHashes(instance: WebAssembly.Instance): void {
 }
 
 export function kernelOf(calls: ReturnType<typeof callsOf>, columns: readonly (readonly Column[])[]) {
-  const { call, text } = calls;
+  const { call, put, text } = calls;
+  let shown = columns, shownKeys = '';
   return {
     calls,
-    columnsOf: (tab: TabId): readonly Column[] => columns[TAB_IDS.indexOf(tab)] ?? [],
+    columnsOf: (tab: TabId): readonly Column[] => shown[TAB_IDS.indexOf(tab)] ?? [],
+    // The tables have a column for each of the properties, after their others.
+    showProperties(keys: PropertyKeys): void {
+      const wanted = JSON.stringify(keys);
+      if (wanted === shownKeys) return;
+      shownKeys = wanted;
+      const added = TAB_IDS.map((tab) => (tab === 'document' ? [] : [...new Set(keys[tab])].sort().map((key) => ({ name: propertyColumnId(key), property: key, fact: tabProperties(tab).get(key) }))));
+      shown = added.map((of, at) => [...columns[at] ?? [], ...of]);
+      put(argument(added.flatMap((of, tab) => of.flatMap(({ property, fact }) => [tab, property, fact?.kind === 'ref' ? 1 : 0]))));
+      call('set_properties');
+    },
     facts(): Facts {
       call('facts');
       const { counts, document, versions, now, made } = JSON.parse(text()) as { counts: number[]; document: number | null; versions: number[]; now: number; made: number };

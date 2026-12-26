@@ -1,20 +1,22 @@
 //! One state of the document: which nodes are in which tab, how relationships join them, and which packages hold which files. Nodes are numbers of `NodeId`, which ascend in the order of the document.
 
+use crate::argument::Argument;
 use crate::packages::Contents;
-use crate::state::Seeded;
+use crate::state::{Seeded, with};
 use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Target, Text, TextId, Value};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
 // The places in TAB_IDS of src/model/tabs.ts.
 pub const PACKAGES: u8 = 0;
-const VULNERABILITIES: u8 = 1;
+pub const VULNERABILITIES: u8 = 1;
 pub const FILES: u8 = 2;
-const LICENSES: u8 = 3;
-const RELATIONSHIPS: u8 = 4;
+pub const LICENSES: u8 = 3;
+pub const RELATIONSHIPS: u8 = 4;
 const DOCUMENT: u8 = 5;
-const OTHER: u8 = 6;
+pub const OTHER: u8 = 6;
 pub const TAB_COUNT: usize = 7;
 
 macro_rules! properties {
@@ -59,6 +61,12 @@ properties! {
     Comment "comment"
     Purpose "software_primaryPurpose"
     ContentType "contentType"
+    Scope "scope"
+    Summary "summary"
+    Statement "statement"
+    Description "description"
+    LicenseText "simplelicensing_licenseText"
+    AdditionText "expandedlicensing_additionText"
 }
 
 /// The relationship types that cells and the contents of packages are made of.
@@ -112,6 +120,9 @@ pub struct Kind {
     /// Does a node of the kind contain another one?
     pub is_holder: bool,
     pub tab: u8,
+    /// The place of the class in the tab Other and the title of its profile, which JS gives.
+    pub order: u32,
+    pub title: String,
 }
 
 impl Kind {
@@ -132,6 +143,8 @@ pub struct Tabs {
     kinds: Vec<Kind>,
     /// The kinds by the string of the type. A list of types is looked up in `kinds`.
     known: HashMap<TextId, u32, Seeded>,
+    /// The types in lists of types.
+    listed: Vec<TextId>,
     /// Node -> its place in `kinds`.
     kind_of: Vec<u32>,
     /// The place in the document of the next node to read.
@@ -210,6 +223,7 @@ impl Tabs {
             keys,
             kinds: Vec::new(),
             known: HashMap::default(),
+            listed: Vec::new(),
             next: 0,
             kind_of,
             joined: Default::default(),
@@ -228,6 +242,7 @@ impl Tabs {
             keys,
             kinds,
             known,
+            listed,
             next,
             kind_of,
             joined,
@@ -247,6 +262,12 @@ impl Tabs {
             let one = keys[Property::Type as usize]
                 .and_then(|key| object.value(key)?.as_text())
                 .map(Text::id);
+            if one.is_none()
+                && let Some(Value::Array(types)) =
+                    keys[Property::Type as usize].and_then(|key| object.value(key))
+            {
+                listed.extend(types.iter().filter_map(Value::as_text).map(Text::id));
+            }
             let known_kind = one.and_then(|id| match last {
                 Some((last, kind)) if last == id => Some(kind),
                 _ => known.get(&id).copied(),
@@ -267,6 +288,8 @@ impl Tabs {
                         class: name,
                         class_text: class.map(Text::id),
                         is_relationship,
+                        order: 0,
+                        title: String::new(),
                     });
                 }
                 one.map(|id| known.insert(id, at as u32));
@@ -322,6 +345,13 @@ impl Tabs {
     pub fn kind(&self, node: u32) -> &Kind {
         &self.kinds[self.kind_of[node as usize] as usize]
     }
+    /// The place of the kind of a node.
+    pub fn kind_at(&self, node: u32) -> u32 {
+        self.kind_of[node as usize]
+    }
+    pub fn title(&self, kind: u32) -> &str {
+        &self.kinds[kind as usize].title
+    }
     /// One more than the highest number of a node.
     pub fn node_end(&self) -> usize {
         self.kind_of.len()
@@ -363,7 +393,10 @@ impl Tabs {
 
     /// What the values of a property for references name, in their order, also in objects inside the node.
     pub fn references(&self, node: Node, property: Property) -> Vec<End> {
-        match self.keys[property as usize] {
+        self.references_of(node, self.keys[property as usize])
+    }
+    pub fn references_of(&self, node: Node, key: Option<Key>) -> Vec<End> {
+        match key {
             Some(key) => node
                 .links()
                 .filter(|link| link.key == LinkKey::Property(key))
@@ -380,6 +413,33 @@ impl Tabs {
                 &to[starts[place as usize] as usize..starts[place as usize + 1] as usize]
             })
             .copied()
+    }
+
+    /// The number of elements that use a license, as licenseUsers of src/model/table-index.ts.
+    pub fn user_count(&self, license: u32) -> u32 {
+        let first = |node: Node| {
+            let named = node.id().and_then(|id| id.nodes().next());
+            End::Node(named.map_or(node.at(), Node::at).into())
+        };
+        let Some(id) = self.node(license).id() else {
+            return 0;
+        };
+        let named = id.nodes().next().expect("the license has the id");
+        let mut users: HashSet<End, Seeded> = HashSet::default();
+        for link in named.referrers() {
+            match link.key {
+                LinkKey::Property(_) => {
+                    users.insert(first(link.from));
+                }
+                LinkKey::To if u32::from(named.at()) == license => {
+                    let relationship = link.from.relationship().into_iter();
+                    users.extend(relationship.flat_map(|it| it.from()).map(End::from));
+                }
+                _ => {}
+            }
+        }
+        users.remove(&first(named));
+        users.len() as u32
     }
 
     /// The string of displayName of src/model/tabs.ts.
@@ -410,4 +470,52 @@ pub fn seconds(pairs: &[(u32, u32)], first: u32) -> impl Iterator<Item = u32> + 
         .iter()
         .take_while(move |&&(other, _)| other == first)
         .map(|&(_, second)| second)
+}
+
+/// The answer is the ends of the names of the classes and then of the types in lists, the number of nodes of each class, and the names.
+#[unsafe(no_mangle)]
+extern "C" fn classes() {
+    with(|state| {
+        let tabs = &state.made().tabs;
+        let mut counts = vec![0; tabs.kinds.len()];
+        tabs.kind_of
+            .iter()
+            .filter(|&&kind| kind != REMOVED)
+            .for_each(|&kind| counts[kind as usize] += 1);
+        let classes = tabs.kinds.iter().map(|kind| kind.class.as_str().into());
+        let listed = distinct(tabs.listed.iter().copied());
+        let listed = listed
+            .into_iter()
+            .filter_map(|text| tabs.document.text(text).map(Text::to_str));
+        let mut names = String::new();
+        let ends = classes
+            .chain(listed)
+            .map(|name: Cow<str>| {
+                names.push_str(&name);
+                names.len() as u32
+            })
+            .collect();
+        state.answer([ends, counts], names);
+    })
+}
+
+/// The input is the order and the title of each class of `classes`.
+#[unsafe(no_mangle)]
+extern "C" fn set_classes() {
+    with(|state| {
+        let input = std::mem::take(&mut state.input);
+        let mut argument = Argument(&input);
+        for kind in &mut state.made().tabs.kinds {
+            (kind.order, kind.title) = (argument.word(), argument.text().into());
+        }
+    })
+}
+
+/// The place of a node in the document. A removal moves those after it.
+#[unsafe(no_mangle)]
+extern "C" fn place(node: u32) -> u32 {
+    with(|state| {
+        let place = state.document.position(NodeId::from(node));
+        place.expect("the node is there") as u32
+    })
 }

@@ -1,14 +1,15 @@
 // The rows of a view as the table page reads them. Cells are made when they are drawn.
-import type { Cell, CellKind } from '../model/cell.ts';
-import { parseDocument } from '../model/document.ts';
+import { propertyCell, type Cell, type CellKind, type Chip } from '../model/cell.ts';
+import { elementId, graphOf, parseDocument, type SpdxDocument } from '../model/document.ts';
 import { documentIndex } from '../model/index.ts';
+import type { Json, JsonObject } from '../model/json.ts';
 import type { Cells } from '../model/table-cells.ts';
-import { TAB_CELL_KINDS, type KnownColumnId, type Row } from '../model/tables.ts';
-import type { GridTab } from '../model/tabs.ts';
-import { vexFindings, type VexFindings } from '../model/vex.ts';
+import { cellText, documentSections, TAB_CELL_KINDS, wholeText, withoutSource, type DocumentSection, type KnownColumnId, type Row } from '../model/tables.ts';
+import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
+import { overriddenClaims, SPDX_SOURCE, vexFindings, type Finding } from '../model/vex.ts';
 import { webAddress } from '../model/web-address.ts';
 import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
-import { giveCells, rowBatch, type GivenCell } from './view.ts';
+import { classesOf, giveCells, IDENTIFIER, keyOf, rowBatch, type GivenCell } from './view.ts';
 
 interface Part {
   text: string;
@@ -16,28 +17,47 @@ interface Part {
   number: number;
 }
 
-// The cells of the two columns that TypeScript computes, by element.
-export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>>;
+// The cells that TypeScript computes: two columns of the packages, by element, and those of a finding, by its number. The product of a finding is not there if a node is.
+export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>> & { finding(at: number): Cells };
+
+const SUMMARY_KEYS = ['summary', 'statement', 'description', 'comment'];
+export const SCOPE_TABS: readonly TabId[] = ['packages', 'files', 'licenses'];
 
 const HASH_SHOWN = 12;
 
 const firstLine = (text: string): string => text.split(/\r?\n/, 1)[0] ?? '';
 
-function cellOf({ name: id, property }: Column, kind: CellKind, index: number, parts: readonly Part[]): Cell {
+function withAddress(cell: Cell): Cell {
+  const href = cell.kind === 'text' ? webAddress(wholeText(cell)) : null;
+  return cell.kind === 'text' && href !== null ? { ...cell, href } : cell;
+}
+const chipOf = ({ text, second, number }: Part): Chip => ({ index: number === NONE ? null : number, id: second, label: text });
+
+function cellOf({ name: id, property, fact }: Column, kind: CellKind | undefined, index: number, parts: readonly Part[]): Cell {
   const source = property === '' ? {} : { source: { index, key: property } };
-  const [{ text, number } = { text: '', number: 0 }] = parts;
+  const [{ text, second, number } = { text: '', second: '', number: 0 }] = parts;
+  // The first part of the column of a property is the JSON of its value, and the others are what it names.
+  if (kind === undefined) {
+    const cell = propertyCell(parts.length === 0 ? {} : { [property]: JSON.parse(text) as Json }, index, property, fact, (_, source) => ({ kind: 'chips', chips: parts.slice(1).map(chipOf), withoutPackage: false, source }));
+    return property === 'software_downloadLocation' ? withAddress(cell) : cell;
+  }
   if (kind === 'number') return { kind, value: number };
-  if (kind === 'chips') return { kind, chips: parts.map((part) => ({ index: part.number === NONE ? null : part.number, id: part.second, label: part.text })), withoutPackage: id === 'package' && parts.length === 0, ...source };
+  if (kind === 'chips') return { kind, chips: parts.map(chipOf), withoutPackage: id === 'package' && parts.length === 0, ...source };
   if (id === 'notice') return { kind: 'overflow', first: firstLine(text), values: parts.map((part) => part.text) };
   if (id === 'hashes') return { kind: 'overflow', first: text.length > number + HASH_SHOWN ? `${text.slice(0, number + HASH_SHOWN)}…` : text, values: parts.map((part) => part.text), ...source };
   if (id === 'id') return { kind: 'text', text, identifier: true, ...(number === 0 ? {} : { source: { index, key: number === 1 ? 'spdxId' : '@id' } }) };
-  if (id === 'name') return number === 1 ? { kind: 'link', text, identifier: true } : { kind: 'link', text };
+  if (id === 'name') return { ...(kind === 'link' ? { kind } : { kind: 'text', source: { index, key: 'name' } }), text, ...(number === 1 && { identifier: true }) };
+  if (id === 'product') return { kind: 'link', text, ...(text === second && { identifier: true }), target: number };
+  if (id === 'summary') return { kind: 'text', text, ...(text !== '' && { source: { index, key: SUMMARY_KEYS[number]! } }) };
   if (id === 'copyright' || id === 'comment') { const cut = firstLine(text); return { kind: 'text', text: cut, ...(cut === text ? {} : { whole: text }), ...source }; }
-  if (id === 'download') { const href = webAddress(text); return { kind: 'text', text, ...(href === null ? {} : { href }), ...source }; }
-  return { kind: 'text', text, ...source };
+  const cell: Cell = { kind: 'text', text, ...source };
+  return id === 'download' ? withAddress(cell) : cell;
 }
 
-export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, given: Given): Row[] {
+// A finding has the comment, the id and the properties of its vulnerability, without a source, because its cells are not edited.
+const findingCells = (own: Cells, finding: Cells): Cells => ({ ...Object.fromEntries(Object.entries(own).map(([id, cell]) => [id, cell && withoutSource(cell)])), ...finding });
+
+export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, given: Given, scope: number | null = null): Row[] {
   const { rows, ends, firstEnds, secondEnds, numbers, bytes } = rowBatch(side, from, count), kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab);
   const startAt = (list: Uint32Array, at: number): number => (at === 0 ? 0 : word(list, at - 1));
   const partAt = (at: number): Part => {
@@ -45,15 +65,18 @@ export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, 
     return { text: utf8.decode(bytes.subarray(startAt(secondEnds, at), middle)), second: utf8.decode(bytes.subarray(middle, word(secondEnds, at))), number: word(numbers, at) };
   };
   return Array.from({ length: count }, (_, row) => {
-    const index = word(rows, row);
+    const node = word(rows[0], row), index = node === NONE ? null : node;
     let made: Cells | undefined;
     const make = (): Cells => Object.fromEntries(columns.map((column, i) => {
       const id = column.name as KnownColumnId;
-      if (id === 'vex' || id === 'vulnerabilities') return [id, given[id](index)];
+      if (id === 'vex' || id === 'vulnerabilities') return [id, given[id](node)];
       const at = row * columns.length + i, from = startAt(ends, at);
-      return [id, cellOf(column, kinds[id]!, index, Array.from({ length: word(ends, at) - from }, (_, i) => partAt(from + i)))];
+      return [id, cellOf(column, kinds[id], node, Array.from({ length: word(ends, at) - from }, (_, i) => partAt(from + i)))];
     }));
-    return { key: String(index), index, marked: false, cells: () => (made ??= make()) };
+    return {
+      key: keyOf(tab, rows, row), index, marked: index !== null && index === scope && SCOPE_TABS.includes(tab),
+      cells: () => (made ??= tab === 'vulnerabilities' ? findingCells(make(), given.finding(word(rows[1], row))) : make()),
+    };
   });
 }
 
@@ -61,22 +84,54 @@ export function rowsOf(side: Kernel, tab: GridTab, from: number, count: number, 
 export interface Findings {
   nodes: Uint32Array;
   graph: string;
+  pairs: (readonly [number, number])[];
   cells: GivenCell[];
   given: Given;
 }
 
-function findingsOf(nodes: Uint32Array, graph: string, found: VexFindings): Findings {
+const listCell = (values: readonly string[], first = values[0] ?? ''): Cell => ({ kind: 'overflow', first, values });
+
+// The cells of vulnerabilityRows of src/model/tables.ts that do not come from the element. A product in no tab with a scope is no link.
+function cellsOfFinding(finding: Finding, elements: readonly JsonObject[]): Cells {
+  const { vulnerability, product, claims, assessments } = finding, last = claims.at(-1), overridden = overriddenClaims(finding);
+  const productCell = (): Cells => {
+    if (product === null) return { product: { kind: 'text', text: '' } };
+    if (product.kind === 'unmatched') return { product: { kind: 'link', text: product.label, target: null } };
+    if (product.kind === 'external') return { product: { kind: 'text', text: product.id, identifier: true } };
+    const element = elements[product.index]!, name = displayName(element);
+    return SCOPE_TABS.includes(gridTabFor(element)) ? {} : { product: { kind: 'text', text: name, ...(name === elementId(element) && { identifier: true }) } };
+  };
+  return {
+    vulnerability: { kind: 'text', text: vulnerability },
+    status: { kind: 'statuses', statuses: last ? [{ status: last.status }] : [] },
+    conflict: listCell(overridden, overridden.length === 0 ? '' : `⚠ ${overridden[0]}`),
+    ...productCell(),
+    justification: { kind: 'text', text: last?.justification ?? '' },
+    details: listCell(last?.details ?? [], firstLine(last?.details[0] ?? '')),
+    assessments: listCell(assessments),
+    source: { kind: 'text', text: last ? last.source ?? SPDX_SOURCE : '' },
+  };
+}
+
+function findingsOf(nodes: Uint32Array, graph: string, document: SpdxDocument): Findings {
+  const found = vexFindings(document), elements = graphOf(document);
   const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
   const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
   const labels = (index: number) => (byProduct.get(index) ?? []).map(({ key, vulnerability, claims }) => {
     const status = claims.at(-1)?.status;
     return { key, label: vulnerability, ...(status === undefined ? {} : { status }) };
   });
+  const pairs = found.findings.map(({ element, product }) => [element === null ? NONE : word(nodes, element), product?.kind === 'element' ? word(nodes, product.index) : NONE] as const);
+  const rows = found.findings.map((finding) => cellsOfFinding(finding, elements));
   const cells: GivenCell[] = [
     ...Array.from(badges, ([element, statuses]) => ({ tab: 'packages' as const, column: 'vex', element, items: statuses.map(({ status, count }) => ({ value: status, shown: `${status} ${count}` })) })),
     ...Array.from(byProduct.keys(), (element) => ({ tab: 'packages' as const, column: 'vulnerabilities', element, items: labels(element).map(({ label, status }) => ({ value: label, shown: status === undefined ? label : `${label} ${status}` })) })),
+    ...rows.flatMap((cells, element) => Object.entries(cells).flatMap(([column, cell]) => {
+      const shown = cellText(cell);
+      return shown === '' ? [] : [{ tab: 'vulnerabilities' as const, column, element, items: [{ shown, value: shown, ...(cell?.kind === 'text' && cell.identifier && { is: IDENTIFIER }) }] }];
+    })),
   ];
-  return { nodes, graph, cells, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }) } };
+  return { nodes, graph, pairs, cells, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]! } };
 }
 
 // The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph.
@@ -93,10 +148,10 @@ export function* readFindings(side: Kernel): Generator<void, Findings> {
   yield;
   documentIndex(document);
   yield;
-  const found = vexFindings(document);
+  vexFindings(document);
   yield;
-  const findings = findingsOf(nodes, graph, found);
-  giveCells(side, findings.cells);
+  const findings = findingsOf(nodes, graph, document);
+  giveCells(side, findings.pairs, findings.cells);
   return findings;
 }
 
@@ -104,7 +159,23 @@ export function* readFindings(side: Kernel): Generator<void, Findings> {
 export function findingsAfter(side: Kernel, before: Findings): Findings {
   const { nodes, graph } = security(side);
   if (graph === before.graph && nodes.join() === before.nodes.join()) return before;
-  const findings = findingsOf(nodes, graph, vexFindings(parseDocument(`{"@graph":${graph}}`)));
-  giveCells(side, findings.cells);
+  const findings = findingsOf(nodes, graph, parseDocument(`{"@graph":${graph}}`));
+  giveCells(side, findings.pairs, findings.cells);
   return findings;
+}
+
+// The tab Document. The rules of documentSections run on the elements that it names.
+export function documentTab(side: Kernel): readonly DocumentSection[] {
+  const { calls: { call, words, text } } = side;
+  call('document');
+  const nodes = words(), { graph, root, context } = JSON.parse(text()) as { graph: JsonObject[]; root: JsonObject | null; context: Json };
+  const elements = new Map(graph.map((element, i) => [word(nodes, i), element])), byId = new Map([...elements].reverse().map(([node, element]) => [elementId(element), node]));
+  const { classes, counts } = classesOf(side), { document } = side.facts(), typeCounts = new Map<string, number>();
+  classes.forEach((name, at) => typeCounts.set(name, (typeCounts.get(name) ?? 0) + word(counts, at)));
+  return documentSections({
+    root: { ...root, ...(context !== null && { '@context': context }) },
+    document: document === null ? undefined : elements.get(document),
+    lookup: { at: (node) => elements.get(node), first: (id) => byId.get(id) },
+    typeCounts,
+  });
 }

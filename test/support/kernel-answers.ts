@@ -1,7 +1,11 @@
-import { askView, exportPieces, facetsOf, NONE, readFindings, Refused, rowsOf, shownNodes, type Given, type Kernel } from '../../src/kernel/index.ts';
+import { askView, classesOf, countIn, documentTab, elementAt, exportPieces, facetsOf, nodeOfId, NONE, readFindings, Refused, rowsOf, shownKeys, shownNodes, type Given, type Kernel } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
+import { elementId } from '../../src/model/document.ts';
+import type { PropertyKeys } from '../../src/model/tables.ts';
 import type { GridTab } from '../../src/model/tabs.ts';
 import type { Answers, Open, TableAsk } from './expected.ts';
+
+const NO_KEYS: PropertyKeys = { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [], other: [] };
 
 function notYet(): never {
   throw new Error('The kernel does not answer this yet');
@@ -15,35 +19,37 @@ interface Places {
 
 // The answers of a kernel that is open. A step that brings an answer puts it here, and takes its questions out of not-yet.ts.
 export function answersOf(side: Kernel, { placeOf = (node) => node, given = runThrough(readFindings(side)).given }: Places = {}): Answers {
-  const ask = (tab: GridTab, { query = '', within = '', sort = null, filters = {}, type = '', scope, keys = [] }: Omit<TableAsk, 'sort'> & { sort?: TableAsk['sort'] | null }): number => {
-    if (side.columnsOf(tab).length === 0 || type !== '' || (scope ?? null) !== null || keys.length > 0) notYet();
-    return askView(side, { tab, query, within, sort, filters });
+  // A removal moves the places after it down, so the number of a node is its place or higher.
+  const nodeAt = (place: number): number => { let node = place; while (placeOf(node) !== place) node += 1; return node; };
+  const ask = (tab: GridTab, { keys = [], sort = null, ...asked }: Omit<TableAsk, 'sort'> & { sort?: TableAsk['sort'] | null }): number => {
+    side.showProperties({ ...NO_KEYS, [tab]: keys });
+    return askView(side, { tab, sort, ...asked, ...(asked.scope !== undefined && { scope: nodeAt(asked.scope) }) });
   };
-  const shown = (): string[] => Array.from(shownNodes(side), (node) => String(placeOf(node)));
+  const shown = (tab: GridTab): string[] => shownKeys(side, tab, placeOf);
   const placed = <T>(cells: T): T => JSON.parse(JSON.stringify(cells), (key, value) => (key === 'index' && typeof value === 'number' && value !== NONE ? placeOf(value) : value));
   return {
-    size: notYet,
-    offersScope: notYet,
-    counts: (scope) => (scope === null ? side.facts().counts : notYet()),
+    size: () => classesOf(side).counts.reduce((sum, count) => sum + count, 0),
+    offersScope: (place) => (['packages', 'files', 'licenses'] as const).some((tab) => { const at = nodeAt(place); ask(tab, {}); return shownNodes(side).includes(at) && nodeOfId(side, elementId(elementAt(side, at)) ?? null) === at; }),
+    counts(scope) {
+      const { counts } = side.facts();
+      return scope === null ? counts : { ...counts, ...Object.fromEntries((['vulnerabilities', 'files', 'relationships'] as const).map((tab) => [tab, countIn(side, tab, nodeAt(scope))])) };
+    },
     rows(tab, scope = null, keys = []) {
-      const count = ask(tab, { ...(scope !== null && { scope }), keys });
-      return rowsOf(side, tab, 0, count, given).map((row) => {
-        const index = placeOf(row.index!);
-        return { ...row, key: String(index), index, cells: () => placed(row.cells()) };
-      });
+      const count = ask(tab, { ...(scope !== null && { scope }), keys }), names = shown(tab);
+      return rowsOf(side, tab, 0, count, given, scope === null ? null : nodeAt(scope)).map((row, at) => ({ ...row, key: names[at]!, index: row.index === null ? null : placeOf(row.index), cells: () => placed(row.cells()) }));
     },
     view(tab, { filters, ...asked }) {
       ask(tab, asked);
-      const searched = shown();
+      const searched = shown(tab);
       if (!filters) return { searched, shown: searched };
       ask(tab, { ...asked, filters });
-      return { searched, shown: shown() };
+      return { searched, shown: shown(tab) };
     },
     facets(tab, asked, column) {
       ask(tab, asked);
       return facetsOf(side, tab, column);
     },
-    documentTab: notYet,
+    documentTab: () => placed(documentTab(side)),
     details: notYet,
     suggestions: notYet,
     graph: notYet,

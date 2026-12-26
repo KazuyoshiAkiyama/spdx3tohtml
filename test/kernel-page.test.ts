@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { open, openEditor, shownCellTexts, stored, undoDisabled } from './support/table-page.ts';
+import { docOf, open, openEditor, shownCellTexts, stored, undoDisabled } from './support/table-page.ts';
 
 describe('the page that npm test mounts, and that npm run test:kernel mounts', () => {
   it('shows packages, takes a new version of one, and gives the old one back', () => {
@@ -24,5 +24,12 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     assert.deepEqual(seen(), ['', [['firmware'], ['library'], ['tool'], ['New software_Package']]]);
     page.click('button[data-role="undo"]');
     assert.deepEqual(seen(), searched);
+  });
+
+  it('turns to the page of a new element', () => {
+    const page = open(docOf(Array.from({ length: 1001 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:p${i}`, name: `p${i}` }))), { mode: 'edit' });
+    const seen = (): unknown[] => [page.find<HTMLInputElement>('input[data-role="page-number"]').value, shownCellTexts(page.root, ['name'])];
+    page.click('button[data-role="table-add"]');
+    assert.deepEqual(seen(), ['2', [['p1000'], ['New software_Package']]]);
   });
 });

@@ -31,8 +31,9 @@ const drawnRows = () => [...document.querySelectorAll('.tabulator-row')].filter(
 function around() {
   return {
     status: document.querySelector('[data-role="table-shown"]')?.innerText,
-    // The kernel page does not count vulnerabilities.
-    tabs: [...document.querySelectorAll('[role=tab]')].map((tab) => (tab.dataset.tab === 'vulnerabilities' ? '' : tab.innerText)),
+    tabs: [...document.querySelectorAll('[role=tab]')].map((tab) => tab.innerText),
+    panel: document.querySelector('[data-role="document-tab"]')?.innerText,
+    hash: location.hash,
     heads: [...document.querySelectorAll('.tabulator-col')].map((head) => [head.innerText, head.getAttribute('aria-sort')]),
   };
 }
@@ -52,13 +53,25 @@ async function drive(browser, side, file) {
 
   await page.goto(pathToFileURL(resolve(file)).href);
   await page.waitForSelector('.tabulator-row');
-  for (const tab of ['packages', 'files']) {
+  // For each tab the columns to sort by and those to filter by value. A tab without rows has no headings to click.
+  const TABS = {
+    packages: [['version', 'version', 'name'], ['version', 'dependencies']], files: [['id', 'id', 'hashes'], ['name', 'package']],
+    vulnerabilities: [['status', 'vulnerability'], ['status', 'product']], licenses: [['name', 'text'], ['kind', 'usedBy']],
+    relationships: [['from', 'to', 'to'], ['relationshipType', 'to']], other: [['type', 'summary'], ['type', 'profile']],
+  };
+  for (const [tab, [sorts, filters]] of Object.entries(TABS)) {
     await page.locator(`[data-tab="${tab}"]`).click();
     await note(tab);
     await shot(tab);
-    for (const id of tab === 'packages' ? ['version', 'version', 'name'] : ['id', 'id', 'hashes']) {
+    if (await page.locator('.tabulator-row').count() === 0) continue;
+    for (const id of sorts) {
       await head(id).locator('.column-title').click();
       await note(`${tab}: sort by ${id}`);
+    }
+    const property = page.locator('.tabulator-col[tabulator-field^="c-property:"] .column-title').first();
+    if (await property.count()) {
+      await property.click();
+      await note(`${tab}: sort by a property`);
     }
     await role('search').click();
     await keyboard.type(query);
@@ -72,7 +85,7 @@ async function drive(browser, side, file) {
     await note(`${tab}: search of the table`);
     await keyboard.press('Escape');
     await note(`${tab}: search of the table cleared`);
-    for (const id of tab === 'packages' ? ['version', 'dependencies'] : ['name', 'package']) {
+    for (const id of filters) {
       await head(id).locator('[data-role="column-filter"]').click();
       await note(`${tab}: filter values of ${id}`, popup);
       await shot(`${tab}-filter-${id}`);
@@ -104,6 +117,27 @@ async function drive(browser, side, file) {
     await keyboard.press('Escape');
     await note(`${tab}: a column hidden`);
   }
+  await page.locator('[data-tab="document"]').click();
+  await note('document');
+  await shot('document');
+  // Without the graph only the address of the page chooses a type.
+  for (const [what, hash] of [['one type', 'type=software_File&tab=files'], ['no type', 'tab=packages']]) {
+    await page.evaluate((hash) => { location.hash = hash; }, hash);
+    await note(what);
+  }
+  await page.locator('.tabulator-row .tabulator-cell').nth(1).click({ button: 'right' });
+  await role('menu-scope').click();
+  for (const tab of [...Object.keys(TABS), 'document']) {
+    await page.locator(`[data-tab="${tab}"]`).click();
+    await note(`${tab} in the scope of a package`);
+  }
+  await shot('scope');
+  await page.goBack();
+  await note('back');
+  await page.goForward();
+  await note('forward');
+  await role('scope-clear').click();
+  await note('scope cleared');
   const [saved] = await Promise.all([page.waitForEvent('download'), role('export-json').click()]), path = await saved.path();
   log.push(['export', [saved.suggestedFilename(), createHash('sha256').update(readFileSync(path)).digest('hex')]]);
   await role('menu').click();

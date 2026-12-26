@@ -10,6 +10,7 @@ import { createElement, setProperty } from '../src/model/edit.ts';
 import { isKindOf } from '../src/model/classify.ts';
 import { documentIndex } from '../src/model/index.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
+import { propertyColumnId } from '../src/model/tables.ts';
 import { vexFindings } from '../src/model/vex.ts';
 import type { GridTab } from '../src/model/tabs.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
@@ -49,10 +50,19 @@ describe('the kernel', () => {
     assert.deepEqual(shownNodes(side), Uint32Array.from({ length: count }, (_, i) => count - 1 - i));
   });
 
+  // By decision (.audit/wasm/criteria.md) this order is not that of today's code, which compares a number with a text as two texts.
+  it('sorts the numbers of a column by their value before its texts, and rows without a value last', () => {
+    const key = 'security_score', column = propertyColumnId(key), values = ['b', 10, '1', undefined, 9, 'a'];
+    const side = openText(JSON.stringify({ '@graph': values.map((value, i) => ({ type: 'security_CvssV3VulnAssessmentRelationship', spdxId: `r${i}`, from: 'v', to: ['p'], [key]: value })) }));
+    side.showProperties({ packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [key], other: [] });
+    const sorted = (direction: 'asc' | 'desc'): unknown[] => { askView(side, { tab: 'relationships', sort: { column, direction } }); return [...shownNodes(side)].map((node) => values[node]); };
+    assert.deepEqual([sorted('asc'), sorted('desc')], [[9, 10, '1', 'a', 'b', undefined], ['b', 'a', '1', 10, 9, undefined]]);
+  });
+
   it('puts cells that JS gives again in the place of the ones before, also in a column that was read', () => {
     const side = openText(PAIR), column = 'vulnerabilities', tab = 'packages';
     for (const value of ['zzz', 'aaa']) {
-      giveCells(side, [{ tab, column, element: 0, items: [{ shown: value, value }] }]);
+      giveCells(side, [], [{ tab, column, element: 0, items: [{ shown: value, value }] }]);
       const found = ['aaa', 'zzz'].filter((contains) => askView(side, { tab, sort: { column, direction: 'asc' }, filters: { [column]: { contains, values: null } } }) === 1);
       assert.deepEqual([found, facetsOf(side, tab, column).map((facet) => facet.value)], [[value], [value, '']]);
     }
