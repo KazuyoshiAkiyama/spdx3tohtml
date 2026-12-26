@@ -133,6 +133,15 @@ impl<'a> Needle<'a> {
     fn is_in(&self, tabs: &Tabs, text: TextId) -> bool {
         self.hits.contains(&tabs.document, text).expect("the document has not changed")
     }
+    /// Does "algorithm: value" hold it across the colon? Makes no text, because it is asked for each file.
+    fn is_across(&self, algorithm: &str, value: &str) -> bool {
+        self.text.match_indices(':').any(|(at, _)| {
+            let (before, after) = (&self.text[..at], &self.text[at + 1..]);
+            let mut end = algorithm.chars().rev().flat_map(|character| character.to_lowercase().rev());
+            let mut start = [' '].into_iter().chain(value.chars().flat_map(char::to_lowercase));
+            before.chars().rev().all(|wanted| end.next() == Some(wanted)) && after.chars().all(|wanted| start.next() == Some(wanted))
+        })
+    }
 }
 
 /// The parts of drawn cells: 3 words for each, the end of its text, the end of its second text, and a number.
@@ -164,8 +173,12 @@ impl Cells {
         if items.is_empty() {
             return Cell::Nothing;
         }
-        let list = Rc::new(List { between, items });
         let next = self.lists.len() as u32;
+        // Neighbours often show the same.
+        if self.lists.last().is_some_and(|last| last.between == between && last.items == items) {
+            return Cell::List(next - 1);
+        }
+        let list = Rc::new(List { between, items });
         let place = *self.place_of.entry(list.clone()).or_insert(next);
         if place == next {
             self.lists.push(list);
@@ -235,7 +248,7 @@ impl Cells {
             Cell::Text(text) | Cell::Id(text) => needle.is_in(tabs, text),
             Cell::FirstLine(text) if !needle.is_in(tabs, text) => false,
             Cell::Node(node) => tabs.label(node).is_some_and(|label| needle.is_in(tabs, label.id())),
-            Cell::Hash(algorithm, value) if !needle.may_join => needle.is_in(tabs, algorithm) || needle.is_in(tabs, value),
+            Cell::Hash(algorithm, value) => needle.is_in(tabs, algorithm) || needle.is_in(tabs, value) || needle.may_join && needle.is_across(&string(tabs, algorithm), &string(tabs, value)),
             Cell::Given(text) => self.given.texts[text as usize].lower.contains(needle.text),
             Cell::List(_) if !needle.may_join => self.items(cell).iter().any(|&item| match item {
                 Cell::Id(_) => self.item_text(tabs, item).to_lowercase().contains(needle.text),
