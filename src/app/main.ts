@@ -60,6 +60,19 @@ function fitsHeap(jsonCharacters: number): boolean {
   return heapLimit === undefined || jsonCharacters * HEAP_PER_JSON_CHARACTER <= heapLimit;
 }
 
+const FRAME_WAIT_MS = 500;
+
+// A background tab and an iframe outside the screen get no frames, so a timer runs the task there.
+function afterPaint(task: () => void): void {
+  const run = (): void => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    setTimeout(task, 0);
+  };
+  const frame = requestAnimationFrame(run);
+  const timer = setTimeout(run, FRAME_WAIT_MS);
+}
+
 async function start(root: HTMLElement): Promise<void> {
   const lang = initialLang(document);
   if (typeof DecompressionStream === 'undefined' || typeof CompressionStream === 'undefined') {
@@ -94,7 +107,7 @@ async function start(root: HTMLElement): Promise<void> {
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
       ...(diff ? { diff } : {}),
       lang,
-      schedule: { soon: (task) => setTimeout(task, 0), afterPaint: (task) => requestAnimationFrame(() => setTimeout(task, 0)) },
+      schedule: { soon: (task) => setTimeout(task, 0), afterPaint },
       attachGraph,
       loadValidator,
       grid: mountTabulator,

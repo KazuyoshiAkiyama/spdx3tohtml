@@ -61,7 +61,7 @@ export function validationPanel({ owner, lang, schedule, loadValidator, onIssue,
       }
       if (!first) showValidation(host, validation);
     };
-    // The first validation compiles the validator, so it waits for the second frame, the first with table rows.
+    // Tabulator creates its table in a timeout, so the rows are in the second frame.
     if (schedule && isFirst) schedule.afterPaint(() => schedule.afterPaint(() => advance(false)));
     else advance(true);
   }
