@@ -1,5 +1,4 @@
 import vue from '@vitejs/plugin-vue';
-import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { bundle, noticeFiles, slashed } from './scripts/bundle.ts';
@@ -73,19 +72,6 @@ function textScriptsPlugin(built: ReturnType<typeof buildTextScripts>): Plugin {
   };
 }
 
-// The build empties dist/, so the module that npm run build:kernel put there goes in again.
-function kernelPlugin(): Plugin {
-  const file = resolve('dist/kernel.wasm');
-  if (!existsSync(file)) throw new Error('dist/kernel.wasm is missing: run npm run build:kernel. CONTRIBUTING.md says where to get it without Rust');
-  const source = readFileSync(file);
-  return {
-    name: 'spdx3tohtml-kernel',
-    generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'kernel.wasm', source });
-    },
-  };
-}
-
 export default defineConfig(({ command }) => {
   const textScripts = buildTextScripts();
   const plugins = [vue(), textScriptsPlugin(textScripts), noticesPlugin(textScripts.flatMap(({ inputs }) => inputs)), inlinePartWorkerPlugin()];
@@ -100,7 +86,7 @@ export default defineConfig(({ command }) => {
     };
   }
   return {
-    plugins: [...plugins, kernelPlugin()],
+    plugins,
     define,
     build: {
       target: 'es2022',

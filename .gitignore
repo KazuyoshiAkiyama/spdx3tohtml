@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-kernel/
+kernel/kernel.wasm
 kernel/target/
 .suikou/
 *.log

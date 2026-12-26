@@ -8,9 +8,12 @@ import type { FileSource } from '../src/notice/collect.ts';
 // PID 1 that reaps nothing keeps it as a zombie. With this set before esbuild loads, buildSync
 // runs one process to its end instead.
 process.env.ESBUILD_WORKER_THREADS = '0';
-const esbuild = createRequire(import.meta.url)('esbuild') as typeof Esbuild;
+export const esbuild = createRequire(import.meta.url)('esbuild') as typeof Esbuild;
 
 export const bundle = esbuild.buildSync;
+
+// The options of dist/cli.js and dist/index.js.
+export const COMMAND = { bundle: true, format: 'esm', platform: 'node', target: 'es2022', legalComments: 'none', logLevel: 'warning', metafile: true } as const;
 
 export const slashed = (path: string): string => resolve(path).replaceAll('\\', '/');
 
