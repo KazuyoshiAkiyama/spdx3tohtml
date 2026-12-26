@@ -24,7 +24,7 @@ pub enum Cell {
     /// The value of a property that JS has to put in words.
     Unread,
     Node(u32),
-    /// The title of a kind of nodes.
+    /// The title of the profile of a kind, by its place in `kinds`.
     Profile(u32),
     /// The algorithm and the value of the one hash of a node. Many cells are this, and need no list.
     Hash(TextId, TextId),
@@ -257,7 +257,7 @@ impl Cells {
         let (_, ends) = self.ends.as_ref()?;
         ends[side].get(at as usize).copied()
     }
-    /// Its cell. Only an id with a label of its own needs a list.
+    /// The cell of `end_of`. An id with a label of its own is a list, because the text of a list has the labels of its items.
     pub fn end(&mut self, tabs: &Tabs, node: u32, side: usize, at: u32) -> Cell {
         match self.end_of(tabs, node, side, at) {
             None => Cell::Nothing,

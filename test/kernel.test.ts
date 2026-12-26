@@ -77,6 +77,18 @@ describe('the kernel', () => {
     for (const column of ['concluded', 'supplier', 'files'] as const) assert.deepEqual(packages.facets(column), answers.facets('packages', {}, column));
   });
 
+  it('has a row for each pair of ends that a relationship has now, after an edit and after its undo', () => {
+    const side = openText(DOCUMENTS['relationship of several ends']!), edits = editingOf(side);
+    const ends = (): unknown => answersOf(side).rows('relationships').map(({ index, cells }) => { const { from, to } = cells(); return [index, cellText(from), cellText(to)]; });
+    const before = ends();
+    edits.remove(1);
+    const after = ends();
+    side.step(false);
+    assert.deepEqual([ends(), side.facts().counts.relationships], [before, (before as unknown[]).length]);
+    side.step(true);
+    assert.deepEqual([ends(), after], [after, answersOf(openText(exported(side))).rows('relationships').map(({ cells }, at) => [(after as number[][])[at]![0], cellText(cells().from), cellText(cells().to)])]);
+  });
+
   it('keeps the shown version and 100 before it, and what is kept for versions goes with them', () => {
     const side = openText(PAIR), kept = new Map<number, number>(), numbers = perVersion(side, kept);
     const rename = (i: number): void => { setName(side, `${i}`); numbers.set(i); };

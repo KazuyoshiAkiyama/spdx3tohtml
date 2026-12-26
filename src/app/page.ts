@@ -21,7 +21,7 @@ import type { Lang } from '../html/page.ts';
 import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { Notices } from '../notice/notices.ts';
-import { classesOf, editing, exportPieces, firstNodeOfId, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
+import { classesOf, editing, exportPieces, firstNodeOfId, prepareUsers, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
 import { turn } from './open-kernel.ts';
 
 const SEARCH_DELAY = 200;
@@ -41,16 +41,18 @@ export interface PageOptions {
   layout?: TableLayout;
   nav?: NavHost | null;
   searchDelay?: number;
+  // Runs work that nothing waits for. A page that draws no frames need not run it.
+  afterPaint?: (work: () => void) => void;
 }
 
-export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, nav: navHost, searchDelay = SEARCH_DELAY }: PageOptions): { unmount: () => void } {
+export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint }: PageOptions): { unmount: () => void } {
   showProperties(side, layoutPropertyKeys(layout));
   const edits = editing(side, findings), state = pageState(side, (reason) => clip.notify(`${REFUSED[lang]}: ${reason}`));
   let screen = startScreen(mode, 'table', 'table');
   let shell: ShellHandle | null = null;
   let tables: ReturnType<typeof tablePart> | null = null;
   let isExporting = false;
-  let drawnQuery = '';
+  let drawnQuery = '', preparedFor = -1;
   let afterDrawing: (() => void) | null = null;
   const closed = new AbortController();
   const field = searchField(searchDelay);
@@ -142,6 +144,10 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     const work = afterDrawing;
     afterDrawing = null;
     work?.();
+    const { made } = side.facts();
+    if (made === preparedFor) return;
+    preparedFor = made;
+    afterPaint?.(() => prepareUsers(side));
   }
 
   function applyLabels(): void {

@@ -355,7 +355,6 @@ impl Tabs {
     pub fn kind(&self, node: u32) -> &Kind {
         &self.kinds[self.kind_of[node as usize] as usize]
     }
-    /// The place of the kind of a node.
     pub fn kind_at(&self, node: u32) -> u32 {
         self.kind_of[node as usize]
     }
@@ -501,7 +500,7 @@ pub fn seconds(pairs: &[(u32, u32)], first: u32) -> impl Iterator<Item = u32> + 
         .map(|&(_, second)| second)
 }
 
-/// The answer is the ends of the names of the classes and then of the types in lists, the number of nodes of each class, and the names.
+/// The answer is the ends of the names of the classes and then of the types in lists, the number of nodes of each kind, and the names. A class comes twice if some of its nodes are relationships.
 #[unsafe(no_mangle)]
 extern "C" fn classes() {
     with(|state| {
@@ -519,6 +518,16 @@ extern "C" fn classes() {
         let mut names = String::new();
         let ends = join(&mut names, classes.chain(listed));
         state.answer([ends, counts], names);
+    })
+}
+
+/// Makes what the column `usedBy` waits for. Its first use would take the time of all references of the document.
+#[unsafe(no_mangle)]
+extern "C" fn prepare_users() {
+    with(|state| {
+        let tabs = &state.made().tabs;
+        let license = tabs.nodes_where(|kind| kind.tab == LICENSES).next();
+        license.map(|license| tabs.user_count(license));
     })
 }
 

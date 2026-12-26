@@ -213,6 +213,11 @@ export function firstNodeOfId({ calls }: Kernel, id: string | null): number | nu
 // The number of rows of a tab in a scope, as `View::in_scope` of kernel/src/view.rs.
 export const countIn = ({ calls }: Kernel, tab: TabId, scope: number): number => calls.call('count', place(tab), scope);
 
+// Call it when the page has nothing to do. It is made once for a version, or at the first use.
+export function prepareUsers({ calls: { call } }: Kernel): void {
+  call('prepare_users');
+}
+
 // The findings, as the nodes of their vulnerability and product or NONE, and the cells take the place of the ones before, in the state that is shown.
 export function giveCells(kernel: Kernel, findings: readonly (readonly [number, number])[], cells: readonly GivenCell[]): void {
   const places = cells.map((cell) => ({ ...cell, tab: place(cell.tab), column: columnAt(kernel, cell.tab, cell.column) }));

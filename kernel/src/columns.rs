@@ -228,7 +228,6 @@ pub fn rows_of(tabs: &Tabs, tab: u8, given: &Given) -> Vec<Row> {
 }
 
 impl Tabs {
-    /// What a relationship is from and to.
     pub fn ends(&self, node: u32) -> [Vec<End>; 2] {
         [LinkKey::From, LinkKey::To].map(|end| {
             let links = self.node(node).links().filter(|link| link.key == end);

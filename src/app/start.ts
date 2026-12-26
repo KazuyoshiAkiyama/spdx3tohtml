@@ -7,6 +7,9 @@ import { messageOf, openKernel, turn } from './open-kernel.ts';
 import { mount } from './page.ts';
 import { mountTabulator } from './table.ts';
 
+// Tabulator creates its rows in a timeout, so they are in the second frame.
+const afterPaint = (work: () => void): void => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(work))); };
+
 async function start(root: HTMLElement): Promise<void> {
   const lang = initialLang(document);
   const say = (error: unknown): void => { root.textContent = text(lang, messageOf(error)); };
@@ -20,7 +23,7 @@ async function start(root: HTMLElement): Promise<void> {
     await turn();
     const opened = await openKernel(say);
     await turn();
-    mount({ root, ...opened, title: document.title, notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), grid: mountTabulator, clipboard: () => navigator.clipboard, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }) });
+    mount({ root, ...opened, title: document.title, notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), grid: mountTabulator, clipboard: () => navigator.clipboard, afterPaint, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }) });
   } catch (error) {
     console.error(error);
     say(error);
