@@ -11,7 +11,7 @@ impl Tabs {
     /// The vulnerabilities, the relationships about them, and what these name, in document order, and the JSON of the graph of what the findings need of each.
     pub fn security(&self) -> (Vec<u32>, String) {
         let mut about: Vec<u32> = self.nodes_where(|kind| kind.is("security_Vulnerability") || kind.is("security_VulnAssessmentRelationship")).collect();
-        about.extend(self.nodes_where(|kind| kind.is_relationship).filter(|&node| self.node(node).object().text("relationshipType").is_some_and(|kind| kind == "hasAssociatedVulnerability")));
+        about.extend(&self.vulnerability_links);
         about.sort_unstable();
         about.dedup();
         let mut found = about.clone();

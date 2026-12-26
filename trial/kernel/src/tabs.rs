@@ -1,8 +1,8 @@
 //! One state of the document: which nodes are in which tab, how relationships join them, and which packages hold which files. Nodes are numbers of `NodeId`, which ascend in the order of the document.
 
-use crate::packages::{Contents, nodes_of};
+use crate::packages::Contents;
 use spdx3_rs::schema::is_subclass;
-use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Relationship, Target, Text, TextId, Value};
+use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Target, Text, TextId, Value};
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
@@ -38,6 +38,7 @@ properties! {
     Hashes "verifiedUsing"
     From "from"
     To "to"
+    RelationshipType "relationshipType"
     Element "element"
     RootElement "rootElement"
     FileKind "software_fileKind"
@@ -130,6 +131,8 @@ pub struct Tabs {
     /// The place in the document of the next node to read.
     next: usize,
     joined: [Joined; FACTS.len()],
+    /// The relationships from what has a vulnerability to it.
+    pub vulnerability_links: Vec<u32>,
     /// The first SpdxDocument.
     pub first_document: Option<u32>,
     pub counts: [u32; TAB_COUNT],
@@ -158,21 +161,30 @@ fn tab_of(class: &str, is_relationship: bool) -> u8 {
 }
 
 /// Adds what the relationship joins, and gives the number of its rows.
-fn read_relationship(relationship: Relationship, joined: &mut [Joined; FACTS.len()]) -> u32 {
-    let fact = relationship.kind().and_then(|kind| FACTS.iter().position(|fact| kind == *fact));
-    let Some(fact) = fact else {
-        return (relationship.from().count().max(1) * relationship.to().count().max(1)) as u32;
-    };
-    let Joined { from, starts, to } = &mut joined[fact];
-    let (place, start) = (starts.len() as u32, to.len());
-    starts.push(start as u32);
-    to.extend(relationship.to().map(End::from));
-    let mut sources = 0;
-    for end in relationship.from().map(End::from) {
-        sources += 1;
-        from.extend(nodes_of([end]).map(|node| (node, place)));
+fn read_relationship(node: Node, kind: Option<Text>, joined: &mut [Joined; FACTS.len()]) -> u32 {
+    let mut joined = kind.and_then(|kind| FACTS.iter().position(|fact| kind == *fact)).map(|fact| &mut joined[fact]);
+    if let Some(Joined { starts, to, .. }) = &mut joined {
+        starts.push(to.len() as u32);
     }
-    (sources.max(1) * (to.len() - start).max(1)) as u32
+    let (mut sources, mut targets) = (0, 0);
+    for link in node.links() {
+        match link.key {
+            LinkKey::From => {
+                sources += 1;
+                if let (Some(Joined { from, starts, .. }), End::Node(source)) = (&mut joined, link.to.into()) {
+                    from.push((source, starts.len() as u32 - 1));
+                }
+            }
+            LinkKey::To => {
+                targets += 1;
+                if let Some(Joined { to, .. }) = &mut joined {
+                    to.push(link.to.into());
+                }
+            }
+            _ => {}
+        }
+    }
+    sources.max(1) * targets.max(1)
 }
 
 impl Tabs {
@@ -180,12 +192,12 @@ impl Tabs {
     pub fn new(document: Document) -> Tabs {
         let keys = NAMES.iter().map(|name| document.key(name)).collect();
         let kind_of = Vec::with_capacity(document.len());
-        Tabs { document, keys, kinds: Vec::new(), known: HashMap::new(), next: 0, kind_of, joined: Default::default(), first_document: None, counts: [0; TAB_COUNT], has_values_apart: false, contents: Contents::default() }
+        Tabs { document, keys, kinds: Vec::new(), known: HashMap::new(), next: 0, kind_of, joined: Default::default(), vulnerability_links: Vec::new(), first_document: None, counts: [0; TAB_COUNT], has_values_apart: false, contents: Contents::default() }
     }
 
     /// Reads the next nodes. False if none was left.
     pub fn read(&mut self) -> bool {
-        let Tabs { document, keys, kinds, known, next, kind_of, joined, first_document, counts, .. } = self;
+        let Tabs { document, keys, kinds, known, next, kind_of, joined, vulnerability_links, first_document, counts, .. } = self;
         let nodes = *next..document.len().min(*next + STEP);
         if nodes.is_empty() {
             return false;
@@ -213,7 +225,15 @@ impl Tabs {
             kind_of.resize(number as usize, REMOVED);
             kind_of.push(kind_at);
             let kind = &kinds[kind_at as usize];
-            counts[kind.tab as usize] += if kind.is_relationship { read_relationship(node.relationship().expect("its kind says so"), joined) } else { 1 };
+            counts[kind.tab as usize] += if kind.is_relationship {
+                let kind = keys[Property::RelationshipType as usize].and_then(|key| node.object().value(key)?.as_text());
+                if kind.is_some_and(|kind| kind == "hasAssociatedVulnerability") {
+                    vulnerability_links.push(number);
+                }
+                read_relationship(node, kind, joined)
+            } else {
+                1
+            };
             if first_document.is_none() && !kind.is_relationship && kind.is("SpdxDocument") {
                 *first_document = Some(number);
                 counts[DOCUMENT as usize] += 1;
