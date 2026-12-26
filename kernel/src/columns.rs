@@ -4,6 +4,7 @@ use crate::cells::{
     ADDITION_TEXT, Between, Cell, Cells, DIRECTORY, FILE, Given, LICENSE_TEXT, SNIPPET, first_line,
 };
 use crate::packages::Seen;
+use crate::scope::id_of;
 use crate::tabs::*;
 use spdx3_rs::{Key, Object, Text, Value};
 
@@ -288,20 +289,6 @@ fn only_id(object: Object<'_>) -> Option<Text<'_>> {
     }
 }
 
-/// refIds of src/model/document.ts: not what an object inside the value names.
-fn named_ids(value: Value<'_>) -> Vec<Text<'_>> {
-    let items = match value {
-        Value::Array(items) => items.iter().collect(),
-        _ => vec![value],
-    };
-    let ids = items.into_iter().filter_map(|item| match item {
-        Value::Text(id) => Some(id),
-        Value::Object(object) => object.text("spdxId").or_else(|| object.text("@id")),
-        _ => None,
-    });
-    ids.collect()
-}
-
 /// Is it one of NO_TEXT in src/model/tables.ts, with white space of JavaScript around it?
 fn says_nothing(text: &str) -> bool {
     let is_space = |character: char| {
@@ -441,10 +428,7 @@ impl Cells {
             }
             Reads::Property(key, has_references) => {
                 let value = key.and_then(|key| object.value(key));
-                let named = value
-                    .into_iter()
-                    .filter(|_| has_references)
-                    .flat_map(named_ids);
+                let named = items_of(value.filter(|_| has_references)).filter_map(id_of);
                 let ends = named.map(|id| match id.nodes().next() {
                     Some(node) => End::Node(node.at().into()),
                     None => End::Unknown(id.id()),

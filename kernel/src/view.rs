@@ -98,7 +98,7 @@ impl View {
         })
     }
 
-    /// The rows that belong to a package, or all.
+    /// The rows of a tab in the scope of a package: only its contents limit them, and only in three tabs. The scope of a graph is `Tabs::scope_members`, which has more.
     pub fn in_scope(&mut self, tabs: &Tabs, tab: u8, scope: u32) -> Vec<u32> {
         let sheet = self.sheet(tabs, tab);
         let count = sheet.rows.len() as u32;
@@ -302,11 +302,8 @@ impl View {
         let rows = self.open().rows.len();
         if !class.is_empty() {
             kept.retain(|&row| {
-                let object = self.open().rows[row as usize].object(tabs);
-                let mut types = object
-                    .into_iter()
-                    .flat_map(|object| tabs.items(object, Property::Type));
-                types.any(|of| of.as_text().is_some_and(|of| of == class))
+                let node = self.open().rows[row as usize].node;
+                node != NO_NODE && tabs.has_class(tabs.node(node), class)
             });
         }
         for (text, whole_nodes) in [(query, true), (within, false)] {

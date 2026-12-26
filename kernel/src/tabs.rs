@@ -392,18 +392,12 @@ impl Tabs {
     pub fn string<'a>(&self, object: Object<'a>, property: Property) -> Option<Text<'a>> {
         self.value(object, property)?.as_text()
     }
-    /// The items of a value that can be a list, or the value.
     pub fn items<'a>(
         &self,
         object: Object<'a>,
         property: Property,
     ) -> std::vec::IntoIter<Value<'a>> {
-        // A list and not a chain of iterators: 7.8 kB less in the module.
-        let items: Vec<Value> = match self.value(object, property) {
-            Some(Value::Array(list)) => list.iter().collect(),
-            one => one.into_iter().collect(),
-        };
-        items.into_iter()
+        items_of(self.value(object, property))
     }
 
     /// What the values of a property for references name, in their order, also in objects inside the node.
@@ -470,6 +464,16 @@ impl Tabs {
             .or_else(|| self.node(node).id())
             .or_else(|| self.document.text(self.kind(node).class_text?))
     }
+}
+
+/// The items of a value that can be a list, or the value.
+pub fn items_of(value: Option<Value<'_>>) -> std::vec::IntoIter<Value<'_>> {
+    // A list and not a chain of iterators: 7.8 kB less in the module.
+    let items: Vec<Value> = match value {
+        Some(Value::Array(list)) => list.iter().collect(),
+        one => one.into_iter().collect(),
+    };
+    items.into_iter()
 }
 
 /// The items without repeats, in the order of their first places.

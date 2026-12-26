@@ -1,6 +1,7 @@
 //! Cells and their texts. Search, order, filters and drawing read a cell in the same way.
 
 use crate::columns::{Reads, SUMMARY};
+use crate::graph::individual;
 use crate::state::Seeded;
 use crate::tabs::{End, Tabs};
 use spdx3_rs::{Hits, Object, Text, TextId};
@@ -153,31 +154,6 @@ pub fn first_line(text: &str) -> &str {
         .map_or(text, |(line, _)| line.strip_suffix('\r').unwrap_or(line))
 }
 
-/// individualLabel of src/model/presentation.ts, for an id that no node has.
-fn individual_label(id: &str) -> Option<&'static str> {
-    let rest = id.strip_prefix("http")?;
-    let rest = rest
-        .strip_prefix('s')
-        .unwrap_or(rest)
-        .strip_prefix("://spdx.org/rdf/")?;
-    let mut parts = rest.split('/');
-    let (version, terms, namespace, name) =
-        (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-    if parts.next().is_some()
-        || version.is_empty()
-        || terms != "terms"
-        || namespace.is_empty()
-        || !namespace.bytes().all(|byte| byte.is_ascii_alphabetic())
-    {
-        return None;
-    }
-    match name {
-        "NoneElement" | "NoneLicense" => Some("NONE"),
-        "NoAssertionElement" | "NoAssertionLicense" => Some("NOASSERTION"),
-        _ => None,
-    }
-}
-
 /// A text to search, trimmed and in lower case, and the strings of the document that hold it.
 pub struct Needle<'a> {
     pub text: &'a str,
@@ -264,7 +240,7 @@ impl Cells {
     pub fn end(&mut self, tabs: &Tabs, node: u32, side: usize, at: u32) -> Cell {
         match self.end_of(tabs, node, side, at) {
             None => Cell::Nothing,
-            Some(End::Unknown(id)) if individual_label(&string(tabs, id)).is_some() => {
+            Some(End::Unknown(id)) if individual(&string(tabs, id)).is_some() => {
                 self.list(Between::Commas, vec![Cell::Id(id)])
             }
             Some(end) => end.into(),
@@ -357,7 +333,7 @@ impl Cells {
     fn item_text<'a>(&'a self, tabs: &'a Tabs, item: Cell) -> Cow<'a, str> {
         let text = self.text(tabs, item);
         match item {
-            Cell::Id(_) => individual_label(&text).map_or(text, Cow::from),
+            Cell::Id(_) => individual(&text).map_or(text, Cow::from),
             _ => text,
         }
     }
