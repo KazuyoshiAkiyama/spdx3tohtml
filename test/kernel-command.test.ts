@@ -81,8 +81,8 @@ describe('the conversion with the kernel refuses an input, says where and what t
 
   it('a kernel that stops because its memory is full or it has a fault', async () => {
     const stopping = changed({ image_next: () => { throw new WebAssembly.RuntimeError('unreachable'); } });
-    await assert.rejects(converted(['{"@graph":[]}'], stopping), (error: Error) => error instanceof StreamError && error.message.startsWith('The conversion stopped. '));
-    await assert.rejects(readBase('old.json', ['{"@graph":[]}'], stopping), /^Error: old\.json: The conversion stopped\. /);
+    await assert.rejects(converted(['{"@graph":[]}'], stopping), (error: Error) => error instanceof StreamError && error.message.startsWith('spdx3tohtml stopped. '));
+    await assert.rejects(readBase('old.json', ['{"@graph":[]}'], stopping), /^Error: old\.json: spdx3tohtml stopped\. /);
   });
 
   it('a Node.js in which WebAssembly cannot start', async (t) => {
@@ -248,9 +248,9 @@ describe('rehash with the kernel', () => {
 
   it('says that it stopped when the kernel stops, while it computes and while it writes, and passes an error of the output on', async () => {
     const trap = (): never => { throw new WebAssembly.RuntimeError('unreachable'); };
-    await assert.rejects(rehash([document(1)], changed({ elements_of_next: trap })), /^Error: The conversion stopped\. /);
+    await assert.rejects(rehash([document(1)], changed({ elements_of_next: trap })), /^Error: spdx3tohtml stopped\. /);
     const result = await rehash([document(1)], changed({ export_next: trap }));
-    await assert.rejects(result.write(async () => {}), (error: Error) => error instanceof StreamError && error.message.startsWith('The conversion stopped. '));
+    await assert.rejects(result.write(async () => {}), (error: Error) => error instanceof StreamError && error.message.startsWith('spdx3tohtml stopped. '));
     const failure = new Error('the disk is full');
     await assert.rejects((await rehash([document(1)], assets)).write(async () => { throw failure; }), (error) => error === failure);
   });
