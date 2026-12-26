@@ -5,7 +5,7 @@ use crate::tabs::{Property, Tabs};
 use spdx3_rs::{Node, Text, TextId, Value, json_string};
 use std::collections::HashMap;
 
-/// The places in `Labels::edges` of the properties that are edges.
+/// The places in `Labels::edges` of the properties that are edges of the simplified graph.
 pub const ROOT_ELEMENT: u32 = 0;
 pub const SUBJECT: u32 = 1;
 pub const CREATION_INFO: u32 = 2;
@@ -32,7 +32,7 @@ impl Names {
         self.places.get(name).copied()
     }
     /// The place of what is made of a text.
-    fn place_of(&mut self, text: Text, make: impl Fn(&str) -> String) -> u32 {
+    pub fn place_of(&mut self, text: Text, make: impl Fn(&str) -> String) -> u32 {
         let id = text.id();
         let known = self.last.filter(|last| last.0 == id).map(|last| last.1);
         let place = known
@@ -82,34 +82,27 @@ impl Labels {
             None => self.edges.place(""),
         }
     }
-    pub fn class(&mut self, tabs: &Tabs, node: Node) -> u32 {
+    fn class(&mut self, tabs: &Tabs, node: Node) -> u32 {
         let class = match tabs.value(node.object(), Property::Type) {
             Some(Value::Text(class)) => self.classes.place_of(class, json_string),
             Some(classes) => self.classes.place(&classes.to_string()),
             None => self.classes.place("null"),
         };
         if class as usize == self.is_document.len() {
-            self.is_document.push(tabs.lists(node, "SpdxDocument"));
+            self.is_document.push(tabs.has_class(node, "SpdxDocument"));
         }
         class
     }
-    pub fn is_document(&mut self, tabs: &Tabs, node: Node) -> bool {
-        let class = self.class(tabs, node);
-        self.is_document[class as usize]
-    }
-    /// nodeOrder of src/model/presentation.ts.
-    pub fn order(&mut self, tabs: &Tabs, node: u32) -> u32 {
-        if self.is_document(tabs, tabs.node(node)) {
-            0
-        } else {
-            node + 1
-        }
+    /// The place of the type in `classes`, and nodeOrder of src/model/presentation.ts: 0 for a document.
+    pub fn class_and_order(&mut self, tabs: &Tabs, number: u32) -> (u32, u32) {
+        let class = self.class(tabs, tabs.node(number));
+        let is_document = self.is_document[class as usize];
+        (class, if is_document { 0 } else { number + 1 })
     }
 }
 
 impl Tabs {
-    /// Is the class one of the types of the node itself?
-    pub fn lists(&self, node: Node, class: &str) -> bool {
+    pub fn has_class(&self, node: Node, class: &str) -> bool {
         self.items(node.object(), Property::Type)
             .filter_map(Value::as_text)
             .any(|listed| listed == class)

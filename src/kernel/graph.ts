@@ -75,7 +75,7 @@ interface GraphBatch {
   // 3 for each link to nodes that are collapsed: place of the node, label x 2 and 1 more if it leads to them, count.
   links: Uint32Array;
   levels: Uint32Array;
-  // Pairs of a class and its count.
+  // The numbers of nodes by class.
   totals: Uint32Array;
   text: string;
 }
@@ -121,10 +121,7 @@ const FIRST_OUTSIDE = 1_000_000;
 
 function typeCounts(totals: Uint32Array, types: readonly string[]): Map<string, number> {
   const counts = new Map<string, number>();
-  for (let at = 0; at < totals.length; at += 2) {
-    const type = types[totals[at]!]!;
-    counts.set(type, (counts.get(type) ?? 0) + totals[at + 1]!);
-  }
+  totals.forEach((count, at) => { if (count > 0) counts.set(types[at]!, (counts.get(types[at]!) ?? 0) + count); });
   return counts;
 }
 
@@ -220,9 +217,3 @@ export const ancestorsIn = (kernel: Kernel, scope: number | null, id: string): G
   kernel.calls.call('ancestors');
   return idsOf(kernel.calls.words());
 });
-
-// The nodes that belong to an element which limits the graph, ascending. Itself is one of them.
-export function scopeMembers({ calls }: Kernel, scope: number): Uint32Array {
-  calls.call('scope', scope);
-  return calls.words();
-}

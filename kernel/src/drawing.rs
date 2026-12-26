@@ -2,20 +2,17 @@
 
 use crate::argument::Argument;
 use crate::depth::{Depth, Limit, Limited};
-use crate::full::Building;
-use crate::graph::{Edge, Graph, NONE, Outside, Point, Whole, individual};
+use crate::graph::{Edge, Graph, NONE, Outside, Point, individual};
 use crate::labels::Labels;
 use crate::neighbors::Neighbors;
 use crate::state::{Made, State, with};
 use crate::tabs::{Property, Tabs};
+use crate::whole::Whole;
 use spdx3_rs::Text;
 use std::mem::take;
 
-/// The nodes of a question, but for the depth and what is expanded or pinned.
 #[derive(Default, PartialEq)]
 struct Filter {
-    is_full: bool,
-    scope: Option<u32>,
     /// Trimmed and in lower case.
     query: String,
     class: String,
@@ -33,33 +30,63 @@ impl Filter {
             .find(&self.query)
             .nodes(&tabs.document)
             .expect("the document has not changed")
-            .filter(|&node| self.class.is_empty() || tabs.lists(node, &self.class))
+            .filter(|&node| self.class.is_empty() || tabs.has_class(node, &self.class))
             .for_each(|node| found[u32::from(node.at()) as usize] = true);
         found
     }
 }
 
+/// The graph of a style, of all elements and in the scope of the last question, if it has one.
+#[derive(Default)]
+struct Style {
+    whole: Whole,
+    scoped: Option<Graph>,
+}
+
 /// What was made for the last question.
 #[derive(Default)]
 pub struct Graphs {
-    /// The number of the `Made` that all is of.
+    /// `Made::number` of the document that all of this is of.
     made: u32,
-    filter: Filter,
-    /// What `Graphs::limit` reads.
-    limit: Vec<u8>,
     labels: Labels,
-    whole: Option<Whole>,
-    /// The simplified graph in the scope, if there is one.
-    scoped: Option<Graph>,
-    /// Those of the simplified graph in the scope.
+    simplified: Style,
+    full: Style,
+    is_full: bool,
+    scope: Option<u32>,
+    /// The depths of the simplified graph in the scope.
     depth: Option<Depth>,
-    building: Option<Building>,
-    /// The full graph in the scope, without the query.
-    full: Option<Graph>,
-    /// The graph of the query in the scope.
+    filter: Filter,
+    /// What the filter leaves in the scope.
     filtered: Option<Graph>,
-    /// Those of the graph without the query.
-    totals: Option<Vec<u32>>,
+    /// What `Graphs::limited` reads.
+    limit: Vec<u8>,
+    /// That of the full graph.
+    no_depth: Depth,
+}
+
+impl Style {
+    /// Makes a part of the graph in the scope. False if nothing was left.
+    fn make(
+        &mut self,
+        tabs: &Tabs,
+        labels: &mut Labels,
+        is_full: bool,
+        scope: Option<u32>,
+    ) -> bool {
+        match (&self.whole.graph, scope) {
+            (None, _) => self.whole.read(tabs, labels, is_full),
+            (Some(graph), Some(scope)) if self.scoped.is_none() => {
+                self.scoped = Some(graph.within(tabs, scope));
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    fn graph(&self) -> &Graph {
+        let graph = self.scoped.as_ref().or(self.whole.graph.as_ref());
+        graph.expect("`make` made it")
+    }
 }
 
 /// Reads a node as `nodeWords` of src/kernel/graph.ts writes it. None if it is not there.
@@ -76,7 +103,8 @@ fn read_key(from: &mut Argument, tabs: &Tabs, outsides: &[Outside]) -> Option<u3
         .take_while(|outside| outside.relationship == number)
         .position(|outside| {
             (outside.beside, outside.is_to) == (beside, is_to)
-                && individual(&tabs.id_of(outside)) == Some(asserts)
+                && individual(&tabs.id_of(outside))
+                    == Some(if asserts { "NOASSERTION" } else { "NONE" })
         })?;
     Some((tabs.node_end() + start + at) as u32)
 }
@@ -84,7 +112,7 @@ fn read_key(from: &mut Argument, tabs: &Tabs, outsides: &[Outside]) -> Option<u3
 impl Tabs {
     /// As `read_key` reads it.
     fn words_of(&self, outside: &Outside) -> [u32; 4] {
-        let asserts = individual(&self.id_of(outside)) == Some(true);
+        let asserts = individual(&self.id_of(outside)) == Some("NOASSERTION");
         [
             outside.relationship,
             outside.beside,
@@ -102,104 +130,74 @@ impl Graphs {
     /// Keeps what holds for the new question too.
     fn ask(&mut self, question: &[u8]) {
         let mut read = Argument(question);
+        let scope = Some(read.word()).filter(|&node| node != NONE);
+        let is_full = read.word() == 1;
         let filter = Filter {
-            scope: Some(read.word()).filter(|&node| node != NONE),
-            is_full: read.word() == 1,
             query: read.text().into(),
             class: read.text().into(),
         };
         self.limit = read.0.into();
-        if filter == self.filter {
-            return;
+        if scope != self.scope {
+            (self.simplified.scoped, self.full.scoped, self.depth) = (None, None, None);
         }
-        let is_of_scope = filter.scope == self.filter.scope;
-        if !is_of_scope {
-            (self.scoped, self.depth) = (None, None);
+        if (scope, is_full, &filter) != (self.scope, self.is_full, &self.filter) {
+            self.filtered = None;
         }
-        if !is_of_scope || filter.is_full != self.filter.is_full {
-            (self.full, self.totals) = (None, None);
-        }
-        (self.building, self.filtered) = (None, None);
-        self.filter = filter;
+        (self.scope, self.is_full, self.filter) = (scope, is_full, filter);
     }
 
     /// Makes a part of what the answers need. False if nothing was left.
     fn make(&mut self, tabs: &Tabs) -> bool {
-        let Graphs {
-            filter,
-            labels,
-            whole,
-            scoped,
-            depth,
-            building,
-            full,
-            filtered,
-            totals,
-            ..
-        } = self;
-        let whole = whole.get_or_insert_with(|| Whole::new(tabs));
-        let Some(graph) = &whole.graph else {
-            whole.read(tabs, labels);
-            return true;
-        };
-        let simplified = match filter.scope {
-            Some(scope) => scoped.get_or_insert_with(|| graph.within(tabs, scope)),
-            None => graph,
-        };
-        let Some(depth) = depth else {
-            *depth = Some(Depth::new(simplified, simplified.key_end(tabs)));
-            return true;
-        };
-        if depth.reach_all(simplified) {
+        let (labels, scope) = (&mut self.labels, self.scope);
+        if self.simplified.make(tabs, labels, false, scope) {
             return true;
         }
-        let in_scope = |graph: Graph| match filter.scope {
-            Some(scope) => graph.within(tabs, scope),
-            None => graph,
+        let simplified = self.simplified.graph();
+        let Some(depth) = &mut self.depth else {
+            self.depth = Some(Depth::new(simplified, simplified.key_end(tabs)));
+            return true;
         };
-        // The one without the query comes first, because the totals are of it.
-        let is_first = filter.is_full && full.is_none();
-        if is_first || !filter.is_empty() && filtered.is_none() {
-            let made = if filter.is_full {
-                let made = building.get_or_insert_with(|| {
-                    Building::new(if is_first {
-                        Filter::default().matches(tabs)
-                    } else {
-                        filter.matches(tabs)
-                    })
-                });
-                if made.read(tabs, labels) {
-                    return true;
-                }
-                take(building).expect("it was read").graph(tabs, labels)
-            } else {
-                whole.filtered(tabs, labels, &filter.matches(tabs))
-            };
-            *if is_first { full } else { filtered } = Some(in_scope(made));
+        if depth.reach_all(simplified) || self.is_full && self.full.make(tabs, labels, true, scope)
+        {
             return true;
         }
-        if totals.is_none() {
-            *totals = Some(full.as_ref().unwrap_or(simplified).totals(tabs, labels));
-            return true;
+        if self.filter.is_empty() || self.filtered.is_some() {
+            return false;
         }
-        false
+        let style = if self.is_full {
+            &self.full
+        } else {
+            &self.simplified
+        };
+        let matches = self.filter.matches(tabs);
+        let filtered = style
+            .whole
+            .filtered(tabs, &mut self.labels, matches, self.is_full);
+        self.filtered = Some(match scope {
+            Some(scope) => filtered.within(tabs, scope),
+            None => filtered,
+        });
+        true
     }
 
-    fn simplified(&self) -> &Graph {
-        let whole = self.whole.as_ref().and_then(|whole| whole.graph.as_ref());
-        self.scoped.as_ref().or(whole).expect("`make` made it")
-    }
-    fn unfiltered(&self) -> &Graph {
-        self.full.as_ref().unwrap_or_else(|| self.simplified())
+    fn style(&self) -> &Style {
+        if self.is_full {
+            &self.full
+        } else {
+            &self.simplified
+        }
     }
     fn depth(&self) -> &Depth {
         self.depth.as_ref().expect("`make` made it")
     }
+    fn outsides(&self) -> &[Outside] {
+        &self.simplified.graph().outsides
+    }
 
     /// What the depth of the question, and what it expands and pins, leave of a graph.
-    fn limited(&self, tabs: &Tabs, labels: &Labels, graph: &Graph, depth: &Depth) -> Limited {
-        let labels = &labels.edges;
-        let outsides = &self.simplified().outsides;
+    fn limited(&self, tabs: &Tabs, graph: &Graph, depth: &Depth) -> Limited {
+        let labels = &self.labels.edges;
+        let outsides = self.outsides();
         let mut read = Argument(&self.limit);
         let mut limit = Limit {
             depth: read.word(),
@@ -224,22 +222,22 @@ impl Graphs {
         depth.limit(graph, graph.key_end(tabs), labels.all.len(), limit)
     }
 
-    /// The graph of the question, and what is drawn of it. The full one has no depths.
-    fn drawn(&self, tabs: &Tabs, labels: &Labels) -> (&Graph, Limited) {
-        let graph = self.filtered.as_ref().unwrap_or_else(|| self.unfiltered());
-        let none = Depth::default();
-        let depth = if self.filter.is_full {
-            &none
+    /// The graph of the question, its depths, and what is drawn of it. The full one has no depths.
+    fn drawn(&self, tabs: &Tabs) -> (&Graph, &Depth, Limited) {
+        let graph = self.filtered.as_ref();
+        let graph = graph.unwrap_or_else(|| self.style().graph());
+        let depth = if self.is_full {
+            &self.no_depth
         } else {
             self.depth()
         };
-        (graph, self.limited(tabs, labels, graph, depth))
+        (graph, depth, self.limited(tabs, graph, depth))
     }
 
     /// What pinElement of src/app/page-commands.ts pins to show an element: itself, or the ends of the relationship, and all above, as far as it is not drawn.
     fn pins(&self, tabs: &Tabs, node: u32) -> Vec<u32> {
-        let (graph, depth) = (self.simplified(), self.depth());
-        let limited = self.limited(tabs, &self.labels, graph, depth);
+        let (graph, depth) = (self.simplified.graph(), self.depth());
+        let limited = self.limited(tabs, graph, depth);
         let own = |edge: &&Edge| !depth.has(node) && edge.relationship == node;
         let mut pairs = graph
             .edges
@@ -264,7 +262,6 @@ impl Graphs {
 
     /// The answer of `graph`, or with a center that of `neighbors`.
     fn batch(&mut self, tabs: &Tabs, center: Option<u32>) -> (Vec<Vec<u32>>, String) {
-        let mut labels = take(&mut self.labels);
         let mut batch = Batch::default();
         let mut others = Vec::new();
         let total;
@@ -273,23 +270,24 @@ impl Graphs {
                 nodes,
                 edges,
                 left_out,
-            } = Neighbors::new(tabs, &mut labels, center);
+            } = Neighbors::new(tabs, &mut self.labels, center);
             total = nodes.len() as u32 + left_out.iter().sum::<u32>();
             let mut place_of = vec![NONE; tabs.node_end()];
             for (place, (key, side)) in (0..).zip(nodes) {
                 place_of[key as usize] = place;
-                let order = labels.order(tabs, key);
+                let (class, order) = self.labels.class_and_order(tabs, key);
                 let point = Point {
                     key,
                     order,
                     degree: 0,
+                    class,
                 };
-                batch.element(tabs, &mut labels, point, [side, NONE, 0, 0]);
+                batch.element(tabs, point, [side, NONE, 0, 0]);
             }
             batch.add_edges(&edges, &place_of);
             others.extend([left_out.into(), Vec::new(), Vec::new(), Vec::new()]);
         } else {
-            let (graph, limited) = self.drawn(tabs, &labels);
+            let (graph, depth, limited) = self.drawn(tabs);
             total = graph.points.len() as u32;
             let mut place_of = vec![NONE; graph.key_end(tabs)];
             let drawn = graph
@@ -301,17 +299,13 @@ impl Graphs {
                 place_of[key] = place;
                 let words = [
                     limited.states[key].into(),
-                    if self.filter.is_full {
-                        NONE
-                    } else {
-                        self.depth().of(point.key)
-                    },
+                    depth.of(point.key),
                     limited.badges[key],
                     limited.collapsed[key],
                 ];
                 match key.checked_sub(tabs.node_end()) {
                     Some(at) => batch.outside(tabs, &graph.outsides[at], point, words),
-                    None => batch.element(tabs, &mut labels, point, words),
+                    None => batch.element(tabs, point, words),
                 }
             }
             batch.add_edges(&graph.edges, &place_of);
@@ -323,9 +317,10 @@ impl Graphs {
                 Vec::new(),
                 links.collect(),
                 self.depth().levels.clone(),
-                self.totals.clone().expect("`make` made it"),
+                self.style().graph().totals(),
             ]);
         }
+        let labels = &self.labels;
         labels
             .edges
             .all
@@ -333,7 +328,6 @@ impl Graphs {
             .chain(&labels.classes.all)
             .for_each(|name| batch.text(name));
         let label_count = labels.edges.all.len() as u32;
-        self.labels = labels;
         let mut lists = vec![
             batch.nodes,
             batch.outsides,
@@ -365,12 +359,11 @@ impl Batch {
         self.ends.push(self.end);
     }
 
-    fn element(&mut self, tabs: &Tabs, labels: &mut Labels, point: Point, words: [u32; 4]) {
+    fn element(&mut self, tabs: &Tabs, point: Point, words: [u32; 4]) {
         let node = tabs.node(point.key);
         let (name, id) = (tabs.text(node.object(), Property::Name), node.id());
         self.nodes.extend([point.key, point.order, point.degree]);
-        self.nodes
-            .extend([labels.class(tabs, node), id.is_some().into()]);
+        self.nodes.extend([point.class, id.is_some().into()]);
         self.nodes.extend(words);
         self.text(&name.map_or("".into(), Text::to_str));
         self.text(&id.map_or("".into(), Text::to_str));
@@ -424,7 +417,7 @@ impl State {
             .iter()
             .map(|&key| (key, (key as usize).checked_sub(tabs.node_end())));
         let words = outsides.flat_map(|(key, outside)| match outside {
-            Some(at) => tabs.words_of(&graphs.simplified().outsides[at]),
+            Some(at) => tabs.words_of(&graphs.outsides()[at]),
             None => [key, NONE, 0, 0],
         });
         let words = words.collect();
@@ -470,7 +463,7 @@ extern "C" fn matches() {
     with(|state| {
         let (tabs, graphs) = state.graph_parts();
         let is_match = graphs.filter.matches(tabs);
-        let mut found: Vec<u32> = graphs.unfiltered().elements(tabs).collect();
+        let mut found: Vec<u32> = graphs.style().graph().elements(tabs).collect();
         found.retain(|&node| is_match[node as usize]);
         state.answer([found], []);
     })
@@ -481,7 +474,7 @@ extern "C" fn matches() {
 extern "C" fn draws(node: u32) -> u32 {
     with(|state| {
         let (tabs, graphs) = state.graph_parts();
-        let (graph, limited) = graphs.drawn(tabs, &graphs.labels);
+        let (graph, _, limited) = graphs.drawn(tabs);
         let is_drawn = limited.is_drawn(node)
             || graph.edges.iter().any(|edge| {
                 edge.relationship == node
@@ -508,7 +501,7 @@ extern "C" fn ancestors() {
     with(|state| {
         let input = take(&mut state.input);
         let (tabs, graphs) = state.graph_parts();
-        let outsides = &graphs.simplified().outsides;
+        let outsides = graphs.outsides();
         let key = Some(Argument(&input)).filter(|input| !input.is_empty());
         let key = key.and_then(|mut input| read_key(&mut input, tabs, outsides));
         let keys = key.map_or_else(Vec::new, |key| graphs.depth().ancestors(key).collect());

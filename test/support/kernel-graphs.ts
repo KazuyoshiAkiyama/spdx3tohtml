@@ -18,14 +18,14 @@ const mapped = (expansion: Expansion, id: (id: string) => string): Expansion => 
 });
 
 // The nodes that pinElement of src/app/page-commands.ts pins.
-function pinsToday(doc: SpdxDocument, scope: number | null, limit: number, expansion: Expansion, index: number): string[] {
+function expectedPins(doc: SpdxDocument, scope: number | null, limit: number, expansion: Expansion, index: number): string[] {
   const info = scopeDepth(doc, scope, 'simplified'), whole = depthElements(doc, scope, 'simplified'), shown = drawnAt(whole, info, limit, expansion);
   const links = info.depth.has(`n${index}`) ? [] : whole.edges.filter((edge) => edge.data.index === index).map((edge) => [edge.data.source, edge.data.target]);
   const ends = links.some((pair) => pair.every(shown)) ? [] : links[0] ?? [`n${index}`];
   return ends.flatMap((id) => [id, ...ancestorsOf(info, id)]).filter((id) => info.depth.has(id) && !shown(id));
 }
 
-// Compares the answers to random questions with today's code, in the order of today. `nodes` are the numbers of the elements in the kernel.
+// Compares the answers to random questions with src/model, in its order. `nodes` are the numbers of the elements in the kernel.
 export function compareGraphs(name: string, doc: SpdxDocument, side: Kernel, nodes: readonly number[], { asks, seed }: { asks: number; seed: number }): void {
   const graph = graphOf(doc), { int } = makeRandom(seed), pick = <T>(items: readonly T[]): T => items[int(items.length)]!;
   if (graph.length === 0) return;
@@ -46,16 +46,16 @@ export function compareGraphs(name: string, doc: SpdxDocument, side: Kernel, nod
     }
     const ask: GraphAsk = { style, scope: nodeOf(scope), query, type, depth, expansion: mapped(expansion, toNodes) }, label = `${name}: graph of ${JSON.stringify({ scope, style, filter, depth, counts: [...expansion.counts], pinned: [...expansion.pinned] })}`;
 
-    const today = elementsToDraw({ doc, scope, graphStyle: style, center: null, filter, depth, expansion }), whole = scopedElements(doc, scope, style);
+    const expected = elementsToDraw({ doc, scope, graphStyle: style, center: null, filter, depth, expansion }), whole = scopedElements(doc, scope, style);
     const { elements, levels, types } = runThrough(askGraph(side, ask)), counts = Array.from({ length: levels.length }, () => 0);
     for (const level of info.depth.values()) counts[level]! += 1;
-    same(label, today, placed(elements));
+    same(label, expected, placed(elements));
     same(`${label}, levels`, [info.max, counts], [Math.max(0, levels.length - 1), levels]);
     same(`${label}, types`, typeLegend(whole).map((entry) => [entry.type, entry.count]).sort(), [...types].sort());
     const one = int(graph.length), matching = whole.nodes.flatMap(({ data: { index } }) => (index >= 0 && objectMatches(graph[index]!, filter) ? [index] : []));
     same(`${label}, matches`, matching, [...runThrough(matchesOf(side, ask))].map(placeOf));
-    same(`${label}, is ${one} drawn`, draws(today, one), runThrough(drawsNode(side, ask, nodes[one]!)));
-    if (depth !== null && Number.isInteger(depth) && depth > 0) same(`${label}, pins for ${one}`, pinsToday(doc, scope, depth, expansion, one), runThrough(pinsFor(side, ask, nodes[one]!)).map(toPlaces));
+    same(`${label}, is ${one} drawn`, draws(expected, one), runThrough(drawsNode(side, ask, nodes[one]!)));
+    if (depth !== null && Number.isInteger(depth) && depth > 0) same(`${label}, pins for ${one}`, expectedPins(doc, scope, depth, expansion, one), runThrough(pinsFor(side, ask, nodes[one]!)).map(toPlaces));
     if (ids.length > 0) { const id = pick(ids); same(`${label}, above ${id}`, ancestorsOf(info, id), runThrough(ancestorsIn(side, nodeOf(scope), toNodes(id))).map(toPlaces)); }
     const center = int(graph.length), next = elementsToDraw({ doc, scope, graphStyle: style, center, filter, depth, expansion });
     same(`${name}: neighbors of ${center}`, next, placed(neighborsOf(side, nodes[center]!).elements));

@@ -40,7 +40,7 @@ const KEYS = ['name', 'name', 'software_packageVersion', 'comment', 'software_co
 const TEXTS = ['', 'a', 'new text', 'line 1\nline 2', 'NOASSERTION', 'https://example.org/x y', 'Größe 日本', 'urn:unknown:1', '10.2'];
 const SHOWN = ['software_Package', 'software_File', 'software_Snippet'];
 
-// Compares random edits, undo and redo with today's code: the exported JSON and the counts after each step, the graphs after each five, and all views after each `every` steps.
+// Compares random edits, undo and redo with today's code: the exported JSON and the counts after each step, the graphs after each five and after the last, and all views after each `every` steps.
 export function compareEdits(name: string, text: string, { steps, every, seed }: { steps: number; every: number; seed: number }): void {
   const { int: random } = makeRandom(seed), pick = <T>(items: readonly T[]): T => items[random(items.length)]!;
   const first = parseDocument(text), side = openText(text), edits = editing(side, runThrough(readFindings(side)));

@@ -1,10 +1,10 @@
 //! An element with all that is next to it: neighborGraph of src/model/neighbor-graph.ts.
 
-use crate::full::references;
 use crate::graph::{Edge, NONE};
 use crate::labels::{CREATION_INFO, Labels};
 use crate::scope::nodes_with;
 use crate::tabs::{Property, Tabs, distinct};
+use crate::whole::references;
 use spdx3_rs::LinkKey;
 use std::mem::replace;
 

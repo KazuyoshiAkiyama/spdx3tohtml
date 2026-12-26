@@ -305,6 +305,7 @@ impl Tabs {
         while self.read() {}
         for Joined { from, starts, to } in &mut self.joined {
             from.sort_unstable();
+            from.dedup();
             starts.push(to.len() as u32);
         }
         for &(node, _) in &self.joined[Fact::Contains as usize].from {
