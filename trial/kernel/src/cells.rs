@@ -139,7 +139,8 @@ impl<'a> Needle<'a> {
             let (before, after) = (&self.text[..at], &self.text[at + 1..]);
             let mut end = algorithm.chars().rev().flat_map(|character| character.to_lowercase().rev());
             let mut start = [' '].into_iter().chain(value.chars().flat_map(char::to_lowercase));
-            before.chars().rev().all(|wanted| end.next() == Some(wanted)) && after.chars().all(|wanted| start.next() == Some(wanted))
+            // The values differ more than the algorithms.
+            after.chars().all(|wanted| start.next() == Some(wanted)) && before.chars().rev().all(|wanted| end.next() == Some(wanted))
         })
     }
 }
