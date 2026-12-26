@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { removeNode } from '../src/kernel/index.ts';
-import { openText } from '../src/kernel/node.ts';
+import { encoding, removeNode } from '../src/kernel/index.ts';
+import { newInstance, openText } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { aglDocument, documents } from './support/expected.ts';
 import { answersOf as answersOfKernel } from './support/kernel-answers.ts';
-import { DOCUMENTS, HEAVY, LONG_LISTS, NESTED, ONE_ELEMENT } from './support/kernel-documents.ts';
+import { DOCUMENTS, HEAVY, LONG_LISTS, NESTED } from './support/kernel-documents.ts';
 import { compareEdits } from './support/kernel-edits.ts';
 import { compareGraphs } from './support/kernel-graphs.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
@@ -19,7 +19,7 @@ describe('the kernel gives what the code of today gives', () => {
   // One text to search for, because these documents are large.
   for (const [name, text] of Object.entries({ ...NESTED, ...LONG_LISTS })) it(`for ${name}`, () => compareViews(name, answersOf(parseDocument(text)), answersOfKernel(openText(text)), ['e']));
 
-  const fixtures = documents().filter(({ name, before, vex }) => !ONE_ELEMENT.includes(name) && !before && !vex);
+  const fixtures = documents().filter(({ before, vex }) => !before && !vex);
   for (const { name, text } of fixtures) {
     it(`for ${name}, and after random edits`, async () => {
       if (!await openToday(text)) return;
@@ -37,6 +37,19 @@ describe('the kernel gives what the code of today gives', () => {
   });
 
   it('after random edits of the AGL image', { skip }, () => compareEdits(agl!.name, agl!.text, { steps: 3, every: 3, seed: 1 }));
+
+  it('reads an element with more text than a string of JavaScript holds, and refuses one whose identifiers alone have more', () => {
+    const text = `"${'x'.repeat(4 << 20)}",`.repeat(8), piece = Buffer.from(text), last = Buffer.from('""]}]}');
+    const elements = (start: string, properties: readonly string[]): unknown[] => {
+      const reading = encoding(newInstance());
+      for (const bytes of [Buffer.from(start), ...Array<Buffer>(17).fill(piece), last]) reading.add(bytes);
+      [...reading.end()];
+      return [...reading.elements('software_Package', properties)].flat();
+    };
+    const start = '{"@graph":[{"type":"software_Package","externalIdentifier":[';
+    assert.deepEqual(elements(start, ['type']), [{ type: 'software_Package' }]);
+    assert.throws(() => elements(start, ['externalIdentifier']), /^Error: The input is refused: the license or the package URLs of one element have more than 512 MB\. /);
+  });
 
   it('for the removal of a package with 8,000 relationships, in less than half a second', () => {
     const files = Array.from({ length: 8000 }, (_, i) => `f/${i}`);

@@ -1,57 +1,14 @@
-import { Buffer, constants } from 'node:buffer';
+import { Buffer } from 'node:buffer';
 import { ConfigError } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import { parseColumnConfig } from '../config/yaml.ts';
-import { graphOf, stringLimit, type SpdxDocument } from '../model/document.ts';
-import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
-import { parseOpenVex, VexError } from '../model/openvex.ts';
-import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
-import { pageHead, pageTail, spdxWriter, type Lang, type PageInput, type Views } from '../html/page.ts';
-import { themeCss, THEME_NAMES, type ThemeName } from '../html/themes.ts';
-import { gzipBase64PackLevel9 } from '../parts/node.ts';
-import { inputWarnings, reading, readDocument, readInput, StreamError, type ChunkSource, type InputProblems } from './input.ts';
 import { oneLine } from '../model/one-line.ts';
-
-export type Put = (text: string) => void | Promise<void>;
-
-interface PageStream {
-  source: ChunkSource;
-  page: Omit<PageInput, 'licenseTexts'>;
-  diff?: { name: string; document: SpdxDocument };
-  list: (() => LicenseTexts) | null;
-  vex: readonly VexStatement[];
-  put: Put;
-  partCharacters?: number;
-}
-
-export async function streamPage(input: PageStream): Promise<{ problems: InputProblems; unmatched: UnmatchedProduct[] }> {
-  const { page, put: write } = input;
-  const collector = input.list === null ? null : textCollector(input.list);
-  const unmatched = unmatchedProducts(input.vex);
-  await write(pageHead(page));
-  const writer = spdxWriter('main', gzipBase64PackLevel9, write, input.partCharacters);
-  const { root, problems, problem } = await readInput(input.source, async (element) => {
-    collector?.add(element);
-    reading(() => unmatched.add(element));
-    await writing('An item of @graph', writer.add(element));
-  });
-  await writing('The root without @graph', writer.end(root));
-  if (problem !== null) throw new StreamError(problem);
-  if (input.diff !== undefined) {
-    const { name, document } = input.diff;
-    const prefix = `${oneLine(name)}: `;
-    const base = spdxWriter('base', gzipBase64PackLevel9, write);
-    for (const element of graphOf(document)) await writing(`${prefix}An item of @graph`, base.add(element));
-    await writing(`${prefix}The root without @graph`, base.end(document.root, { 'data-name': name }));
-  }
-  const texts = collector?.texts() ?? null;
-  await write(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
-  return { problems, unmatched: unmatched.products() };
-}
-
-export const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((error: unknown) => {
-  throw error instanceof RangeError ? new StreamError(`${what} is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
-});
+import { parseOpenVex, VexError } from '../model/openvex.ts';
+import type { UnmatchedProduct, VexStatement } from '../model/vex.ts';
+import type { Lang, PageInput, Views } from '../html/page.ts';
+import { themeCss, THEME_NAMES, type ThemeName } from '../html/themes.ts';
+import { inputWarnings, StreamError, type ChunkSource, type Put } from './input.ts';
+import { readBase, streamPage, type Base, type StreamAssets } from './stream.ts';
 
 export const DEFAULT_TITLE = 'spdx3tohtml';
 export const INVALID_LANG = 'Invalid language. Use ja or en.';
@@ -75,16 +32,6 @@ export function iconType(name: string): string | null {
 }
 
 const iconUrl = (type: string, bytes: Uint8Array): string => `data:${type};base64,${Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')}`;
-
-type Base = { name: string; document: SpdxDocument };
-
-async function readBase(name: string, source: ChunkSource): Promise<{ base: Base; warnings: string[] }> {
-  const prefix = `${oneLine(name)}: `;
-  const { document, problems } = await readDocument(source).catch((error: unknown) => {
-    throw error instanceof StreamError ? new StreamError(`${prefix}${error.message}`) : error;
-  });
-  return { base: { name, document }, warnings: inputWarnings(problems, 'the page', prefix) };
-}
 
 export interface PageOptions {
   title: string;
@@ -110,7 +57,7 @@ export class OptionError extends Error {}
 
 export const isRefusal = (error: unknown): error is Error => error instanceof StreamError || error instanceof ConfigError || error instanceof VexError || error instanceof OptionError;
 
-export async function pageOptions(sources: PageSources): Promise<{ page: PageOptions; warnings: string[] }> {
+export async function pageOptions(sources: PageSources, assets: StreamAssets): Promise<{ page: PageOptions; warnings: string[] }> {
   const { title, theme, lang, edit, view, licenseTexts } = sources;
   let icon: string | null = null;
   if (sources.icon !== null) {
@@ -130,12 +77,12 @@ export async function pageOptions(sources: PageSources): Promise<{ page: PageOpt
   let warnings: string[] = [];
   if (sources.diff !== null) {
     if (view === 'graph') throw new OptionError(DIFF_NEEDS_TABLE);
-    ({ base: diff, warnings } = await readBase(sources.diff.name, sources.diff.input()));
+    ({ base: diff, warnings } = await readBase(sources.diff.name, sources.diff.input(), assets));
   }
   return { page: { title, theme, lang, edit, view, licenseTexts, icon, columns, vex, diff }, warnings };
 }
 
-type PageAssets = Pick<PageInput, 'css' | 'js' | 'graph' | 'validator' | 'notices'> & { licenseTexts: () => LicenseTexts };
+type PageAssets = Pick<PageInput, 'css' | 'js' | 'graph' | 'validator' | 'notices'> & StreamAssets;
 
 export async function writePage(source: ChunkSource, put: Put, options: PageOptions, assets: PageAssets): Promise<string[]> {
   const { icon, columns, vex } = options;
@@ -143,7 +90,8 @@ export async function writePage(source: ChunkSource, put: Put, options: PageOpti
     source,
     put,
     vex,
-    list: options.licenseTexts ? assets.licenseTexts : null,
+    assets,
+    licenseTexts: options.licenseTexts,
     ...(options.diff === null ? {} : { diff: options.diff }),
     page: {
       title: options.title,

@@ -1,17 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { partsInHtml, readParts, withoutParts } from '../src/parts/index.ts';
-import { ROOT_ID } from '../src/html/documents.ts';
+import { dataStart, IMAGE_ID, KERNEL_ID, ROOT_ID } from '../src/html/documents.ts';
+import { jsonInPage } from '../test/support/page-json.ts';
 
 // An empty script does not match, so a page that lost its code still differs.
 const CODE = /(<script [^>]*?id="(?:app|graph|validator)-script">)(?!<\/script>)[\s\S]*?(<\/script>)/g;
 
+const KERNEL_DATA = new RegExp(`(${dataStart(`(?:${[KERNEL_ID, ...Object.values(IMAGE_ID)].join('|')})`, '[^>]*')})[^<]*(</script>)`, 'g');
+
 async function comparable(html) {
-  const documents = [];
-  for (const [doc, rootId] of Object.entries(ROOT_ID)) {
+  const documents = Object.values(IMAGE_ID).flatMap((id) => jsonInPage(html, id) ?? []), isOnKernel = documents.length > 0;
+  if (!isOnKernel) for (const [doc, rootId] of Object.entries(ROOT_ID)) {
     const found = partsInHtml(html, doc, rootId);
     if (found.root !== null) documents.push(JSON.stringify((await readParts(found, (value) => value)).elements));
   }
-  const page = withoutParts(html).replace(CODE, '$1code$2').replace(/(<style>)[\s\S]*?(<\/style>)/, '$1$2');
+  const page = withoutParts(html).replace(KERNEL_DATA, '$1$2').replace(CODE, '$1code$2').replace(/(<style>)[\s\S]*?(<\/style>)/, '$1$2');
   return [page, ...documents].join('\n');
 }
 

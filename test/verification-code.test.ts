@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { link, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
+import { loadAssets } from '../src/assets.ts';
+import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 import { runCli } from './support/cli.ts';
 
@@ -61,7 +62,7 @@ const GRAPH: Obj[] = [
 ];
 
 describe('spdx3tohtml rehash', () => {
-  const assets = { css: '', js: '', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+  const assets = { ...loadAssets(repoPath('dist')), css: '', js: '', graph: '', validator: '' };
   const source = `${JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': GRAPH }, null, 2)}\n`;
 
   async function call(argv: string[], stdin: string[] = [], stdinIsTTY = true): Promise<{ code: number; out: string; err: string; cwd: string }> {

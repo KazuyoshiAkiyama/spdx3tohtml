@@ -4,13 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, createWriteStream, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { after, before, describe, it, type TestContext } from 'node:test';
+import { loadAssets } from '../src/assets.ts';
 import { readDocument } from '../src/convert/input.ts';
 import { parseJsonText } from '../src/model/json.ts';
-import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { ...loadAssets(repoPath('dist')), css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', validator: '' };
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 
 let cwd = '';
@@ -244,7 +245,8 @@ describe('one input, read by the conversion, by rehash, and as the older documen
   for (const [name, input] of inputs) {
     it(`${name}: the conversion, rehash, and --diff exit and report alike`, async () => {
       const path = input();
-      const conversion = await convert([path, '-o', join(cwd, 'never.html')]);
+      const never = `never-${basename(path)}.html`;
+      const conversion = await convert([path, '-o', join(cwd, never)]);
       const rehash = await convert(['rehash', path]);
       const diff = await convert([good(), '--diff', path, '-o', '-']);
       assert.deepEqual({
@@ -256,7 +258,7 @@ describe('one input, read by the conversion, by rehash, and as the older documen
         rehash: [2, '', conversion.err],
         diff: [2, '', `${basename(path)}: ${conversion.err}`],
       });
-      assert.equal(readdirSync(cwd).includes('never.html'), false);
+      assert.equal(readdirSync(cwd).includes(never), false);
     });
   }
 

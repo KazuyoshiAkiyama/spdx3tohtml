@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { differences, documents, questionsOf } from './support/expected.ts';
 import { openKernel } from './support/kernel-answers.ts';
-import { ONE_ELEMENT } from './support/kernel-documents.ts';
 import { WAITING_QUESTIONS } from './support/not-yet.ts';
 
 describe('the answers of the kernel', () => {
-  const asked = documents().filter(({ name }) => !ONE_ELEMENT.includes(name));
+  const asked = documents();
   const questions = [...new Set(asked.flatMap(questionsOf))];
 
   for (const question of questions) {
@@ -22,8 +21,4 @@ describe('the answers of the kernel', () => {
       });
     }
   }
-
-  it('read a document that is itself its one element, which the code of today refuses', async () => {
-    for (const { name, text } of documents().filter(({ name }) => ONE_ELEMENT.includes(name))) assert.notEqual(await openKernel(text), null, name);
-  });
 });

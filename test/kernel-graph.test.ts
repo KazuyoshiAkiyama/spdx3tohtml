@@ -8,7 +8,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import { scopeMembers as membersToday } from '../src/model/scope.ts';
 import { makeRandom } from './random-edits.ts';
 import { documents } from './support/expected.ts';
-import { DOCUMENTS, HALVES, HEAVY, ONE_ELEMENT } from './support/kernel-documents.ts';
+import { DOCUMENTS, HALVES, HEAVY } from './support/kernel-documents.ts';
 import { compareGraphs } from './support/kernel-graphs.ts';
 import { openToday } from './support/today.ts';
 
@@ -22,7 +22,7 @@ function compareScopes(name: string, today: SpdxDocument, side: ReturnType<typeo
   for (const scope of scopes) assert.deepEqual([...scopeMembers(side, scope)], ascending(membersToday(today, scope)), `${name}: members of ${scope}`);
 }
 
-const compared = documents().filter(({ name }) => !ONE_ELEMENT.includes(name) && name !== HALVES && !HEAVY.includes(name));
+const compared = documents().filter(({ name }) => name !== HALVES && !HEAVY.includes(name));
 
 // Parents, cycles, repeated ids, ids without an element, documents and their properties, all by chance. More links than elements give many nodes several parents.
 function tangle(seed: number, size: number): string {

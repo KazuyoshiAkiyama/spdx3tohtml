@@ -1,4 +1,4 @@
-// Writes src/notice/rust-notices.generated.ts: the notices of the code that Rust puts into dist/kernel.wasm, from the documents of the toolchain.
+// Writes src/notice/rust-notices.generated.ts: the notices of the code that Rust puts into the kernel, from the documents of the toolchain.
 // Cargo.lock does not name the crates of the standard library. The module names them, in the messages of its panics.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ function ofCrate(id) {
   const at = id.search(/-\d/);
   return notice(id.slice(0, at), id.slice(at + 1), plain(license), plain(text));
 }
-const named = new Set([...readFileSync(new URL('dist/kernel.wasm', root), 'latin1').matchAll(/\/([\w-]+-\d+\.\d+\.\d+)\/src\//g)].map(([, id]) => id));
+const named = new Set([...readFileSync(new URL('kernel/kernel.wasm', root), 'latin1').matchAll(/\/([\w-]+-\d+\.\d+\.\d+)\/src\//g)].map(([, id]) => id));
 
 const notices = [
   notice('spdx3-rs', library, 'MIT OR Apache-2.0', mit('2026 Kazuyoshi Akiyama')),

@@ -9,10 +9,10 @@ import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, ty
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { inputWarnings, readDocument, StreamError, type ChunkSource } from '../convert/input.ts';
-import { iconType, isRefusal, NOT_AN_ICON, OptionError, pageOptions, writePage, writing, type PageOptions, type Put } from '../convert/page.ts';
+import { inputWarnings, readDocument, StreamError, writing, type ChunkSource, type Put } from '../convert/input.ts';
+import { iconType, isRefusal, NOT_AN_ICON, OptionError, pageOptions, writePage, type PageOptions } from '../convert/page.ts';
 import { openOutput, OutputError, type Output } from './output.ts';
-import type { Assets } from '../assets.ts';
+import { StartError, type Assets } from '../assets.ts';
 
 const HELP = `Usage: spdx3tohtml [input file] [options]
 
@@ -103,7 +103,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   }
   if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, HELP);
 
-  const options = await readOptions(io, parsed);
+  const options = await readOptions(io, parsed, assets);
   if (typeof options === 'number') return options;
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination !== null) {
@@ -112,7 +112,11 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     if (clash !== null) return clash;
   }
   const written = await writeAtomically(io, destination, async (output) => {
-    const warnings = await writePage(inputSource(io, parsed.input), output.put, options, assets);
+    const put: Put = (text) => {
+      io.signal?.throwIfAborted();
+      return output.put(text);
+    };
+    const warnings = await writePage(inputSource(io, parsed.input), put, options, assets);
     await output.end();
     return { warnings, html: parsed.serve ? await readFile(output.temporary).catch(() => null) : null };
   });
@@ -133,7 +137,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   }
 }
 
-async function readOptions(io: CliIo, parsed: Convert): Promise<PageOptions | number> {
+async function readOptions(io: CliIo, parsed: Convert, assets: Assets): Promise<PageOptions | number> {
   const { icon, config, diff, theme, lang, edit, view, licenseTexts } = parsed;
   // pageOptions checks this too, but the command ends with 1 here and with 2 for what pageOptions refuses.
   if (icon !== null && iconType(icon) === null) return fail(io, 1, NOT_AN_ICON);
@@ -151,7 +155,7 @@ async function readOptions(io: CliIo, parsed: Convert): Promise<PageOptions | nu
     config: config === null ? null : text(config, 'Cannot read the config file'),
     vex: parsed.vex.map((path) => ({ name: basename(path), text: text(path, `Cannot read the OpenVEX file ${path}`) })),
     diff: diff === null ? null : { name: basename(diff), input: () => inputSource(io, diff) },
-  }));
+  }, assets));
   if (typeof read === 'number') return read;
   warn(io, read.warnings);
   return read.page;
@@ -226,7 +230,7 @@ async function writeAtomically<T extends object | void>(io: CliIo, destination: 
     return value;
   } catch (error) {
     await output.abort();
-    return await stopped(io) ?? (error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output'));
+    return await stopped(io) ?? (error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, error instanceof StartError ? error.message : 'Cannot write the output'));
   }
 }
 

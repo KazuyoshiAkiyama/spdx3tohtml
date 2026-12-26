@@ -242,7 +242,7 @@ The source of this package also holds these legal notices:
 
 ### Rust compiler-builtins 1.100.1
 
-License: Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0). The WebAssembly module of spdx3tohtml, dist/kernel.wasm, contains code of this package.
+License: Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0). The WebAssembly module of spdx3tohtml, dist/kernel.wasm.gz, contains code of this package.
 
 ```text
 Copyright (c) 2003-2019 University of Illinois at Urbana-Champaign
@@ -269,7 +269,7 @@ https://www.apache.org/licenses/LICENSE-2.0
 
 ### Rust standard library 1.100.1
 
-License: MIT OR Apache-2.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm, contains code of this package.
+License: MIT OR Apache-2.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm.gz, contains code of this package.
 
 ```text
 MIT License
@@ -285,7 +285,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ### Unicode data of the Rust standard library 1.100.1
 
-License: Unicode-3.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm, contains code of this package.
+License: Unicode-3.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm.gz, contains code of this package.
 
 ```text
 UNICODE LICENSE V3
@@ -359,7 +359,7 @@ SOFTWARE.
 
 ### dlmalloc 0.2.14
 
-License: MIT/Apache-2.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm, contains code of this package.
+License: MIT/Apache-2.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm.gz, contains code of this package.
 
 ```text
 Copyright (c) 2014 Alex Crichton
@@ -476,7 +476,7 @@ THE SOFTWARE.
 
 ### hashbrown 0.17.1
 
-License: MIT OR Apache-2.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm, contains code of this package.
+License: MIT OR Apache-2.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm.gz, contains code of this package.
 
 ```text
 Copyright (c) 2016 Amanieu d'Antras
@@ -533,7 +533,7 @@ The source of this package also holds these legal notices:
 
 ### spdx3-rs 0.0.2
 
-License: MIT OR Apache-2.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm, contains code of this package.
+License: MIT OR Apache-2.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm.gz, contains code of this package.
 
 ```text
 MIT License
@@ -653,7 +653,7 @@ The source of this package also holds these legal notices:
 
 ## Licenses of the dependencies
 
-A package that this project installs, for the build and the tests too, has one of these licenses. So has the code that Rust puts into `dist/kernel.wasm`. `node scripts/check-licenses.mjs` and the tests fail on any other license.
+A package that this project installs, for the build and the tests too, has one of these licenses. So has the code that Rust puts into `dist/kernel.wasm.gz`. `node scripts/check-licenses.mjs` and the tests fail on any other license.
 
 - Apache-2.0
 - Apache-2.0 WITH LLVM-exception

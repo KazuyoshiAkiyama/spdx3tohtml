@@ -14,6 +14,12 @@ export interface ListedText {
 
 const LISTED_ADDRESS = /^https?:\/\/spdx\.org\/licenses\/([^/]+?)(?:\.html|\.json|\.txt)?$/;
 
+// What candidateIds reads.
+export const LICENSES_READ = {
+  classes: ['simplelicensing_LicenseExpression', 'expandedlicensing_ListedLicense'],
+  properties: ['type', 'spdxId', 'name', 'simplelicensing_licenseExpression', 'simplelicensing_licenseText'],
+} as const;
+
 function candidateIds(obj: JsonObject): string[] {
   const trimmed = (key: string): string => {
     const value = obj[key];

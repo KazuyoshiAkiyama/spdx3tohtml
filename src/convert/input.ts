@@ -9,11 +9,14 @@ export class StreamError extends Error {}
 const NESTING_LIMIT = 2000;
 const TOO_DEEP = `A value in the input is nested more than ${NESTING_LIMIT} levels deep. At most ${NESTING_LIMIT} levels can be read`;
 
-export type InputProblems = { replaced: boolean; inexactNumbers: number };
+export type InputProblems = { replaced: boolean; inexactNumbers: number; halves?: number };
 
-export function inputWarnings({ replaced, inexactNumbers }: InputProblems, holder: string, prefix: string): string[] {
+export type Put = (text: string) => void | Promise<void>;
+
+export function inputWarnings({ replaced, inexactNumbers, halves = 0 }: InputProblems, holder: string, prefix: string): string[] {
   return [
     ...(replaced ? [`${prefix}the input contained invalid UTF-8, and those bytes were replaced with U+FFFD`] : []),
+    ...(halves > 0 ? [`${prefix}the input contained ${halves} ${halves === 1 ? 'character' : 'characters'} of which only one half was written (a lone surrogate such as \\ud800), replaced with U+FFFD`] : []),
     ...(inexactNumbers > 0 ? [`${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be stored exactly, and ${holder} contains a different value`] : []),
   ];
 }
@@ -27,6 +30,10 @@ export function reading<T>(work: () => T): T {
     throw error instanceof RangeError ? rangeFault() : error;
   }
 }
+
+export const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((error: unknown) => {
+  throw error instanceof RangeError ? new StreamError(`${what} is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
+});
 
 type Item =
   | { kind: 'entry'; key: string; value: Json }
