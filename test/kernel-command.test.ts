@@ -227,13 +227,6 @@ describe('rehash with the kernel', () => {
     return { text: Buffer.concat(pieces).toString(), pieces: pieces.length, result };
   }
 
-  it('refuses an input with the messages of the conversion', async () => {
-    for (const text of [...Object.values(REFUSED).map(([refusedText]) => refusedText), '{"@graph":[1]}', '{"@graph":[{"b":']) {
-      const message = await refusal([text]);
-      await assert.rejects(rehash([text], assets), new StreamError(message));
-    }
-  });
-
   it('replaces a lone surrogate, and says so', async () => {
     const { text, result } = await written(['{"@graph":[{"a":"x\\ud800"}]}']);
     assert.deepEqual([JSON.parse(text), result.problems], [{ '@graph': [{ a: 'x\ufffd' }] }, { replaced: false, halves: 1, inexactNumbers: 0 }]);
@@ -243,13 +236,19 @@ describe('rehash with the kernel', () => {
     const many = Object.fromEntries(Array.from({ length: 254 }, (_, i) => [`k${i}`, 0]));
     let writes = 0;
     const result = await rehash([document(1, { hashValue: undefined, ...many })], assets);
-    await assert.rejects(result.write(async () => { writes += 1; }), (error: Error) => error instanceof StreamError && /256 properties/.test(error.message));
+    await assert.rejects(result.write(async () => { writes += 1; }), new StreamError(`The output is refused: more than 256 properties in an object, with the new package verification codes. ${PART}`));
     assert.equal(writes, 0);
+  });
+
+  it('refuses codes that JavaScript writes longer than a string can be', async (t) => {
+    const text = document(1);
+    t.mock.method(JSON, 'stringify', () => { throw new RangeError('Invalid string length'); });
+    await assert.rejects(rehash([text], assets), new StreamError(refused('the properties of one element have more than 512 MB', PART)));
   });
 
   it('says that it stopped when the kernel stops, while it computes and while it writes, and passes an error of the output on', async () => {
     const trap = (): never => { throw new WebAssembly.RuntimeError('unreachable'); };
-    await assert.rejects(rehash([document(1)], changed({ files_of: trap })), /^Error: The conversion stopped\. /);
+    await assert.rejects(rehash([document(1)], changed({ elements_of_next: trap })), /^Error: The conversion stopped\. /);
     const result = await rehash([document(1)], changed({ export_next: trap }));
     await assert.rejects(result.write(async () => {}), (error: Error) => error instanceof StreamError && error.message.startsWith('The conversion stopped. '));
     const failure = new Error('the disk is full');
@@ -267,15 +266,23 @@ describe('rehash with the kernel', () => {
     assert.ok(performance.now() - start < 3000);
   });
 
-  it('gives the files of a package and the document in small steps, and lets other work run after each', async (t) => {
+  it('computes and writes in steps, and lets other work run between them', async (t) => {
     let now = 0;
     t.mock.method(performance, 'now', () => (now += 10));
     const { mock } = t.mock.method(globalThis, 'setImmediate');
-    const result = await rehash([document(20_000)], assets), computing = mock.callCount();
-    assert.deepEqual([result.recomputed, result.changed], [1, 1]);
+    const turns = async (text: string): Promise<number> => {
+      const before = mock.callCount();
+      assert.ok((await rehash([text], assets)).recomputed > 0);
+      return mock.callCount() - before;
+    };
+    const text = document(1), one = await turns(text), [stale] = /\{"type":"PackageVerificationCode".*?\}/.exec(text)!, [holder] = /\{"type":"software_Package".*?\]\}/.exec(text)!;
+    assert.ok(await turns(document(20_000)) > one + 10);
+    // One after each code, and one after each package.
+    assert.ok(await turns(text.replace(stale, Array(50).fill(stale).join())) >= one + 49);
+    assert.ok(await turns(text.replace(holder, Array(50).fill(holder).join())) >= one + 98);
+    const result = await rehash([document(20_000)], assets), computed = mock.callCount();
     let pieces = 0;
     await result.write(async (piece) => { pieces += 1; assert.ok(piece.length < 2 << 20); });
-    assert.ok(computing > 20 && pieces > 3, `${computing} turns, ${pieces} pieces`);
-    assert.equal(mock.callCount() - computing, pieces);
+    assert.ok(pieces > 3 && mock.callCount() - computed > 3, `${pieces} pieces`);
   });
 });

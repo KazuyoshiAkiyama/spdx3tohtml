@@ -253,9 +253,9 @@ describe('spdx3tohtml rehash', () => {
   });
 
   it('writes numbers and keys as JSON.stringify does, also beside a code that changes', async () => {
-    const text = (value: string): string => `{"z":1.0,"@graph":[{"b":1e2,"type":"software_Package","verifiedUsing":[{"n":-0,"7":0.10,"type":"PackageVerificationCode","hashValue":"${value}","algorithm":"sha1","m":[1e400,12345678901234567890,"\\u00e9"]}],"spdxId":"urn:p","1":[]},${JSON.stringify(file('urn:a', 'a.c', A))},${JSON.stringify(contains('urn:r', 'urn:p', ['urn:a']))}],"3":{}}`;
-    const result = await call(['rehash', '-o', '-'], [text(STALE).replace('"3":{}', '"y":{}')], false);
-    assert.equal(result.out, `${JSON.stringify(JSON.parse(text(CODE_A).replace('"3":{}', '"y":{}')), null, 2)}\n`);
+    const text = (value: string): string => `{"z":1.0,"@graph":[{"b":1e2,"type":"software_Package","verifiedUsing":[{"n":-0,"7":0.10,"type":"PackageVerificationCode","hashValue":"${value}","algorithm":"sha1","m":[1e400,12345678901234567890,"\\u00e9"]}],"spdxId":"urn:p","1":[]},${JSON.stringify(file('urn:a', 'a.c', A))},${JSON.stringify(contains('urn:r', 'urn:p', ['urn:a']))}],"y":{}}`;
+    const result = await call(['rehash', '-o', '-'], [text(STALE)], false);
+    assert.equal(result.out, `${JSON.stringify(JSON.parse(text(CODE_A)), null, 2)}\n`);
   });
 
   it('reports a missing input, a wrong option, and its own help as the command without a subcommand does', async () => {
