@@ -153,7 +153,7 @@ impl Tabs {
 }
 
 /// The id of an object that has nothing else.
-pub fn only_id(object: Object<'_>) -> Option<Text<'_>> {
+fn only_id(object: Object<'_>) -> Option<Text<'_>> {
     let mut members = object.iter();
     match members.len() {
         1 => members.next().filter(|&(key, _)| key == "@id")?.1.as_text(),

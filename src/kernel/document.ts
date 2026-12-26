@@ -30,8 +30,6 @@ export interface Report {
   inexactNumbers: number;
 }
 
-export type ContainedFile = [id: string, name: string | null, sha1: string | null];
-
 const TOO_LONG = 'The input is refused: the properties of one element have more than 512 MB. No SBOM needs this much, so report it to the maker of the program that wrote the input';
 
 // JSON.stringify can write a number with more characters than the input has.
@@ -73,15 +71,8 @@ export function encoding(instance: WebAssembly.Instance) {
       put(argument([...ids]));
       return given('elements_named').elements;
     },
-    *files(node: number): Generator<ContainedFile[]> {
-      call('files_of', node);
-      for (;;) {
-        call('next_files');
-        const found = JSON.parse(text()) as ContainedFile[];
-        if (found.length === 0) return;
-        yield found;
-      }
-    },
+    // The software_File elements that a package contains, itself or through directories.
+    files(node: number): Uint32Array { call('files_of', node); return words(); },
     *image(): Generator<Bytes> {
       call('image');
       while (call('image_next') === 1) yield bytes().slice();

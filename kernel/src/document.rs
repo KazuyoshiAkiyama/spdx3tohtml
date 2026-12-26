@@ -6,14 +6,14 @@ use crate::edits::change_of;
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{
-    Document, ImageReader, JsonForm, JsonPieces, Limit, Node, NodeId, ReadError, Reader,
+    Document, EditError, ImageReader, JsonForm, JsonPieces, Limit, Node, NodeId, ReadError, Reader,
     WriteOptions, limits,
 };
 use std::fmt::Write;
 use std::rc::Rc;
 
 /// About how many bytes of elements an answer has.
-pub const ELEMENTS_BYTES: usize = 1 << 16;
+const ELEMENTS_BYTES: usize = 1 << 16;
 
 /// The longest string of JavaScript in Node.js, `buffer.constants.MAX_STRING_LENGTH`.
 const JS_STRING: usize = (1 << 29) - 24;
@@ -123,12 +123,13 @@ extern "C" fn end_reading() -> u32 {
     })
 }
 
+const REPORT: &str =
+    "No SBOM needs this much, so report it to the maker of the program that wrote the input";
+
 /// What is wrong with the input, where, and what to do.
 fn refusal(error: &ReadError) -> String {
     const ONCE: &str = "Keep only one of the two";
     const CONTEXT: &str = "If the object is the @context, replace it with the URL of the context. Otherwise report it to the maker of the program that wrote the input, because no SBOM needs this many";
-    const REPORT: &str =
-        "No SBOM needs this much, so report it to the maker of the program that wrote the input";
     const DIVIDE: &str = "Divide the document into smaller ones";
     let (what, advice) = match error {
         ReadError::Syntax { offset } => {
@@ -270,7 +271,15 @@ extern "C" fn export_read() -> u32 {
                 0
             }
             Err(error) => {
-                state.answer([], error.to_string());
+                let what = match &error {
+                    EditError::TooLarge { limit, .. }
+                    | EditError::Json {
+                        error: ReadError::TooLarge { limit, .. },
+                        ..
+                    } => limit.to_string(),
+                    _ => error.to_string(),
+                };
+                state.answer([], format!("The output is refused: {what}, with the new package verification codes. {REPORT}"));
                 1
             }
         }
