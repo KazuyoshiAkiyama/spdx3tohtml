@@ -7,7 +7,7 @@ function notYet(): never {
   throw new Error('The kernel does not answer this yet');
 }
 
-export interface Places {
+interface Places {
   // The place in the document of a node. Edits move it.
   placeOf?: (node: number) => number;
   given?: Given;

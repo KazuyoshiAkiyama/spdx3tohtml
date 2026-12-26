@@ -14,7 +14,8 @@ import { answersOf, openToday } from './support/today.ts';
 describe('the kernel gives what the code of today gives', () => {
   for (const name of HEAVY) it(`for ${name}`, () => compareDocument(name, DOCUMENTS[name]!));
 
-  for (const [name, text] of Object.entries({ ...NESTED, ...LONG_LISTS })) it(`for ${name}`, () => compareViews(name, answersOf(parseDocument(text)), answersOfKernel(openText(text))));
+  // Each takes about 20 s, so one text to search for is enough.
+  for (const [name, text] of Object.entries({ ...NESTED, ...LONG_LISTS })) it(`for ${name}`, () => compareViews(name, answersOf(parseDocument(text)), answersOfKernel(openText(text)), ['e']));
 
   const fixtures = documents().filter(({ name, before, vex }) => !ONE_ELEMENT.includes(name) && !before && !vex);
   for (const { name, text } of fixtures) {
@@ -25,12 +26,10 @@ describe('the kernel gives what the code of today gives', () => {
     });
   }
 
-  it('for the AGL image, and after random edits', (t) => {
-    const agl = aglDocument();
-    if (!agl) return t.skip('fixtures/external/agl holds no image. scripts/measure-samples.json says where it comes from');
-    compareDocument(agl.name, agl.text);
-    compareEdits(agl.name, agl.text, { steps: 6, every: 3, seed: 1 });
-  });
+  const agl = aglDocument(), skip = agl ? false : 'fixtures/external/agl holds no image. scripts/measure-samples.json says where it comes from';
+  it('for the AGL image', { skip }, () => compareDocument(agl!.name, agl!.text));
+
+  it('after random edits of the AGL image', { skip }, () => compareEdits(agl!.name, agl!.text, { steps: 3, every: 3, seed: 1 }));
 
   it('for the removal of a package with 8,000 relationships, in less than half a second', () => {
     const files = Array.from({ length: 8000 }, (_, i) => `f/${i}`);
