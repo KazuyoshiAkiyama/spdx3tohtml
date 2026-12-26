@@ -29,8 +29,8 @@ impl Found {
         *known = side.max(*known);
     }
     /// Joins nodes at one side to the center.
-    fn join(&mut self, side: u8, nodes: Vec<u32>, label: u32, relationship: u32) {
-        for node in nodes {
+    fn join(&mut self, side: u8, nodes: &[u32], label: u32, relationship: u32) {
+        for &node in nodes {
             self.place(node, side);
             let (from, to) = match side {
                 IN => (node, self.center),
@@ -48,14 +48,10 @@ impl Found {
 
 impl Tabs {
     /// The relationships that name the id of a node, with repeats.
-    fn relationships(&self, node: u32) -> Vec<u32> {
-        let mut found = Vec::new();
-        referrers(self.node(node), &mut |link| {
-            if !matches!(link.key, LinkKey::Property(_)) {
-                found.push(link.from.at().into());
-            }
-        });
-        found
+    fn relationships(&self, node: u32) -> impl Iterator<Item = u32> {
+        referrers(self.node(node))
+            .filter(|link| !matches!(link.key, LinkKey::Property(_)))
+            .map(|link| link.from.at().into())
     }
     fn ends(&self, relationship: u32) -> [Vec<u32>; 2] {
         [Property::From, Property::To].map(|end| self.named(relationship, end))
@@ -85,32 +81,32 @@ pub fn neighbors_of(tabs: &Tabs, labels: &mut Labels, center: u32) -> (Graph, Ve
             [&from, &to].map(|end| relationship == center || end.contains(&center));
         let label = labels.relationship(tabs, tabs.node(relationship));
         if is_from {
-            found.join(OUT, to, label, relationship);
+            found.join(OUT, &to, label, relationship);
         }
         if is_to {
-            found.join(IN, from, label, relationship);
+            found.join(IN, &from, label, relationship);
         }
     }
 
     references(node.object(), &mut |key, id| {
-        found.join(OUT, nodes_with(id), labels.edges.place(key), NONE);
+        found.join(OUT, &nodes_with(id), labels.edges.place(key), NONE);
     });
-    let mut sources = Vec::new();
-    referrers(node, &mut |link| {
+    let center_id = node.id();
+    // The references of an element come one after another.
+    let mut last = NONE;
+    for link in referrers(node) {
         let source = u32::from(link.from.at());
         if matches!(link.key, LinkKey::Property(_))
             && source != center
             && !tabs.kind(source).is_relationship
+            && replace(&mut last, source) != source
         {
-            sources.push(source);
+            references(link.from.object(), &mut |key, id| {
+                if Some(id) == center_id {
+                    found.join(IN, &[source], labels.edges.place(key), NONE);
+                }
+            });
         }
-    });
-    for source in distinct(sources.into_iter()) {
-        references(tabs.node(source).object(), &mut |key, id| {
-            if Some(id) == node.id() {
-                found.join(IN, vec![source], labels.edges.place(key), NONE);
-            }
-        });
     }
 
     let infos = found
