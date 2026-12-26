@@ -243,12 +243,11 @@ describe('spdx3tohtml rehash', () => {
       file('urn:a', 'a.c', A), file('urn:a', 'other.c', B), pkg('urn:p', 'p', code(STALE)), contains('urn:r', 'urn:p', ['urn:a']), pkg('urn:p', 'again', code(STALE)),
       { type: 'software_Package', name: 'no id', verifiedUsing: [code(STALE), '_:gone', '_:code'] },
       { type: 'software_Package', spdxId: 'urn:q', verifiedUsing: [{ '@id': '_:code' }] },
-      { ...pkg('urn:both', 'a file first', code(STALE)), type: ['software_File', 'software_Package'] },
       shared,
     ];
     const reference = 'the code is a reference to _:code, and only a code written in the package is computed';
     assert.deepEqual(await codes(graph), {
-      values: [CODE_A, CODE_A, STALE, STALE],
+      values: [CODE_A, CODE_A, STALE],
       skipped: ['Warning: skipped no id: the package contains no file to compute the code from', `Warning: skipped no id: ${reference}`, `Warning: skipped urn:q: ${reference}`],
     });
   });

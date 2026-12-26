@@ -256,6 +256,17 @@ describe('rehash with the kernel', () => {
     await assert.rejects((await rehash([document(1)], assets)).write(async () => { throw failure; }), (error) => error === failure);
   });
 
+  it('walks each relationship once, however often its `from` leads to it', async () => {
+    const count = 5000, many = (name: string): string[] => Array.from({ length: count }, (_, i) => `urn:${name}/${i}`), directories = many('d'), start = performance.now();
+    const { '@graph': graph } = JSON.parse(document(count)) as { '@graph': object[] };
+    const text = JSON.stringify({ '@graph': [...graph,
+      ...directories.map((spdxId) => ({ type: 'software_File', spdxId, software_fileKind: 'directory' })),
+      { type: 'Relationship', spdxId: 'urn:s', relationshipType: 'contains', from: [...Array<string>(count).fill('urn:p'), ...directories], to: [...directories, ...many('f')] },
+    ] });
+    assert.equal((await rehash([text], assets)).recomputed, 1);
+    assert.ok(performance.now() - start < 3000);
+  });
+
   it('gives the files of a package and the document in small steps, and lets other work run after each', async (t) => {
     let now = 0;
     t.mock.method(performance, 'now', () => (now += 10));

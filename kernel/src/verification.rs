@@ -3,14 +3,8 @@
 use crate::columns::only_id;
 use crate::document::{ELEMENTS_BYTES, JS_STRING, push_element};
 use crate::state::{Seeded, with};
-use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{LinkKey, Node, NodeId, Object, Target, Text, Value};
 use std::collections::HashSet;
-
-fn is_kind(node: Node, class: &str) -> bool {
-    node.class()
-        .is_some_and(|own| is_subclass(&own.to_str(), class))
-}
 
 fn has(object: Object, key: &str, wanted: &str) -> bool {
     object.text(key).is_some_and(|text| text == wanted)
@@ -49,6 +43,7 @@ fn sha1(file: Node<'_>) -> Option<Text<'_>> {
 /// The files that a package contains, itself or through directories, but not through other files, packages or collections.
 fn files(package: Node) -> Vec<NodeId> {
     let mut seen: HashSet<NodeId, Seeded> = HashSet::default();
+    let mut walked = seen.clone();
     let mut files = Vec::new();
     // Of nodes with one id, the first one gets the references.
     let mut holders: Vec<_> = package
@@ -61,12 +56,12 @@ fn files(package: Node) -> Vec<NodeId> {
         next += 1;
         let relationships = holder
             .referrers()
-            .filter(|link| link.key == LinkKey::From)
+            .filter(|link| link.key == LinkKey::From && walked.insert(link.from.at()))
             .filter_map(|link| link.from.relationship())
             .filter(|relationship| relationship.kind().is_some_and(|kind| kind == "contains"));
         for target in relationships.flat_map(|relationship| relationship.to()) {
             if let Target::Node(file) = target
-                && is_kind(file, "software_File")
+                && file.is("software_File")
                 && seen.insert(file.at())
             {
                 if has(file.object(), "software_fileKind", "directory") {
@@ -90,7 +85,7 @@ extern "C" fn next_code() -> u32 {
             answer.extend((0..).zip(methods(node)).filter_map(|(place, method)| {
                 has(method?, "type", "PackageVerificationCode").then_some(place)
             }));
-            if answer.len() == 1 || !is_kind(node, "software_Package") {
+            if answer.len() == 1 {
                 continue;
             }
             let mut json = String::new();
