@@ -2,9 +2,9 @@
 
 use crate::argument::Argument;
 use crate::depth::{Depth, Limit, Limited};
-use crate::graph::{Edge, Graph, NONE, Outside, Point, individual};
+use crate::graph::{Edge, Graph, NONE, OUTSIDE_ORDER, Outside, individual};
 use crate::labels::Labels;
-use crate::neighbors::Neighbors;
+use crate::neighbors::neighbors_of;
 use crate::state::{Made, State, with};
 use crate::tabs::{Property, Tabs};
 use crate::whole::Whole;
@@ -89,37 +89,38 @@ impl Style {
     }
 }
 
-/// Reads a node as `nodeWords` of src/kernel/graph.ts writes it. None if it is not there.
-fn read_key(from: &mut Argument, tabs: &Tabs, outsides: &[Outside]) -> Option<u32> {
-    let (number, beside, is_to, asserts) =
-        (from.word(), from.word(), from.word() == 1, from.word() == 1);
-    if beside == NONE {
-        return Some(number).filter(|&node| tabs.document.node(node.into()).is_some());
-    }
+/// The name of a node in the simplified graph, which is its id in src/model/presentation.ts.
+fn name_of(tabs: &Tabs, outsides: &[Outside], key: u32) -> String {
+    let Some(at) = (key as usize).checked_sub(tabs.node_end()) else {
+        return format!("n{key}");
+    };
+    let outside = &outsides[at];
+    format!(
+        "i{}-{}-{}-{}",
+        outside.relationship,
+        outside.beside,
+        if outside.is_to { "t" } else { "f" },
+        individual(&tabs.id_of(outside)).unwrap_or_default()
+    )
+}
+
+/// The key of the node with a name. None if it is not there.
+fn key_of(tabs: &Tabs, outsides: &[Outside], name: &str) -> Option<u32> {
+    let number = name.get(1..)?.split('-').next()?.parse().ok()?;
     // They have the order of their relationships.
     let start = outsides.partition_point(|outside| outside.relationship < number);
-    let at = outsides[start..]
+    let count = outsides[start..]
         .iter()
         .take_while(|outside| outside.relationship == number)
-        .position(|outside| {
-            (outside.beside, outside.is_to) == (beside, is_to)
-                && individual(&tabs.id_of(outside))
-                    == Some(if asserts { "NOASSERTION" } else { "NONE" })
-        })?;
-    Some((tabs.node_end() + start + at) as u32)
+        .count();
+    let first = (tabs.node_end() + start) as u32;
+    let node = tabs.document.node(number.into()).map(|_| number);
+    node.into_iter()
+        .chain(first..first + count as u32)
+        .find(|&key| name_of(tabs, outsides, key) == name)
 }
 
 impl Tabs {
-    /// As `read_key` reads it.
-    fn words_of(&self, outside: &Outside) -> [u32; 4] {
-        let asserts = individual(&self.id_of(outside)) == Some("NOASSERTION");
-        [
-            outside.relationship,
-            outside.beside,
-            outside.is_to.into(),
-            asserts.into(),
-        ]
-    }
     fn id_of(&self, outside: &Outside) -> String {
         let id = self.document.text(outside.id);
         id.expect("it is of this state").to_string()
@@ -196,8 +197,6 @@ impl Graphs {
 
     /// What the depth of the question, and what it expands and pins, leave of a graph.
     fn limited(&self, tabs: &Tabs, graph: &Graph, depth: &Depth) -> Limited {
-        let labels = &self.labels.edges;
-        let outsides = self.outsides();
         let mut read = Argument(&self.limit);
         let mut limit = Limit {
             depth: read.word(),
@@ -206,20 +205,25 @@ impl Graphs {
             ..Limit::default()
         };
         for _ in 0..read.word() {
-            let key = read_key(&mut read, tabs, outsides);
-            let (has_link, is_out, kind, count) =
-                (read.word() == 1, read.word(), read.text(), read.word());
-            let link = labels.find(kind).map(|label| label * 2 + is_out);
-            if let Some(key) = key
-                && (link.is_some() || !has_link)
-            {
-                limit.counts.insert((key, link.filter(|_| has_link)), count);
+            // The keys of `Expansion` in src/model/depth.ts: a node, or a node, a direction and a label.
+            let (mut parts, count) = (read.text().splitn(3, '\0'), read.word());
+            let key = key_of(tabs, self.outsides(), parts.next().unwrap_or_default());
+            let link = match (parts.next(), parts.next()) {
+                (Some(direction), Some(label)) => {
+                    let label = self.labels.edges.find(label);
+                    label.map(|label| Some(label * 2 + u32::from(direction == "out")))
+                }
+                _ => Some(None),
+            };
+            if let (Some(key), Some(link)) = (key, link) {
+                limit.counts.insert((key, link), count);
             }
         }
         while !read.is_empty() {
-            limit.pinned.extend(read_key(&mut read, tabs, outsides));
+            let key = key_of(tabs, self.outsides(), read.text());
+            limit.pinned.extend(key);
         }
-        depth.limit(graph, graph.key_end(tabs), labels.all.len(), limit)
+        depth.limit(graph, graph.key_end(tabs), limit)
     }
 
     /// The graph of the question, its depths, and what is drawn of it. The full one has no depths.
@@ -260,141 +264,93 @@ impl Graphs {
             .collect()
     }
 
-    /// The answer of `graph`, or with a center that of `neighbors`.
-    fn batch(&mut self, tabs: &Tabs, center: Option<u32>) -> (Vec<Vec<u32>>, String) {
-        let mut batch = Batch::default();
-        let mut others = Vec::new();
-        let total;
-        if let Some(center) = center {
-            let Neighbors {
-                nodes,
-                edges,
-                left_out,
-            } = Neighbors::new(tabs, &mut self.labels, center);
-            total = nodes.len() as u32 + left_out.iter().sum::<u32>();
-            let mut place_of = vec![NONE; tabs.node_end()];
-            for (place, (key, side)) in (0..).zip(nodes) {
-                place_of[key as usize] = place;
-                let (class, order) = self.labels.class_and_order(tabs, key);
-                let point = Point {
-                    key,
-                    order,
-                    degree: 0,
-                    class,
-                };
-                batch.element(tabs, point, [side, NONE, 0, 0]);
-            }
-            batch.add_edges(&edges, &place_of);
-            others.extend([left_out.into(), Vec::new(), Vec::new(), Vec::new()]);
-        } else {
-            let (graph, depth, limited) = self.drawn(tabs);
-            total = graph.points.len() as u32;
-            let mut place_of = vec![NONE; graph.key_end(tabs)];
-            let drawn = graph
-                .points
-                .iter()
-                .filter(|point| limited.is_drawn(point.key));
-            for (place, &point) in (0..).zip(drawn) {
-                let key = point.key as usize;
-                place_of[key] = place;
-                let words = [
-                    limited.states[key].into(),
-                    depth.of(point.key),
-                    limited.badges[key],
-                    limited.collapsed[key],
-                ];
-                match key.checked_sub(tabs.node_end()) {
-                    Some(at) => batch.outside(tabs, &graph.outsides[at], point, words),
-                    None => batch.element(tabs, point, words),
-                }
-            }
-            batch.add_edges(&graph.edges, &place_of);
-            let links = limited
-                .links
-                .iter()
-                .flat_map(|&[key, link, count]| [place_of[key as usize], link, count]);
-            others.extend([
-                Vec::new(),
-                links.collect(),
-                self.depth().levels.clone(),
-                self.style().graph().totals(),
-            ]);
-        }
-        let labels = &self.labels;
-        labels
-            .edges
-            .all
-            .iter()
-            .chain(&labels.classes.all)
-            .for_each(|name| batch.text(name));
-        let label_count = labels.edges.all.len() as u32;
-        let mut lists = vec![
-            batch.nodes,
-            batch.outsides,
-            batch.edges,
-            batch.ends,
-            vec![label_count, total],
-        ];
-        lists.extend(others);
-        (lists, batch.texts)
+    /// The answer to a question about nodes: their names, each with a line end.
+    fn names(&self, tabs: &Tabs, keys: impl IntoIterator<Item = u32>) -> String {
+        let names = keys.into_iter();
+        names
+            .map(|key| name_of(tabs, self.outsides(), key) + "\n")
+            .collect()
     }
 }
 
-/// The nodes and edges of an answer.
-#[derive(Default)]
-struct Batch {
-    nodes: Vec<u32>,
-    outsides: Vec<u32>,
-    edges: Vec<u32>,
-    /// The ends of the texts, in the units of a string of JavaScript.
-    ends: Vec<u32>,
-    end: u32,
-    texts: String,
-}
-
-impl Batch {
-    fn text(&mut self, text: &str) {
-        self.texts.push_str(text);
-        self.end += text.encode_utf16().count() as u32;
-        self.ends.push(self.end);
-    }
-
-    fn element(&mut self, tabs: &Tabs, point: Point, words: [u32; 4]) {
-        let node = tabs.node(point.key);
-        let (name, id) = (tabs.text(node.object(), Property::Name), node.id());
-        self.nodes.extend([point.key, point.order, point.degree]);
-        self.nodes.extend([point.class, id.is_some().into()]);
-        self.nodes.extend(words);
-        self.text(&name.map_or("".into(), Text::to_str));
-        self.text(&id.map_or("".into(), Text::to_str));
-    }
-
-    fn outside(&mut self, tabs: &Tabs, outside: &Outside, point: Point, words: [u32; 4]) {
-        self.nodes
-            .extend([NONE, point.order, point.degree, NONE, 1]);
-        self.nodes.extend(words);
-        self.outsides.extend(tabs.words_of(outside));
-        let key_of = |node| match tabs.node(node).id() {
+/// The nodes and edges that are drawn, as lists that `drawnGraph` of src/kernel/graph.ts reads, and their texts.
+fn batch(
+    tabs: &Tabs,
+    labels: &Labels,
+    graph: &Graph,
+    depth: &Depth,
+    limited: Limited,
+) -> (Vec<Vec<u32>>, String) {
+    let (mut nodes, mut edges) = (Vec::new(), Vec::new());
+    // The ends count in the units of a string of JavaScript.
+    let (mut texts, mut ends, mut end) = (String::new(), Vec::new(), 0);
+    let mut add_text = |text: &str| {
+        texts.push_str(text);
+        end += text.encode_utf16().count() as u32;
+        ends.push(end);
+    };
+    let mut place_of = vec![NONE; graph.key_end(tabs)];
+    let drawn = graph
+        .points
+        .iter()
+        .filter(|point| limited.is_drawn(point.key));
+    for (place, point) in (0..).zip(drawn) {
+        let key = point.key as usize;
+        place_of[key] = place;
+        let id_of = |node: u32| match tabs.node(node).id() {
             Some(id) => id.to_string(),
             None => format!("n{node}"),
         };
-        let keys = [outside.beside, outside.relationship]
-            .into_iter()
-            .filter(|&node| node != NONE)
-            .map(key_of);
-        self.text(&keys.collect::<Vec<_>>().join("\0"));
-        self.text(&tabs.id_of(outside));
-    }
-
-    /// Those whose two nodes have a place.
-    fn add_edges(&mut self, edges: &[Edge], place_of: &[u32]) {
-        for edge in edges {
-            let [from, to] = [edge.from, edge.to].map(|key| place_of[key as usize]);
-            if from != NONE && to != NONE {
-                self.edges.extend([from, to, edge.label, edge.relationship]);
+        let name = name_of(tabs, &graph.outsides, point.key);
+        let (index, is_labeled) = match key.checked_sub(tabs.node_end()) {
+            Some(at) => {
+                let outside = &graph.outsides[at];
+                let id = tabs.id_of(outside);
+                if outside.relationship == NONE {
+                    add_text(&format!("x{}", point.order - OUTSIDE_ORDER));
+                    add_text(&id);
+                } else {
+                    let end = if outside.is_to { "to" } else { "from" };
+                    let [beside, relationship] = [outside.beside, outside.relationship].map(id_of);
+                    add_text(&name);
+                    add_text(&[&beside, &relationship, end, &id].join("\0"));
+                }
+                add_text(&id);
+                (NONE, true)
             }
+            None => {
+                let node = tabs.node(point.key);
+                let label = tabs.text(node.object(), Property::Name).or(node.id());
+                add_text(&name);
+                add_text(&id_of(point.key));
+                add_text(&label.map_or("".into(), Text::to_str));
+                (point.key, label.is_some())
+            }
+        };
+        nodes.extend([
+            index,
+            point.order,
+            point.degree,
+            point.class,
+            is_labeled.into(),
+            limited.states[key].into(),
+            depth.of(point.key),
+            limited.badges[key],
+            limited.collapsed[key],
+        ]);
+    }
+    for edge in &graph.edges {
+        let [from, to] = [edge.from, edge.to].map(|key| place_of[key as usize]);
+        if from != NONE && to != NONE {
+            edges.extend([from, to, edge.label, edge.relationship]);
         }
     }
+    let labels = [&labels.edges.all, &labels.classes.all];
+    labels.into_iter().flatten().for_each(|name| add_text(name));
+    let counts = vec![labels[0].len() as u32, graph.points.len() as u32];
+    let same = limited.links.chunk_by(|one, next| one == next);
+    let links = same.flat_map(|of| [place_of[of[0].0 as usize], of[0].1, of.len() as u32]);
+    (vec![nodes, edges, ends, counts, links.collect()], texts)
 }
 
 impl State {
@@ -410,23 +366,10 @@ impl State {
         }
         (tabs, &mut self.graphs)
     }
-
-    fn answer_keys(&mut self, keys: Vec<u32>) {
-        let (tabs, graphs) = self.graph_parts();
-        let outsides = keys
-            .iter()
-            .map(|&key| (key, (key as usize).checked_sub(tabs.node_end())));
-        let words = outsides.flat_map(|(key, outside)| match outside {
-            Some(at) => tabs.words_of(&graphs.outsides()[at]),
-            None => [key, NONE, 0, 0],
-        });
-        let words = words.collect();
-        self.answer([words], []);
-    }
 }
 
 /// Makes a part of what the answers to a question need. 1 if more can be left. `graph`, `matches`, `draws`, `pins` and `ancestors` are about the last question, after this gave 0.
-/// The input is the scope or NONE, 1 for the full graph, the query and the class. Then the depth, the end of the fading ones, the most nodes, the number of expansions, those, and what is pinned.
+/// The input is that of `questionOf` in src/kernel/graph.ts.
 #[unsafe(no_mangle)]
 extern "C" fn make_graph() -> u32 {
     with(|state| {
@@ -437,27 +380,35 @@ extern "C" fn make_graph() -> u32 {
     })
 }
 
-/// The answer is the lists of `GraphBatch` in src/kernel/graph.ts and its texts.
+/// The answer is that of `batch`, with the numbers of nodes in the scope by depth and by class.
 #[unsafe(no_mangle)]
 extern "C" fn graph() {
     with(|state| {
         let (tabs, graphs) = state.graph_parts();
-        let (lists, texts) = graphs.batch(tabs, None);
+        let (graph, depth, limited) = graphs.drawn(tabs);
+        let (mut lists, texts) = batch(tabs, &graphs.labels, graph, depth, limited);
+        lists.extend([
+            graphs.depth().levels.clone(),
+            graphs.style().graph().totals(),
+        ]);
         state.answer(lists, texts);
     })
 }
 
-/// The answer is as that of `graph`, of an element and what is next to it. It needs no question.
+/// The answer is that of `batch` for an element and what is next to it, with the numbers of nodes that are left out at the two sides. It needs no question.
 #[unsafe(no_mangle)]
 extern "C" fn neighbors(center: u32) {
     with(|state| {
         let (tabs, graphs) = state.graph_parts();
-        let (lists, texts) = graphs.batch(tabs, Some(center));
+        let (graph, sides, left_out) = neighbors_of(tabs, &mut graphs.labels, center);
+        let limited = Limited::new(sides);
+        let (mut lists, texts) = batch(tabs, &graphs.labels, &graph, &graphs.no_depth, limited);
+        lists.push(left_out.into());
         state.answer(lists, texts);
     })
 }
 
-/// The answer is the elements of the graph that match the query, drawn or not.
+/// The answer is the elements of the graph that match the query and the type, drawn or not.
 #[unsafe(no_mangle)]
 extern "C" fn matches() {
     with(|state| {
@@ -485,26 +436,27 @@ extern "C" fn draws(node: u32) -> u32 {
     })
 }
 
-/// The answer is that of `Graphs::pins`, each node as `read_key` reads it.
+/// The answer is the names of `Graphs::pins`.
 #[unsafe(no_mangle)]
 extern "C" fn pins(node: u32) {
     with(|state| {
         let (tabs, graphs) = state.graph_parts();
-        let keys = graphs.pins(tabs, node);
-        state.answer_keys(keys);
+        let names = graphs.names(tabs, graphs.pins(tabs, node));
+        state.answer([], names);
     })
 }
 
-/// The input is a node as `read_key` reads it. The answer is the nodes above it, the nearest one first.
+/// The input is the name of a node. The answer is the names of those above it, the nearest one first.
 #[unsafe(no_mangle)]
 extern "C" fn ancestors() {
     with(|state| {
         let input = take(&mut state.input);
         let (tabs, graphs) = state.graph_parts();
-        let outsides = graphs.outsides();
-        let key = Some(Argument(&input)).filter(|input| !input.is_empty());
-        let key = key.and_then(|mut input| read_key(&mut input, tabs, outsides));
-        let keys = key.map_or_else(Vec::new, |key| graphs.depth().ancestors(key).collect());
-        state.answer_keys(keys);
+        let key = key_of(tabs, graphs.outsides(), Argument(&input).text());
+        let above = key
+            .into_iter()
+            .flat_map(|key| graphs.depth().ancestors(key));
+        let names = graphs.names(tabs, above);
+        state.answer([], names);
     })
 }

@@ -19,10 +19,11 @@ pub fn id_of(item: Value<'_>) -> Option<Text<'_>> {
     }
 }
 
-/// The references to the id of a node. An element can have the id of one before it, and then has the references of that one.
-pub fn referrers<'a>(node: Node<'a>) -> impl Iterator<Item = Link<'a>> + use<'a> {
-    let first = node.id().and_then(|id| id.nodes().next());
-    first.into_iter().flat_map(Node::referrers)
+/// Visits the references to the id of a node. An element can have the id of one before it, and then has the references of that one.
+pub fn referrers<'a>(node: Node<'a>, visit: &mut dyn FnMut(Link<'a>)) {
+    if let Some(first) = node.id().and_then(|id| id.nodes().next()) {
+        first.referrers().for_each(visit);
+    }
 }
 
 impl Tabs {
@@ -56,22 +57,22 @@ impl Tabs {
             is_member[member as usize] = true;
         }
         let mut last = None;
-        for link in referrers(node) {
+        referrers(node, &mut |link| {
             let other_end = match link.key {
                 LinkKey::From => LinkKey::To,
                 LinkKey::To => LinkKey::From,
-                _ => continue,
+                _ => return,
             };
             let this = Some((link.from.at(), link.key));
             if replace(&mut last, this) == this {
-                continue;
+                return;
             }
             for other in link.from.links().filter(|other| other.key == other_end) {
                 if let End::Node(member) = other.to.into() {
                     is_member[member as usize] = true;
                 }
             }
-        }
+        });
         is_member
     }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ancestorsIn, askGraph, drawsNode, matchesOf, neighborsOf, pinsFor, removeNode, type GraphAsk } from '../src/kernel/index.ts';
+import { ancestorsIn, askGraph, drawsElement, matchesOf, neighborsOf, pinsFor, removeNode, type GraphAsk } from '../src/kernel/index.ts';
 import { openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { elementsToDraw } from '../src/model/drawn-graph.ts';
@@ -107,7 +107,7 @@ describe('an element that is not there', () => {
       assert.deepEqual(neighborsOf(side, gone), nothing);
       for (const style of ['simplified', 'full'] as const) assert.deepEqual(runThrough(askGraph(side, { style, scope: gone })), nothing);
       assert.deepEqual([...runThrough(matchesOf(side, { scope: gone }))], []);
-      assert.equal(runThrough(drawsNode(side, {}, gone)), false);
+      assert.equal(runThrough(drawsElement(side, {}, gone)), false);
       assert.deepEqual(runThrough(pinsFor(side, { depth: 0 }, gone)), []);
       for (const id of [`n${gone}`, 'x0', '', `i${gone}-0-t-NONE`]) assert.deepEqual(runThrough(ancestorsIn(side, null, id)), []);
       assert.equal(runThrough(askGraph(side, {})).elements.nodes.length, 2);

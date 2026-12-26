@@ -1,4 +1,4 @@
-import { ancestorsIn, askGraph, drawsNode, matchesOf, neighborsOf, pinsFor, type GraphAsk, type Kernel } from '../../src/kernel/index.ts';
+import { ancestorsIn, askGraph, drawsElement, matchesOf, neighborsOf, pinsFor, type GraphAsk, type Kernel } from '../../src/kernel/index.ts';
 import { runThrough } from '../../src/kernel/node.ts';
 import { ancestorsOf, drawnAt, NO_EXPANSION, type Expansion } from '../../src/model/depth.ts';
 import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
@@ -54,7 +54,7 @@ export function compareGraphs(name: string, doc: SpdxDocument, side: Kernel, nod
     same(`${label}, types`, typeLegend(whole).map((entry) => [entry.type, entry.count]).sort(), [...types].sort());
     const one = int(graph.length), matching = whole.nodes.flatMap(({ data: { index } }) => (index >= 0 && objectMatches(graph[index]!, filter) ? [index] : []));
     same(`${label}, matches`, matching, [...runThrough(matchesOf(side, ask))].map(placeOf));
-    same(`${label}, is ${one} drawn`, draws(expected, one), runThrough(drawsNode(side, ask, nodes[one]!)));
+    same(`${label}, is ${one} drawn`, draws(expected, one), runThrough(drawsElement(side, ask, nodes[one]!)));
     if (depth !== null && Number.isInteger(depth) && depth > 0) same(`${label}, pins for ${one}`, expectedPins(doc, scope, depth, expansion, one), runThrough(pinsFor(side, ask, nodes[one]!)).map(toPlaces));
     if (ids.length > 0) { const id = pick(ids); same(`${label}, above ${id}`, ancestorsOf(info, id), runThrough(ancestorsIn(side, nodeOf(scope), toNodes(id))).map(toPlaces)); }
     const center = int(graph.length), next = elementsToDraw({ doc, scope, graphStyle: style, center, filter, depth, expansion });
