@@ -32,7 +32,7 @@ function sha1Of(lookup: NodeLookup, file: JsonObject): string | undefined {
   return inlineOrReferencedNodes(lookup, file['verifiedUsing'])
     .filter((method) => method['type'] === 'Hash' && method['algorithm'] === 'sha1')
     .map((method) => method['hashValue'])
-    .find((value) => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value))?.toString().toLowerCase();
+    .find((value): value is string => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value))?.toLowerCase();
 }
 
 // The method with its new code, itself if the code is right, or why there is none.
