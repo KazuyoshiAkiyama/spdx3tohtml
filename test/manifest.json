@@ -144,7 +144,7 @@
     "test/kernel-answers.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel-graph.test.ts": { "categories": ["model", "table", "graph", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel-command.test.ts": { "categories": ["cli", "stream", "page"] },
-    "test/kernel-page.test.ts": { "categories": ["table", "page", "export-and-shell"] },
+    "test/kernel-page.test.ts": { "categories": ["table", "page", "export-and-shell", "cli"] },
     "test/keyboard.test.ts": { "categories": ["page"] },
     "test/labels.test.ts": { "categories": ["graph", "table"] },
     "test/large-fixture.test.ts": { "categories": ["model"] },

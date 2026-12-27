@@ -264,11 +264,11 @@ extern "C" fn elements() {
     with(|state| {
         let nodes = words_of(&state.input);
         let tabs = &state.made().tabs;
-        let objects = nodes
+        let objects: Vec<String> = nodes
             .into_iter()
-            .map(|node| tabs.node(node).object().to_string());
-        let objects = objects.collect::<Vec<_>>().join(",");
-        state.answer([], format!("[{objects}]"));
+            .map(|node| tabs.node(node).object().to_string())
+            .collect();
+        state.answer([], format!("[{}]", objects.join(",")));
     })
 }
 
