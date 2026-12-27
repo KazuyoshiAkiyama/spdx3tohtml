@@ -7,7 +7,7 @@ import { afterPaint } from './after-paint.ts';
 import { initialLang, text } from './i18n.ts';
 import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
 import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../html/page.ts';
-import type { GraphAttach } from './graph-binding.ts';
+import { graphAttach, runScript } from './graph-script.ts';
 import { mount, type MountOptions } from './mount.ts';
 import { mountStoredDocument } from './stored-document-page.ts';
 import { mountTabulator } from './table.ts';
@@ -29,21 +29,8 @@ const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttrib
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
 declare global {
-  var Spdx3ToHtmlGraph: typeof import('./graph.ts') | undefined;
   var Spdx3ToHtmlValidator: typeof import('../model/validate-spdx.generated.js') | undefined;
 }
-
-// A script element added at run time runs at once, under script-src 'unsafe-inline' alone.
-function runScript(code: string): void {
-  const script = document.createElement('script');
-  script.textContent = code;
-  document.head.append(script);
-}
-
-const attachGraph: GraphAttach = (...args) => {
-  if (!globalThis[GRAPH_SCRIPT.global]) runScript(graph);
-  return globalThis[GRAPH_SCRIPT.global]!.attachSigma(...args);
-};
 
 const loadValidator: MountOptions['loadValidator'] = () => {
   if (!globalThis[VALIDATOR_SCRIPT.global]) runScript(validator);
@@ -96,7 +83,7 @@ async function start(root: HTMLElement): Promise<void> {
       ...(diff ? { diff } : {}),
       lang,
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint },
-      attachGraph,
+      attachGraph: graphAttach(graph),
       loadValidator,
       grid: mountTabulator,
     });
