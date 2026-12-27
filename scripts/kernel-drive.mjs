@@ -1,5 +1,5 @@
 // Drives two pages of one document with the same mouse and keys, and compares what they show, copy and save.
-// usage: node scripts/kernel-drive.mjs <today.html> <kernel.html> <folder for screenshots> [header search, default lib] [table search, default e]
+// usage: node scripts/kernel-drive.mjs <today.html> <kernel.html> <folder for screenshots> [header search, default lib] [table search, default e] [tables or panel, default tables]
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { trackPending, waitForRender } from './wait-for-render.mjs';
 
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('playwright');
-const [today, onKernel, shots, query = 'lib', within = 'e'] = process.argv.slice(2);
+const [today, onKernel, shots, query = 'lib', within = 'e', part = 'tables'] = process.argv.slice(2);
 mkdirSync(shots, { recursive: true });
 
 // The rows on the screen at the top and at the bottom, with titles and links of their cells.
@@ -38,6 +38,117 @@ function around() {
   };
 }
 
+// The details panel without the choice of related elements, which today's page has only beside a graph.
+function panel() {
+  const side = document.querySelector('#details-panel').cloneNode(true), box = document.querySelector('#side').getBoundingClientRect(), { activeElement: active } = document;
+  for (const control of side.querySelectorAll('[data-role^="details-go-to"]')) control.remove();
+  return {
+    label: document.querySelector('[data-role="details-panel-label"]').innerText,
+    text: side.textContent,
+    names: [...side.querySelectorAll('button')].map((button) => button.title),
+    fields: [...document.querySelectorAll('#details-panel :is(input, textarea)')].map((field) => [field.dataset.key, field.value, field.checked, field.readOnly, field.getAttribute('role'), field.getBoundingClientRect().height]),
+    focus: [active.tagName, active.dataset.key, active.dataset.role],
+    box: [box.left, box.top, box.width],
+    notice: document.querySelector('[data-role="view-notice"]')?.hidden,
+    undo: ['undo', 'redo'].map((name) => document.querySelector(`[data-role="${name}"]`)?.disabled),
+    hash: location.hash,
+  };
+}
+
+async function drivePanel({ page, role, note, shot, clipboard }) {
+  const { keyboard } = page, field = (key) => page.locator(`#details-panel :is(input, textarea)[data-key="${key}"]`), noted = (what) => note(`panel: ${what}`, () => page.evaluate(panel));
+  const click = (selector) => page.locator(`#details-panel ${selector}`).first().click();
+  const fill = async (key, value) => { await field(key).fill(value); await keyboard.press('Tab'); await noted(`${key} = ${value}`); };
+  const add = async (key, json) => {
+    await page.locator('.add-property input:not([type=checkbox])').fill(key);
+    await page.locator('.add-property textarea').fill(json);
+    await page.locator('.add-property input[type=checkbox]').check();
+    await click('.add-property button');
+    await noted(`new property ${key} = ${json}`);
+  };
+  for (const tab of ['packages', 'files', 'vulnerabilities', 'licenses', 'relationships', 'other']) {
+    await page.locator(`[data-tab="${tab}"]`).click();
+    await waitForRender(page);
+    if (await page.locator('.tabulator-row').count() === 0) continue;
+    await page.locator('.tabulator-row .tabulator-cell').nth(1).click();
+    await noted(`a row of ${tab}`);
+    await keyboard.press('ArrowDown');
+    await noted(`the next row of ${tab}`);
+    await shot(`panel-${tab}`);
+    await click('[data-role="copy-element"]');
+    await note(`panel: copy of the element of ${tab}`, clipboard);
+    await field('type').click();
+    await keyboard.type('x');
+    await noted(`a key in the panel of ${tab} in View mode`);
+    await keyboard.press('Escape');
+    await noted('the notice closed');
+  }
+  await page.locator('[data-tab="files"]').click();
+  await waitForRender(page);
+  await page.locator('.tabulator-row .tabulator-cell').nth(1).click();
+  await waitForRender(page);
+  if (await page.locator('[data-role="license-relationship"]').count()) {
+    await click('[data-role="license-relationship"]');
+    await noted('the relationship of a license');
+    await page.goBack();
+    await noted('back from it');
+  }
+  await role('mode-edit').click();
+  await page.locator('[data-tab="packages"]').click();
+  await waitForRender(page);
+  await page.locator('.tabulator-row .tabulator-cell').nth(1).click();
+  await noted('Edit mode');
+  await fill('name', 'a new name');
+  await note('the table after an edit of the panel');
+  const id = await field('spdxId').inputValue();
+  for (const value of ['', 'urn:new:id']) await fill('spdxId', value);
+  await page.locator('.tabulator-row').nth(1).locator('.tabulator-cell').nth(1).click();
+  await waitForRender(page);
+  await fill('spdxId', 'urn:new:id');
+  await fill('spdxId', id);
+  for (const [key, json] of [['x_text', '"a"'], ['x_number', '7'], ['x_flag', 'true'], ['x_json', '[1]'], ['x_text', '2'], ['x_bad', '[1']]) await add(key, json);
+  for (const [key, value] of [['x_number', 'abc'], ['x_number', '1e400'], ['x_number', '8'], ['x_json', '{'], ['x_json', '{"a": [2]}']]) await fill(key, value);
+  await field('x_flag').click();
+  await noted('a checkbox');
+  await click('button[data-key="x_text"]');
+  await noted('a property deleted');
+  await field('name').focus();
+  await noted('the list of a field');
+  await shot('panel-edit');
+  await keyboard.press('Escape');
+  for (const name of ['undo', 'undo', 'undo', 'redo']) {
+    await role(name).click();
+    await noted(name);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noted('on a phone');
+  await shot('panel-phone');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await role('mode-view').click();
+  await noted('View mode');
+}
+
+// Today's page without a graph has no such control, so the page is compared with what the control said.
+async function driveRelated({ page, role, note }) {
+  const label = () => page.locator('[data-role="details-panel-label"]').innerText(), choice = page.locator('[data-role="details-go-to-choice"]');
+  await page.locator('[data-tab="files"]').click();
+  await waitForRender(page);
+  await page.locator('.tabulator-row .tabulator-cell').nth(1).click();
+  await waitForRender(page);
+  const first = await label(), count = await choice.locator('option').count();
+  for (let at = 0; at < Math.min(count, 5); at++) {
+    const name = (await choice.locator('option').nth(at).innerText()).replace(/^.*?: /, '');
+    await choice.selectOption({ index: at });
+    await page.locator('#details-panel button[data-role="details-go-to"]').click();
+    await waitForRender(page);
+    const isThere = (await label()).startsWith(name), isSelected = await page.locator('.tabulator-row[aria-selected="true"], .tabulator-row.selected').count() > 0;
+    await page.goBack();
+    await waitForRender(page);
+    if (!isThere || await label() !== first) throw new Error(`The related element ${name} was not shown, or Back did not return from it (row marked: ${isSelected})`);
+  }
+  console.log(`went to ${Math.min(count, 5)} of ${count} related elements and back`);
+}
+
 async function drive(browser, side, file) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage(), log = [], errors = [], { keyboard } = page;
@@ -53,6 +164,20 @@ async function drive(browser, side, file) {
 
   await page.goto(pathToFileURL(resolve(file)).href);
   await page.waitForSelector('.tabulator-row');
+  const save = async () => {
+    const [saved] = await Promise.all([page.waitForEvent('download'), role('export-json').click()]), path = `${shots}/${side}-${part}.json`;
+    await saved.saveAs(path);
+    log.push(['export', [saved.suggestedFilename(), createHash('sha256').update(readFileSync(path)).digest('hex')]]);
+  };
+  if (part === 'panel') {
+    const tools = { page, role, note, shot, clipboard };
+    await drivePanel(tools);
+    // Differs until the page on the kernel writes a new CreationInfo for an edited document.
+    await save();
+    if (side === 'kernel') await driveRelated(tools);
+    await context.close();
+    return { log, errors };
+  }
   // For each tab the columns to sort by and those to filter by value. A tab without rows is only drawn.
   const TABS = {
     packages: [['version', 'version', 'name'], ['version', 'dependencies']], files: [['id', 'id', 'hashes'], ['name', 'package']],
@@ -142,8 +267,7 @@ async function drive(browser, side, file) {
   await note('forward');
   await role('scope-clear').click();
   await note('scope cleared');
-  const [saved] = await Promise.all([page.waitForEvent('download'), role('export-json').click()]), path = await saved.path();
-  log.push(['export', [saved.suggestedFilename(), createHash('sha256').update(readFileSync(path)).digest('hex')]]);
+  await save();
   await role('menu').click();
   await page.locator('[data-lang="ja"]:visible').click();
   await role('menu').click();

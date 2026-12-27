@@ -1043,7 +1043,7 @@ async function cellEdit(page, name, shotPrefix) {
   const after = await cell.innerText();
   const stored = await page.evaluate(() => document.querySelector('#details-panel [data-key="software_primaryPurpose"]')?.value);
   console.log(name, 'cell edit:', JSON.stringify({ before, offered: offered.length, narrowed, after, stored }));
-  if (after !== wanted || (!onKernel && stored !== wanted)) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the details panel`);
+  if (after !== wanted || stored !== wanted) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the details panel`);
   if ((await page.locator('[data-role="combobox-list"]').count()) !== 0) fail('the candidate list stayed after the edit');
   await page.click('[data-role="undo"]');
   await waitForRender(page);
@@ -1213,8 +1213,7 @@ async function copyByMenu(page, fail, role, said) {
 
 async function tabToUnrenderedRow(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
-  // The page on the kernel has no details yet, and its address names the element.
-  const selected = () => (onKernel ? page.evaluate(() => location.hash) : page.inputValue('#details-panel [data-key="name"]'));
+  const selected = () => page.inputValue('#details-panel [data-key="name"]');
   await page.click('[data-role="tab"][data-tab="files"]');
   await waitForRender(page);
   await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]');
@@ -1364,7 +1363,7 @@ async function rangeCopy(page, name, shotPrefix) {
   await waitForRender(page);
   await page.waitForSelector('.tabulator-row');
 
-  await page.locator(onKernel ? '#details-panel' : '#details-panel h2, #details-panel h3, #details-panel label').first().click({ clickCount: 3 });
+  await page.locator('#details-panel h2, #details-panel h3, #details-panel label').first().click({ clickCount: 3 });
   await waitForRender(page);
   if (await page.evaluate(() => getSelection().isCollapsed)) fail('not tested: a triple click in the details panel selected no text before Select column');
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
@@ -3286,8 +3285,13 @@ async function largeDetails(page, fail) {
   await page.click('[data-role="details-go-to"]');
   await page.waitForFunction(() => document.querySelector('[data-role="details-type"]')?.textContent === 'software_Package', null, { timeout: 10_000 }).catch(() => {});
   const relative = await shown();
-  if (relative.type !== 'software_Package' || relative.marked.length !== 0) fail(`the referencing element of ${clicked} shows ${JSON.stringify(relative)}`);
+  // The view of a large document stays on its tab, which has no row of the package.
+  if (relative.type !== 'software_Package' || relative.marked.length !== (onKernel ? 1 : 0)) fail(`the referencing element of ${clicked} shows ${JSON.stringify(relative)}`);
   if (await page.evaluate(() => document.activeElement === document.body)) fail('the focus is lost after going to a related element');
+  if (onKernel) {
+    await page.goBack();
+    await waitForRender(page);
+  }
   await page.evaluate(() => {
     for (const at of [1, 2]) document.querySelectorAll('.tabulator-row')[at].querySelector('[tabulator-field="c-name"]').click();
   });
@@ -3374,8 +3378,9 @@ async function largeView(page, name, shotPrefix) {
   }
 
   if (onKernel) {
+    const details = await largeDetails(page, fail);
     await largeQuestions(page, fail);
-    console.log(name, 'largeView:', JSON.stringify({ trip, first, second: await firstRow(), wanted }));
+    console.log(name, 'largeView:', JSON.stringify({ trip, first, second: await firstRow(), wanted, details }));
     return;
   }
   const details = await largeDetails(page, fail);
@@ -3430,6 +3435,14 @@ for (const view of [
     } else await cellHandleTouch(page, view.name, shotPrefix);
     await columnFilter(page, view.name, shotPrefix);
     await cellEdit(page, view.name, shotPrefix);
+    await page.locator('.tabulator-row .tabulator-cell').nth(2).click();
+    await waitForRender(page);
+    await detailsLayout(page, view.name, shotPrefix, 'table');
+    if (view.name === 'iphone') {
+      await page.click('[data-role="mode-edit"]');
+      await waitForRender(page);
+      await fieldSize(page, view.name, 'in the details panel in Edit');
+    }
     if (view.name === 'desktop') await largeView(page, view.name, shotPrefix);
     await page.close();
     continue;
