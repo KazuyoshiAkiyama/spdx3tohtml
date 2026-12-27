@@ -180,6 +180,16 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.equal(page.undo.disabled, true);
   });
 
+  it('says so in the table view too, which hides the toolbar of the graph', { skip: process.env['PAGE'] !== 'kernel' }, () => {
+    const inline = { type: 'security_Vulnerability', name: 'CVE-2026-0001' };
+    const page = open(documentOf([{ type: 'Bundle', spdxId: 'urn:bundle', name: 'bundle', element: ['urn:a', 'urn:b'], rootElement: ['urn:a', inline] }, FILE('urn:a', 'alpha'), FILE('urn:b', 'beta')]));
+    page.remove('urn:a');
+    page.click('[data-role="table-view"]');
+    page.choose('urn:b');
+    page.click('button[data-role="root-set"]');
+    assert.equal(page.find('[data-role="clip-status"]').textContent, 'Elements of the Security profile are read-only: the page does not change or delete them. It creates only security_Vulnerability');
+  });
+
   it('stays closed when the collection keeps a root, or keeps no member', () => {
     const page = open(sample());
     page.remove('urn:b');

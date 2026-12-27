@@ -1,10 +1,9 @@
 // What the page asks about an edit before it is made: the dialog of a removal, the types that a new relationship can have, and what a copy takes.
-import { relationshipEnds, type DeleteImpact, type RelationshipEnd, type RootCandidate } from '../model/edit.ts';
+import type { DeleteImpact, RelationshipEnd, RootCandidate } from '../model/edit.ts';
 import { parseDocument } from '../model/document.ts';
 import { copyFragment, type Copied } from '../model/fragment.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { impactIn } from './details.ts';
-import { matchesOf } from './graph.ts';
 import { word, wordsAsBytes, type Kernel } from './kernel.ts';
 import { elementsJson } from './view.ts';
 
@@ -26,19 +25,18 @@ export function rootCandidatesOf({ calls }: Kernel, node: number): RootCandidate
   return JSON.parse(calls.text()) as RootCandidate[];
 }
 
-// Not all elements at once, because the memory of the kernel never gets smaller.
-const ELEMENTS_AT_ONCE = 1 << 11;
+// Not all nodes at once, because the memory of the kernel never gets smaller.
+const NODES_AT_ONCE = 1 << 13;
 
-// relationshipEnds of src/model/edit.ts, of the whole document. A caller can end the task between two steps, but an edit between them ends the question.
-// shortcut: it reads each element as a whole for its id, type and name. The kernel can give only those if the dialogs open too slowly.
-export function* relationshipEndsOf(side: Kernel): Generator<void, RelationshipEnd[]> {
-  const nodes = yield* matchesOf(side, { style: 'full' }), found: RelationshipEnd[] = [];
-  for (let from = 0; from < nodes.length; from += ELEMENTS_AT_ONCE) {
-    const read = nodes.subarray(from, from + ELEMENTS_AT_ONCE);
-    for (const end of relationshipEnds(parseDocument(`{"@graph":${elementsJson(side, read, true)}}`))) found.push({ ...end, index: read[end.index]! });
+// relationshipEnds of src/model/edit.ts. A caller can end the task between two steps, but an edit between them ends the question.
+export function* relationshipEndsOf({ calls }: Kernel): Generator<void, RelationshipEnd[]> {
+  const found: RelationshipEnd[] = [];
+  for (let from = 0; ; from += NODES_AT_ONCE) {
+    const hasMore = calls.call('relationship_ends', from, from + NODES_AT_ONCE) === 1;
+    for (const end of JSON.parse(calls.text()) as RelationshipEnd[]) found.push(end);
+    if (!hasMore) return found;
     yield;
   }
-  return found;
 }
 
 // The two elements, and what joins them already. An element is not joined to itself.

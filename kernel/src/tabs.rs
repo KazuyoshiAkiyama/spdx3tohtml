@@ -138,7 +138,7 @@ impl Kind {
 }
 
 /// The kind of a node that was removed.
-const REMOVED: u32 = u32::MAX;
+pub const REMOVED: u32 = u32::MAX;
 
 /// The nodes that one step reads.
 const STEP: usize = 1 << 17;

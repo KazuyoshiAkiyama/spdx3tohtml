@@ -118,7 +118,6 @@ test/packed-page.test.ts: validates the document by the validator in its text, a
 test/packed-page.test.ts: writes a page that holds the document that Export JSON-LD writes
 test/packed-page.test.ts: writes the graph code and the validator into the page of Export HTML
 test/packed-page.test.ts: writes the page of Export as
-test/review-view.test.ts: says how many inline objects the graph leaves out
 test/root-dialog.test.ts: leaves rootElement empty when it is closed, and the model check reports it
 test/stream-input.test.ts: @graph three times: exit code 2, the message, and no output file
 test/stream-input.test.ts: @graph twice, the first not an array: exit code 2, the message, and no output file

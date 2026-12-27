@@ -3,7 +3,7 @@
 use crate::argument::Argument;
 use crate::scope::referrers;
 use crate::state::{with, words_of};
-use crate::tabs::{Property, Tabs, distinct};
+use crate::tabs::{Property, REMOVED, Tabs, distinct};
 use spdx3_rs::{LinkKey, Text, TextId, Value, json_string};
 use std::collections::BTreeSet;
 
@@ -182,5 +182,30 @@ extern "C" fn known() {
             known.push(document.get(ids.text()).is_some() as u32);
         }
         state.answer([known], []);
+    })
+}
+
+/// The answer is relationshipEnds of src/model/edit.ts for the nodes from `from` and before `to`, as JSON. 1 if the document has more nodes.
+#[unsafe(no_mangle)]
+extern "C" fn relationship_ends(from: u32, to: u32) -> u32 {
+    with(|state| {
+        let tabs = &state.made().tabs;
+        let end = tabs.node_end() as u32;
+        let ends = (from..to.min(end)).filter(|&node| tabs.kind_at(node) != REMOVED);
+        let ends = ends.filter_map(|node| {
+            let id = tabs.node(node).object().text("spdxId")?.to_str();
+            if id.is_empty() {
+                return None;
+            }
+            let class = tabs.class(tabs.kind_at(node));
+            let name = tabs.node_label(node).map(|name| name.to_str());
+            let [id, class, name] = [&*id, class, &name.unwrap_or_default()].map(json_string);
+            Some(format!(
+                r#"{{"index":{node},"id":{id},"type":{class},"name":{name}}}"#
+            ))
+        });
+        let ends = ends.collect::<Vec<_>>().join(",");
+        state.answer([], format!("[{ends}]"));
+        u32::from(to < end)
     })
 }

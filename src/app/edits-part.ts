@@ -150,6 +150,8 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
       answer: drawing((ids) => {
         if (version() !== asked) return;
         if (set(() => edits.set({ index: node, key: 'rootElement' }, [...ids]))) page.report({ kind: 'rooted', name, count: ids.length });
+        // The report stands in the toolbar of the graph.
+        else if (page.screen().page.kind === 'table') page.notify(text(lang(), 'read-only'));
         asked = version();
       }),
       done() {
