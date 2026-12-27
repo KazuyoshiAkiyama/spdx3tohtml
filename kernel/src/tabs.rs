@@ -150,11 +150,11 @@ const USERS_STEP: usize = 1 << 16;
 struct Users {
     /// The place in the document of the next node to read.
     next: usize,
-    /// The nodes with the id of a license.
+    /// The first node with each id of a license.
     is_license: Vec<bool>,
     /// A license and what uses it.
     pairs: HashSet<(u32, End), Seeded>,
-    /// By node.
+    /// How many users each license has, by node.
     counts: Vec<u32>,
 }
 

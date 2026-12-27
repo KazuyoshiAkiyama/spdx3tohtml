@@ -176,25 +176,6 @@ impl<'a> Needle<'a> {
             .contains(&tabs.document, text)
             .expect("the document has not changed")
     }
-    /// Does "algorithm: value" hold it across the colon? Makes no text, because it is asked for each file.
-    fn is_across(&self, algorithm: &str, value: &str) -> bool {
-        self.text.match_indices(':').any(|(at, _)| {
-            let (before, after) = (&self.text[..at], &self.text[at + 1..]);
-            let mut end = algorithm
-                .chars()
-                .rev()
-                .flat_map(|character| character.to_lowercase().rev());
-            let mut start = [' ']
-                .into_iter()
-                .chain(value.chars().flat_map(char::to_lowercase));
-            // The value first, because it rules out more cells.
-            after.chars().all(|wanted| start.next() == Some(wanted))
-                && before
-                    .chars()
-                    .rev()
-                    .all(|wanted| end.next() == Some(wanted))
-        })
-    }
 }
 
 /// The parts of drawn cells. In `texts`, the second text of a part follows its first one.
@@ -362,8 +343,7 @@ impl Cells {
             Cell::Hash(algorithm, value) => {
                 needle.is_in(tabs, algorithm)
                     || needle.is_in(tabs, value)
-                    || needle.may_join
-                        && needle.is_across(&string(tabs, algorithm), &string(tabs, value))
+                    || needle.may_join && self.text(tabs, cell).to_lowercase().contains(needle.text)
             }
             Cell::Given(text) => self.given.texts[text as usize].lower.contains(needle.text),
             Cell::List(_) if !needle.may_join => self.items(&cell).iter().any(|&item| match item {

@@ -2770,6 +2770,50 @@ afcd92a2b67fe5a5c2cf02ec8ba8bf05082f29f767ab232561d8a3663238c7ff
 53dcec98901600d1723b2be8667d7b4648986b04a2f23948fd69882919785f30
 export with a new CreationInfo
 954e8f3cfedd4a66ad23e699d1450fc06480bcfb109c5f72e918dcd4d60d123a
+document licenses that share an id, and a set that names itself
+seed 476366967
+> {"do":"delete","at":0,"withReferrers":true,"nodes":[0]}
+221212d6eab5d38e154a47860f9de30f888a81038530fc270310a117e1041ef6
+> {"do":"delete","at":0,"withReferrers":true,"nodes":[1]}
+6ee613e4735994d77adb0e36aa95a2812e5bf410ec58669eae770c878a0b6380
+> {"do":"create","type":"ai_AIPackage","name":"New ai_AIPackage","nodes":[]}
+40915f9d872032e40e920cedd5703d013d370c9ca8882873aba103dc1ca61701
+> {"do":"create","type":"dataset_DatasetPackage","name":"New dataset_DatasetPackage","nodes":[]}
+511f91d0042c4340dd9c9ab5e97a4bebe63ed09055ee31f7c4c79ef273a0fc45
+> {"do":"create","type":"build_Build","name":"New build_Build","nodes":[]}
+bc86135e591288a8d9dc55ae7243126a22b33006672e1ea201ca9dcabd1e16e9
+> {"do":"paste","of":"now","places":[1],"nodes":[4]}
+13fdddd96ca44824bed074c5516c1ad4ed64382e243e6a47ffee6d1f4ef5cdbe
+> {"do":"create","type":"expandedlicensing_ConjunctiveLicenseSet","name":"New expandedlicensing_ConjunctiveLicenseSet","nodes":[]}
+7da096848d658306bd48181695fe7957fcbb930b7d7fd55994d6d95c03cd667c
+> {"do":"set","at":3,"key":"dataset_dataCollectionProcess","value":"<b>&amp; </script>","nodes":[6]}
+814d98c6ef9b7016ac97ccca8eb66f047cad6a2112eead74eb1ad2d786505de6
+> {"do":"set","at":4,"key":"comment","value":"quote \" backslash \\ slash / apostrophe '","nodes":[7]}
+5d98f0df3da0d166517c1500f0dd6dc5346d2c6e5f66fa20fb5d2d303a918d97
+> {"do":"delete","at":3,"withReferrers":true,"nodes":[6]}
+6942e6e0b8f8bf27e07cc860ad68097b4dc757f9a27a3bb4ba2326672e3da065
+> {"do":"set","at":2,"key":"build_buildStartTime","value":"2040-10-09T08:01:14Z","nodes":[5]}
+1421aeffeb61d3c484f44ff47b870010945b83f0ea0c98d4ad25e03912fae7d4
+> {"do":"set","at":0,"key":"summary","value":"<b>&amp; </script>","nodes":[3]}
+932afa2e10efc22cd54c43e5337a26542092a3ac959306ececa3a4c351d7b5ae
+> {"do":"delete","at":2,"withReferrers":false,"nodes":[5]}
+6ecbfa8d828ce7140381a18a23b9d54eaf7ee882499c1cc1c1c1d50a559a05bc
+> {"do":"delete","at":0,"withReferrers":true,"nodes":[3]}
+9d23039c67ff1f5b4fe3fda152884e84225a4ddbd9253de394553cd5514240b2
+> {"do":"assign","selected":[0],"target":1,"relationshipType":"hasTestCase","direction":"in","nodes":[4,7]}
+ec72c4f62f13aa37bd50e478137957fbcd9bd431d8de739a4f6dab1980b9bd24
+> {"do":"create","type":"simplelicensing_LicenseExpression","name":"New simplelicensing_LicenseExpression","nodes":[]}
+7ffcfa87538fd4b57194bda7a27be8b24c76079ff879147eb2ad2373274e45c4
+> {"do":"create","type":"SoftwareAgent","name":"New SoftwareAgent","about":0,"nodes":[4]}
+3792d9236ece97745303ae544c90fa682f0a5cf3334cd569bc1d18e1c45135f0
+> {"do":"set","at":2,"key":"to","value":["urn:spdx:spdx3tohtml:00000000-0000-4000-8000-000000004001","urn:spdx:spdx3tohtml:00000000-0000-4000-8000-000000007001"],"nodes":[8]}
+5aa092afe6e926f88451ce5fa8dd6a05f18e9741f74d05f4d3eedf075cd6205f
+> {"do":"create","type":"dataset_DatasetPackage","name":"New dataset_DatasetPackage","about":2,"nodes":[8]}
+4f45203f67bb2ab238260c1a6144df949185a68d8f1817a9b36970a0f08594ba
+> {"do":"create","type":"Tool","name":"New Tool","nodes":[]}
+d2dbb05cefff851844c7e6f95cce377dab714894fa8efc3029dfeec35b7cc19f
+export with a new CreationInfo
+1e408be6f31a8e7aedf65371db0a50df18b461e753e678f05c9f8e88b4a52bf2
 document order of X and Y
 seed 599680170
 > {"do":"set","at":2,"key":"spdxId","value":"https://example.org/renamed-930416","nodes":[2]}

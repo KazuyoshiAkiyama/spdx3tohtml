@@ -98,7 +98,7 @@ impl View {
         })
     }
 
-    /// The rows of a tab in the scope of a package: only its contents limit them, and only in three tabs. The scope of a graph is `Tabs::scope_members`, which has more.
+    /// The rows of a tab in the scope of a package: only its contents limit them, and only in three tabs. A graph has its dependencies and neighbors too: `Tabs::scope_members`.
     pub fn in_scope(&mut self, tabs: &Tabs, tab: u8, scope: u32) -> Vec<u32> {
         let sheet = self.sheet(tabs, tab);
         let count = sheet.rows.len() as u32;

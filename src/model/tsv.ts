@@ -12,7 +12,7 @@ export function toTsv(lines: readonly (readonly string[])[]): string {
 
 // Excel starts a new row at a plain <br> of a pasted cell and keeps only this one inside the cell.
 const SAME_CELL_BREAK = '<br style="mso-data-placement:same-cell">';
-// One test for each of millions of cells is faster than a replacement for each character.
+// Most of millions of cells need no escape, and one test is faster than four replacements.
 const NEEDS_ESCAPE = /[&<>"\r\n]/;
 
 export function toHtmlTable(lines: readonly (readonly string[])[]): string {

@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "spdx3-rs"
 version = "0.0.2"
-source = "git+https://github.com/KazuyoshiAkiyama/spdx3-rs?rev=3f1e9256f5de2dc93f1de5f19a2f81302f21818a#3f1e9256f5de2dc93f1de5f19a2f81302f21818a"
+source = "git+https://github.com/KazuyoshiAkiyama/spdx3-rs?rev=9b0e596299ce82f2c85cecfaac8ddbec25e47bc4#9b0e596299ce82f2c85cecfaac8ddbec25e47bc4"
 
 [[package]]
 name = "spdx3tohtml-kernel"
