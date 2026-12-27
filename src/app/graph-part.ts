@@ -15,13 +15,13 @@ import { collapseAt, expandMore, NO_EXPANSION, startLimitOf, withoutFadingNodes,
 import { draws, type GraphElements, type GraphStyle } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
 import { displayName, nodeLabel, type TabId } from '../model/tabs.ts';
-import { askGraph, detailsOf, drawsElement, elementAt, matchesOf, neighborsOf, pinsFor, popupOf, type DrawnGraph } from '../kernel/index.ts';
+import { askGraph, detailsOf, drawsElement, elementAt, inlineObjectsOf, matchesOf, neighborsOf, pinsFor, popupOf, type DrawnGraph } from '../kernel/index.ts';
 
 type GraphState = Pick<View, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'toPin' | 'breadcrumb' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 // The way back to the table from the graph of a package, and the graph that was behind that table.
 interface TableReturn { to: string | null; tab: TabId; version: number; view: GraphView | null; backView: GraphView | null; graphState: GraphState }
 
-interface Drawing { graph: DrawnGraph; matching: number }
+interface Drawing { graph: DrawnGraph; matching: number; inline: number }
 
 const graphStateOf = ({ scope, depthLimit, depthAuto, expansion, toPin, breadcrumb, savedSelection, selected, picked, externalId }: View): GraphState => ({ scope, depthLimit, depthAuto, expansion, toPin, breadcrumb, savedSelection, selected, picked, externalId });
 const startState = (scope: string | null, selected: number | null): GraphState => ({ ...START_DEPTH, ...NO_NEIGHBORS, scope, selected, picked: selected === null ? [] : [selected], externalId: null });
@@ -36,7 +36,7 @@ export interface GraphTiming {
 export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageContext, { afterPaint, turn }: GraphTiming) {
   const { side, state, user, drawing } = page;
   const { view } = state, question = questions(turn);
-  const levelsOf = lastAnswer<readonly number[]>(), matchingOf = lastAnswer<number>(), graphOf = lastAnswer<DrawnGraph>();
+  const levelsOf = lastAnswer<readonly number[]>(), matchingOf = lastAnswer<number>(), inlineOf = lastAnswer<number>(), graphOf = lastAnswer<DrawnGraph>();
   let binding: GraphBinding | null = null, hasFailed = false, waitsForPaint = false;
   let savedView: GraphView | null = null, pendingView: GraphView | null = null, tableReturn: TableReturn | null = null;
   let boxSelect = false;
@@ -93,11 +93,12 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     // The full graph has a node for each element.
     const matching = query.trim() === '' && type === '' ? page.elementCount() : yield* matchingOf([made, query, type], function* () { return (yield* matchesOf(side, { style: 'full', query, type })).length; });
     yield* settleDepth();
+    const inline = yield* inlineOf([made], () => inlineObjectsOf(side, { scope }));
     const fade = depth.fade(), { expansion } = view();
     const graph = yield* graphOf([made, at, ...(at === null ? [scope, style, query, type, fade, expansion] : [])], function* () {
       return at === null ? yield* askGraph(side, { style, scope, query, type, depth: fade, expansion }) : neighborsOf(side, at);
     });
-    return { graph, matching };
+    return { graph, matching, inline };
   }
 
   function drawBinding(elements: GraphElements, layout: string): void {
@@ -142,13 +143,14 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     return filter === '' ? null : { kind: 'filter', filter };
   }
 
-  function countsLine(shown: GraphElements, matching: number, isReplaced: boolean): string {
+  function countsLine(shown: GraphElements, matching: number, inline: number, isReplaced: boolean): string {
     const lang = page.lang(), { depthLimit } = view(), nodes = shown.nodes.length, total = levels.reduce((sum, count) => sum + count, 0);
     return [
       text(lang, 'counts', { nodes, edges: shown.edges.length }),
       text(lang, 'showing', { shown: matching, total: page.elementCount() }),
       ...(depth.active() && depthLimit !== null && nodes < total ? [text(lang, 'depthCount', { shown: nodes, total, depth: depthLimit })] : []),
       ...(isReplaced ? [text(lang, 'layoutReplaced')] : []),
+      ...(inline > 0 ? [text(lang, 'inlineNotice', { count: inline })] : []),
       ...(hasFailed ? [text(lang, 'graphFailed')] : []),
     ].join(' · ');
   }
@@ -175,7 +177,7 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     });
   }
 
-  function place({ graph, matching }: Drawing): void {
+  function place({ graph, matching, inline }: Drawing): void {
     const lang = page.lang(), at = center(), layout = at === null ? view().layout : 'neighbors';
     drawn = withoutFadingNodes(graph.elements);
     keepDrawn(drawn);
@@ -187,7 +189,7 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     drawBinding(graph.elements, layout);
     binding?.setDepthFade(at === null ? depth.fade() : null);
     drawPopup();
-    counts = countsLine(drawn, matching, layoutEngine(layout, graph.elements) === 'columns');
+    counts = countsLine(drawn, matching, inline, layoutEngine(layout, graph.elements) === 'columns');
     const tasks = afterDrawn;
     afterDrawn = [];
     for (const task of tasks) task();

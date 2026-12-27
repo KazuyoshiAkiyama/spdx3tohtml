@@ -43,6 +43,25 @@ fn references_in<'a>(value: Value<'a>, key: &'a str, visit: &mut dyn FnMut(&'a s
     }
 }
 
+/// countInline of src/model/index.ts: the objects inside an object that have a `spdxId` or are a CreationInfo.
+fn inline_objects(object: Object) -> u32 {
+    object.iter().map(|(_, value)| inline_in(value)).sum()
+}
+
+fn inline_in(value: Value) -> u32 {
+    match value {
+        Value::Array(items) => items.iter().map(inline_in).sum(),
+        Value::Object(object) => {
+            let is_inline = object.text("spdxId").is_some()
+                || object
+                    .text("type")
+                    .is_some_and(|kind| kind == "CreationInfo");
+            u32::from(is_inline) + inline_objects(object)
+        }
+        _ => 0,
+    }
+}
+
 /// `graph` is there when all elements are read.
 #[derive(Default)]
 pub struct Whole {
@@ -64,6 +83,8 @@ pub struct Whole {
     round: u32,
     /// The number of edges in the graph that a filter chooses from: in the simplified one all but those of CreationInfo and `outside_edges`, in the full one those of relationships.
     own_edges: usize,
+    /// The `inline_objects` of all elements. Only the simplified graph counts them, because each question makes it.
+    pub inline_objects: u32,
 }
 
 impl Whole {
@@ -104,6 +125,7 @@ impl Whole {
     // shortcut: m sources and n targets make m x n edges, so 50,000 to 50,000 do not fit in the memory. Then the kernel needs a limit.
     fn read_simplified(&mut self, tabs: &Tabs, labels: &mut Labels, number: u32) {
         let node = tabs.node(number);
+        self.inline_objects += inline_objects(node.object());
         if !tabs.kind(number).is_relationship {
             for (property, label) in [
                 (Property::RootElement, ROOT_ELEMENT),

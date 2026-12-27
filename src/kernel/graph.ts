@@ -133,6 +133,9 @@ export function neighborsOf(kernel: Kernel, center: number): DrawnGraph {
 // The elements in the scope that match the query and the type, drawn or not.
 export const matchesOf = (kernel: Kernel, ask: GraphAsk): Generator<void, Uint32Array> => asked(kernel, ask, () => { kernel.calls.call('matches'); return kernel.calls.words(); });
 
+// The number of objects in the document that are written inside other objects. No graph draws them, and the scope and the filter do not change the number.
+export const inlineObjectsOf = (kernel: Kernel, ask: GraphAsk): Generator<void, number> => asked(kernel, ask, () => kernel.calls.call('inline_objects'));
+
 // Whether the element is drawn, as a node or as an edge.
 export const drawsElement = (kernel: Kernel, ask: GraphAsk, node: number): Generator<void, boolean> => asked(kernel, ask, () => kernel.calls.call('draws', node) === 1);
 

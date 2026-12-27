@@ -1,8 +1,9 @@
-import { ancestorsIn, askGraph, drawsElement, matchesOf, neighborsOf, pinsFor, type GraphAsk, type Kernel } from '../../src/kernel/index.ts';
+import { ancestorsIn, askGraph, drawsElement, inlineObjectsOf, matchesOf, neighborsOf, pinsFor, type GraphAsk, type Kernel } from '../../src/kernel/index.ts';
 import { runThrough } from '../../src/kernel/node.ts';
 import { ancestorsOf, drawnAt, NO_EXPANSION, type Expansion } from '../../src/model/depth.ts';
 import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
 import { depthElements, elementsToDraw, scopeDepth, scopedElements } from '../../src/model/drawn-graph.ts';
+import { documentIndex } from '../../src/model/index.ts';
 import { draws, typeLegend, type GraphElements } from '../../src/model/presentation.ts';
 import { objectMatches } from '../../src/model/query.ts';
 import { listedTypes } from '../../src/model/classify.ts';
@@ -52,6 +53,7 @@ export function compareGraphs(name: string, doc: SpdxDocument, side: Kernel, nod
     same(label, expected, placed(elements));
     same(`${label}, levels`, [info.max, counts], [Math.max(0, levels.length - 1), levels]);
     same(`${label}, types`, typeLegend(whole).map((entry) => [entry.type, entry.count]).sort(), [...types].sort());
+    same(`${label}, objects inside others`, documentIndex(doc).inlineObjects, runThrough(inlineObjectsOf(side, ask)));
     const one = int(graph.length), matching = whole.nodes.flatMap(({ data: { index } }) => (index >= 0 && objectMatches(graph[index]!, filter) ? [index] : []));
     same(`${label}, matches`, matching, [...runThrough(matchesOf(side, ask))].map(placeOf));
     same(`${label}, is ${one} drawn`, draws(expected, one), runThrough(drawsElement(side, ask, nodes[one]!)));
