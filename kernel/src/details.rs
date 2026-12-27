@@ -29,14 +29,13 @@ impl Tabs {
         let (mut properties, mut licenses, mut loops) = (Vec::new(), Vec::new(), Vec::new());
         // Several references of an element come in a row.
         let (mut last, mut last_edge) = (None, None);
+        let edges = EDGES.map(|property| self.key(property));
         for link in referrers(self.node(node)) {
             let from = u32::from(link.from.at());
             if let LinkKey::Property(key) = link.key {
-                let edge = EDGES
-                    .into_iter()
-                    .find(|&property| self.key(property) == Some(key));
+                let edge = edges.iter().position(|&edge| edge == Some(key));
                 // The reference can also stand in an object inside the element.
-                if let Some(edge) = edge
+                if let Some(edge) = edge.map(|at| EDGES[at])
                     && last_edge.replace((from, key)) != Some((from, key))
                     && self.ids(from, edge).into_iter().any(|own| Some(own) == id)
                 {

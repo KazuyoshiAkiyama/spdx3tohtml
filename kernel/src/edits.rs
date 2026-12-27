@@ -94,6 +94,7 @@ impl Tabs {
         let mut changed = BTreeSet::new();
         let mut gone: BTreeSet<Text> = BTreeSet::new();
         let mut queue = vec![node];
+        let members = MEMBERS.map(|of| self.key(of));
         while let Some(node) = queue.pop() {
             let node = self.node(node);
             let Some(id) = node.id().filter(|id| id.nodes().nth(1).is_none()) else {
@@ -104,7 +105,7 @@ impl Tabs {
             let mut last = None;
             for link in node.referrers() {
                 let is_end = match link.key {
-                    LinkKey::Property(key) if !self.is_member_key(key) => continue,
+                    LinkKey::Property(key) if !members.contains(&Some(key)) => continue,
                     LinkKey::Property(_) => false,
                     _ => true,
                 };
@@ -137,10 +138,6 @@ impl Tabs {
             changed,
             gone,
         }
-    }
-
-    fn is_member_key(&self, key: Key) -> bool {
-        MEMBERS.iter().any(|&of| self.key(of) == Some(key))
     }
 
     /// The change that removes a node with its `Cascade`.
