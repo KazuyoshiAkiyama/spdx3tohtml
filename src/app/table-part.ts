@@ -2,6 +2,7 @@
 import { text } from './i18n.ts';
 import { kernelRows, type Question } from './kernel-rows.ts';
 import type { PageContext } from './page-context.ts';
+import { adopted } from './page-state.ts';
 import { searchField } from './search-field.ts';
 import { createTablePage, type TablePage } from './table-page.ts';
 import { PAGE_ROWS } from './table-pager.ts';
@@ -14,11 +15,18 @@ import { countIn, documentTab, elementAt, tableView } from '../kernel/index.ts';
 type Wanted = { node: number } | { key: string };
 type ByTab<T> = Partial<Record<TabId, T>>;
 
-export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageContext) {
+export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageContext, graph: { openPackageGraph(node: number): void; showInGraph(node: number): void } | null) {
   const { side, edits, state, layout, drawing, user, notHere } = page;
   let sorts: ByTab<TableSort> = {}, filters: ByTab<ColumnFilters> = {}, within: ByTab<string> = {};
   let grid: Pick<Grid<Row>, 'scrollToElement'> | null = null;
   const field = searchField(page.searchDelay), shownRows = kernelRows(side, edits.given);
+  // The page builds the panel again for another object.
+  let panel: { version: number; sections: ReturnType<typeof documentTab> } | null = null;
+  const documentPanel = (): ReturnType<typeof documentTab> => {
+    const { version } = side.facts();
+    if (panel?.version !== version) panel = { version, sections: documentTab(side) };
+    return panel.sections;
+  };
   const setFilters = (tab: TabId, next: ColumnFilters): void => { filters = { ...filters, [tab]: next }; };
   const setWithin = (tab: TabId, query: string): void => { within = { ...within, [tab]: query }; };
 
@@ -55,7 +63,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
     if (isHidden()) setFilters(tab, NO_FILTERS);
   }
 
-  const selectRow = ({ index, key }: Pick<Row, 'index' | 'key'>): void => state.show({ selected: index, selectedRow: { tab: page.screen().tab, key } });
+  const selectRow = ({ index, key }: Pick<Row, 'index' | 'key'>): void => state.select(index, { tab: page.screen().tab, key });
 
   function openFinding(key: string, scope: number | null): void {
     const tab = 'vulnerabilities', row = rowIn(everyRow(tab, null), { key }), { query, type } = state.view();
@@ -86,7 +94,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
     const name = text(page.lang(), 'newElementName', { type: add.type });
     let node = 0;
     if (!state.edit(() => { node = edits.add(add.type, name); })) return;
-    state.select(node);
+    state.show(adopted(node));
     clearFiltersThatHide(tab, { node });
     page.afterDrawing(() => showRow({ node }, true));
   }
@@ -134,6 +142,10 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
       page.render();
       return isDone;
     },
+    ...(graph && {
+      packageGraph: user(graph.openPackageGraph),
+      showInGraph: graph.showInGraph,
+    }),
     add: user(add),
     remove: user(page.remove),
     finding: user(openFinding), scope: drawing(state.setScope), clearScope: drawing(() => state.setScope(null)), inspect: user(page.inspect),
@@ -169,7 +181,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
         selectedRowKey: selectedRow?.tab === tab ? selectedRow.key : null,
         scope: scope === null ? null : displayName(elementAt(side, scope)),
         graphFilter: { query, type },
-        panel: asked ? [] : documentTab(side), document, diff: null,
+        panel: asked ? [] : documentPanel(), document, diff: null,
       });
     },
   };

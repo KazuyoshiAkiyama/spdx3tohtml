@@ -127,4 +127,11 @@ describe('a page that validates after it is shown', () => {
     assert.equal(page.attached(), 1);
     assert.equal(page.root.querySelector('[data-role="graph-preparing"]'), null);
   });
+
+  it('shows the counts of the graph that it draws after the notice', (t) => {
+    const page = openPage(SOURCE, t);
+    page.click('[data-role="graph-view"]');
+    page.run(page.frames);
+    assert.match(page.find('[data-role="counts"]').textContent ?? '', /^Nodes [1-9]/);
+  });
 });

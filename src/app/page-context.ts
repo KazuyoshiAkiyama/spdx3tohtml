@@ -1,6 +1,7 @@
 import type { copyCommands } from './clipboard.ts';
 import type { PageState } from './page-state.ts';
-import type { Screen, ScreenEvent } from './screen.ts';
+import type { Report } from './report.ts';
+import type { PopupContent, Screen, ScreenEvent, ViewName } from './screen.ts';
 import type { Lang } from '../html/page.ts';
 import type { CellSource } from '../model/cell.ts';
 import type { TableLayout } from '../model/tables.ts';
@@ -23,14 +24,25 @@ export interface PageContext {
   // Draws the page after an action. That of `user` is also a step that the browser can go back over.
   drawing: Action;
   user: Action;
+  // Draws a part after a long question, and then what depends on it.
+  drawLater(place: () => void): void;
   // Runs once after the next drawing.
   afterDrawing(work: () => void): void;
   notify(message: string): void;
   notHere(): void;
   // Shows the property in the details panel.
   inspect(source: CellSource): void;
-  // Shows an element where the page shows elements, in one step of undo.
+  // Shows an element where the page shows elements, in one step of undo. It draws the page itself, because it can wait for a question.
   goTo(node: number): void;
+  // Shows the row of an element in its tab.
+  reveal(node: number): void;
+  // Shows the table or the graph.
+  showView(view: ViewName, popup?: PopupContent): void;
+  popupOfSelection(): PopupContent;
+  editSelected(): void;
+  // What the toolbar of the graph says of the last action.
+  report(report: Report | null): void;
+  elementCount(): number;
   // Removes the selected element.
   remove(): void;
   // False outside of Edit mode. In View mode the user then sees how to start editing.

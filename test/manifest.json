@@ -33,7 +33,7 @@
     { "match": "src/model/{inspect,scope,tsv,spdx2-fields}.ts", "categories": ["table", "page"] },
     { "match": "src/model/export-name.ts", "categories": ["export-and-shell", "edit", "page"] },
     { "match": "src/model/license-texts.ts", "categories": ["page", "cli", "release"] },
-    { "match": "src/app/{graph,graph-binding,graph-script,hit,layout,paint,shapes,labels,depth-control}.ts", "categories": ["graph", "page"] },
+    { "match": "src/app/{graph,graph-binding,graph-part,graph-script,hit,layout,paint,shapes,labels,depth-control}.ts", "categories": ["graph", "page"] },
     { "match": "src/app/{table,table-page,table-pager,table-status,cells}.ts", "categories": ["table", "page"] },
     { "match": "src/app/clipboard.ts", "categories": ["table", "edit", "page"] },
     { "match": "src/app/{add-dialogs,cell-editor,delete-dialog,edit-commands,details-panel}.ts", "categories": ["edit", "page"] },

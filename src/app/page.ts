@@ -8,23 +8,29 @@ import { download } from './download.ts';
 import { fileStem } from './export-as.ts';
 import { focusIsLost, rememberFocusTarget, restoreFocus } from './focus.ts';
 import { text } from './i18n.ts';
+import type { GraphAttach } from './graph-binding.ts';
+import { fillTypeFilter } from './graph-chrome.ts';
+import { graphPart } from './graph-part.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
+import { NO_NODE_ACTIONS } from './node-actions.ts';
 import type { PageContext } from './page-context.ts';
-import { pageState } from './page-state.ts';
-import { editNoticeShown, nextScreen, startScreen, type InteractionMode, type ScreenEvent } from './screen.ts';
+import { adopted, pageState } from './page-state.ts';
+import { reportText, type Report } from './report.ts';
+import { editNoticeShown, nextScreen, popupOpen, popupRequested, startScreen, type InteractionMode, type PopupContent, type ScreenEvent, type ViewName } from './screen.ts';
 import { searchField } from './search-field.ts';
 import type { ShellCommands, ShellHandle } from './shell.ts';
 import { columnCheck } from './table-page.ts';
 import { tablePart } from './table-part.ts';
 import type { GridMount } from './table.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
-import type { Lang } from '../html/page.ts';
+import type { Lang, Views } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
+import { isRelationship } from '../model/document.ts';
 import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { Notices } from '../notice/notices.ts';
-import { classesOf, countIn, editing, exportPieces, firstNodeOfId, NONE, prepareReferences, prepareUsers, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
+import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, NONE, prepareReferences, prepareUsers, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
 import { turn } from './open-kernel.ts';
 
 const SEARCH_DELAY = 200;
@@ -41,6 +47,10 @@ export interface PageOptions {
   lang: Lang;
   mode?: InteractionMode | 'viewOnly';
   grid: GridMount;
+  attachGraph: GraphAttach;
+  icon?: string;
+  start?: ViewName;
+  views?: Views;
   clipboard: () => ClipboardApi | undefined;
   layout?: TableLayout;
   licenseTexts?: LicenseTexts;
@@ -48,16 +58,28 @@ export interface PageOptions {
   searchDelay?: number;
   // Runs work after the drawing, also in a page that draws no frames.
   afterPaint?: (work: () => void) => void;
+  // Ends the task in a long question. Without it, each question runs through.
+  turn?: () => Promise<void>;
 }
 
-export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint }: PageOptions): { unmount: () => void } {
+export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint, turn: endTask, attachGraph, icon = '', start = 'table', views = 'both' }: PageOptions): { unmount: () => void } {
   showProperties(side, layoutPropertyKeys(layout));
   const edits = editing(side, findings, (count) => clip.notify(`${HALVES_REPLACED[lang]}: ${count}`));
-  const state = pageState(side, (reason) => clip.notify(`${REFUSED[lang]}: ${reason}`), () => send({ type: 'editNoticeClosed' }));
-  let screen = startScreen(mode, 'table', 'table');
+  const state = pageState(side, {
+    refused: (reason) => clip.notify(`${REFUSED[lang]}: ${reason}`),
+    selectionChanges: () => send({ type: 'editNoticeClosed' }),
+    selected: () => { report = null; },
+    popup: () => popupRequested(screen),
+    showPopup: (popup) => send({ type: 'popup', popup }),
+  });
+  let screen = startScreen(mode, start, views);
   let shell: ShellHandle | null = null;
   let tables: ReturnType<typeof tablePart> | null = null;
+  let graph: ReturnType<typeof graphPart> | null = null;
   let details: ReturnType<typeof detailsPart> | null = null;
+  let report: Report | null = null;
+  // The size of a table that was hidden is known after it is shown.
+  let isTableNew = false;
   // What had the focus before the notice about the View mode.
   let noticeFrom: (() => HTMLElement | null) | null = null;
   let isExporting = false;
@@ -82,9 +104,21 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     if (document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) document.activeElement.blur();
     if (licenses.dialog.open) licenses.dialog.close();
     send({ type: 'tab', tab: want.tab });
-    // Going back in the browser is no step of undo.
-    state.show({ type: want.type, scope: want.scope });
-    tables?.open(want.filters, want.row, firstNodeOfId(side, want.element));
+    const node = firstNodeOfId(side, want.element);
+    state.quietly(() => {
+      state.show({ type: want.type });
+      state.setScope(firstNodeOfId(side, want.scope));
+      graph?.open(want.breadcrumb.flatMap((id) => firstNodeOfId(side, id) ?? []), want.page === 'graph' && want.graphReturnsToTable, want.tab);
+      if (tables) tables.open(want.filters, want.row, node);
+      else state.select(node);
+      send({ type: 'popup', popup: popupOfSelection() });
+      if (screen.page.kind !== want.page && screen.views === 'both') showView(want.page);
+      if (screen.page.kind === 'graph') {
+        afterDrawing = null;
+        // The table behind the graph shows the tab of the address.
+        tables?.draw(state.scope());
+      }
+    });
     render();
   }, afterPaint);
   const drawing = <A extends unknown[]>(action: (...args: A) => void) => (...args: A): void => {
@@ -111,10 +145,35 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     send({ type: 'editAttempted' });
     return screen.mode.kind === 'edit';
   };
+  function popupOfSelection(): PopupContent {
+    const { externalId, selected } = state.view();
+    if (externalId !== null) return 'external';
+    return selected !== null && !isRelationship(elementAt(side, selected)) ? 'element' : 'none';
+  }
+
+  function showView(view: ViewName, popup = popupOfSelection()): void {
+    if (view === 'graph') {
+      send({ type: 'page', page: 'graph', popup });
+      return graph?.resize();
+    }
+    graph?.leavePackageGraph(true);
+    isTableNew ||= screen.page.kind === 'graph';
+    send({ type: 'page', page: 'table' });
+  }
+
+  function editSelected(): void {
+    send({ type: 'panelRequested' });
+    const isAllowed = allowEdit();
+    render();
+    if (isAllowed) shell?.detailsPanel.querySelector<HTMLElement>('input, textarea, select')?.focus();
+  }
+
   const step = (isForward: boolean) => (): void => {
     flush();
     send({ type: 'editNoticeClosed' });
     state.step(isForward);
+    graph?.forgetViews();
+    report = null;
     render();
   };
   const search = (query: string): void => {
@@ -122,50 +181,72 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     state.change({ query });
     render();
   };
+  const searchNext = (step: 1 | -1) => (query: string): void => {
+    if (screen.page.kind !== 'graph') return search(query);
+    if (query !== state.view().query) state.change({ query });
+    graph?.showMatch(step);
+  };
 
   function currentNav(): Nav {
-    const { selected, selectedRow, scope, type } = state.view(), { tab } = screen;
-    return { page: 'table', tab, element: state.idOf(selected), row: selectedRow?.tab === tab ? selectedRow.key : null, scope, breadcrumb: [], type, filters: tables?.filters() ?? {}, graphReturnsToTable: false };
+    const { selected, selectedRow, scope, type, breadcrumb } = state.view(), { tab } = screen;
+    return {
+      page: screen.views === 'both' ? screen.page.kind : 'table', tab, element: state.idOf(selected), row: selectedRow?.tab === tab ? selectedRow.key : null, scope,
+      breadcrumb: breadcrumb.flatMap((node) => state.idOf(node) ?? []), type, filters: tables?.filters() ?? {}, graphReturnsToTable: graph?.returnsToTable() ?? false,
+    };
   }
 
-  let typeOptions: { version: number; types: string[] } | null = null;
-  function fillTypeFilter(): void {
+  let known: { version: number; types: string[]; elementCount: number } | null = null;
+  function classesNow() {
     const { version } = side.facts();
-    if (typeOptions?.version !== version) {
-      const { classes, listed } = classesOf(side);
-      typeOptions = { version, types: [...new Set([...classes, ...listed])].filter((type) => type !== '').sort((a, b) => a.localeCompare(b)) };
+    if (known?.version !== version) {
+      const { classes, counts, listed } = classesOf(side);
+      known = { version, elementCount: counts.reduce((sum, count) => sum + count, 0), types: [...new Set([...classes, ...listed])].filter((type) => type !== '').sort((a, b) => a.localeCompare(b)) };
     }
-    if (!typeOptions.types.includes(state.view().type)) state.show({ type: '' });
-    types.replaceChildren(...['', ...typeOptions.types].map((type) => {
-      const option = el(document, 'option', { text: type === '' ? text(lang, 'allTypes') : type });
-      option.value = type;
-      option.selected = type === state.view().type;
-      return option;
-    }));
+    return known;
   }
 
-  function render(): void {
-    if (!shell || !tables || !details) return;
+  // Draws, and gives the focus back to what the drawing replaced.
+  function redraw(place: () => void): void {
     const find = rememberFocused();
-    fillTypeFilter();
-    const scope = state.scope(), { query } = state.view();
-    if (scope === null) state.show({ scope: null });
-    if (query !== drawnQuery) root.querySelector<HTMLInputElement>('input[data-role="search"]')!.value = drawnQuery = query;
-    tables.draw(scope);
-    shell.validation.textContent = `${text(lang, 'validation')}: ${NOT_HERE[lang]}`;
-    shell.update({
-      counts: '', backHidden: true, detailsLabel: details.draw(), undoDisabled: !state.canStep(false), redoDisabled: !state.canStep(true), bulkStatus: '', boxSelect: false, bulkDisabled: true,
-      graphStyle: 'simplified', notExported: false, exportNotice: { text: '', unconfirmed: false }, layout: 'dagre',
-    });
-    nav.drawn();
+    place();
+    drawAround();
     if (focusIsLost(document)) {
-      const next = details.leaving();
+      const next = details?.leaving();
       if (next) next.focus();
-      else if (find) restoreFocus(find() ?? noticeFrom?.() ?? root.querySelector<HTMLElement>('[data-role="tab"][aria-selected="true"]'));
+      else if (find) restoreFocus(find() ?? noticeFrom?.() ?? root.querySelector<HTMLElement>(screen.page.kind === 'graph' ? '#graph' : '[data-role="tab"][aria-selected="true"]'));
     }
+    if (isTableNew) tables?.redraw();
+    isTableNew = false;
     const work = afterDrawing;
     afterDrawing = null;
     work?.();
+  }
+
+  // Draws what depends on the table and on the graph.
+  function drawAround(): void {
+    if (!shell || !details) return;
+    const { breadcrumb, picked, graphStyle, layout } = state.view();
+    shell.update({
+      counts: graph?.counts() ?? '', backHidden: breadcrumb.length === 0, detailsLabel: details.draw(graph?.actions() ?? NO_NODE_ACTIONS), undoDisabled: !state.canStep(false), redoDisabled: !state.canStep(true),
+      bulkStatus: reportText(report, lang), boxSelect: graph?.boxSelect() ?? false, bulkDisabled: picked.length === 0, graphStyle, notExported: false, exportNotice: { text: '', unconfirmed: false }, layout,
+    });
+    nav.drawn();
+  }
+
+  function drawParts(): void {
+    if (!shell) return;
+    state.show({ type: fillTypeFilter(types, classesNow().types, state.view().type, lang) });
+    const scope = state.scope(), { query } = state.view();
+    if (scope === null) state.show({ scope: null });
+    if (query !== drawnQuery) root.querySelector<HTMLInputElement>('input[data-role="search"]')!.value = drawnQuery = query;
+    if (screen.page.kind === 'table') tables?.draw(scope);
+    graph?.draw();
+    shell.validation.textContent = `${text(lang, 'validation')}: ${NOT_HERE[lang]}`;
+  }
+
+  function render(): void {
+    if (!shell) return;
+    redraw(drawParts);
     const { made } = side.facts();
     if (made === preparedFor) return;
     preparedFor = made;
@@ -175,6 +256,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   // Makes what the first use of the details panel and of the tables of licenses and relationships would wait for, in short tasks.
   async function prepare(): Promise<void> {
     while (!prepareReferences(side)) await turn();
+    if (!tables) return;
     await turn();
     prepareUsers(side);
     await turn();
@@ -191,7 +273,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       send({ type: 'editNoticeClosed' });
       field.type(value, search);
     },
-    searchNext: (value) => field.now(value, search),
+    searchNext: (value, step) => field.now(value, searchNext(step)),
     lang(next) {
       lang = next;
       document.documentElement.lang = next;
@@ -199,14 +281,20 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       applyLabels();
       render();
     },
-    tab: user((tab: TabId) => send({ type: 'tab', tab })),
+    tab: user((tab: TabId) => {
+      send({ type: 'tab', tab });
+      showView('table');
+    }),
     collapse(collapsed) {
       send({ type: 'panelCollapsed', collapsed });
-      tables?.redraw();
+      if (screen.page.kind === 'graph') render();
+      else tables?.redraw();
     },
     collapseHeader(collapsed) {
       send({ type: 'headerCollapsed', collapsed });
-      tables?.redraw();
+      if (screen.page.kind === 'table') return tables?.redraw();
+      graph?.resize();
+      render();
     },
     mode(mode) {
       send({ type: 'mode', mode });
@@ -231,9 +319,23 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
         isExporting = false;
       }
     },
-    validation: () => shell?.validation.scrollIntoView({ block: 'start' }),
-    layout: notHere, boxSelect: notHere, graphStyle: notHere, page: notHere, exportHtml: notHere, exportAs: notHere, openElement: notHere, openRelationship: notHere,
-    bulk: notHere, copy: notHere, paste: notHere, back: notHere, zoom: notHere, palette: notHere, show: notHere,
+    validation() {
+      send({ type: 'panelRequested' });
+      render();
+      shell?.validation.scrollIntoView({ block: 'start' });
+    },
+    layout: drawing((layout) => { if (layout !== state.view().layout) state.change({ layout }); }),
+    boxSelect: drawing((isOn: boolean) => graph?.setBoxSelect(isOn)),
+    graphStyle: drawing((style) => graph?.chooseStyle(style)),
+    page: user((view: ViewName) => showView(view)),
+    show(view) {
+      if (view === 'table') user(() => graph?.showInTable())();
+      else graph?.showInGraph(state.view().selected);
+    },
+    back: drawing(() => graph?.back()),
+    zoom: (kind) => graph?.zoom(kind),
+    exportHtml: notHere, exportAs: notHere, openElement: notHere, openRelationship: notHere,
+    bulk: notHere, copy: notHere, paste: notHere, palette: notHere,
     detailsPanel: drawing((pinned: boolean) => send({ type: 'panelPinned', pinned })),
     closeEditNotice: drawing(() => send({ type: 'editNoticeClosed' })),
     dismissExportNotice: notHere, exportReceived: notHere,
@@ -249,39 +351,56 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       button.style.opacity = '0.4';
     }
     const page: PageContext = {
-      side, edits, state, layout, searchDelay, copies, send, render, drawing, user, notHere, allowEdit, lang: () => lang, screen: () => screen, notify: clip.notify,
+      side, edits, state, layout, searchDelay, copies, send, render, drawing, user, notHere, allowEdit, showView, popupOfSelection, editSelected, drawLater: redraw, lang: () => lang, screen: () => screen, notify: clip.notify,
       afterDrawing: (work) => { afterDrawing = work; },
       inspect({ index, key }) {
         send({ type: 'panelCollapsed', collapsed: false });
         state.select(index);
         afterDrawing = () => details?.focusField(key);
       },
-      goTo: (node) => state.asOneStep(() => {
-        state.select(node);
-        tables?.reveal(node);
-      }),
+      report: (next) => { report = next; },
+      elementCount: () => classesNow().elementCount,
+      reveal: (node) => tables?.reveal(node),
+      goTo(node) {
+        flush();
+        if (graph) graph.goTo(node);
+        else user(() => state.asOneStep(() => {
+          state.select(node);
+          tables?.reveal(node);
+        }))();
+      },
       remove() {
         const { selected } = state.view();
-        if (selected !== null && allowEdit() && state.edit(() => edits.remove(selected))) state.select(null);
+        if (selected !== null && allowEdit() && state.edit(() => edits.remove(selected))) {
+          state.show(adopted(null));
+          send({ type: 'popup', popup: 'none' });
+        }
       },
     };
-    tables = tablePart(api.table!.tableHost, grid, page);
-    details = detailsPart(api.detailsPanel, page, licenseTexts ?? null);
+    if (api.graph) graph = graphPart(api.graph, attachGraph, page, { afterPaint, turn: endTask });
+    if (api.table) tables = tablePart(api.table.tableHost, grid, page, graph);
+    details = detailsPart(api.detailsPanel, page, licenseTexts ?? null, graph);
     api.dialogHost.append(clip.element, licenses.dialog);
-    document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && !licenses.dialog.open && !tables?.dismiss() && editNoticeShown(screen)) commands.closeEditNotice(); }, { signal: closed.signal });
+    document.addEventListener('keydown', ({ key }) => {
+      if (key !== 'Escape' || licenses.dialog.open || tables?.dismiss() || !(popupOpen(screen) || editNoticeShown(screen))) return;
+      send({ type: 'editNoticeClosed' });
+      if (popupOpen(screen)) graph?.closePopup();
+      render();
+    }, { signal: closed.signal });
     applyLabels();
     if (!nav.start()) render();
   }
 
   root.replaceChildren();
   const app = createApp(App, {
-    initialLang: lang, initialScreen: screen, title, icon: document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '', exportable: true, commands, onReady: wire,
+    initialLang: lang, initialScreen: screen, title, icon, exportable: true, commands, onReady: wire,
   });
   app.mount(root);
   return {
     unmount() {
       closed.abort();
       nav.stop();
+      graph?.stop();
       field.stop();
       tables?.stop();
       app.unmount();

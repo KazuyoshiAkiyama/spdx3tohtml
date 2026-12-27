@@ -4,10 +4,12 @@ import type { ColumnConfig } from '../config/schema.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { afterPaint } from './after-paint.ts';
+import { graphAttach } from './graph-script.ts';
 import { initialLang, text } from './i18n.ts';
 import { messageOf, openKernel, turn } from './open-kernel.ts';
 import { mount } from './page.ts';
 import { mountTabulator } from './table.ts';
+import { GRAPH_SCRIPT } from '../html/page.ts';
 
 // Tabulator creates its rows in a timeout, so they are in the second frame.
 const afterRows = (work: () => void): void => afterPaint(() => afterPaint(work));
@@ -21,12 +23,13 @@ async function start(root: HTMLElement): Promise<void> {
   }
   const textOf = (id: string): string => document.getElementById(id)?.textContent ?? '';
   const columns = textOf('column-config'), licenseTexts = textOf('license-texts');
+  const view = root.getAttribute('data-view');
   try {
     // The script, the opening and the first drawing are tasks of their own, so that none of them is long.
     await turn();
     const opened = await openKernel(say);
     await turn();
-    mount({ root, ...opened, title: document.title, notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), grid: mountTabulator, clipboard: () => navigator.clipboard, afterPaint: afterRows, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }), ...(licenseTexts && { licenseTexts: JSON.parse(licenseTexts) as LicenseTexts }) });
+    mount({ root, ...opened, title: document.title, icon: document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '', notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), ...((view === 'table' || view === 'graph') && { views: view }), attachGraph: graphAttach(textOf(GRAPH_SCRIPT.id)), turn, grid: mountTabulator, clipboard: () => navigator.clipboard, afterPaint: afterRows, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }), ...(licenseTexts && { licenseTexts: JSON.parse(licenseTexts) as LicenseTexts }) });
   } catch (error) {
     console.error(error);
     say(error);
