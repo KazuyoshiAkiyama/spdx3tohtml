@@ -15,8 +15,7 @@ export const WAITING_EXTRAS = 'VEX and diff';
 
 // The functions of scripts/browser-smoke.mjs that PAGE=kernel leaves out, and what they wait for.
 export const WAITING_SMOKE: Readonly<Record<string, readonly string[]>> = {
-  graph: ['tablePage', 'labels', 'graphPopup', 'goToRelated', 'labelPriority', 'backForward'],
-  edits: ['palette', 'phonePaste', 'focusReturn', 'graphGestures', 'graphDrag', 'tableRows', 'toolbar', 'dragOverLinks', 'menuAfterScroll', 'copyOfCutCopyright', 'cellCommitKeepsScroll', 'rowsOnEmptyTabs', 'interactions'],
+  edits: ['tablePage', 'graphPopup', 'palette', 'phonePaste', 'focusReturn', 'graphGestures', 'tableRows', 'toolbar', 'dragOverLinks', 'menuAfterScroll', 'copyOfCutCopyright', 'cellCommitKeepsScroll', 'rowsOnEmptyTabs', 'interactions'],
   validation: ['goToIssue', 'keyboard', 'audit', 'language', 'packageFindings'],
   diff: ['diff'],
 };

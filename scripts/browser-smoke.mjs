@@ -983,21 +983,19 @@ async function vulnerabilityTab(page, name, shotPrefix) {
   await page.click('[data-role="filters-clear"]');
   await waitForRender(page);
   const link = page.locator('.tabulator-cell[tabulator-field="c-product"] [data-role="package-graph"]').first();
-  if (!onKernel) {
-    if ((await link.count()) === 0) {
-      fail('no product of the vulnerabilities tab is a link to its package');
-    } else {
-      const label = await link.textContent();
-      await link.click();
-      await waitForRender(page);
-      await page.waitForSelector('canvas');
-      const landed = await page.evaluate(() => ({ page: document.querySelector('.shell')?.getAttribute('data-shown-view'), chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null }));
-      if (landed.page !== 'graph' || !landed.chip?.includes(label ?? '\u0000')) fail(`following ${label} did not open its graph: ${JSON.stringify(landed)}`);
-      await page.click('#graph-view [data-role="scope-clear"]');
-      await page.click('[data-role="table-view"]');
-      await page.waitForSelector('.tabulator-row');
-      await waitForRender(page);
-    }
+  if ((await link.count()) === 0) {
+    fail('no product of the vulnerabilities tab is a link to its package');
+  } else {
+    const label = await link.textContent();
+    await link.click();
+    await waitForRender(page);
+    await page.waitForSelector('canvas');
+    const landed = await page.evaluate(() => ({ page: document.querySelector('.shell')?.getAttribute('data-shown-view'), chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null }));
+    if (landed.page !== 'graph' || !landed.chip?.includes(label ?? '\u0000')) fail(`following ${label} did not open its graph: ${JSON.stringify(landed)}`);
+    await page.click('#graph-view [data-role="scope-clear"]');
+    await page.click('[data-role="table-view"]');
+    await page.waitForSelector('.tabulator-row');
+    await waitForRender(page);
   }
   await page.click('[data-role="tab"][data-tab="packages"]');
   await waitForRender(page);
@@ -1441,7 +1439,7 @@ async function rangeMenuCopy(page, name) {
     if (!same(menuTable, shown)) fail(`the menu copy of a block pasted ${JSON.stringify(menuTable)} as HTML, not a table of the selected cells`);
 
     await primeClipboard(page, 'smoke-menu-one');
-    await cell(0, 1).click();
+    await cell(0, 1).click(PADDING_CORNER);
     await waitForRender(page);
     const wanted = (await shownRange(page))[0]?.[0];
     const one = await rightClick(cell(0, 1));
@@ -2574,6 +2572,7 @@ async function backForward(page, name, shotPrefix) {
   const returnShown = () => page.locator('#graph-view [data-role="graph-return"]').isVisible();
   await reloadPage(page);
   await page.locator('.tabulator-row').nth(0).click({ button: 'right' });
+  await waitForRender(page);
   const table = await hashNow();
   await page.click('[data-role="menu-package-graph"]');
   await expect('Package graph', { page: 'graph' });
@@ -3278,7 +3277,7 @@ async function largeDetails(page, fail) {
   const nameOf = (row) => page.locator('.tabulator-row').nth(row).locator('.tabulator-cell[tabulator-field="c-name"]').textContent();
   const keyOf = (row) => page.locator('.tabulator-row').nth(row).getAttribute('data-key');
   const [clicked, first, last] = [await nameOf(0), await nameOf(1), await nameOf(2)];
-  await page.locator('.tabulator-row').nth(0).locator('.tabulator-cell[tabulator-field="c-name"]').click();
+  await page.locator('.tabulator-row').nth(0).locator('.tabulator-cell[tabulator-field="c-name"]').click(PADDING_CORNER);
   if (!(await showing(clicked))) fail(`a click on the row of ${clicked} does not show its details`);
   const file = await shown();
   if (file.type !== 'software_File' || !file.relations.includes('← contains 1') || file.marked.join() !== await keyOf(0)) fail(`a click on the row of ${clicked} shows ${JSON.stringify(file)}`);
@@ -3442,6 +3441,12 @@ for (const view of [
       await page.click('[data-role="mode-edit"]');
       await waitForRender(page);
       await fieldSize(page, view.name, 'in the details panel in Edit');
+    }
+    for (const step of view.name === 'desktop' ? [labels, goToRelated, labelPriority, backForward, graphDrag] : [labels, graphDrag]) {
+      await reloadPage(page);
+      if (step === labels) await page.click('[data-role="graph-view"]');
+      await waitForRender(page);
+      await step(page, view.name, shotPrefix);
     }
     if (view.name === 'desktop') await largeView(page, view.name, shotPrefix);
     await page.close();
