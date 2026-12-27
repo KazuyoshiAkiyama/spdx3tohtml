@@ -59,7 +59,6 @@ export const DOCUMENTS: Readonly<Record<string, string>> = {
   [HALVES]: '{"@graph":[{"type":"software_File","spdxId":"u/\\ud800x","name":"A\\ud800B"},{"type":"software_File","spdxId":"v","name":"\\ud83d\\ude00 \\udc00\\ud800","\\udfff":1}]}',
   'characters outside ASCII': document([file('Ünï/Ä', { name: 'İstanbul ΟΔΟΣ K' }), file('urn:É/b', { comment: 'straße ẞ 日本語' }), relation('r', 'urn:É/b', ['Ünï/Ä'])]),
   'relationship of several ends': document([pack('a'), pack('b'), pack('c'), relation('r', ['a', 'b'], ['b', 'c']), relation('r2', ['a', 'b'], ['b', 'c'], 'dependsOn'), relation('r3', [], []), relation('r4', 'a', ['b', 'b', 'a'], 'dependsOn')]),
-  'license relationships that name no license': document([pack('a'), relation('r', 'a', [], 'hasConcludedLicense'), relation('r2', 'a', ['gone'], 'hasDeclaredLicense')]),
   'to before from': document([pack('a'), pack('b'), { type: 'Relationship', spdxId: 'r', creationInfo: '_:c', to: ['b'], from: 'a', relationshipType: 'contains' }]),
   'ends of an element that is no relationship': document([{ type: 'simplelicensing_LicenseExpression', spdxId: 'L' }, pack('p', { from: 'L', to: ['L'] }), pack('q', { from: { spdxId: 'L' }, suppliedBy: 'L' })]),
   'a CreationInfo inside the document': document([{ type: 'Person', spdxId: 'A', name: 'Ann' }, { type: 'Tool', spdxId: 'T', name: 'tool' }, { type: 'software_Sbom', spdxId: 'S', creationInfo: '_:other', createdBy: 'gone', element: ['A', 'T'] }, { type: 'CreationInfo', '@id': '_:other', createdBy: 'T' },

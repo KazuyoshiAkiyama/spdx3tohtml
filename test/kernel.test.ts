@@ -32,6 +32,11 @@ describe('the kernel gives what the code of today gives', () => {
 
   for (const name of ['rich-sample.spdx.json', 'vex/sbom.spdx.json']) it(`for ${name}`, () => compareDocument(name, fixture(name)));
 
+  it('for license relationships that name no license', () => {
+    const relation = (spdxId: string, to: string[], relationshipType: string): object => ({ type: 'Relationship', spdxId, from: 'a', to, relationshipType });
+    compareDocument('licenses', JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'a' }, relation('r', [], 'hasConcludedLicense'), relation('r2', ['gone'], 'hasDeclaredLicense')] }));
+  });
+
   for (const { name, text } of documents().filter(({ name }) => /^(rare-order|hub)-/.test(name))) it(`for ${name}`, () => compareDocument(name, text));
 
   for (const name of ['minimum-elements.spdx.json', 'incomplete-sample.spdx.json']) it(`after random edits of ${name}`, () => compareEdits(name, fixture(name), { steps: 60, every: 20, seed: 1 }));
