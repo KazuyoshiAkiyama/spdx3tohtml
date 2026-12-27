@@ -1,4 +1,4 @@
-import { candidatesOf, copyOf, detailsOf, hasValues, idOfNode, impactOf, type Kernel } from '../../src/kernel/index.ts';
+import { candidatesOf, copyOf, detailsOf, hasCandidates, idOfNode, impactOf, type Kernel } from '../../src/kernel/index.ts';
 import { primaryType } from '../../src/model/classify.ts';
 import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
 import { deleteImpact } from '../../src/model/edit.ts';
@@ -6,7 +6,7 @@ import { copyFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { inspect, type Inspected } from '../../src/model/inspect.ts';
 import { relatedOf, type RelatedList } from '../../src/model/popup.ts';
-import { hasPropertyCandidates, propertyCandidates, propertyVocabulary } from '../../src/model/suggest.ts';
+import { hasPropertyCandidates, propertyCandidates } from '../../src/model/suggest.ts';
 import { same } from './kernel-views.ts';
 
 const MOST = 400;
@@ -37,6 +37,6 @@ export function compareDetails(name: string, doc: SpdxDocument, side: Kernel, no
   for (const [label, [type, key]] of [...asked].slice(0, 60)) {
     same(`${name}: values of ${label}`, propertyCandidates(doc, type, key), candidatesOf(side, type, key));
     // The empty text is no value of a list, so the other elements decide.
-    same(`${name}: there are values of ${label}`, hasPropertyCandidates(doc, type, key, ''), propertyVocabulary(type, key).length > 0 || hasValues(side, key));
+    same(`${name}: there are values of ${label}`, hasPropertyCandidates(doc, type, key, ''), hasCandidates(side, type, key, ''));
   }
 }

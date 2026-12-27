@@ -215,7 +215,6 @@ function numbersOfKey(tab: TabId, key: string): [number, number, number] {
   return tab === 'vulnerabilities' ? [NONE, node, NONE] : [node, first, second];
 }
 
-// The JSON of a list of them.
 export function elementsJson({ calls }: Kernel, nodes: Iterable<number>): string {
   calls.put(wordsAsBytes(nodes));
   calls.call('elements');

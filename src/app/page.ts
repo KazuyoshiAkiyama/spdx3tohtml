@@ -10,12 +10,13 @@ import { focusIsLost, rememberFocusTarget, restoreFocus } from './focus.ts';
 import { text } from './i18n.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
+import type { PageContext } from './page-context.ts';
 import { pageState } from './page-state.ts';
 import { editNoticeShown, nextScreen, startScreen, type InteractionMode, type ScreenEvent } from './screen.ts';
 import { searchField } from './search-field.ts';
 import type { ShellCommands, ShellHandle } from './shell.ts';
 import { columnCheck } from './table-page.ts';
-import { tablePart, type PageContext } from './table-part.ts';
+import { tablePart } from './table-part.ts';
 import type { GridMount } from './table.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import type { Lang } from '../html/page.ts';
@@ -253,9 +254,17 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
         state.select(index);
         afterDrawing = () => details?.focusField(key);
       },
+      goTo: (node) => state.asOneStep(() => {
+        state.select(node);
+        tables?.reveal(node);
+      }),
+      remove() {
+        const { selected } = state.view();
+        if (selected !== null && allowEdit() && state.edit(() => edits.remove(selected))) state.select(null);
+      },
     };
     tables = tablePart(api.table!.tableHost, grid, page);
-    details = detailsPart(api.detailsPanel, page, tables, licenseTexts ?? null);
+    details = detailsPart(api.detailsPanel, page, licenseTexts ?? null);
     api.dialogHost.append(clip.element, licenses.dialog);
     document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && !licenses.dialog.open && !tables?.dismiss() && editNoticeShown(screen)) commands.closeEditNotice(); }, { signal: closed.signal });
     applyLabels();

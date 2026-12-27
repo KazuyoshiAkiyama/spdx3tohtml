@@ -1,46 +1,15 @@
 // The tables of the page on the kernel: their questions, what the user does in them, and how the page shows a row.
-import type { copyCommands } from './clipboard.ts';
 import { text } from './i18n.ts';
 import { kernelRows, type Question } from './kernel-rows.ts';
-import type { PageState } from './page-state.ts';
-import type { Screen, ScreenEvent } from './screen.ts';
+import type { PageContext } from './page-context.ts';
 import { searchField } from './search-field.ts';
 import { createTablePage, type TablePage } from './table-page.ts';
 import { PAGE_ROWS } from './table-pager.ts';
 import type { Grid, GridMount, SelectHow } from './table.ts';
-import type { Lang } from '../html/page.ts';
 import { PROTECTED } from '../model/cell-edit.ts';
-import type { CellSource } from '../model/cell.ts';
-import { ADD_ROW, activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import { ADD_ROW, activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableSort } from '../model/tables.ts';
 import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
-import { countIn, documentTab, elementAt, tableView, type editing, type Kernel } from '../kernel/index.ts';
-
-type Action = <A extends unknown[]>(action: (...args: A) => void) => (...args: A) => void;
-
-// What the parts of the page get from it.
-export interface PageContext {
-  side: Kernel;
-  edits: ReturnType<typeof editing>;
-  state: PageState;
-  layout: TableLayout;
-  searchDelay: number;
-  copies: ReturnType<typeof copyCommands>;
-  lang(): Lang;
-  screen(): Screen;
-  send(event: ScreenEvent): void;
-  render(): void;
-  // Draws the page after an action. That of `user` is also a step that the browser can go back over.
-  drawing: Action;
-  user: Action;
-  // Runs once after the next drawing.
-  afterDrawing(work: () => void): void;
-  notify(message: string): void;
-  notHere(): void;
-  // Shows the property in the details panel.
-  inspect(source: CellSource): void;
-  // False in View mode, where the user then sees how to start editing.
-  allowEdit(): boolean;
-}
+import { countIn, documentTab, elementAt, tableView } from '../kernel/index.ts';
 
 type Wanted = { node: number } | { key: string };
 type ByTab<T> = Partial<Record<TabId, T>>;
@@ -103,19 +72,12 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
     page.afterDrawing(() => showRow({ key }, true));
   }
 
-  function goTo(node: number): void {
-    state.asOneStep(() => {
-      state.select(node);
-      const tab = side.facts().document === node ? 'document' : gridTabFor(elementAt(side, node));
-      page.send({ type: 'tab', tab });
-      if (tab !== 'document') clearFiltersThatHide(tab, { node });
-    });
+  // Shows the row of an element in its tab.
+  function reveal(node: number): void {
+    const tab = side.facts().document === node ? 'document' : gridTabFor(elementAt(side, node));
+    page.send({ type: 'tab', tab });
+    if (tab !== 'document') clearFiltersThatHide(tab, { node });
     page.afterDrawing(() => showRow({ node }, false));
-  }
-
-  function remove(): void {
-    const { selected } = state.view();
-    if (selected !== null && page.allowEdit() && state.edit(() => edits.remove(selected))) state.select(null);
   }
 
   function add(tab: GridTab): void {
@@ -173,13 +135,12 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
       return isDone;
     },
     add: user(add),
-    remove: user(remove),
+    remove: user(page.remove),
     finding: user(openFinding), scope: drawing(state.setScope), clearScope: drawing(() => state.setScope(null)), inspect: user(page.inspect),
   });
 
   return {
-    goTo,
-    remove,
+    reveal,
     flush: field.flush,
     stop: field.stop,
     redraw: table.redraw,

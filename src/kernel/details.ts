@@ -1,4 +1,4 @@
-// What the details panel shows of an element, which kernel/src/details.rs answers. The rules that read few elements are those of src/model/.
+// What the details panel shows of an element, from the answers of the kernel. The rules that read few elements are those of src/model/.
 import type { DeleteImpact } from '../model/edit.ts';
 import { documentIndex } from '../model/index.ts';
 import { graphOf, parseDocument } from '../model/document.ts';
@@ -6,10 +6,12 @@ import { copyFragment } from '../model/fragment.ts';
 import type { Inspected } from '../model/inspect.ts';
 import { listedText, type LicenseTexts } from '../model/license-texts.ts';
 import type { PopupRelationship, RelatedKind, RelatedList } from '../model/popup.ts';
-import { propertyVocabulary, type Candidate } from '../model/suggest.ts';
+import { hasPropertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import { licenseNotes } from '../model/tables.ts';
 import { word, type Kernel } from './kernel.ts';
 import { defined, elementsJson, textsAt } from './view.ts';
+
+const NO_ELEMENTS = { root: { '@graph': [] } };
 
 type Counts = [type: string, count: number][];
 
@@ -21,7 +23,7 @@ export function detailsOf(side: Kernel, node: number, licenseTexts: LicenseTexts
   const { calls: { call, list, text } } = side;
   call('details', node);
   const nodes = [node, ...list(0)], loops = [...list(1)], { out, in: into, related } = JSON.parse(text()) as { out: Counts; in: Counts; related: Record<RelatedKind, RelatedList> };
-  // The element comes first, and again if one of its relationships names it.
+  // The element comes first, and again if one of its license relationships names it.
   const [element, ...rest] = graphOf(parseDocument(`{"@graph":${elementsJson(side, nodes)}}`));
   const relations: PopupRelationship[] = [
     ...out.map(([type, count]) => ({ direction: 'out' as const, type, count, text: `${type} → ${count}` })),
@@ -41,7 +43,7 @@ export function impactOf({ calls }: Kernel, node: number): DeleteImpact {
   return { removed, changed, properties, listed };
 }
 
-// The text of a copy of the whole element: copyFragment gets it with its loops, the blank nodes in use and the context.
+// copyFragment needs only these parts of the document: the element, its loops, the blank nodes in use and the context.
 export function copyOf(side: Kernel, node: number, loops: readonly number[]): string {
   const nodes = [node, ...loops];
   for (const next of nodes) {
@@ -56,20 +58,22 @@ export function copyOf(side: Kernel, node: number, loops: readonly number[]): st
   return copyFragment(parseDocument(`{${context && `"@context":${context},`}"@graph":${elementsJson(side, nodes)}}`), [nodes.indexOf(node)], false).text;
 }
 
-// Whether candidatesOf has a value of an element for the key.
-export function hasValues({ calls: { call, put } }: Kernel, key: string): boolean {
-  if (key === 'spdxId' || key === '@id') return false;
+const isIdentity = (key: string): boolean => key === 'spdxId' || key === '@id';
+
+function askValues({ calls: { call, put } }: Kernel, key: string, any: 0 | 1): boolean {
   put(new TextEncoder().encode(key));
-  return call('values', 1) === 1;
+  return call('values', any) === 1;
 }
+
+// As hasPropertyCandidates of src/model/suggest.ts. A value that is itself a candidate needs no question about all elements.
+export const hasCandidates = (side: Kernel, type: string, key: string, shown: string): boolean =>
+  hasPropertyCandidates(NO_ELEMENTS, type, key, shown) || (!isIdentity(key) && askValues(side, key, 1));
 
 // propertyCandidates of src/model/suggest.ts.
 export function candidatesOf(side: Kernel, type: string, key: string): readonly Candidate[] {
-  if (key === 'spdxId' || key === '@id') return [];
-  const { calls: { call, put, list } } = side;
-  put(new TextEncoder().encode(key));
-  call('values', 0);
-  const counts = list(1), values = new Map<string, number>(), vocabulary = propertyVocabulary(type, key);
+  if (isIdentity(key)) return [];
+  askValues(side, key, 0);
+  const { list } = side.calls, counts = list(1), values = new Map<string, number>(), vocabulary = propertyVocabulary(type, key);
   textsAt(side, list(0)).forEach((value, at) => values.set(value, (values.get(value) ?? 0) + word(counts, at)));
   const listed = vocabulary.map((value) => ({ value, count: values.get(value) ?? 0 }));
   vocabulary.forEach((value) => values.delete(value));

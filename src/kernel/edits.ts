@@ -1,4 +1,4 @@
-// The edits of the table and the details panel, made by the TypeScript of src/model/ on the few elements that they read. Removing is in the kernel, because any number of elements can name the removed one.
+// The edits of the table and the details panel, made by the TypeScript of src/model/ on the few elements that they read. Removing an element is in the kernel, because any number of elements can name the removed one.
 import { cellEditor, type CellEditor } from '../model/cell-edit.ts';
 import type { CellSource } from '../model/cell.ts';
 import { isReadOnly, primaryType } from '../model/classify.ts';
@@ -71,15 +71,19 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     });
   }
 
+  function withFindings<T>(edit: () => T): T {
+    const before = now(), result = edit();
+    findings.set(findingsAfter(side, before));
+    return result;
+  }
+
   // Gives the nodes that the operations were for.
   function make(operations: readonly Operation[]): Uint32Array {
-    const before = now(), nodes = change(side, operations), halves = operations.reduce((sum, operation) => sum + halvesOf(operation), 0);
-    findings.set(findingsAfter(side, before));
+    const nodes = withFindings(() => change(side, operations)), halves = operations.reduce((sum, operation) => sum + halvesOf(operation), 0);
     if (halves > 0) replaced?.(halves);
     return nodes;
   }
 
-  // False if the edit changes what is read-only.
   function apply(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument, at: number): boolean {
     if (changesReadOnly(before, after, at)) return false;
     make(operationsOf(nodes, before, after));
@@ -102,7 +106,7 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
         make([{ do: 'rename', node: index, text: value }]);
         return true;
       }
-      // Only the import of an unknown id changes the SpdxDocument, which can name every element.
+      // The SpdxDocument can name every element, so it is read only for a value with references, whose unknown ids it must import.
       const named = referenceIds(key, value), nodes = [...new Set([index, named.length > 0 ? document ?? index : index])].sort((a, b) => a - b), at = nodes.indexOf(index);
       const before = partOf(nodes, named.filter((id) => defined(side, id).isDefined));
       return apply(nodes, before, setProperty(before, at, key, value), at);
@@ -118,9 +122,7 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     },
     remove(node: number): boolean {
       if (isReadOnly(elementOf(node))) return false;
-      const before = now();
-      removeNode(side, node);
-      findings.set(findingsAfter(side, before));
+      withFindings(() => removeNode(side, node));
       return true;
     },
   };

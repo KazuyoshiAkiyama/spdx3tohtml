@@ -17,8 +17,8 @@ export interface View {
 
 export type PageState = ReturnType<typeof pageState>;
 
-// `refused` gets the reason of the kernel, and `leaving` runs before another element is selected.
-export function pageState(side: Kernel, refused: (reason: string) => void, leaving: () => void) {
+// `refused` gets the reason of the kernel. `selectionChanges` runs before another element is selected, but not in a step of undo or redo.
+export function pageState(side: Kernel, refused: (reason: string) => void, selectionChanges: () => void) {
   let view: View = { query: '', type: '', scope: null, selected: null, selectedRow: null };
   type Step = { view: View; version: number };
   let past: Step[] = [], future: Step[] = [];
@@ -30,7 +30,7 @@ export function pageState(side: Kernel, refused: (reason: string) => void, leavi
 
   // Shows something else without a step of undo.
   const show = (patch: Partial<View>): void => {
-    if (patch.selected !== undefined && patch.selected !== view.selected) leaving();
+    if (patch.selected !== undefined && patch.selected !== view.selected) selectionChanges();
     view = { ...view, ...patch };
   };
   const change = (patch: Partial<View>): void => {
@@ -55,7 +55,6 @@ export function pageState(side: Kernel, refused: (reason: string) => void, leavi
       if (nodeOfScope(id) !== scope()) change({ scope: id });
     },
     select: (node: number | null): void => show({ selected: node, selectedRow: null }),
-    // The steps that the work makes become one.
     asOneStep(work: () => void): void {
       const before = now(), earlier = past;
       work();
