@@ -1,6 +1,6 @@
 import { mock } from 'node:test';
 import type { Json } from '../../src/model/json.ts';
-import { copiedOf, editing, legalClassesOf, legalTypesOf, nodeAt, readFindings, relationshipEndsOf, type Kernel } from '../../src/kernel/index.ts';
+import { copiedOf, editing, graphNodes, legalClassesOf, legalTypesOf, readFindings, relationshipEndsOf, type Kernel } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { PALETTE_CLASSES, RELATIONSHIP_CLASSES } from '../../src/model/catalog.ts';
 import { PROTECTED } from '../../src/model/cell-edit.ts';
@@ -162,7 +162,7 @@ export function compareEdits(name: string, text: string, { steps, every, seed }:
     if (step % every === every - 1) compareViews(label, today.document, kernel);
     if (step % 5 === 4 || step === steps - 1) {
       same(`${label}: issues`, answersOf(today.document).issues(), kernel.issues());
-      same(`${label}: node of each place`, today.nodes, today.nodes.map((_, at) => nodeAt(side, at)));
+      same(`${label}: node of each place`, today.nodes, [...graphNodes(side)]);
     }
     if (step % 5 === 4 || step === steps - 1) compareDetails(label, today.document, side, today.nodes);
     if (step % 5 === 4 || step === steps - 1) compareGraphs(label, today.document, side, today.nodes, { asks: 12, seed: step });

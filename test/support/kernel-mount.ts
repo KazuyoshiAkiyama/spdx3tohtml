@@ -17,7 +17,7 @@ export function mount({ root, document, parts, lang = 'en', mode = 'view', grid,
   page = mountPage({
     root, side, findings: runThrough(readFindings(side)), title: parts.title, ...(parts.icon && { icon: parts.icon }), notices: parseNotices(parts.notices), lang, mode: parts.edit === false ? 'viewOnly' : mode, grid, attachGraph, loadValidator,
     clipboard: () => clipboard ?? undefined, ...(searchDelay !== undefined && { searchDelay }), ...(layout && { layout }), ...(licenseTexts && { licenseTexts }), ...(nav !== undefined && { nav }),
-    ...(start && { start }), ...(parts.view && { views: parts.view }), ...(schedule && schedule),
+    ...(start && { start }), ...(parts.view && { views: parts.view }), ...(schedule && { schedule }),
   });
   read.set(document);
   return {

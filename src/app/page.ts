@@ -25,7 +25,7 @@ import type { ShellCommands, ShellHandle } from './shell.ts';
 import { columnCheck } from './table-page.ts';
 import { tablePart } from './table-part.ts';
 import type { GridMount } from './table.ts';
-import { validationPanel, type IssuePlace } from './validation-view.ts';
+import { validationPanel, type IssuePlace, type Schedule } from './validation-view.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import type { Lang, Views } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
@@ -34,7 +34,7 @@ import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { ValidationSource } from '../model/validate.ts';
 import type { Notices } from '../notice/notices.ts';
-import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, nodeAt, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Kernel } from '../kernel/index.ts';
+import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, graphNodes, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Kernel } from '../kernel/index.ts';
 
 const SEARCH_DELAY = 200;
 const NOT_HERE: Record<Lang, string> = { en: 'Not part of this page yet', ja: 'このページにはまだ含まれていません' };
@@ -60,15 +60,13 @@ export interface PageOptions {
   licenseTexts?: LicenseTexts;
   nav?: NavHost | null;
   searchDelay?: number;
-  // Runs work after the drawing, also in a page that draws no frames.
-  afterPaint?: (work: () => void) => void;
-  // Goes on with the validation in another task. Without it or afterPaint, the validation runs through in the drawing.
-  soon?: (task: () => void) => void;
+  // Runs work after the drawing, also in a page that draws no frames, and in another task. Without it, the validation runs through in the drawing.
+  schedule?: Schedule;
   // Ends the task in a long question. Without it, each question runs through.
   turn?: () => Promise<void>;
 }
 
-export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint, soon, turn, attachGraph, loadValidator, icon = '', start = 'table', views = 'both' }: PageOptions): { unmount: () => void } {
+export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, schedule, turn, attachGraph, loadValidator, icon = '', start = 'table', views = 'both' }: PageOptions): { unmount: () => void } {
   showProperties(side, layoutPropertyKeys(layout));
   const edits = editing(side, findings, (count) => {
     const say = (): void => clip.notify(`${HALVES_REPLACED[lang]}: ${count}`);
@@ -136,7 +134,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     });
     render();
     // The first graph draws for a second or more, and Back in that time must find the entry.
-  }, (write) => (afterPaint && screen.page.kind === 'table' ? afterPaint(write) : write()));
+  }, (write) => (schedule && screen.page.kind === 'table' ? schedule.afterPaint(write) : write()));
   const drawing = <A extends unknown[]>(action: (...args: A) => void) => (...args: A): void => {
     action(...args);
     render();
@@ -150,13 +148,11 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   const sources = perVersion<ValidationSource>(side);
   // One source for each version, so that undo and redo find the findings of a version again.
   function source(): ValidationSource {
-    const known = sources.get();
-    if (known) return known;
-    const made = validationSource(side);
-    sources.set(made);
+    let made = sources.get();
+    if (!made) sources.set(made = validationSource(side));
     return made;
   }
-  const checks = validationPanel({ owner: document, lang: () => lang, schedule: afterPaint && soon ? { soon, afterPaint } : null, loadValidator, onIssue: goToIssue, paint: drawAround });
+  const checks = validationPanel({ owner: document, lang: () => lang, schedule: schedule ?? null, loadValidator, onIssue: goToIssue, paint: drawAround });
 
   const rememberFocused = (): (() => HTMLElement | null) | null => {
     const active = document.activeElement;
@@ -209,7 +205,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
         if (field !== null) afterDrawing.push(() => tables?.focusRoot(field));
       })();
     }
-    const node = graphIndex === null ? side.facts().document : nodeAt(side, graphIndex);
+    const node = graphIndex === null ? side.facts().document : graphNodes(side)[graphIndex]!;
     if (node === null) user(() => { report = { kind: 'rootNotDrawn' }; })();
     else goTo(node, graphIndex === null ? null : field);
   }
@@ -271,9 +267,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     }
     if (isTableNew) tables?.redraw();
     isTableNew = false;
-    const works = afterDrawing;
-    afterDrawing = [];
-    for (const work of works) work();
+    for (const work of afterDrawing.splice(0)) work();
   }
 
   // Draws what depends on the table and on the graph.
@@ -305,7 +299,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     const { made } = side.facts();
     if (made === preparedFor) return;
     preparedFor = made;
-    afterPaint?.(prepare);
+    schedule?.afterPaint(prepare);
   }
 
   // Makes what the first use of the details panel and of the tables of licenses and relationships would wait for, in short tasks.
@@ -426,7 +420,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     };
     editor = editsPart({ root, chooserHost: api.graph?.chooserHost ?? null, clip, board: clipboard, turn }, page);
     if (screen.mode.kind !== 'viewOnly') dialogs = [...editor.dialogs, licenses];
-    if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, { afterPaint, turn });
+    if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, { afterPaint: schedule?.afterPaint, turn });
     if (api.table) tables = tablePart(api.table.tableHost, grid, page, editor, graph);
     details = detailsPart(api.detailsPanel, page, licenseTexts ?? null, editor, graph);
     api.dialogHost.append(clip.element, ...dialogs.map(({ dialog }) => dialog));

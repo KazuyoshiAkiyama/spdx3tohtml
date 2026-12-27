@@ -263,30 +263,12 @@ extern "C" fn root() {
     })
 }
 
-/// The answer is the JSON of a list of the next `count` nodes from the number `from` on. Gives the number of the node after them, or 0 if there is none.
+/// The answer is the nodes of the members of `@graph`, in their order.
 #[unsafe(no_mangle)]
-extern "C" fn members(from: u32, count: usize) -> u32 {
+extern "C" fn nodes() {
     with(|state| {
-        let mut nodes = (from..state.made().tabs.node_end() as u32)
-            .filter_map(|at| state.document.node(at.into()));
-        let mut array = String::from("[");
-        for (i, node) in nodes.by_ref().take(count).enumerate() {
-            let comma = if i > 0 { "," } else { "" };
-            write!(array, "{comma}{}", node.object()).expect("a string takes all");
-        }
-        array.push(']');
-        let next = nodes.next().map_or(0, |node| node.at().into());
-        state.answer([], array);
-        next
-    })
-}
-
-/// The node that is at a place of `@graph`.
-#[unsafe(no_mangle)]
-extern "C" fn node_at(place: usize) -> u32 {
-    with(|state| {
-        let mut nodes = state.made().tabs.nodes_where(|_| true);
-        nodes.nth(place).expect("the document has the place")
+        let nodes: Vec<u32> = state.made().tabs.nodes_where(|_| true).collect();
+        state.answer([nodes], "");
     })
 }
 

@@ -30,7 +30,7 @@ async function start(root: HTMLElement): Promise<void> {
     await turn();
     const opened = await openKernel(say);
     await turn();
-    mount({ root, ...opened, title: document.title, icon: document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '', notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), ...((view === 'table' || view === 'graph') && { views: view }), attachGraph: graphAttach(textOf(GRAPH_SCRIPT.id)), loadValidator: validatorLoader(textOf(VALIDATOR_SCRIPT.id)), turn, soon: (task) => setTimeout(task, 0), grid: mountTabulator, clipboard: () => navigator.clipboard, afterPaint: afterRows, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }), ...(licenseTexts && { licenseTexts: JSON.parse(licenseTexts) as LicenseTexts }) });
+    mount({ root, ...opened, title: document.title, icon: document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '', notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), ...((view === 'table' || view === 'graph') && { views: view }), attachGraph: graphAttach(textOf(GRAPH_SCRIPT.id)), loadValidator: validatorLoader(textOf(VALIDATOR_SCRIPT.id)), turn, schedule: { soon: (task) => setTimeout(task, 0), afterPaint: afterRows }, grid: mountTabulator, clipboard: () => navigator.clipboard, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }), ...(licenseTexts && { licenseTexts: JSON.parse(licenseTexts) as LicenseTexts }) });
   } catch (error) {
     console.error(error);
     say(error);

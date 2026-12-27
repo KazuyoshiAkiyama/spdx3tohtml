@@ -31,8 +31,8 @@ export interface PageContext {
   notify(message: string): void;
   // Shows the property in the details panel.
   inspect(source: CellSource): void;
-  // Shows an element where the page shows elements, in one step of undo, and gives the focus to the property in the details panel. It draws the page itself, because it can wait for a question.
-  goTo(node: number, field?: string | null): void;
+  // Shows an element where the page shows elements, in one step of undo. It draws the page itself, because it can wait for a question.
+  goTo(node: number): void;
   // Shows the row of an element in its tab, and with `focus` gives it the focus.
   reveal(node: number, focus?: boolean): void;
   showView(view: ViewName, popup?: PopupContent): void;
