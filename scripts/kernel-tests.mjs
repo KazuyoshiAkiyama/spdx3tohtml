@@ -58,4 +58,6 @@ function without(cases, others) {
 }
 const problems = [...without(failed, waiting).map((name) => `fails now: ${name}`), ...without(waiting, failed).map((name) => `passes now, or is gone: ${name}`)];
 console.log([...problems, `${files.length} test files on the kernel: ${passed} cases pass, ${failed.length} fail, ${problems.length} problems`].join('\n'));
+// GitHub shows the log of a run only to a user who is signed in, and an annotation to everybody.
+if (process.env.GITHUB_ACTIONS) for (const problem of problems) console.log(`::error::${problem}`);
 process.exitCode = problems.length > 0 || passed === 0 ? 1 : 0;
