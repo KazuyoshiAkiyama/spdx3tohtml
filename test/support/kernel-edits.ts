@@ -38,7 +38,7 @@ interface Renamed { document: SpdxDocument; renames: Renames }
 
 function renameToday({ document, renames }: Renamed, index: number, key: 'spdxId' | '@id', id: string): Renamed {
   const former = graphOf(document)[index]?.[key], next = renameElement(document, index, key, id, renames);
-  return former === undefined || idsOf(document, former).some((at) => at !== index) ? next : { ...next, document: renameInside(next.document, new Map([[former, id]])) };
+  return typeof former !== 'string' || idsOf(document, former).some((at) => at !== index) ? next : { ...next, document: renameInside(next.document, new Map([[former, id]])) };
 }
 
 // The export gives the SpdxDocument and each Sbom another id, which is a rename too.

@@ -219,6 +219,15 @@ describe('an export of an edited document on the kernel', () => {
     assert.equal(page.exported()?.references, 1);
   });
 
+  it('gives an id to one of two elements whose spdxId is the same number', () => {
+    const numbered = { type: 'software_Package', spdxId: 5 }, page = open(doc(), { ...numbered, '@id': '_:at' }, numbered, pack('u', { suppliedBy: '_:at' }));
+    page.set(2, '@id', '_:new');
+    assert.equal(page.exported()?.references, 1);
+    page.set(3, 'spdxId', 'given');
+    page.set(2, 'spdxId', 'too');
+    page.exported();
+  });
+
   it('knows nothing of an id that was taken back', () => {
     const named = open({ type: 'SpdxDocument', '@id': '_:d', creationInfo: '_:info' }, pack('p')), noId = { type: 'software_Package', name: 'no id' }, page = open(pack('p'), noId);
     named.set(1, 'spdxId', 'urn:typo');
