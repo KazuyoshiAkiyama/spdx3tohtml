@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { partsInHtml, readParts } from '../src/parts/index.ts';
-import { ROOT_ID } from '../src/html/documents.ts';
+import { IMAGE_ID, ROOT_ID } from '../src/html/documents.ts';
 import { DEADLINE, trackPending, waitForRender } from './wait-for-render.mjs';
 
 let chromium;
@@ -25,8 +25,9 @@ if (!target) {
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const mode = process.argv[4] ?? '';
-// With PAGE=kernel the file is one of dist-kernel/cli.js, and only some steps run. WAITING_SMOKE of test/support/not-yet.ts names the others.
+// With PAGE=kernel the file is one of dist-kernel/cli.js, and the parts of the run that ask for !onKernel are left out. WAITING_SMOKE of test/support/not-yet.ts says what they wait for.
 const onKernel = process.env.PAGE === 'kernel';
+const COMMAND = fileURLToPath(new URL(onKernel ? '../dist-kernel/cli.js' : '../dist/cli.js', import.meta.url));
 if (!['', 'interact', 'jump', 'keyboard', 'diff', 'vex'].includes(mode)) {
   console.error(`unknown mode: ${mode}`);
   process.exit(2);
@@ -55,6 +56,7 @@ function fakeSavePicker() {
 }
 
 async function documentInFile(html = readFileSync(target, 'utf8')) {
+  if (onKernel) return JSON.parse((await import('../test/support/page-json.ts')).jsonInPage(html, IMAGE_ID.main));
   const read = await readParts(partsInHtml(html, 'main', ROOT_ID.main), (value) => value);
   return { ...JSON.parse(read.root), '@graph': read.elements };
 }
@@ -500,7 +502,8 @@ async function language(page, name) {
     await waitForRender(page);
     const wanted = { html: lang, pressed: lang, ...LABELS[lang] };
     if (JSON.stringify(seen) !== JSON.stringify(wanted)) fail(`after the choice of ${lang} in Menu the page shows ${JSON.stringify(seen)}, not ${JSON.stringify(wanted)}`);
-    if (lang !== other) continue;
+    // The page on the kernel writes no HTML yet.
+    if (onKernel || lang !== other) continue;
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-role="export-html"]')]);
     const opens = /<html lang="([^"]*)"/.exec(readFileSync(await download.path(), 'utf8').slice(0, 400))?.[1];
     if (opens !== other) fail(`the page that Export HTML writes after the choice of ${other} opens in ${opens}`);
@@ -1055,11 +1058,13 @@ async function cellCommitKeepsScroll(page, name) {
   await page.click('[data-role="mode-edit"]');
   await waitForRender(page);
   const scroll = () => page.evaluate(() => { const holder = document.querySelector('.tabulator-tableholder'); return [holder.scrollLeft, holder.scrollTop]; });
+  // Without the sort that packageFindings leaves, the first rows are low and the seventh is in view before a scroll.
+  const row = onKernel ? 9 : 6;
   for (const way of name === 'desktop' ? ['editor', 'menu'] : ['touch']) {
     const [field, value] = way === 'touch' ? ['c-version', '9.9.9-smoke'] : ['c-homePage', `https://smoke.example/${way}`];
-    const cell = page.locator('.tabulator-row').nth(6).locator(`.tabulator-cell[tabulator-field="${field}"]`);
+    const cell = page.locator('.tabulator-row').nth(row).locator(`.tabulator-cell[tabulator-field="${field}"]`);
     if ((await cell.count()) === 0) {
-      console.log(name, `commit by ${way} keeps the scroll: skipped: the table has no seventh row with ${field}`);
+      console.log(name, `commit by ${way} keeps the scroll: skipped: the table has no row ${row + 1} with ${field}`);
       continue;
     }
     await cell.evaluate((element) => element.scrollIntoView({ block: 'end', inline: 'center' }));
@@ -1759,7 +1764,7 @@ async function tablePage(page, name, shotPrefix) {
   if (cutIdentifiers < 1) fail('no identifier was too long for its cell, so the smoke did not see one cut at its start');
   if (start.counts.vulnerabilities > 0) {
     await vulnerabilityTab(page, name, shotPrefix);
-    await packageFindings(page, name, shotPrefix);
+    if (!onKernel) await packageFindings(page, name, shotPrefix);
   }
 
   if (name === 'desktop') {
@@ -3077,7 +3082,7 @@ async function rowsOnEmptyTabs(page, name, shotPrefix) {
     const html = `${shotPrefix}-${stem}.html`;
     const graph = [{ type: 'SpdxDocument', spdxId: 'urn:rows:doc', name: stem }, ...elements];
     writeFileSync(source, JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
-    execFileSync(process.execPath, [fileURLToPath(new URL('../dist/cli.js', import.meta.url)), source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
+    execFileSync(process.execPath, [COMMAND, source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
     await page.goto(pathToFileURL(html).href);
     await waitForRender(page);
     await page.click('[data-role="mode-edit"]');
@@ -3336,7 +3341,7 @@ async function largeView(page, name, shotPrefix) {
   const source = `${shotPrefix}-large.json`;
   const html = `${shotPrefix}-large.html`;
   execFileSync(process.execPath, [fileURLToPath(new URL('./gen-large-fixture.mjs', import.meta.url)), source], { stdio: 'inherit' });
-  execFileSync(process.execPath, [fileURLToPath(new URL(onKernel ? '../dist-kernel/cli.js' : '../dist/cli.js', import.meta.url)), source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
+  execFileSync(process.execPath, [COMMAND, source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
   // The page reads the limit when it opens.
   if (!onKernel) await page.addInitScript(() => Object.defineProperty(performance, 'memory', { get: () => ({ jsHeapSizeLimit: 1 }) }));
   await page.goto(pathToFileURL(html).href);
@@ -3424,42 +3429,16 @@ for (const view of [
   await reloadPage(page);
   const laidOut = await page.evaluate(() => window.innerWidth);
   if (laidOut !== view.width) problems.push(`[${view.name}] the page is laid out ${laidOut}px wide in a ${view.width}px viewport`);
-  if (onKernel) {
-    await page.waitForSelector('.tabulator-row');
-    if ((await page.locator('[data-tab="vulnerabilities"] .tab-count').textContent()) !== '0') await vulnerabilityTab(page, view.name, shotPrefix);
-    if (view.name === 'desktop') {
-      await rangeCopy(page, view.name, shotPrefix);
-      await cellHandleMouse(page, view.name, shotPrefix);
-      await rangeMenuCopy(page, view.name);
-    } else await cellHandleTouch(page, view.name, shotPrefix);
-    await columnFilter(page, view.name, shotPrefix);
-    await cellEdit(page, view.name, shotPrefix);
-    await page.locator('.tabulator-row .tabulator-cell').nth(2).click();
-    await waitForRender(page);
-    await detailsLayout(page, view.name, shotPrefix, 'table');
-    if (view.name === 'iphone') {
-      await page.click('[data-role="mode-edit"]');
-      await waitForRender(page);
-      await fieldSize(page, view.name, 'in the details panel in Edit');
-    }
-    for (const step of view.name === 'desktop' ? [labels, goToRelated, labelPriority, backForward, graphDrag] : [labels, graphDrag]) {
-      await reloadPage(page);
-      if (step === labels) await page.click('[data-role="graph-view"]');
-      await waitForRender(page);
-      await step(page, view.name, shotPrefix);
-    }
-    if (view.name === 'desktop') await largeView(page, view.name, shotPrefix);
-    await page.close();
-    continue;
+  if (!onKernel) {
+    const validation = await page.evaluate(() => ({
+      schema: document.querySelectorAll('#validation [data-role="schema-issues"]').length,
+      model: document.querySelectorAll('#validation [data-role="model-issues"]').length,
+      schemaIssues: document.querySelectorAll('#validation button[data-role="issue"]').length,
+      modelIssues: document.querySelectorAll('#validation button[data-role="model-issue"]').length,
+    }));
+    console.log(view.name, 'validation:', JSON.stringify(validation));
+    if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation panel does not have one schema list and one model conformance list`);
   }
-  const validation = await page.evaluate(() => ({
-    schema: document.querySelectorAll('#validation [data-role="schema-issues"]').length,
-    model: document.querySelectorAll('#validation [data-role="model-issues"]').length,
-    schemaIssues: document.querySelectorAll('#validation button[data-role="issue"]').length,
-    modelIssues: document.querySelectorAll('#validation button[data-role="model-issue"]').length,
-  }));
-  console.log(view.name, 'validation:', JSON.stringify(validation));
-  if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation panel does not have one schema list and one model conformance list`);
   if (mode === 'keyboard') {
     await audit(page, view.name, 'first page');
     if (view.name === 'desktop') await keyboard(page, view.name, shotPrefix);
