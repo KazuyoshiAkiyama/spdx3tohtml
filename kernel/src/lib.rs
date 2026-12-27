@@ -9,6 +9,7 @@ mod depth;
 mod details;
 mod document;
 mod drawing;
+mod edited_export;
 mod edits;
 mod graph;
 mod labels;

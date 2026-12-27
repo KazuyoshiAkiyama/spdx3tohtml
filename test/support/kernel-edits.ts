@@ -1,12 +1,13 @@
 import { mock } from 'node:test';
 import type { Json } from '../../src/model/json.ts';
-import { copiedOf, editing, graphNodes, legalClassesOf, legalTypesOf, readFindings, relationshipEndsOf, type Kernel } from '../../src/kernel/index.ts';
+import { copiedOf, editing, exportPieces, graphNodes, legalClassesOf, legalTypesOf, newCreationInfo, readFindings, relationshipEndsOf, type Kernel } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { PALETTE_CLASSES, RELATIONSHIP_CLASSES } from '../../src/model/catalog.ts';
 import { PROTECTED } from '../../src/model/cell-edit.ts';
 import { isReadOnly, primaryType } from '../../src/model/classify.ts';
 import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
 import { assignRelationships, changesReadOnly, createElement, createRelationship, relationshipEnds, removeElementCascade, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
+import { withNewCreationInfo, type ExportedEdits, type Renames } from '../../src/model/edited-export.ts';
 import { CLIPBOARD_KEY, copyFragment, pasteFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../../src/model/relationship-rules.ts';
@@ -23,23 +24,42 @@ import { answersOf, nodesLeft } from './today.ts';
 const idsOf = (document: SpdxDocument, id: unknown): readonly number[] => (typeof id === 'string' ? documentIndex(document).byId.get(id) ?? [] : []);
 
 // By decision, a rename also changes the id in each object inside an element, as in {"@id": "a"} or {"spdxId": "a", "name": "x"}, which today's code leaves as it is.
-function renameToday(document: SpdxDocument, index: number, key: 'spdxId' | '@id', id: string): SpdxDocument {
-  const former = graphOf(document)[index]?.[key], { document: next } = renameElement(document, index, key, id, new Map());
-  if (former === undefined || idsOf(document, former).some((at) => at !== index)) return next;
+function renameInside(document: SpdxDocument, names: ReadonlyMap<Json | undefined, string>): SpdxDocument {
   const follow = (value: Json): Json => {
     if (value === null || typeof value !== 'object') return value;
     if (Array.isArray(value)) return value.map(follow);
-    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, (key === '@id' || key === 'spdxId') && inner === former ? id : follow(inner)]));
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, key === '@id' || key === 'spdxId' ? names.get(inner) ?? follow(inner) : follow(inner)]));
   };
   // An element without such a reference stays the same object, because today's code compares elements by identity.
-  return withGraph(next, graphOf(next).map((element) => { const changed = follow(element) as typeof element; return JSON.stringify(changed) === JSON.stringify(element) ? element : changed; }));
+  return withGraph(document, graphOf(document).map((element) => { const changed = follow(element) as typeof element; return JSON.stringify(changed) === JSON.stringify(element) ? element : changed; }));
+}
+
+interface Renamed { document: SpdxDocument; renames: Renames }
+
+function renameToday({ document, renames }: Renamed, index: number, key: 'spdxId' | '@id', id: string): Renamed {
+  const former = graphOf(document)[index]?.[key], next = renameElement(document, index, key, id, renames);
+  return former === undefined || idsOf(document, former).some((at) => at !== index) ? next : { ...next, document: renameInside(next.document, new Map([[former, id]])) };
+}
+
+// The export gives the SpdxDocument and each Sbom another id, which is a rename too.
+function exportToday(first: SpdxDocument, { document, renames }: Renamed): (ExportedEdits & { text: string }) | null {
+  const edited = withNewCreationInfo(first, document, { ...CLOCK, renames });
+  if (!edited) return null;
+  const { document: written, edits } = edited, before = graphOf(document), names = new Map(graphOf(written).flatMap((element, at): [string, string][] => { const [former, id] = [before[at] && elementId(before[at]), elementId(element)]; return former !== undefined && id !== undefined && former !== id ? [[former, id]] : []; }));
+  return { ...edits, text: indented(renameInside(written, names)) };
+}
+
+function exportNow(side: Kernel): (ExportedEdits & { text: string }) | null {
+  const edited = newCreationInfo(side, CLOCK);
+  return edited && { ...edited.edits, text: Buffer.concat([...exportPieces(side, edited.operations)]).toString() };
 }
 
 // editCell and setValue of src/app/edit-commands.ts. Null if the value is refused.
-function setToday(document: SpdxDocument, index: number, key: string, value: Json): SpdxDocument | null {
+function setToday(state: Renamed, index: number, key: string, value: Json): Renamed | null {
+  const { document, renames } = state;
   if (PROTECTED.has(key) && typeof value === 'string' && (value.trim() === '' || idsOf(document, value).some((at) => at !== index))) return null;
-  const next = (key === 'spdxId' || key === '@id') && typeof value === 'string' ? renameToday(document, index, key, value) : setProperty(document, index, key, value);
-  return changesReadOnly(document, next, index) ? null : next;
+  const next = (key === 'spdxId' || key === '@id') && typeof value === 'string' ? renameToday(state, index, key, value) : { document: setProperty(document, index, key, value), renames };
+  return changesReadOnly(document, next.document, index) ? null : next;
 }
 
 const KEYS = ['name', 'name', 'software_packageVersion', 'comment', 'software_copyrightText', 'software_downloadLocation', 'software_homePage', 'software_primaryPurpose', 'contentType', 'suppliedBy', 'suppliedBy', 'software_snippetFromFile', 'spdxId', 'spdxId'];
@@ -47,6 +67,8 @@ const TEXTS = ['', 'a', 'new text', 'line 1\nline 2', 'NOASSERTION', 'https://ex
 // Values that only the details panel gives.
 const VALUES: readonly Json[] = [true, 7.5, null, [], ['a', { '@id': 'urn:unknown:4' }], { type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }, { type: 'security_Vulnerability', spdxId: 'inside' }, ''];
 const SHOWN = ['software_Package', 'software_File', 'software_Snippet'];
+
+const CLOCK = { now: new Date('2026-02-03T04:05:06Z'), version: '1.0.0' };
 
 // Runs an edit with new ids that count from the number of the step, and at one time.
 function repeatable<T>(step: number, run: () => T): T {
@@ -95,11 +117,11 @@ function textToPaste(documents: readonly SpdxDocument[], random: (below: number)
 export function compareEdits(name: string, text: string, { steps, every, seed }: { steps: number; every: number; seed: number }): void {
   const { int: random } = makeRandom(seed), pick = <T>(items: readonly T[]): T => items[random(items.length)]!;
   const first = parseDocument(text), side = openText(text), edits = editing(side, runThrough(readFindings(side)));
-  const states = [{ document: first, nodes: graphOf(first).map((_, at) => at) }];
+  const states: (Renamed & { nodes: readonly number[] })[] = [{ document: first, nodes: graphOf(first).map((_, at) => at), renames: new Map() }];
   let now = 0, known = states[0]!.nodes.length;
   for (let step = 0; step < steps; step++) {
-    const { document, nodes } = states[now]!, graph = graphOf(document);
-    const make = (document: SpdxDocument, nodes: number[]): void => { states.splice(now + 1); states.push({ document, nodes }); now++; };
+    const { document, nodes, renames } = states[now]!, graph = graphOf(document);
+    const make = (document: SpdxDocument, nodes: readonly number[], next = renames): void => { states.splice(now + 1); states.push({ document, nodes, renames: next }); now++; };
     // Gives the nodes with those of the new elements, whose numbers go on, also after an undo.
     const append = (after: SpdxDocument): number[] => { const all = [...nodes, ...Array.from({ length: graphOf(after).length - nodes.length }, () => known++)]; make(after, all); return all; };
     let index = random(Math.max(1, graph.length));
@@ -110,14 +132,14 @@ export function compareEdits(name: string, text: string, { steps, every, seed }:
       // The cell of the id edits the property that holds it.
       const key = chosen === 'spdxId' && graph[index]!['spdxId'] === undefined ? '@id' : chosen;
       const value = chosen === 'spdxId' ? pick([`urn:new:${step}`, `urn:new:${step}`, ids[0] ?? '', '']) : key === 'suppliedBy' || key === 'software_snippetFromFile' ? pick([...ids.slice(random(ids.length)).slice(0, 1), 'urn:unknown:2', 'urn:unknown:3']) : pick(TEXTS);
-      const next = setToday(document, index, key, value);
+      const next = setToday(states[now]!, index, key, value);
       const isRefused = PROTECTED.has(key) && (value.trim() === '' || edits.isTaken(value, nodes[index]!));
       same(`${label}: is ${key} set`, next !== null, !isRefused && edits.set({ index: nodes[index]!, key }, value));
-      if (next) make(next, nodes);
+      if (next) make(next.document, nodes, next.renames);
     } else if (action === 'value') {
-      const key = pick(['x_own', 'comment', 'verifiedUsing', 'suppliedBy', 'type']), value = key === 'type' ? ['software_Package', 'x_Own'] : pick(VALUES), next = setToday(document, index, key, value);
+      const key = pick(['x_own', 'comment', 'verifiedUsing', 'suppliedBy', 'type']), value = key === 'type' ? ['software_Package', 'x_Own'] : pick(VALUES), next = setToday(states[now]!, index, key, value);
       same(`${label}: is ${key} set`, next !== null, edits.set({ index: nodes[index]!, key }, value));
-      if (next) make(next, nodes);
+      if (next) make(next.document, nodes, next.renames);
     } else if (action === 'unset') {
       const key = pick(Object.keys(graph[index]!).filter((key) => !PROTECTED.has(key)).concat('x_own')), removed = removeProperty(document, index, key), isRemoved = !changesReadOnly(document, removed, index);
       same(`${label}: is ${key} removed`, isRemoved, edits.unset(nodes[index]!, key));
@@ -157,6 +179,7 @@ export function compareEdits(name: string, text: string, { steps, every, seed }:
     const kernel = answersOfKernel(side, { placeOf: (node) => places.get(node) ?? -1, given: edits.given() });
     const facts = side.facts(), counts = answersOf(today.document).counts(null);
     same(`${label}: export`, indented(today.document), kernel.exported());
+    same(`${label}: export of an edited document`, exportToday(first, today), exportNow(side));
     same(`${label}: counts, document, undo and redo`, [counts, at === null ? null : today.nodes[at], now > 0, now < states.length - 1], [facts.counts, facts.document, facts.version !== facts.versions[0], facts.version !== facts.versions.at(-1)]);
     if (today.nodes.length > 0) for (let asked = 0; asked < 3; asked++) compareQuestions(label, today.document, side, today.nodes, random);
     if (step % every === every - 1) compareViews(label, today.document, kernel);
@@ -180,4 +203,31 @@ export function compareRemovals(name: string, text: string): void {
     same(`${label}, export`, indented(after), answersOfKernel(side).exported());
     side.step(false);
   }
+}
+
+// Makes chosen edits in both, by the place of an element. exported() compares what an export writes of them.
+export function bothEdited(text: string) {
+  const first = parseDocument(text), side = openText(text), edits = editing(side, runThrough(readFindings(side)));
+  let state = { document: first, renames: new Map() as Renames, nodes: graphOf(first).map((_, at) => at) as readonly number[] }, known = state.nodes.length;
+  const past: (typeof state)[] = [], make = (next: Partial<typeof state>): void => { past.push(state); state = { ...state, ...next }; };
+  return {
+    set(at: number, key: string, value: Json): void {
+      edits.set({ index: state.nodes[at]!, key }, value);
+      make(setToday(state, at, key, value)!);
+    },
+    add(type: string, name: string, id: string): void {
+      edits.add(type, name, () => id);
+      make({ document: createElement(state.document, { type, name }, () => id), nodes: [...state.nodes, known++] });
+    },
+    remove(at: number, withReferrers = false): void {
+      edits.remove(state.nodes[at]!, withReferrers);
+      make({ document: removeElementCascade(state.document, at, withReferrers).document, nodes: nodesLeft(state.document, at, withReferrers, state.nodes) });
+    },
+    undo(): void { side.step(false); state = past.pop()!; },
+    exported() {
+      const now = exportNow(side);
+      same('export of an edited document', exportToday(first, state), now);
+      return now;
+    },
+  };
 }

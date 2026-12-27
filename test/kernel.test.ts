@@ -21,7 +21,7 @@ import { fixture, indented, repoPath } from './fixture.ts';
 import { documents, withKnownIds } from './support/expected.ts';
 import { answersOf, shownNodes } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, REFUSED } from './support/kernel-documents.ts';
-import { compareEdits, compareRemovals, tangled } from './support/kernel-edits.ts';
+import { bothEdited, compareEdits, compareRemovals, tangled } from './support/kernel-edits.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -108,6 +108,99 @@ describe('the kernel gives what the code of today gives', () => {
 
   it('after random edits of small documents whose elements refer to each other in every way', () => {
     for (let seed = 1; seed <= 30; seed++) compareEdits(`tangled ${seed}`, tangled(seed), { steps: 15, every: 100, seed });
+  });
+});
+
+// Each call of exported() compares with the code of today, so the cases only say what they are about.
+describe('an export of an edited document on the kernel', () => {
+  const INFO = { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['p'], specVersion: '3.0.0' };
+  const pack = (spdxId: string, more: object = {}): object => ({ type: 'software_Package', spdxId, creationInfo: '_:info', ...more });
+  const doc = (more: object = {}): object => ({ type: 'SpdxDocument', spdxId: 'd', creationInfo: '_:info', rootElement: ['p'], ...more });
+  const open = (...elements: object[]) => bothEdited(JSON.stringify({ '@graph': [INFO, ...elements] }));
+  const commentOf = (text = ''): unknown => (JSON.parse(text) as { '@graph': { '@id'?: string; comment?: string }[] })['@graph'].find((element) => element['@id'] === '_:spdx3tohtmlCreationInfo')?.comment;
+
+  it('is none when the content is that of the document that was read', () => {
+    const page = open(doc(), pack('p', { name: 'a' }), pack('q'));
+    assert.equal(page.exported(), null);
+    page.set(2, 'name', 'b');
+    assert.notEqual(page.exported(), null);
+    page.set(2, 'name', 'a');
+    assert.equal(page.exported(), null);
+    page.set(2, 'spdxId', 'new');
+    assert.notEqual(page.exported(), null);
+    page.set(2, 'spdxId', 'p');
+    assert.equal(page.exported(), null);
+    page.remove(3);
+    assert.notEqual(page.exported(), null);
+    page.undo();
+    assert.equal(page.exported(), null);
+  });
+
+  it('is none when the last element is removed and made again, and one when another is', () => {
+    const file = { type: 'software_File', spdxId: 'f', name: 'x', creationInfo: '_:info' };
+    const last = open(pack('p'), file), first = open(file, pack('p'));
+    last.remove(2);
+    last.add('software_File', 'x', 'made');
+    last.set(2, 'spdxId', 'f');
+    assert.equal(last.exported(), null);
+    first.remove(1);
+    first.add('software_File', 'x', 'made');
+    first.set(2, 'spdxId', 'f');
+    assert.equal(first.exported()?.newInfo, 'created');
+  });
+
+  it('names the first id of the SpdxDocument, also of one that was made in the page', () => {
+    const read = open(doc(), pack('p')), made = open(pack('p'));
+    read.set(1, 'spdxId', 'e');
+    read.set(1, 'spdxId', 'f');
+    assert.match(String(commentOf(read.exported()?.text)), /Original document: d$/);
+    read.undo();
+    read.undo();
+    read.set(1, 'spdxId', 'g');
+    assert.match(String(commentOf(read.exported()?.text)), /Original document: d$/);
+    made.add('SpdxDocument', 'x', 'made');
+    made.set(2, 'spdxId', 'changed');
+    assert.match(String(commentOf(made.exported()?.text)), /Original document: made$/);
+  });
+
+  it('takes an element for a new one by what it is, and not by its id', () => {
+    const page = open(doc(), pack('p'), pack('q'));
+    page.remove(3);
+    page.add('software_File', 'x', 'made');
+    page.set(3, 'spdxId', 'q');
+    page.set(2, 'spdxId', 'made');
+    const infos = (JSON.parse(page.exported()!.text) as { '@graph': { spdxId?: string; creationInfo?: string }[] })['@graph'].filter(({ spdxId }) => spdxId === 'q' || spdxId === 'made').map(({ spdxId, creationInfo }) => [spdxId, creationInfo]);
+    assert.deepEqual(infos, [['made', '_:info'], ['q', '_:spdx3tohtmlCreationInfo']]);
+  });
+
+  it('counts the references to each changed id once, also to that of an element that was removed', () => {
+    const relation = { type: 'Relationship', spdxId: 'r', creationInfo: '_:info', from: 'p', to: ['p', 'q'], relationshipType: 'contains' };
+    const page = open(doc(), pack('p'), pack('q', { suppliedBy: 'p', originatedBy: ['p', 'p'] }), relation);
+    page.set(2, 'spdxId', 'new');
+    assert.equal(page.exported()?.references, 5);
+    page.remove(2);
+    assert.equal(page.exported()?.references, 3);
+    page.undo();
+    page.undo();
+    page.remove(2);
+    assert.equal(page.exported()?.references, 0);
+  });
+
+  it('counts no reference to an element that had no id before, and none to one that got an spdxId beside its @id', () => {
+    const page = open(doc(), { type: 'software_Package', name: 'no id' }, { type: 'software_Package', '@id': '_:at' }, pack('u', { suppliedBy: '_:at' }));
+    page.set(2, 'spdxId', 'given');
+    page.set(3, 'spdxId', 'too');
+    page.set(4, 'originatedBy', ['given', 'too']);
+    assert.equal(page.exported()?.references, 0);
+    page.set(2, 'spdxId', 'again');
+    assert.equal(page.exported()?.references, 1);
+  });
+
+  it('gives elements with one id one new id, and takes no id that is there', () => {
+    const bom = (spdxId: string): object => ({ type: 'software_Sbom', spdxId, creationInfo: '_:info', rootElement: ['p'] });
+    const page = open(bom('b.edited'), doc({ element: ['p'] }), bom('b'), bom('d'), pack('b'), pack('p'), pack('d.edited-2'));
+    page.set(6, 'name', 'x');
+    assert.equal(page.exported()?.documentId, 'd.edited');
   });
 });
 
@@ -345,7 +438,7 @@ describe('the kernel', () => {
 
   it('gives pieces of the export that stay as they are while its memory grows', () => {
     const side = openText(fixture('minimum-elements.spdx.json')), pieces = [];
-    for (const piece of exportPieces(side, 1 << 10)) {
+    for (const piece of exportPieces(side, [], 1 << 10)) {
       pieces.push(piece);
       if (pieces.length === 2) side.calls.put(new Uint8Array(8 << 20));
     }

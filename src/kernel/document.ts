@@ -79,20 +79,22 @@ export function encoding(instance: WebAssembly.Instance) {
     *json(operations: readonly Operation[]): Generator<Bytes> {
       put(operationsArgument(operations));
       accepted(call('export_read'));
-      yield* pieces(calls, 1 << 20);
+      yield* pieces(calls, word(words(), 0), 1 << 20);
     },
   };
 }
 
-export function* exportPieces({ calls }: Kernel, size = 4 << 20): Generator<Bytes> {
-  calls.call('export');
-  yield* pieces(calls, size);
+// Writes the document as it is at this call, with the operations, which change nothing in the page.
+export function exportPieces({ calls }: Kernel, operations: readonly Operation[] = [], size = 1 << 20): Generator<Bytes> {
+  calls.put(operationsArgument(operations));
+  calls.accepted(calls.call('export'));
+  return pieces(calls, word(calls.words(), 0), size);
 }
 
 // Each piece is a copy, because the next call can change the memory.
-function* pieces({ call, bytes }: Kernel['calls'], size: number): Generator<Bytes> {
+function* pieces({ call, bytes }: Kernel['calls'], number: number, size: number): Generator<Bytes> {
   for (;;) {
-    call('export_next', size);
+    call('export_next', number, size);
     const piece = bytes().slice();
     if (piece.length === 0) return;
     yield piece;

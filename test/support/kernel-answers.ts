@@ -1,4 +1,4 @@
-import { ancestorsIn, askGraph, classesOf, countIn, documentTab, elementAt, exportPieces, firstNodeOfId, keyOf, neighborsOf, NONE, readFindings, Refused, rowsOf, showProperties, tableView, validationSource, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
+import { ancestorsIn, askGraph, classesOf, countIn, documentTab, elementAt, exportPieces, firstNodeOfId, keyOf, neighborsOf, newCreationInfo, NONE, readFindings, Refused, rowsOf, showProperties, tableView, validationSource, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { elementId } from '../../src/model/document.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
@@ -78,7 +78,10 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
     issues: () => runThrough(findingsInChunks(validationSource(side), 64, loadValidator)),
     unmatchedProducts: notYet,
     exported: () => Buffer.concat([...exportPieces(side)]).toString(),
-    editedExport: notYet,
+    editedExport(now, version) {
+      const edited = newCreationInfo(side, { now, version });
+      return edited && Buffer.concat([...exportPieces(side, edited.operations)]).toString();
+    },
     copy: notYet,
     edit: notYet,
     undo: () => side.step(false),

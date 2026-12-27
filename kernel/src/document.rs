@@ -6,7 +6,7 @@ use crate::edits::change_of;
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{
-    Document, EditError, ImageReader, JsonForm, JsonPieces, Limit, Node, NodeId, ReadError, Reader,
+    Document, EditError, ImageReader, JsonForm, Limit, Node, NodeId, ReadError, Reader,
     WriteOptions, limits,
 };
 use std::fmt::Write;
@@ -40,6 +40,7 @@ extern "C" fn open_image() -> u32 {
         // Nothing of a document that was open before is left.
         read.map(|document| {
             *state = State {
+                first: document.clone(),
                 document,
                 ..State::default()
             }
@@ -272,20 +273,28 @@ extern "C" fn nodes() {
     })
 }
 
-/// Starts to write the document that is shown. Edits after that do not change what is written.
+/// The input is the operations of `change_of`. Starts to write the document that is shown with them, which changes nothing in the page. Later edits do not change what is written. The answer is a number for `export_next`, or with 1 the reason why they are refused.
 #[unsafe(no_mangle)]
-extern "C" fn export() {
-    with(|state| state.pieces = Some(pieces(state.document.clone())))
+extern "C" fn export() -> u32 {
+    with(|state| {
+        let mut document = state.document.clone();
+        if let Err(error) = document.apply(change_of(Argument(&state.input))) {
+            state.answer([], error.to_string());
+            return 1;
+        }
+        state.start_export(document);
+        0
+    })
 }
 
-/// The input is the operations of `change_of`. Starts to write the document that was read with them, and forgets it. 1 if they are refused, and the answer is the reason.
+/// The input is the operations of `change_of`. Starts to write the document that was read with them, and forgets it. The answer is that of `export`.
 #[unsafe(no_mangle)]
 extern "C" fn export_read() -> u32 {
     with(|state| {
         let mut document = std::mem::take(&mut state.read);
         match document.apply(change_of(Argument(&state.input))) {
             Ok(_) => {
-                state.pieces = Some(pieces(document));
+                state.start_export(document);
                 0
             }
             Err(error) => {
@@ -300,20 +309,27 @@ extern "C" fn export_read() -> u32 {
     })
 }
 
-fn pieces(document: Document) -> JsonPieces {
-    document.into_json_pieces(&WriteOptions::default().form(JsonForm::JavaScript).indent(2))
+impl State {
+    fn start_export(&mut self, document: Document) {
+        let options = WriteOptions::default().form(JsonForm::JavaScript).indent(2);
+        self.export_count += 1;
+        let number = self.export_count;
+        self.exports
+            .insert(number, document.into_json_pieces(&options));
+        self.answer([vec![number]], []);
+    }
 }
 
-/// The answer is the next piece of about `size` bytes, a line end as the last one, and then nothing.
+/// The answer is, of the export with the number, the next piece of about `size` bytes, a line end as the last one, and then nothing.
 #[unsafe(no_mangle)]
-extern "C" fn export_next(size: usize) {
+extern "C" fn export_next(number: u32, size: usize) {
     with(|state| {
         let mut piece = Vec::with_capacity(size + size / 8);
-        if let Some(pieces) = &mut state.pieces
+        if let Some(pieces) = state.exports.get_mut(&number)
             && !pieces.next(&mut piece, size)
         {
             piece.push(b'\n');
-            state.pieces = None;
+            state.exports.remove(&number);
         }
         state.answer([], piece);
     })

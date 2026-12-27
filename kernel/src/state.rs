@@ -10,6 +10,7 @@ use spdx3_rs::{
     set_hash_seed,
 };
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::hash::{BuildHasher, DefaultHasher, Hasher};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -36,6 +37,22 @@ pub struct Made {
     pub view: View,
 }
 
+/// The `spdxId` and the `@id` of a node.
+pub type Ids = [Option<String>; 2];
+
+/// The ids of a node that an edit was for.
+#[derive(Default)]
+pub struct EditedIds {
+    /// The first ones that it had, as it was read or from an edit.
+    pub first: Ids,
+    /// When it was removed. An undo leaves them, and another removal sets them again.
+    pub last: Ids,
+}
+
+pub fn ids_in(document: &Document, node: NodeId) -> Ids {
+    ["spdxId", "@id"].map(|key| Some(document.node(node)?.object().text(key)?.to_string()))
+}
+
 #[derive(Default)]
 pub struct State {
     pub input: Vec<u8>,
@@ -47,6 +64,10 @@ pub struct State {
     pub places: Vec<[u32; 2]>,
     pub bytes: Vec<u8>,
     pub result: [u32; 4],
+    /// As it was read.
+    pub first: Document,
+    /// By node, for all edits, also those that were taken back: no other node gets the number.
+    pub edited: BTreeMap<NodeId, EditedIds>,
     /// The version that is shown, without an index, which only the copies in `Made` have.
     pub document: Document,
     /// The tabs of the first version while they are made.
@@ -58,7 +79,9 @@ pub struct State {
     pub undos: Vec<Undo>,
     pub version_count: u32,
     pub made_count: u32,
-    pub pieces: Option<JsonPieces>,
+    /// What is written at present, by the number that `export` gave.
+    pub exports: BTreeMap<u32, JsonPieces>,
+    pub export_count: u32,
     pub reader: Reader,
     pub properties: Properties,
     pub graphs: Graphs,
@@ -128,6 +151,7 @@ impl State {
     pub fn apply(&mut self, change: Change) -> u32 {
         match self.document.apply(change) {
             Ok(undo) => {
+                self.note_ids(undo.changed());
                 self.answer(
                     [undo.changed().iter().map(|&node| node.into()).collect()],
                     [],
@@ -142,6 +166,23 @@ impl State {
             Err(error) => {
                 self.answer([], error.to_string());
                 1
+            }
+        }
+    }
+
+    /// Before the version of the edit is made.
+    fn note_ids(&mut self, changed: &[NodeId]) {
+        for &node in changed {
+            let ids = self.edited.entry(node).or_default();
+            let known = [&self.first, &self.document].map(|document| ids_in(document, node));
+            for given in known {
+                for (first, id) in ids.first.iter_mut().zip(given) {
+                    *first = first.take().or(id);
+                }
+            }
+            if self.document.node(node).is_none() {
+                let before = self.versions[self.now].made.as_ref();
+                ids.last = ids_in(&before.expect("`show` made it").tabs.document, node);
             }
         }
     }
