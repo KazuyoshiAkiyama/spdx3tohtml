@@ -1,15 +1,16 @@
 // What the details panel shows of an element, from the answers of the kernel. The rules that read few elements are those of src/model/.
 import type { DeleteImpact } from '../model/edit.ts';
 import { documentIndex } from '../model/index.ts';
-import { elementId, graphOf, parseDocument } from '../model/document.ts';
+import { elementId, graphOf, parseDocument, refIds } from '../model/document.ts';
 import { copyFragment } from '../model/fragment.ts';
+import { isNode } from '../model/json.ts';
 import type { Inspected } from '../model/inspect.ts';
 import { listedText, type LicenseTexts } from '../model/license-texts.ts';
-import type { PopupRelationship, RelatedKind, RelatedList } from '../model/popup.ts';
+import { popupModel, type PopupModel, type PopupRelationship, type RelatedKind, type RelatedList } from '../model/popup.ts';
 import { hasPropertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import { licenseNotes } from '../model/tables.ts';
 import { word, type Kernel } from './kernel.ts';
-import { defined, elementsJson, textsAt } from './view.ts';
+import { defined, elementAt, elementsJson, textsAt } from './view.ts';
 
 const NO_ELEMENTS = { root: { '@graph': [] } };
 
@@ -18,23 +19,46 @@ type Counts = [type: string, count: number][];
 // Does a step of what the first question about an element would wait for. True if all is done.
 export const prepareReferences = ({ calls: { call } }: Kernel): boolean => call('prepare_references') === 1;
 
-// `loops` are the relationships from only the element to itself.
-export function detailsOf(side: Kernel, node: number, licenseTexts: LicenseTexts | null): { shown: Inspected; related: Record<RelatedKind, RelatedList>; loops: number[] } {
-  const { calls: { call, list, text } } = side;
+type Related = Record<RelatedKind, RelatedList>;
+
+// `nodes` are the license relationships of the element and their licenses, and `loops` the relationships from only the element to itself.
+function linksOf({ calls: { call, list, text } }: Kernel, node: number): { nodes: number[]; loops: number[]; relations: PopupRelationship[]; related: Related } {
   call('details', node);
-  const nodes = [node, ...list(0)], loops = [...list(1)], { out, in: into, related } = JSON.parse(text()) as { out: Counts; in: Counts; related: Record<RelatedKind, RelatedList> };
+  const { out, in: into, related } = JSON.parse(text()) as { out: Counts; in: Counts; related: Related };
+  return {
+    nodes: [...list(0)], loops: [...list(1)], related,
+    relations: [
+      ...out.map(([type, count]) => ({ direction: 'out' as const, type, count, text: `${type} → ${count}` })),
+      ...into.map(([type, count]) => ({ direction: 'in' as const, type, count, text: `← ${type} ${count}` })),
+    ],
+  };
+}
+
+export function detailsOf(side: Kernel, node: number, licenseTexts: LicenseTexts | null): { shown: Inspected; related: Related; loops: number[] } {
+  const { nodes, loops, related, ...links } = linksOf(side, node);
   // The element comes first, and again if one of its license relationships names it.
-  const [element, ...rest] = graphOf(parseDocument(`{"@graph":${elementsJson(side, nodes)}}`));
+  const [element, ...rest] = graphOf(parseDocument(`{"@graph":${elementsJson(side, [node, ...nodes])}}`));
   // As relationLines, which finds nothing for an empty id.
-  const relations: PopupRelationship[] = elementId(element!) === '' ? [] : [
-    ...out.map(([type, count]) => ({ direction: 'out' as const, type, count, text: `${type} → ${count}` })),
-    ...into.map(([type, count]) => ({ direction: 'in' as const, type, count, text: `← ${type} ${count}` })),
-  ];
-  const nodeOf = (at: number): number => nodes[at + 1]!;
+  const relations = elementId(element!) === '' ? [] : links.relations;
+  const nodeOf = (at: number): number => nodes[at]!;
   const licenses = licenseNotes(documentIndex({ root: { '@graph': rest } }), element!).map((note) => ({
     ...note, relationship: nodeOf(note.relationship), licenses: note.licenses.map((chip) => ({ ...chip, index: chip.index === null ? null : nodeOf(chip.index) })),
   }));
   return { shown: { index: node, element: element!, linked: { relations, licenses }, listed: listedText(licenseTexts, element!) }, related, loops };
+}
+
+// A collection can name each element of the document here, and the popup shows only the ids.
+const NAMED_BY_ID = new Set(['element', 'rootElement']);
+
+// popupModel runs on the element, its license relationships, and what they and its own properties name.
+export function popupOf(side: Kernel, node: number): PopupModel {
+  const { nodes: linked, relations } = linksOf(side, node), element = elementAt(side, node);
+  const firstOf = (ids: readonly string[]): number[] => ids.flatMap((id) => defined(side, id).nodes[0] ?? []);
+  const named = firstOf(Object.entries(element).flatMap(([key, value]) => (NAMED_BY_ID.has(key) ? [] : refIds(value))));
+  const info = element['creationInfo'], creation = isNode(info) ? [info] : firstOf(refIds(info)).map((at) => elementAt(side, at));
+  const nodes = [...new Set([node, ...linked, ...named, ...firstOf(creation.flatMap(({ createdBy }) => refIds(createdBy)))])].sort((a, b) => a - b);
+  const model = popupModel(parseDocument(`{"@graph":${elementsJson(side, nodes)}}`), nodes.indexOf(node))!;
+  return { ...model, relations: elementId(element) === '' ? [] : relations };
 }
 
 // deleteImpact of src/model/edit.ts.
