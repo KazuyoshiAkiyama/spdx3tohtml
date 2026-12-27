@@ -41,6 +41,16 @@ describe('the kernel gives what the code of today gives', () => {
     compareDocument('licenses', JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'a' }, relation('r', [], 'hasConcludedLicense'), relation('r2', ['gone'], 'hasDeclaredLicense')] }));
   });
 
+  it('for licenses that properties inside of an element name', () => {
+    const license = (more: object): object => ({ type: 'simplelicensing_LicenseExpression', ...more });
+    compareDocument('licenses inside', JSON.stringify({ '@graph': [
+      license({ spdxId: 'l', x_own: { createdBy: 'l' }, suppliedBy: { createdBy: 'l' } }), license({ '@id': 'l' }), license({ spdxId: 'm' }),
+      { type: 'software_Package', spdxId: 'no reference', comment: { suppliedBy: ['l'] }, x_own: [[{ createdBy: 'm' }]] },
+      { type: 'software_Package', spdxId: 'one', x_own: { createdBy: 'l' }, suppliedBy: { type: 'Person', spdxId: 'inside', createdBy: ['l', 'm'] }, originatedBy: [['m']] },
+      { type: 'Relationship', spdxId: 'r', from: { suppliedBy: 'l' }, to: [{ element: 'm' }], relationshipType: 'contains' },
+    ] }));
+  });
+
   it('for the details of rare values', () => {
     const element = (type: string, spdxId: string, more: object = {}): object => ({ type, spdxId, ...more });
     const pack = (spdxId: string, more?: object): object => element('software_Package', spdxId, more), relation = (spdxId: string, from: Json, to: string[], relationshipType: string): object => element('Relationship', spdxId, { from, to, relationshipType });

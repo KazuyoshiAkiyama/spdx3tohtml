@@ -4,6 +4,7 @@ use crate::argument::Argument;
 use crate::packages::Contents;
 use crate::scope::nodes_with;
 use crate::state::{Seeded, with};
+use crate::whole::references;
 use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Target, Text, TextId, Value};
 use std::borrow::Cow;
@@ -457,23 +458,32 @@ impl Tabs {
             .map(|end| self.keys[end as usize].map(LinkKey::Property));
         let licenses = self.nodes_where(|kind| kind.tab == LICENSES);
         let asked = licenses.map(|license| self.first(self.node(license)).into());
+        let mut walked = None;
         for link in self.document.links_to(asked) {
             let (named, node) = (End::from(link.to), link.from);
             let End::Node(license) = named else { continue };
             let (licenses, using) = match (link.key, node.relationship()) {
                 (key, _) if ends.contains(&Some(key)) => continue,
-                // Several licenses can have the id that a property names.
-                (LinkKey::Property(_), _) => (
-                    self.node(license).id().map_or(Vec::new(), nodes_with),
-                    vec![End::Node(self.first(node))],
-                ),
+                (LinkKey::Property(_), _) => {
+                    let mut ids = Vec::new();
+                    if !link.is_inside {
+                        ids.extend(self.node(license).id());
+                    } else if walked.replace(node.at()) != Some(node.at()) {
+                        // `Document::links_to` gives more of those in an object inside of a node.
+                        references(node.object(), &mut |_, id| ids.push(id));
+                    }
+                    // Several licenses can have the id that a property names.
+                    let licenses = ids.into_iter().flat_map(nodes_with).collect();
+                    (licenses, vec![End::Node(self.first(node))])
+                }
                 (LinkKey::To, Some(relationship)) => {
                     (vec![license], relationship.from().map(End::from).collect())
                 }
                 _ => continue,
             };
             for license in licenses {
-                for &user in using.iter().filter(|&&user| user != named) {
+                let own = End::Node(self.first(self.node(license)));
+                for &user in using.iter().filter(|&&user| user != own) {
                     counts[license as usize] += pairs.insert((license, user)) as u32;
                 }
             }
