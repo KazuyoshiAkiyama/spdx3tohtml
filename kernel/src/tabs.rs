@@ -368,6 +368,9 @@ impl Tabs {
     pub fn kind_at(&self, node: u32) -> u32 {
         self.kind_of[node as usize]
     }
+    pub fn class(&self, kind: u32) -> &str {
+        &self.kinds[kind as usize].class
+    }
     pub fn title(&self, kind: u32) -> &str {
         &self.kinds[kind as usize].title
     }

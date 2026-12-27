@@ -1,11 +1,14 @@
 //! Edits as changes of the library, with the rules of src/model/edit.ts.
 
 use crate::argument::Argument;
+use crate::scope::id_of;
 use crate::state::{with, words_of};
-use crate::tabs::{Property, Tabs};
+use crate::tabs::{Property, Tabs, distinct};
 use crate::whole::references;
-use spdx3_rs::{Change, Key, LinkKey, Node, NodeId, Object, Text, Value};
-use std::collections::BTreeSet;
+use spdx3_rs::{Change, Key, LinkKey, NodeId, Object, Text, Value, json_string};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::fmt::Write;
+use std::mem::replace;
 
 /// The ends of a relationship, and the members of a collection: MEMBER_KEYS of src/model/integrity.ts.
 const LISTS: [Property; 4] = [
@@ -20,8 +23,10 @@ const COLLECTIONS: usize = 2;
 
 /// What the removal of a node removes and changes.
 struct Cascade<'a> {
-    /// The node, and the relationships that have no `from` or no `to` left.
+    /// The node, the relationships that have no `from` or no `to` left, and the nodes of `named`.
     removed: BTreeSet<u32>,
+    /// The nodes that go because they refer to an id of `gone`, with the properties that do, in the order of src/model/edit.ts.
+    named: BTreeMap<u32, Vec<Key>>,
     /// The other relationships and the collections that name an id of `gone`, with the place of the property in `LISTS`, once for each id, sorted.
     changed: Vec<(u32, u32)>,
     /// The ids that no node has any more.
@@ -51,12 +56,39 @@ pub fn change_of(mut operations: Argument) -> Change {
     change
 }
 
+impl Cascade<'_> {
+    /// DeleteImpact of src/model/edit.ts: how many relationships go and change, how many references stay, and how many collections lose a member.
+    fn impact(&self) -> [u32; 4] {
+        // The properties of a node come in a row.
+        let (mut relationships, mut collections, mut lost) = (Vec::new(), Vec::new(), 0);
+        for &(from, list) in &self.changed {
+            if (list as usize) < COLLECTIONS {
+                relationships.push(from);
+            } else {
+                collections.push(from);
+                lost += 1;
+            }
+        }
+        relationships.dedup();
+        collections.dedup();
+        [
+            self.removed.len() - 1 - self.named.len(),
+            relationships.len(),
+            self.references_left - lost,
+            collections.len(),
+        ]
+        .map(|count| count as u32)
+    }
+}
+
 impl Tabs {
     /// What createElement and addExternalMaps read of the document: the SpdxDocument, and the first CreationInfo with an id, or else the first node with one inside, in document order.
     pub fn frame(&self) -> Vec<u32> {
         let has = |node: u32, key: &str, test: fn(&Value) -> bool| {
             self.node(node).object().get(key).as_ref().is_some_and(test)
         };
+        // A relationship can be an SpdxDocument too, as one with the types SpdxDocument and x_Relationship, and is none for the tabs.
+        let document = self.nodes_where(|kind| kind.is("SpdxDocument")).next();
         let info = self
             .nodes_where(|kind| kind.is("CreationInfo"))
             // creationInfoValue of src/model/edit.ts takes no CreationInfo whose `type` is a list.
@@ -69,7 +101,7 @@ impl Tabs {
                 })
             })
         });
-        let mut found: Vec<u32> = self.first_spdx_document.into_iter().chain(info).collect();
+        let mut found: Vec<u32> = document.into_iter().chain(info).collect();
         found.sort_unstable();
         found.dedup();
         found
@@ -96,41 +128,45 @@ impl Tabs {
         }
     }
 
-    /// What removeElementCascade of src/model/edit.ts removes and changes when `withReferrers` is false. If another node has its id too, only the node goes.
-    fn cascade(&self, node: u32) -> Cascade<'_> {
+    /// planDelete of src/model/edit.ts. If another node has its id too, only the node goes.
+    fn cascade(&self, node: u32, with_referrers: bool) -> Cascade<'_> {
         let mut removed = BTreeSet::from([node]);
+        let mut named: BTreeMap<u32, Vec<Key>> = BTreeMap::new();
         let mut changed = Vec::new();
         let mut gone: BTreeSet<Text> = BTreeSet::new();
-        let mut queue = vec![node];
+        // The first to come is the first to go on, because what a node goes for depends on it.
+        let mut queue = VecDeque::from([node]);
         let lists = LISTS.map(|of| self.key(of));
-        // The node of each reference to `gone` that is counted.
-        let mut holders = Vec::new();
-        while let Some(node) = queue.pop() {
+        // The node and the property of each reference to `gone` that is counted.
+        let mut holders: Vec<(u32, Key)> = Vec::new();
+        while let Some(node) = queue.pop_front() {
             let node = self.node(node);
             let Some(id) = node.id().filter(|id| id.nodes().nth(1).is_none()) else {
                 continue;
             };
             gone.insert(id);
-            let start = changed.len();
+            let (start, first_holder) = (changed.len(), holders.len());
             // Several references of an element come in a row.
-            let (mut last, mut keys) = (None, Vec::new());
+            let (mut last, mut own, mut is_walked) = (None, 0, false);
             for link in node.referrers() {
                 let from = u32::from(link.from.at());
                 if last.replace(from) != Some(from) {
-                    keys.clear();
+                    (own, is_walked) = (holders.len(), false);
                 }
                 let list = match link.key {
                     LinkKey::From => 0,
                     LinkKey::To => 1,
                     LinkKey::Property(key) => {
                         let list = lists.iter().position(|&of| of == Some(key));
-                        if !keys.contains(&key) {
-                            keys.push(key);
+                        let is_counted = list.is_none_or(|at| at >= COLLECTIONS);
+                        if link.is_inside && !replace(&mut is_walked, true) {
                             // `Node::referrers` gives more of those in an object inside of a node.
-                            let is_counted = !link.is_inside || self.has_inside(link.from, key, id);
-                            if is_counted && list.is_none_or(|at| at >= COLLECTIONS) {
-                                holders.push(from);
-                            }
+                            holders.truncate(own);
+                            let keys = self.keys_naming(link.from.object(), id);
+                            holders.extend(keys.into_iter().map(|key| (from, key)));
+                        } else if !is_walked && is_counted && !holders[own..].contains(&(from, key))
+                        {
+                            holders.push((from, key));
                         }
                         match list {
                             Some(at @ COLLECTIONS..) => at,
@@ -143,90 +179,131 @@ impl Tabs {
                 if changed[start..].last() == Some(&this) || removed.contains(&from) {
                     continue;
                 }
-                if list < COLLECTIONS && !self.has_ends_left(link.from.object(), &gone) {
+                // An end is no reference in src/model/ if it stands in a list inside of the list.
+                let is_end = || !link.is_inside || self.ids(from, LISTS[list]).contains(&id);
+                if list < COLLECTIONS && !self.has_ends_left(link.from.object(), &gone) && is_end()
+                {
                     removed.insert(from);
-                    queue.push(from);
+                    queue.push_back(from);
                 } else if !link.is_inside {
                     changed.push(this);
                 }
             }
+            for &(from, key) in &holders[first_holder..] {
+                if !with_referrers || lists[COLLECTIONS..].contains(&Some(key)) {
+                    continue;
+                }
+                if removed.insert(from) {
+                    named.insert(from, vec![key]);
+                    queue.push_back(from);
+                } else if let Some(keys) = named.get_mut(&from)
+                    && !keys.contains(&key)
+                {
+                    keys.push(key);
+                }
+            }
         }
-        holders.retain(|from| !removed.contains(from));
+        holders.retain(|(from, _)| !removed.contains(from));
         changed.retain(|(from, _)| !removed.contains(from));
         changed.sort_unstable();
         Cascade {
             removed,
+            named,
             changed,
             gone,
             references_left: holders.len(),
         }
     }
 
-    /// The change that removes a node with its `Cascade`.
-    pub fn removal(&self, node: u32) -> Change {
+    /// The change that a `Cascade` is, and the collections that have elements after it and no root element any more.
+    fn removal(&self, cascade: Cascade) -> (Change, Vec<u32>) {
         let Cascade {
             removed,
             mut changed,
             gone,
             ..
-        } = self.cascade(node);
+        } = cascade;
         changed.dedup();
-        let mut change = Change::new();
+        let (mut change, mut without_root) = (Change::new(), Vec::new());
+        let names_any = |items: &[Value]| items.iter().any(|&item| id_of(item).is_some());
         for (from, list) in changed {
             let (object, property) = (self.node(from).object(), LISTS[list as usize]);
-            let rest: Vec<String> = self
-                .items(object, property)
-                .filter(|&item| !is_gone(item, &gone))
-                .map(|item| item.to_string())
-                .collect();
-            change.set(
-                NodeId::from(from),
-                property.name(),
-                &format!("[{}]", rest.join(",")),
-            );
+            let left = |property| -> Vec<Value> {
+                let items = self.items(object, property);
+                items.filter(|&item| !is_gone(item, &gone)).collect()
+            };
+            let rest = left(property);
+            if property == Property::RootElement
+                && !names_any(&rest)
+                && names_any(&left(Property::Element))
+            {
+                without_root.push(from);
+            }
+            // One text, because a list can have every element.
+            let mut json = String::from("[");
+            for (at, item) in rest.into_iter().enumerate() {
+                let comma = if at > 0 { "," } else { "" };
+                write!(json, "{comma}{item}").expect("a String takes all");
+            }
+            json.push(']');
+            change.set(NodeId::from(from), property.name(), &json);
         }
         for node in removed {
             change.remove(NodeId::from(node));
         }
-        change
+        (change, without_root)
     }
 
-    /// deleteImpact of src/model/edit.ts: how many relationships go and change, how many references stay, and how many collections lose a member.
-    fn impact(&self, node: u32) -> [u32; 4] {
-        let Cascade {
-            removed,
-            changed,
-            references_left,
-            ..
-        } = self.cascade(node);
-        // The properties of a node come in a row.
-        let (mut relationships, mut collections, mut lost) = (Vec::new(), Vec::new(), 0);
-        for (from, list) in changed {
-            if (list as usize) < COLLECTIONS {
-                relationships.push(from);
-            } else {
-                collections.push(from);
-                lost += 1;
+    /// The type, the name and the properties of each node of `named`, as JSON.
+    fn referrers_json<'a>(&self, named: impl Iterator<Item = (&'a u32, &'a Vec<Key>)>) -> String {
+        let all: Vec<String> = named
+            .map(|(&node, keys)| {
+                let name = self.node_label(node).map(|name| name.to_str());
+                let (class, name) = (
+                    json_string(self.class(self.kind_at(node))),
+                    json_string(&name.unwrap_or_default()),
+                );
+                let keys = keys.iter().filter_map(|&key| self.document.key_name(key));
+                let keys: Vec<String> = keys.map(json_string).collect();
+                let keys = keys.join(",");
+                format!(r#"{{"index":{node},"type":{class},"name":{name},"keys":[{keys}]}}"#)
+            })
+            .collect();
+        format!("[{}]", all.join(","))
+    }
+
+    /// rootCandidates of src/model/edit.ts, as JSON.
+    fn root_candidates(&self, collection: u32) -> String {
+        let ids = distinct(self.ids(collection, Property::Element).into_iter());
+        let all: Vec<String> = ids
+            .into_iter()
+            .filter_map(|id| {
+                let node = id.nodes().next().map(|node| u32::from(node.at()));
+                if node.is_some_and(|node| self.kind(node).is("SpdxDocument")) {
+                    return None;
+                }
+                let class = node.map_or("", |node| self.class(self.kind_at(node)));
+                let name = node.map_or(Some(id), |node| self.node_label(node));
+                let name = name.map(|name| name.to_str()).unwrap_or_default();
+                let [id, class, name] = [&*id.to_str(), class, &name].map(json_string);
+                Some(format!(r#"{{"id":{id},"type":{class},"name":{name}}}"#))
+            })
+            .collect();
+        format!("[{}]", all.join(","))
+    }
+
+    /// The properties that name the id, as propertyRefs of src/model/links.ts finds them, without repeats.
+    fn keys_naming(&self, object: Object, id: Text) -> Vec<Key> {
+        let mut keys = Vec::new();
+        references(object, &mut |name, named| {
+            if named == id
+                && let Some(key) = self.document.key(name)
+                && !keys.contains(&key)
+            {
+                keys.push(key);
             }
-        }
-        relationships.dedup();
-        collections.dedup();
-        [
-            removed.len() - 1,
-            relationships.len(),
-            references_left - lost,
-            collections.len(),
-        ]
-        .map(|count| count as u32)
-    }
-
-    /// Whether `references` of whole.rs has the reference too, for one in an object inside of the node.
-    fn has_inside(&self, node: Node, key: Key, id: Text) -> bool {
-        let mut is_found = false;
-        references(node.object(), &mut |name, named| {
-            is_found |= self.document.key(name) == Some(key) && named == id
         });
-        is_found
+        keys
     }
 
     /// Whether both ends of a relationship have more than ids of `gone`.
@@ -294,20 +371,49 @@ extern "C" fn edit() -> u32 {
     })
 }
 
-/// The answer is that of `Tabs::impact`.
+/// The answer is that of `Cascade::impact` for the node alone.
 #[unsafe(no_mangle)]
 extern "C" fn impact(node: u32) {
     with(|state| {
-        let impact = state.made().tabs.impact(node);
+        let impact = state.made().tabs.cascade(node, false).impact();
         state.answer([impact.to_vec()], []);
     })
 }
 
-/// Removes a node as `Tabs::removal` says. The same answer as `edit`.
+/// What the dialog of a removal says. The answer is `impact`, how many nodes go with those that refer to the node, and deleteReferrers of src/model/edit.ts as `Tabs::referrers_json` gives it.
 #[unsafe(no_mangle)]
-extern "C" fn remove_node(node: u32) -> u32 {
+extern "C" fn removal(node: u32) {
     with(|state| {
-        let change = state.made().tabs.removal(node);
-        state.apply(change)
+        let tabs = &state.made().tabs;
+        let [alone, all] = [false, true].map(|with_referrers| tabs.cascade(node, with_referrers));
+        let named = all.named.iter();
+        let json = tabs.referrers_json(named.filter(|(node, _)| !alone.removed.contains(node)));
+        let lists = [alone.impact().to_vec(), vec![all.removed.len() as u32]];
+        state.answer(lists, json);
+    })
+}
+
+/// Removes a node as removeElementCascade of src/model/edit.ts. The answer is the impact, the number of nodes that went because they referred to it, and the collections without a root element, or with 1 the reason why it is refused.
+#[unsafe(no_mangle)]
+extern "C" fn remove_node(node: u32, with_referrers: u32) -> u32 {
+    with(|state| {
+        let tabs = &state.made().tabs;
+        let cascade = tabs.cascade(node, with_referrers == 1);
+        let (impact, named) = (cascade.impact(), cascade.named.len() as u32);
+        let (change, without_root) = tabs.removal(cascade);
+        let refused = state.apply(change);
+        if refused == 0 {
+            state.answer([impact.to_vec(), vec![named], without_root], []);
+        }
+        refused
+    })
+}
+
+/// The answer is that of `Tabs::root_candidates`.
+#[unsafe(no_mangle)]
+extern "C" fn root_candidates(node: u32) {
+    with(|state| {
+        let candidates = state.made().tabs.root_candidates(node);
+        state.answer([], candidates);
     })
 }

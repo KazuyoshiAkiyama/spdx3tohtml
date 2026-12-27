@@ -1,12 +1,13 @@
-import { candidatesOf, copyOf, detailsOf, hasCandidates, idOfNode, impactOf, type Kernel } from '../../src/kernel/index.ts';
+import { candidatesOf, copyOf, detailsOf, hasCandidates, idOfNode, impactOf, removalOf, rootCandidatesOf, type Kernel } from '../../src/kernel/index.ts';
 import { primaryType } from '../../src/model/classify.ts';
 import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
-import { deleteImpact } from '../../src/model/edit.ts';
+import { deleteImpact, deleteReferrers, removeElementCascade, rootCandidates } from '../../src/model/edit.ts';
 import { copyFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { inspect, type Inspected } from '../../src/model/inspect.ts';
 import { relatedOf, type RelatedList } from '../../src/model/popup.ts';
 import { hasPropertyCandidates, propertyCandidates } from '../../src/model/suggest.ts';
+import { nodeLabel } from '../../src/model/tabs.ts';
 import { same } from './kernel-views.ts';
 
 const MOST = 400;
@@ -28,6 +29,9 @@ export function compareDetails(name: string, doc: SpdxDocument, side: Kernel, no
     same(`${label}, referenced by`, relatedOf(source, at, 'referencedBy'), placedList(related.referencedBy));
     same(`${label}, references`, relatedOf(source, at, 'references'), placedList(related.references));
     same(`${label}, impact`, deleteImpact(doc, at), impactOf(side, node));
+    const referrers = deleteReferrers(doc, at).map(({ index, keys }) => ({ index: nodes[index], type: primaryType(graph[index]!), name: nodeLabel(graph[index]!), keys }));
+    same(`${label}, dialog of its removal`, { impact: deleteImpact(doc, at), referrers, total: graph.length - graphOf(removeElementCascade(doc, at, true).document).length }, removalOf(side, node));
+    same(`${label}, root candidates`, rootCandidates(doc, graph[at]!), rootCandidatesOf(side, node));
     same(`${label}, copy`, copyFragment(doc, [at], false).text, copyOf(side, node, loops));
     same(`${label}, id`, elementId(graph[at]!) ?? null, idOfNode(side, node));
     for (const key of Object.keys(graph[at]!)) asked.set(`${primaryType(graph[at]!)} ${key}`, [primaryType(graph[at]!), key]);
