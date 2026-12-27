@@ -148,8 +148,8 @@ function findingsOf(side: Kernel, nodes: Uint32Array, graph: string, document: S
     ...Array.from(badges, ([element, statuses]) => ({ tab: 'packages' as const, column: 'vex', element, items: statuses.map(({ status, count }) => ({ value: status, shown: `${status} ${count}` })) })),
     ...Array.from(byProduct.keys(), (element) => ({ tab: 'packages' as const, column: 'vulnerabilities', element, items: labels(element).map(({ label, status }) => ({ value: label, shown: status === undefined ? label : `${label} ${status}` })) })),
     ...rows.flatMap((cells, element) => Object.entries(cells).flatMap(([column, cell]) => {
-      const shown = cellText(cell);
-      return shown === '' ? [] : [{ tab: 'vulnerabilities' as const, column, element, items: [{ shown, value: shown, ...(cell?.kind === 'text' && cell.identifier && { textKind: IDENTIFIER }) }] }];
+      const shown = cellText(cell), isIdentifier = cell?.kind === 'text' && cell.identifier;
+      return shown === '' && !isIdentifier ? [] : [{ tab: 'vulnerabilities' as const, column, element, items: [{ shown, value: shown, ...(isIdentifier && { textKind: IDENTIFIER }) }] }];
     })),
   ];
   giveCells(side, pairs, cells);

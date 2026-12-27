@@ -1,7 +1,7 @@
 //! The parts of the document that TypeScript reads: that of the findings about vulnerabilities, and that of the tab Document.
 
 use crate::packages::nodes_of;
-use crate::scope::nodes_with;
+use crate::scope::{id_of, nodes_with};
 use crate::state::with;
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{Target, json_string};
@@ -105,7 +105,7 @@ impl Tabs {
             }
             found.extend(
                 self.items(node.object(), Property::Identifiers)
-                    .filter_map(|item| item.as_text()?.nodes().next())
+                    .filter_map(|item| id_of(item)?.nodes().next())
                     .map(|node| u32::from(node.at())),
             );
         }

@@ -109,6 +109,19 @@ describe('the kernel gives what the code of today gives', () => {
   it('after random edits of small documents whose elements refer to each other in every way', () => {
     for (let seed = 1; seed <= 30; seed++) compareEdits(`tangled ${seed}`, tangled(seed), { steps: 15, every: 100, seed });
   });
+
+  it('for a vulnerability of an element whose id is empty and that the document does not have', () => {
+    compareDocument('empty id', JSON.stringify({ '@graph': [{ type: 'security_Vulnerability', spdxId: 'v' }, { type: 'Relationship', spdxId: 'r', from: '', to: ['v'], relationshipType: 'hasAssociatedVulnerability' }] }));
+  });
+
+  it('for identifiers that a package and a vulnerability name as objects with an @id', () => {
+    const identifier = (id: string, externalIdentifierType: string, identifier: string): object => ({ type: 'ExternalIdentifier', '@id': id, externalIdentifierType, identifier });
+    const text = JSON.stringify({ '@graph': [
+      { type: 'software_Package', spdxId: 'p', name: 'p', externalIdentifier: [{ '@id': '_:purl' }] }, identifier('_:purl', 'packageUrl', 'pkg:npm/alpha@1.0.0'),
+      { type: 'security_Vulnerability', spdxId: 'v', externalIdentifier: { '@id': '_:cve' } }, identifier('_:cve', 'cve', 'CVE-2026-1001'),
+    ] });
+    compareDocument('no statements', text);
+  });
 });
 
 // Each call of exported() compares with the code of today, so the cases only say what they are about.
