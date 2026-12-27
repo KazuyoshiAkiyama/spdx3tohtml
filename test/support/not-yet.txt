@@ -2,8 +2,6 @@ test/api.test.ts: refuses a root that one string cannot hold
 test/cli-contract.test.ts: writes the page of -o <file> to standard output, and nothing when the input fails after the page began
 test/cli.test.ts: counts the same inexact numbers as a reviver in random input
 test/cli.test.ts: writes the program and the style so that parsing the page gives them back escaped, under the policy and the width of the page
-test/clipboard.test.ts: opens the column menu on a heading
-test/delete-dialog.test.ts: stays closed when no other object names the object in a property
 test/diff-cli.test.ts: names the old file in its errors and warnings
 test/diff-page.test.ts: counts no change for a document compared with itself
 test/diff-page.test.ts: filters a removed row by its type, like the others

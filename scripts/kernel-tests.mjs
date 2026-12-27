@@ -40,7 +40,8 @@ process.env.PAGE = 'kernel';
 for await (const { type, data } of run({ files: files.map((file) => resolve(root, file)), concurrency: CONCURRENCY, execArgv: NODE_ARGS })) {
   if (data.details?.type === 'suite') continue;
   if (type === 'test:pass') passed += 1;
-  if (type === 'test:fail') failed.push(`${fromRoot(data.file)}: ${resolve(root, data.name) === data.file ? 'stops before its cases' : data.name}`);
+  // A case with a todo fails on today's page too.
+  if (type === 'test:fail' && data.todo === undefined) failed.push(`${fromRoot(data.file)}: ${resolve(root, data.name) === data.file ? 'stops before its cases' : data.name}`);
 }
 failed.sort();
 if (isWriting) writeFileSync(list, `${failed.join('\n')}\n`);

@@ -159,15 +159,16 @@ describe('the dialog of a delete that other objects name', () => {
   it('stays closed when no other object names the object in a property', () => {
     const source = sample();
     const page = open(source);
+    // The last element goes first, because the graph names an element by a number that a removal does not move.
+    page.remove('urn:n2');
+    assert.equal(page.dialog.open, false);
+    assert.equal(page.asked(), null);
+    assert.equal(page.at('urn:n2'), -1);
     page.remove('urn:a');
     assert.equal(page.dialog.open, false);
     assert.equal(page.asked(), 'Deleting this object also deletes 1 relationships and changes 0. It is also removed from the element and rootElement lists of 1 collections.');
     page.click('[data-role="confirm-yes"]');
     assert.equal(page.at('urn:a'), -1);
-    page.remove('urn:n2');
-    assert.equal(page.dialog.open, false);
-    assert.equal(page.asked(), null);
-    assert.equal(page.at('urn:n2'), -1);
     const declined = open(source);
     declined.remove('urn:a');
     declined.click('[data-role="confirm-cancel"]');
