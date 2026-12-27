@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { loadAssets } from '../src/assets.ts';
+import { embeddedJson, repoPath } from './fixture.ts';
+import { runCli } from './support/cli.ts';
 import { fakeHistory } from './support/fake-history.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
-import { docOf, open, openEditor, shownCellTexts, stored, undoDisabled } from './support/table-page.ts';
+import { docOf, open, openEditor, SAMPLE, shownCellTexts, stored, undoDisabled } from './support/table-page.ts';
 
 describe('the page that npm test mounts, and that npm run test:kernel mounts', () => {
   it('shows packages, takes a new version of one, and gives the old one back', () => {
@@ -74,6 +77,18 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     assert.deepEqual([label(), shownCellTexts(page.root, ['name'])], ['lib.c · software_File', [['boot.bin'], ['lib.c'], ['stray.txt']]]);
     page.click('button[data-role="undo"]');
     assert.deepEqual([label(), page.find<HTMLInputElement>('input[data-role="search"]').value], ['library · software_Package', 'tool']);
+  });
+
+  // Today's page lists the related elements only beside a graph.
+  it('lists the related elements in a page that the command writes with --view table, and a click shows the row of one', { skip: process.env['PAGE'] !== 'kernel' }, async () => {
+    const { out: html } = await runCli(['--view', 'table', '-o', '-'], loadAssets(repoPath('dist')), { stdin: [SAMPLE] });
+    assert.match(html, /<div id="app" data-view="table">/);
+    const page = open(await embeddedJson(html));
+    page.fire(page.row('library'), 'click');
+    const choice = page.find<HTMLSelectElement>('#details-panel [data-role="details-go-to-choice"]'), names = [...choice.options].map((option) => option.textContent);
+    assert.deepEqual(names, ['↖︎ dependsOn: firmware', '↘︎ contains: lib.c', '↘︎ hasDeclaredLicense: MIT']);
+    page.click('#details-panel button[data-role="details-go-to"]');
+    assert.deepEqual([page.inspected(), page.row('firmware').getAttribute('aria-selected'), page.row('library').getAttribute('aria-selected')], ['firmware', 'true', null]);
   });
 
   it('gives a field its value back when the edit would change a read-only element', () => {
