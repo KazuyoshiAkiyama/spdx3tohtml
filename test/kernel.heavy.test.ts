@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { encoding, removeNode } from '../src/kernel/index.ts';
 import { newInstance, openText } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
@@ -12,6 +13,9 @@ import { compareEdits, tangled, tangledVex } from './support/kernel-edits.ts';
 import { compareGraphs } from './support/kernel-graphs.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 import { openToday } from './support/today.ts';
+
+// The runner goes from case to case in microtasks, and until those end each table behind a WeakRef of src/model/table-cells.ts stays in the memory, with its document.
+afterEach(() => setImmediate());
 
 describe('the kernel gives what the code of today gives', () => {
   for (const name of HEAVY) it(`for ${name}`, () => compareDocument(name, DOCUMENTS[name]!));
