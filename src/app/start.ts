@@ -2,13 +2,14 @@
 import { resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import { parseNotices } from '../notice/notices.ts';
+import { afterPaint } from './after-paint.ts';
 import { initialLang, text } from './i18n.ts';
 import { messageOf, openKernel, turn } from './open-kernel.ts';
 import { mount } from './page.ts';
 import { mountTabulator } from './table.ts';
 
 // Tabulator creates its rows in a timeout, so they are in the second frame.
-const afterPaint = (work: () => void): void => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(work))); };
+const afterRows = (work: () => void): void => afterPaint(() => afterPaint(work));
 
 async function start(root: HTMLElement): Promise<void> {
   const lang = initialLang(document);
@@ -23,7 +24,7 @@ async function start(root: HTMLElement): Promise<void> {
     await turn();
     const opened = await openKernel(say);
     await turn();
-    mount({ root, ...opened, title: document.title, notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), grid: mountTabulator, clipboard: () => navigator.clipboard, afterPaint, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }) });
+    mount({ root, ...opened, title: document.title, notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), grid: mountTabulator, clipboard: () => navigator.clipboard, afterPaint: afterRows, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }) });
   } catch (error) {
     console.error(error);
     say(error);

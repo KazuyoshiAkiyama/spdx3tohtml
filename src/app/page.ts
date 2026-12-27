@@ -41,7 +41,7 @@ export interface PageOptions {
   layout?: TableLayout;
   nav?: NavHost | null;
   searchDelay?: number;
-  // Runs work that nothing waits for. A page that draws no frames need not run it.
+  // Runs work after the drawing, also in a page that draws no frames.
   afterPaint?: (work: () => void) => void;
 }
 
@@ -77,7 +77,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     state.show({ type: want.type, scope: want.scope });
     tables?.open(want.filters, want.row, firstNodeOfId(side, want.element));
     render();
-  });
+  }, afterPaint);
   const drawing = <A extends unknown[]>(action: (...args: A) => void) => (...args: A): void => {
     action(...args);
     render();
@@ -150,9 +150,10 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     afterPaint?.(prepare);
   }
 
-  // Makes what the first use of the tables of licenses and relationships would wait for, in tasks that end soon.
+  // Makes what the first use of the tables of licenses and relationships would wait for, in two tasks.
   async function prepare(): Promise<void> {
-    while (prepareUsers(side)) await turn();
+    prepareUsers(side);
+    await turn();
     countIn(side, 'relationships', NONE);
   }
 

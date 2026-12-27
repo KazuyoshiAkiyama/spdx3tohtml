@@ -151,7 +151,6 @@ export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null
   // Gives the number of rows. What is there already is not made again.
   function count(): number {
     if (tab === 'other') arrangeClasses(kernel);
-    if (tab === 'licenses') while (prepareUsers(kernel));
     for (const at of properties) makeProperty(kernel, tab, at);
     if (sort) makeRanks(kernel, place(tab), order);
     put(question);
@@ -232,8 +231,8 @@ export function firstNodeOfId({ calls }: Kernel, id: string | null): number | nu
 // The number of rows of a tab in a scope, as `View::in_scope` of kernel/src/view.rs.
 export const countIn = ({ calls }: Kernel, tab: TabId, scope: number): number => calls.call('count', place(tab), scope);
 
-// Makes a part of what the column usedBy needs, once for a version. False if nothing was left.
-export const prepareUsers = ({ calls: { call } }: Kernel): boolean => call('prepare_users') === 1;
+// Makes what the column usedBy needs, once for a version.
+export const prepareUsers = ({ calls: { call } }: Kernel): void => void call('prepare_users');
 
 // The findings, as the nodes of their vulnerability and product or NONE, and the cells take the place of the ones before, in the state that is shown.
 export function giveCells(kernel: Kernel, findings: readonly (readonly [number, number])[], cells: readonly GivenCell[]): void {
