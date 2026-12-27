@@ -85,7 +85,7 @@ export function encoding(instance: WebAssembly.Instance) {
   };
 }
 
-// The shown version, for one validation of it.
+// Reads the version that is shown at each step, so a run for another version must stop.
 export function validationSource({ calls: { call, text } }: Kernel): ValidationSource {
   call('root');
   return {
