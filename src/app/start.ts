@@ -2,6 +2,7 @@
 import { resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
+import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { afterPaint } from './after-paint.ts';
 import { graphAttach } from './graph-script.ts';
 import { initialLang, text } from './i18n.ts';
@@ -21,11 +22,11 @@ async function start(root: HTMLElement): Promise<void> {
     root.textContent = text(lang, 'oldBrowser');
     return;
   }
-  const parts = pagePartsIn(document), { columns, licenseTexts } = parts;
+  const parts = pagePartsIn(document), { columns, licenseTexts, vex } = parts;
   try {
     // The script, the opening and the first drawing are tasks of their own, so that none of them is long.
     await turn();
-    const opened = await openKernel(say);
+    const opened = await openKernel(vex ? JSON.parse(vex) as VexStatement[] : NO_VEX, say);
     await turn();
     mount({ root, ...opened, parts, lang, attachGraph: graphAttach(parts.graph), loadValidator: validatorLoader(parts.validator), turn, schedule: { soon: (task) => setTimeout(task, 0), afterPaint: afterRows }, grid: mountTabulator, clipboard: () => navigator.clipboard, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }), ...(licenseTexts && { licenseTexts: JSON.parse(licenseTexts) as LicenseTexts }) });
   } catch (error) {

@@ -18,7 +18,6 @@ test/diff-page.test.ts: names the basis that matched a row after its state and a
 test/diff-page.test.ts: shows a removed row without a link, and a click on it marks the row and clears the details
 test/diff-page.test.ts: shows the first change of a row as signed lines, a value change as a removed and an added line
 test/drawn-graph-page.test.ts: frees the whole-document graph of a move to an element when a tab of the table builds its cells
-test/nav-mount.test.ts: tells apart the rows of one vulnerability that the Vulnerabilities tab shows, by the row in the hash
 test/packed-page.test.ts: holds the JSON of the parts that the page writes for the same document
 test/packed-page.test.ts: holds the document in parts of gzip in base64, one group of each tab
 test/packed-page.test.ts: holds the older document of --diff in parts too, and its file name intact
@@ -92,24 +91,3 @@ test/stream-input.test.ts: whole-number root keys in descending order: the conve
 test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
 test/table-rows.test.ts: is absent on Document, in View mode, on a page made with --edit off, and in a comparison
 test/verification-code.test.ts: exits 2 on a root that is not an object, an @graph that is not an array, and an @graph item that is not an object
-test/vex-page.test.ts: filters the rows by status, the rows with no claim too, together with the filter of another column
-test/vex-page.test.ts: finds the packages of a vulnerability with the search and the filter of the column
-test/vex-page.test.ts: is absent by default, and draws one badge for each status of a package when a configuration names it
-test/vex-page.test.ts: is named 脆弱性 in Japanese
-test/vex-page.test.ts: keeps its links in Japanese and in Edit
-test/vex-page.test.ts: leads from every entry of every package to its own row
-test/vex-page.test.ts: leads from every entry of every package to its own row on a page with only the table
-test/vex-page.test.ts: marks a product that matches no package as text, and a product that does as a link
-test/vex-page.test.ts: marks no row of another tab for a row that only OpenVEX names
-test/vex-page.test.ts: marks the chosen row again after undo and redo, and no row that was not chosen after the selection moves on
-test/vex-page.test.ts: names each vulnerability of a package with its status, the most severe first, and one that has no status
-test/vex-page.test.ts: narrows the tab to the package from a badge, and goes to the first row with that status
-test/vex-page.test.ts: offers the vulnerabilities of the packages as the values of the filter, and keeps the packages that have a chosen one
-test/vex-page.test.ts: selects nothing, and opens no menu, for a row that only OpenVEX names
-test/vex-page.test.ts: shows a row for each pair, and the status written out
-test/vex-page.test.ts: shows every vulnerability of the package from a badge, whatever the tab was narrowed to
-test/vex-page.test.ts: shows the end of the identifier of a vulnerability first and keeps the whole of it in the title
-test/vex-page.test.ts: shows three vulnerabilities of a package and leads from the count of the others to all of them
-test/vex-page.test.ts: stands after the dependencies, and a configuration can leave it out or move it
-test/vex-page.test.ts: stands right after Packages, with its count, and is there when no statement or vulnerability exists
-test/vex-page.test.ts: takes away the scope, the search and the filter that hide the row

@@ -6,7 +6,7 @@ import type { Json, JsonObject } from '../model/json.ts';
 import type { Cells } from '../model/table-cells.ts';
 import { cellText, documentSections, TAB_CELL_KINDS, wholeText, withoutSource, type DocumentSection, type KnownColumnId, type Row } from '../model/tables.ts';
 import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
-import { overriddenClaims, SPDX_SOURCE, vexFindings, type Finding } from '../model/vex.ts';
+import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexStatement } from '../model/vex.ts';
 import { webAddress } from '../model/web-address.ts';
 import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
 import { classesOf, giveCells, IDENTIFIER, keyOf, type GivenCell, type RowBatch, type TableView } from './view.ts';
@@ -104,6 +104,7 @@ export function rowsOf(side: Kernel, view: TableView<GridTab>, from: number, cou
 
 // What the kernel gives of the document for vexFindings, and the cells that come from it.
 export interface Findings {
+  statements: readonly VexStatement[];
   nodes: Uint32Array;
   graph: string;
   given: Given;
@@ -134,8 +135,8 @@ function cellsOfFinding(finding: Finding, elements: readonly JsonObject[]): Cell
 }
 
 // Gives the kernel the cells for its order and its searches.
-function findingsOf(side: Kernel, nodes: Uint32Array, graph: string, document: SpdxDocument): Findings {
-  const found = vexFindings(document), elements = graphOf(document);
+function findingsOf(side: Kernel, statements: readonly VexStatement[], { nodes, graph }: SecurityPart, document: SpdxDocument): Findings {
+  const found = vexFindings(document, statements), elements = graphOf(document);
   const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
   const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
   const labels = (index: number) => (byProduct.get(index) ?? []).map(({ key, vulnerability, claims }) => {
@@ -153,33 +154,34 @@ function findingsOf(side: Kernel, nodes: Uint32Array, graph: string, document: S
     })),
   ];
   giveCells(side, pairs, cells);
-  return { nodes, graph, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]! } };
+  return { statements, nodes, graph, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]! } };
 }
 
-// The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph.
-function security({ calls }: Kernel): { nodes: Uint32Array; graph: string } {
-  calls.call('security');
+// The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph. Only statements need the packages.
+type SecurityPart = Pick<Findings, 'nodes' | 'graph'>;
+function security({ calls }: Kernel, statements: readonly VexStatement[]): SecurityPart {
+  calls.call('security', Number(statements.length > 0));
   return { nodes: calls.words(), graph: calls.text() };
 }
 
 // The rule of src/model/vex.ts runs on the part of the document that it reads. A caller can end the task between the steps, but not inside vexFindings.
-export function* readFindings(side: Kernel): Generator<void, Findings> {
-  const { nodes, graph } = security(side);
+export function* readFindings(side: Kernel, statements: readonly VexStatement[] = NO_VEX): Generator<void, Findings> {
+  const part = security(side, statements);
   yield;
-  const document = parseDocument(`{"@graph":${graph}}`);
+  const document = parseDocument(`{"@graph":${part.graph}}`);
   yield;
   documentIndex(document);
   yield;
-  vexFindings(document);
+  vexFindings(document, statements);
   yield;
-  return findingsOf(side, nodes, graph, document);
+  return findingsOf(side, statements, part, document);
 }
 
 // The findings after an edit.
 export function findingsAfter(side: Kernel, before: Findings): Findings {
-  const { nodes, graph } = security(side);
-  if (graph === before.graph && nodes.join() === before.nodes.join()) return before;
-  return findingsOf(side, nodes, graph, parseDocument(`{"@graph":${graph}}`));
+  const part = security(side, before.statements);
+  if (part.graph === before.graph && part.nodes.join() === before.nodes.join()) return before;
+  return findingsOf(side, before.statements, part, parseDocument(`{"@graph":${part.graph}}`));
 }
 
 // The tab Document. The rules of documentSections run on the elements that it names.

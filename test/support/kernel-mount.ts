@@ -14,11 +14,11 @@ export const PACKED_KERNEL: PackedKernel = { packed: readFileSync(repoPath('dist
 const exported = (side: Kernel): SpdxDocument => parseDocument(Buffer.concat([...exportPieces(side)]).toString());
 
 // Stands in for src/app/mount.ts with PAGE=kernel. The options that the page on the kernel does not have yet are left out.
-export function mount({ root, document, parts, lang = 'en', mode = 'view', grid, clipboard, host, now, searchDelay, layout, licenseTexts, nav, page: start, attachGraph, loadValidator, schedule }: MountOptions): Mounted {
+export function mount({ root, document, parts, lang = 'en', mode = 'view', vex, grid, clipboard, host, now, searchDelay, layout, licenseTexts, nav, page: start, attachGraph, loadValidator, schedule }: MountOptions): Mounted {
   page?.unmount();
   const side = openText(indented(document)), read = perVersion<SpdxDocument>(side);
   page = mountPage({
-    root, side, findings: runThrough(readFindings(side)), kernel: PACKED_KERNEL, parts, lang, mode, grid, attachGraph, loadValidator,
+    root, side, findings: runThrough(readFindings(side, vex)), kernel: PACKED_KERNEL, parts, lang, mode, grid, attachGraph, loadValidator,
     clipboard: () => clipboard ?? undefined, ...(searchDelay !== undefined && { searchDelay }), ...(layout && { layout }), ...(licenseTexts && { licenseTexts }), ...(nav !== undefined && { nav }),
     ...(start && { start }), ...(host && { host }), ...(now && { now }), ...(schedule && { schedule }),
   });

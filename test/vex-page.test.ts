@@ -359,6 +359,20 @@ describe('the Vulnerabilities column of the Packages tab', () => {
     assert.deepEqual(marked(page), []);
   });
 
+  it('follows the package URL of a package, with undo and redo too', () => {
+    const page = open({ mode: 'edit' }), seen = (): (string | null)[][] => ['alpha', 'eta'].map((name) => entries(page, name).map((entry) => entry.textContent));
+    const before = seen(), [ofAlpha] = before, after = [ofAlpha, ofAlpha];
+    page.fire(page.rowWhere('name', 'eta'), 'click');
+    const url = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="software_packageUrl"]');
+    url.value = 'pkg:npm/alpha@1.0.0';
+    page.fire(url, 'change');
+    assert.deepEqual([ofAlpha?.length, before[1], seen()], [3, ['CVE-2026-1001 not_affected'], after]);
+    page.fire(page.find('button[data-role="undo"]'), 'click');
+    assert.deepEqual(seen(), before);
+    page.fire(page.find('button[data-role="redo"]'), 'click');
+    assert.deepEqual(seen(), after);
+  });
+
   it('shows every vulnerability of the package from a badge, whatever the tab was narrowed to', () => {
     const page = open({ layout: WITH_VEX });
     page.tab('vulnerabilities');

@@ -7,7 +7,7 @@ use crate::tabs::{Property, Tabs};
 use spdx3_rs::{Target, json_string};
 use std::fmt::Write;
 
-/// The properties that vexFindings of src/model/vex.ts reads for the cells of src/kernel/rows.ts, beside the identifiers of a vulnerability.
+/// The properties that vexFindings of src/model/vex.ts reads for the cells of src/kernel/rows.ts, beside the identifiers of a vulnerability and of a package, and the package URL.
 const READ: [&str; 21] = [
     "type",
     "spdxId",
@@ -80,11 +80,13 @@ impl Tabs {
         (found, graph)
     }
 
-    /// The vulnerabilities, the relationships about them, and what these name, in document order, and the JSON of the graph of what the findings need of each.
-    pub fn security(&self) -> (Vec<u32>, String) {
+    /// The vulnerabilities, the relationships about them, the packages if statements can name them, and what these name, in document order, and the JSON of the graph of what the findings need of each.
+    pub fn security(&self, with_packages: bool) -> (Vec<u32>, String) {
         let mut about: Vec<u32> = self
             .nodes_where(|kind| {
-                kind.is("security_Vulnerability") || kind.is("security_VulnAssessmentRelationship")
+                kind.is("security_Vulnerability")
+                    || kind.is("security_VulnAssessmentRelationship")
+                    || with_packages && kind.is("software_Package")
             })
             .collect();
         about.extend(&self.vulnerability_links);
@@ -112,7 +114,9 @@ impl Tabs {
         found.sort_unstable();
         found.dedup();
         let graph = self.graph_of(&found, |node, key| {
-            READ.contains(&key) || key == "externalIdentifier" && about.binary_search(&node).is_ok()
+            let is_named_by =
+                key == "externalIdentifier" || with_packages && key == "software_packageUrl";
+            READ.contains(&key) || is_named_by && about.binary_search(&node).is_ok()
         });
         (found, graph)
     }
@@ -120,9 +124,9 @@ impl Tabs {
 
 /// The answer is that of `Tabs::security`.
 #[unsafe(no_mangle)]
-extern "C" fn security() {
+extern "C" fn security(with_packages: u32) {
     with(|state| {
-        let (nodes, json) = state.made().tabs.security();
+        let (nodes, json) = state.made().tabs.security(with_packages == 1);
         state.answer([nodes], json);
     })
 }

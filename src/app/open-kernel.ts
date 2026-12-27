@@ -2,6 +2,7 @@
 import type { PackedKernel } from './kernel-page.ts';
 import { IMAGE_ID, KERNEL_ID } from '../html/documents.ts';
 import { opening, readFindings, seedHashes, type Findings, type Kernel } from '../kernel/index.ts';
+import type { VexStatement } from '../model/vex.ts';
 import { base64Bytes, inflated } from '../parts/index.ts';
 
 function takeText(id: string): string {
@@ -50,7 +51,7 @@ export function fromBase64(text: string): ReadableStream<Uint8Array<ArrayBuffer>
   });
 }
 
-export async function openKernel(onTrap: (error: unknown) => void): Promise<{ side: Kernel; findings: Findings; kernel: PackedKernel }> {
+export async function openKernel(statements: readonly VexStatement[], onTrap: (error: unknown) => void): Promise<{ side: Kernel; findings: Findings; kernel: PackedKernel }> {
   const packed = takeText(KERNEL_ID), { instance, module } = await WebAssembly.instantiate(await inflated(base64Bytes(packed))), text = takeText(IMAGE_ID.main);
   seedHashes(instance);
   const image = opening(instance, lengthInside(text), onTrap), reader = fromBase64(text).pipeThrough(new DecompressionStream('gzip')).getReader();
@@ -58,5 +59,5 @@ export async function openKernel(onTrap: (error: unknown) => void): Promise<{ si
   await turn();
   const side = await inTurns(image.steps());
   await turn();
-  return { side, findings: await inTurns(readFindings(side)), kernel: { packed, start: () => WebAssembly.instantiate(module) } };
+  return { side, findings: await inTurns(readFindings(side, statements)), kernel: { packed, start: () => WebAssembly.instantiate(module) } };
 }
