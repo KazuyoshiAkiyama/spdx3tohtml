@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { openPage, packagesSource } from './support/validating-page.ts';
 import { indented } from './fixture.ts';
+import { openableDialogs } from './support/page.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
 
 describe('a page that validates after it is shown', () => {
@@ -72,6 +73,28 @@ describe('a page that validates after it is shown', () => {
     page.run(page.soon);
     assert.deepEqual(shown(), ['2', 'p1000', 'done']);
     assert.equal(owner.activeElement, next);
+  });
+
+  it('starts again after an edit and drops the run before it, and knows the result of a version again', (t) => {
+    const root = JSON.parse(packagesSource(PACKAGES));
+    root['@graph'].splice(2, 0, root['@graph'].pop());
+    const page = openPage(JSON.stringify(root), t, { mode: 'edit' });
+    openableDialogs(page.root);
+    const shown = (): unknown[] => [page.find('#validation').dataset['state'], page.root.querySelectorAll('#validation button[data-role="issue"]').length > 0, page.loaded()];
+    page.run(page.frames);
+    assert.deepEqual(shown(), ['pending', false, 1]);
+    page.click(ROW);
+    page.click('button[data-role="delete-object"]');
+    page.click('button[data-role="confirm-yes"]');
+    assert.deepEqual(shown(), ['pending', false, 2]);
+    page.run(page.soon);
+    assert.deepEqual(shown(), ['done', false, 2]);
+    page.click('button[data-role="undo"]');
+    assert.deepEqual(shown(), ['pending', false, 3]);
+    page.run(page.soon);
+    assert.deepEqual(shown(), ['done', true, 3]);
+    page.click('button[data-role="redo"]');
+    assert.deepEqual([...shown(), page.soon.length], ['done', false, 3, 0]);
   });
 
   async function exportFile(page: ReturnType<typeof openPage>): Promise<string | undefined> {

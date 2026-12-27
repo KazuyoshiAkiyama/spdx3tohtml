@@ -9,7 +9,8 @@ import { initialLang, text } from './i18n.ts';
 import { messageOf, openKernel, turn } from './open-kernel.ts';
 import { mount } from './page.ts';
 import { mountTabulator } from './table.ts';
-import { GRAPH_SCRIPT } from '../html/page.ts';
+import { validatorLoader } from './validator-script.ts';
+import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../html/page.ts';
 
 // Tabulator creates its rows in a timeout, so they are in the second frame.
 const afterRows = (work: () => void): void => afterPaint(() => afterPaint(work));
@@ -29,7 +30,7 @@ async function start(root: HTMLElement): Promise<void> {
     await turn();
     const opened = await openKernel(say);
     await turn();
-    mount({ root, ...opened, title: document.title, icon: document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '', notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), ...((view === 'table' || view === 'graph') && { views: view }), attachGraph: graphAttach(textOf(GRAPH_SCRIPT.id)), turn, grid: mountTabulator, clipboard: () => navigator.clipboard, afterPaint: afterRows, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }), ...(licenseTexts && { licenseTexts: JSON.parse(licenseTexts) as LicenseTexts }) });
+    mount({ root, ...opened, title: document.title, icon: document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '', notices: parseNotices(document.getElementById('license-notices')!.textContent), lang, ...(root.getAttribute('data-edit') === 'off' && { mode: 'viewOnly' as const }), ...((view === 'table' || view === 'graph') && { views: view }), attachGraph: graphAttach(textOf(GRAPH_SCRIPT.id)), loadValidator: validatorLoader(textOf(VALIDATOR_SCRIPT.id)), turn, soon: (task) => setTimeout(task, 0), grid: mountTabulator, clipboard: () => navigator.clipboard, afterPaint: afterRows, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }), ...(licenseTexts && { licenseTexts: JSON.parse(licenseTexts) as LicenseTexts }) });
   } catch (error) {
     console.error(error);
     say(error);

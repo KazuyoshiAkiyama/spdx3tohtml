@@ -8,7 +8,7 @@ import { documentElements } from '../src/model/drawn-graph.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { ROW } from './support/table-page.ts';
 
@@ -139,6 +139,22 @@ describe('going from a validation issue to its row', () => {
     assert.equal(page.focused()['key'], 'verifiedUsing');
     page.issue("required property 'simplelicensing_licenseText'");
     assert.equal(page.focused()['key'], 'simplelicensing_licenseText');
+  });
+
+  it('goes to the element of the issue after a removal before it and after the undo', () => {
+    const page = open(source([{ type: 'software_Package', spdxId: 'urn:p', name: 'first', creationInfo: '_:info' }, { type: 'software_Package', spdxId: 'urn:q', name: 5, creationInfo: '_:info' }]), { mode: 'edit' });
+    openableDialogs(globalThis.document.body);
+    const follow = (at: number): boolean => {
+      page.issue(`/@graph/${at}/name must be string`);
+      return page.find(`${ROW}[aria-selected="true"]`).innerHTML.includes('urn:q');
+    };
+    assert.ok(follow(3));
+    page.fire(page.find(ROW), 'click');
+    page.fire(page.find('[data-role="delete-object"]'), 'click');
+    page.fire(page.find('[data-role="confirm-yes"]'), 'click');
+    assert.ok(follow(2));
+    page.fire(page.find('button[data-role="undo"]'), 'click');
+    assert.ok(follow(3));
   });
 
   it('goes from an inline element to the object that holds it, and to the property that holds it', () => {

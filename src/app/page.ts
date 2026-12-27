@@ -1,4 +1,5 @@
 // The page on the kernel, in the shell of src/app/mount.ts.
+import type { ValidateFunction } from 'ajv';
 import { createApp } from 'vue';
 import App from './App.vue';
 import { buildClipStatus, copyCommands, type ClipboardApi } from './clipboard.ts';
@@ -24,14 +25,16 @@ import type { ShellCommands, ShellHandle } from './shell.ts';
 import { columnCheck } from './table-page.ts';
 import { tablePart } from './table-part.ts';
 import type { GridMount } from './table.ts';
+import { validationPanel, type IssuePlace } from './validation-view.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import type { Lang, Views } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { isRelationship } from '../model/document.ts';
 import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
+import type { ValidationSource } from '../model/validate.ts';
 import type { Notices } from '../notice/notices.ts';
-import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, NONE, prepareReferences, prepareUsers, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
+import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, nodeAt, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Kernel } from '../kernel/index.ts';
 
 const SEARCH_DELAY = 200;
 const NOT_HERE: Record<Lang, string> = { en: 'Not part of this page yet', ja: 'このページにはまだ含まれていません' };
@@ -48,6 +51,7 @@ export interface PageOptions {
   mode?: InteractionMode | 'viewOnly';
   grid: GridMount;
   attachGraph: GraphAttach;
+  loadValidator: () => ValidateFunction;
   icon?: string;
   start?: ViewName;
   views?: Views;
@@ -58,11 +62,13 @@ export interface PageOptions {
   searchDelay?: number;
   // Runs work after the drawing, also in a page that draws no frames.
   afterPaint?: (work: () => void) => void;
+  // Goes on with the validation in another task. Without it or afterPaint, the validation runs through in the drawing.
+  soon?: (task: () => void) => void;
   // Ends the task in a long question. Without it, each question runs through.
   turn?: () => Promise<void>;
 }
 
-export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint, turn, attachGraph, icon = '', start = 'table', views = 'both' }: PageOptions): { unmount: () => void } {
+export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint, soon, turn, attachGraph, loadValidator, icon = '', start = 'table', views = 'both' }: PageOptions): { unmount: () => void } {
   showProperties(side, layoutPropertyKeys(layout));
   const edits = editing(side, findings, (count) => {
     const say = (): void => clip.notify(`${HALVES_REPLACED[lang]}: ${count}`);
@@ -93,7 +99,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   let noticeFrom: (() => HTMLElement | null) | null = null;
   let isExporting = false;
   let drawnQuery = '', preparedFor = -1;
-  let afterDrawing: (() => void) | null = null;
+  let afterDrawing: (() => void)[] = [];
   let unlisten = (): void => {};
   const field = searchField(searchDelay);
   const types = el(document, 'select', { dataRole: 'type-filter' });
@@ -123,7 +129,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       else state.select(node);
       if (screen.page.kind !== want.page && screen.views === 'both') showView(want.page);
       if (screen.page.kind === 'graph') {
-        afterDrawing = null;
+        afterDrawing = [];
         // The table behind the graph shows the tab of the address.
         tables?.draw(state.scope());
       }
@@ -140,6 +146,17 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     flush();
     drawing(action)(...args);
   });
+
+  const sources = perVersion<ValidationSource>(side);
+  // One source for each version, so that undo and redo find the findings of a version again.
+  function source(): ValidationSource {
+    const known = sources.get();
+    if (known) return known;
+    const made = validationSource(side);
+    sources.set(made);
+    return made;
+  }
+  const checks = validationPanel({ owner: document, lang: () => lang, schedule: afterPaint && soon ? { soon, afterPaint } : null, loadValidator, onIssue: goToIssue, paint: drawAround });
 
   const rememberFocused = (): (() => HTMLElement | null) | null => {
     const active = document.activeElement;
@@ -169,6 +186,32 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     graph?.leavePackageGraph(true);
     isTableNew ||= screen.page.kind === 'graph';
     send({ type: 'page', page: 'table' });
+  }
+
+  function goTo(node: number, field: string | null = null): void {
+    const focus = (): void => { if (field !== null) afterDrawing.push(() => details?.focusField(field)); };
+    flush();
+    if (graph) return graph.goTo(node, focus);
+    user(() => {
+      state.asOneStep(() => {
+        state.select(node);
+        tables?.reveal(node);
+      });
+      focus();
+    })();
+  }
+
+  function goToIssue({ graphIndex, field }: IssuePlace): void {
+    if (graphIndex === null && screen.views !== 'graph') {
+      return user(() => {
+        send({ type: 'tab', tab: 'document' });
+        showView('table');
+        if (field !== null) afterDrawing.push(() => tables?.focusRoot(field));
+      })();
+    }
+    const node = graphIndex === null ? side.facts().document : nodeAt(side, graphIndex);
+    if (node === null) user(() => { report = { kind: 'rootNotDrawn' }; })();
+    else goTo(node, graphIndex === null ? null : field);
   }
 
   function editSelected(): void {
@@ -228,9 +271,9 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     }
     if (isTableNew) tables?.redraw();
     isTableNew = false;
-    const work = afterDrawing;
-    afterDrawing = null;
-    work?.();
+    const works = afterDrawing;
+    afterDrawing = [];
+    for (const work of works) work();
   }
 
   // Draws what depends on the table and on the graph.
@@ -253,7 +296,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     if (query !== drawnQuery) root.querySelector<HTMLInputElement>('input[data-role="search"]')!.value = drawnQuery = query;
     if (screen.page.kind === 'table') tables?.draw(scope);
     graph?.draw();
-    shell.validation.textContent = `${text(lang, 'validation')}: ${NOT_HERE[lang]}`;
+    checks.draw(shell.validation, source());
   }
 
   function render(): void {
@@ -335,6 +378,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       send({ type: 'panelRequested' });
       render();
       shell?.validation.scrollIntoView({ block: 'start' });
+      shell?.validation.querySelector('h2')?.focus({ preventScroll: true });
     },
     layout: drawing((layout) => { if (layout !== state.view().layout) state.change({ layout }); }),
     boxSelect: drawing((isOn: boolean) => graph?.setBoxSelect(isOn)),
@@ -369,23 +413,16 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     }
     const page: PageContext = {
       side, edits, state, layout, searchDelay, copies, send, render, drawing, user, allowEdit, showView, popupOfSelection, editSelected, drawLater: redraw, lang: () => lang, screen: () => screen, notify: clip.notify,
-      afterDrawing: (work) => { afterDrawing = work; },
+      afterDrawing: (work) => { afterDrawing.push(work); },
       inspect({ index, key }) {
         send({ type: 'panelCollapsed', collapsed: false });
         state.select(index);
-        afterDrawing = () => details?.focusField(key);
+        afterDrawing.push(() => details?.focusField(key));
       },
       report: (next) => { report = next; },
       elementCount: () => classesNow().elementCount,
       reveal: (node, focus) => tables?.reveal(node, focus),
-      goTo(node) {
-        flush();
-        if (graph) graph.goTo(node);
-        else user(() => state.asOneStep(() => {
-          state.select(node);
-          tables?.reveal(node);
-        }))();
-      },
+      goTo,
     };
     editor = editsPart({ root, chooserHost: api.graph?.chooserHost ?? null, clip, board: clipboard, turn }, page);
     if (screen.mode.kind !== 'viewOnly') dialogs = [...editor.dialogs, licenses];

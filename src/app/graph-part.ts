@@ -343,8 +343,8 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     }));
   }
 
-  // Shows an element where the page shows elements, in one step of undo.
-  function goTo(node: number): void {
+  // Shows an element where the page shows elements, in one step of undo. `next` runs before the drawing.
+  function goTo(node: number, next: () => void): void {
     const isGraph = page.screen().page.kind === 'graph';
     const otherOf = (style: GraphStyle): GraphStyle => (style === 'simplified' ? 'full' : 'simplified');
     question.ask(function* () {
@@ -359,19 +359,22 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
         isFiltered: isGraph && (query.trim() !== '' || type !== '') && !(yield* drawsElement(side, { style, scope: isInScope ? scope : null, query, type }, node)),
         pinned: yield* withPins(expansion, [node]),
       };
-    }(), user(({ isInScope, isInDocument, isInOther, isNeighbor, isFiltered, pinned }) => state.asOneStep(() => {
-      state.select(node);
-      const { expansion, graphStyle: style } = view();
-      if (pinned !== expansion) state.change({ expansion: pinned });
-      state.show({ toPin: [] });
-      if (!isGraph) return page.reveal(node);
-      if (!isInDocument) return page.report({ kind: 'notDrawn', type: primaryType(elementAt(side, node)), here: style, other: isInOther ? otherOf(style) : null });
-      if (!isInScope) state.setScope(null);
-      if (center() !== null && !isNeighbor) state.change(NO_NEIGHBORS);
-      depth.forget();
-      if (center() === null && isFiltered) state.change({ query: '', type: '' });
-      afterDrawn.push(() => binding?.center(node));
-    })));
+    }(), user(({ isInScope, isInDocument, isInOther, isNeighbor, isFiltered, pinned }) => {
+      state.asOneStep(() => {
+        state.select(node);
+        const { expansion, graphStyle: style } = view();
+        if (pinned !== expansion) state.change({ expansion: pinned });
+        state.show({ toPin: [] });
+        if (!isGraph) return page.reveal(node);
+        if (!isInDocument) return page.report({ kind: 'notDrawn', type: primaryType(elementAt(side, node)), here: style, other: isInOther ? otherOf(style) : null });
+        if (!isInScope) state.setScope(null);
+        if (center() !== null && !isNeighbor) state.change(NO_NEIGHBORS);
+        depth.forget();
+        if (center() === null && isFiltered) state.change({ query: '', type: '' });
+        afterDrawn.push(() => binding?.center(node));
+      });
+      next();
+    }));
   }
 
   // Goes from the selected element to the next one that the search and the type find.

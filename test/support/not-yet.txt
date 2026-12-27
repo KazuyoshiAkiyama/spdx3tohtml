@@ -70,39 +70,12 @@ test/export-as.test.ts: writes the document that was read byte for byte, and an 
 test/export-as.test.ts: writes the document that was read under the plain name when an edit is typed back
 test/export-as.test.ts: writes the original again after Undo brings the document back, and the new identifier again after Redo
 test/export-as.test.ts: writes the other root keys back in the order that was read, also a key before @context
-test/go-to-issue.test.ts: adds a node and a relationship that the node limit left out, and not the whole level
-test/go-to-issue.test.ts: applies a table search typed just before the move, and then takes it away
-test/go-to-issue.test.ts: brings back an element that a search or a neighbor graph hides
-test/go-to-issue.test.ts: centers the SpdxDocument on a page with only the graph, and says so when there is none
-test/go-to-issue.test.ts: centers what the graph draws and names what it does not draw
-test/go-to-issue.test.ts: centers what the graph draws and names what it does not draw, on a page with only the graph
-test/go-to-issue.test.ts: clears a search and a filter that each leave another row of one relationship
-test/go-to-issue.test.ts: focuses a property of the root that the schema does not allow, and not one of the SpdxDocument
-test/go-to-issue.test.ts: focuses the property that the issue names, and the field to add it in Edit
-test/go-to-issue.test.ts: goes from an inline element to the object that holds it, and to the property that holds it
-test/go-to-issue.test.ts: is marked done once its result is in the page
-test/go-to-issue.test.ts: keeps the graph of the shown view when it asks whether the other view draws an element
-test/go-to-issue.test.ts: lists an issue of the root once beside the issues of a member, and not their repetition at the root
-test/go-to-issue.test.ts: opens the Document tab from the graph and focuses the property
-test/go-to-issue.test.ts: shows the tab and the row of the element for every row of model-issues
-test/go-to-issue.test.ts: shows the tab and the row of the element for every row of model-issues on a page with only the table
-test/go-to-issue.test.ts: shows the tab and the row of the element for every row of schema-issues
-test/go-to-issue.test.ts: shows the tab and the row of the element for every row of schema-issues on a page with only the table
-test/go-to-issue.test.ts: takes away each search and filter that hides the row
 test/history.test.ts: brings back a deleted element with one undo and clears the Not exported mark
 test/lazy-validation.test.ts: exports the same document before the validation ends, and says that the result was not known
-test/lazy-validation.test.ts: keeps the page of the table and the focus when the result arrives after a page turn
-test/lazy-validation.test.ts: lists the issues of the whole document once, at the indexes of the whole, after it validated in parts
 test/lazy-validation.test.ts: says nothing of the validation when it exports after the validation ends
-test/lazy-validation.test.ts: shows the table first and never a result before the validation ends
 test/license-texts.test.ts: are not written by Export JSON-LD, and stay in the page of Export HTML
-test/nav-mount.test.ts: adds no Undo step for a move to an element that the simplified graph does not draw while an expansion exists
 test/nav-mount.test.ts: keeps an edit, the Not exported mark, and the undo of the edit when it goes back
-test/nav-mount.test.ts: makes one entry of a move to a validation issue, and goes back to the screen before it
-test/nav-mount.test.ts: pins the node of a move made where the depth limit is off, so the simplified graph with no filter draws it, and one Undo takes the pin away
 test/nav-mount.test.ts: tells apart the rows of one vulnerability that the Vulnerabilities tab shows, by the row in the hash
-test/nav-mount.test.ts: undoes a move to a validation issue that leaves the package scope back to the scope and the selection before it, in the graph view and the table view
-test/nav-mount.test.ts: undoes a move to a validation issue that pins a node that the depth hides in one step
 test/packed-page.test.ts: holds the JSON of the parts that the page writes for the same document
 test/packed-page.test.ts: holds the document in parts of gzip in base64, one group of each tab
 test/packed-page.test.ts: holds the older document of --diff in parts too, and its file name intact
@@ -118,7 +91,6 @@ test/packed-page.test.ts: validates the document by the validator in its text, a
 test/packed-page.test.ts: writes a page that holds the document that Export JSON-LD writes
 test/packed-page.test.ts: writes the graph code and the validator into the page of Export HTML
 test/packed-page.test.ts: writes the page of Export as
-test/root-dialog.test.ts: leaves rootElement empty when it is closed, and the model check reports it
 test/stream-input.test.ts: @graph three times: exit code 2, the message, and no output file
 test/stream-input.test.ts: @graph twice, the first not an array: exit code 2, the message, and no output file
 test/stream-input.test.ts: @graph twice, the first with an element that is not an object: exit code 2, the message, and no output file
@@ -225,8 +197,6 @@ test/support/corpus-documents.ts: is exported as JSON-LD with the same normalize
 test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
 test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
 test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/table-edit.test.ts: commits when the editor loses the focus, an emptied text included, and refreshes the validation
-test/table-edit.test.ts: takes text outside the vocabulary in the details panel, and restores the stored value on Escape
 test/table-rows.test.ts: is absent on Document, in View mode, on a page made with --edit off, and in a comparison
 test/verification-code.test.ts: exits 2 on a root that is not an object, an @graph that is not an array, and an @graph item that is not an object
 test/vex-page.test.ts: filters the rows by status, the rows with no claim too, together with the filter of another column
@@ -254,8 +224,4 @@ test/vex-page.test.ts: takes away the scope, the search and the filter that hide
 test/vex-page.test.ts: writes no element for the statements when the page has none
 test/view-option.test.ts: writes an exported page that keeps its view
 test/view-option.test.ts: writes an exported page that keeps its view
-test/view.test.ts: draws each class of a Zephyr build in its shape and color, shows the popup of the build, and points the schema issues at generatedFrom
-test/view.test.ts: judges each object by the bounds of its most specific class and its ancestors, and skips an unknown class
-test/view.test.ts: lists what the model requires beyond the schema apart from the schema issues
-test/view.test.ts: selects the object named by a validation path
 test/view.test.ts: starts in view mode and keeps an edit when the mode changes back

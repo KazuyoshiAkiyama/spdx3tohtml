@@ -1,9 +1,11 @@
-import { ancestorsIn, askGraph, classesOf, countIn, documentTab, elementAt, exportPieces, firstNodeOfId, keyOf, neighborsOf, NONE, readFindings, Refused, rowsOf, showProperties, tableView, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
+import { ancestorsIn, askGraph, classesOf, countIn, documentTab, elementAt, exportPieces, firstNodeOfId, keyOf, neighborsOf, NONE, readFindings, Refused, rowsOf, showProperties, tableView, validationSource, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { elementId } from '../../src/model/document.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
 import type { PropertyKeys } from '../../src/model/tables.ts';
 import type { GridTab } from '../../src/model/tabs.ts';
+import { findingsInChunks } from '../../src/model/validate.ts';
+import { loadValidator } from './validation.ts';
 import type { Answers, Open, TableAsk } from './expected.ts';
 
 const NO_KEYS: PropertyKeys = { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [], other: [] };
@@ -73,7 +75,7 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
     suggestions: notYet,
     graph: ({ center, expanded = {}, pinned = [], ...asked }) => placedGraph((center !== undefined ? neighborsOf(side, center) : runThrough(askGraph(side, { ...asked, expansion: { counts: new Map(Object.entries(expanded).map(([node, count]) => [`n${node}`, count])), pinned: new Set(pinned.map((node) => `n${node}`)) } }))).elements, placeOf),
     ancestors: (node, scope) => runThrough(ancestorsIn(side, scope, node)).map((id) => placedId(id, placeOf)),
-    issues: notYet,
+    issues: () => runThrough(findingsInChunks(validationSource(side), 64, loadValidator)),
     unmatchedProducts: notYet,
     exported: () => Buffer.concat([...exportPieces(side)]).toString(),
     editedExport: notYet,

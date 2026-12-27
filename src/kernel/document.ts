@@ -1,5 +1,6 @@
 // The document as it comes in and goes out, which is kernel/src/document.rs.
 import type { Json, JsonObject } from '../model/json.ts';
+import type { ValidationSource } from '../model/validate.ts';
 import { argument, callsOf, kernelOf, operationsArgument, Refused, word, type Bytes, type Column, type Kernel, type Operation } from './kernel.ts';
 
 // Takes an image of the library of `length` bytes in chunks. A new start drops an opening that did not end. steps() opens it: the caller ends the task between two steps, or runs them through.
@@ -83,6 +84,24 @@ export function encoding(instance: WebAssembly.Instance) {
     },
   };
 }
+
+// The shown version, for one validation of it.
+export function validationSource({ calls: { call, text } }: Kernel): ValidationSource {
+  call('root');
+  return {
+    root: JSON.parse(text()) as JsonObject,
+    * members(size) {
+      let from = 0;
+      do {
+        from = call('members', from, size);
+        yield JSON.parse(text()) as JsonObject[];
+      } while (from !== 0);
+    },
+  };
+}
+
+// The node of a member of @graph.
+export const nodeAt = ({ calls }: Kernel, place: number): number => calls.call('node_at', place);
 
 export function* exportPieces({ calls }: Kernel, size = 4 << 20): Generator<Bytes> {
   calls.call('export');

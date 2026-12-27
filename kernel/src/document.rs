@@ -254,6 +254,42 @@ extern "C" fn image_next() -> u32 {
     })
 }
 
+/// The answer is the root of the document that is shown as JSON, with an empty `@graph`.
+#[unsafe(no_mangle)]
+extern "C" fn root() {
+    with(|state| {
+        let root = state.document.root_json().map(String::from);
+        state.answer([], root.expect("a document has @graph"));
+    })
+}
+
+/// The answer is the JSON of a list of the next `count` nodes from the number `from` on. Gives the number of the node after them, or 0 if there is none.
+#[unsafe(no_mangle)]
+extern "C" fn members(from: u32, count: usize) -> u32 {
+    with(|state| {
+        let mut nodes = (from..state.made().tabs.node_end() as u32)
+            .filter_map(|at| state.document.node(at.into()));
+        let mut array = String::from("[");
+        for (i, node) in nodes.by_ref().take(count).enumerate() {
+            let comma = if i > 0 { "," } else { "" };
+            write!(array, "{comma}{}", node.object()).expect("a string takes all");
+        }
+        array.push(']');
+        let next = nodes.next().map_or(0, |node| node.at().into());
+        state.answer([], array);
+        next
+    })
+}
+
+/// The node that is at a place of `@graph`.
+#[unsafe(no_mangle)]
+extern "C" fn node_at(place: usize) -> u32 {
+    with(|state| {
+        let mut nodes = state.made().tabs.nodes_where(|_| true);
+        nodes.nth(place).expect("the document has the place")
+    })
+}
+
 /// Starts to write the document that is shown. Edits after that do not change what is written.
 #[unsafe(no_mangle)]
 extern "C" fn export() {

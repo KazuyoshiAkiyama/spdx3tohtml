@@ -12,6 +12,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { fakeHistory } from './support/fake-history.ts';
 import { finder, freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { loadValidator } from './support/validation.ts';
 import { docOf, open, openEditor, SAMPLE, shownCellTexts, stored, undoDisabled } from './support/table-page.ts';
 
 describe('the page that npm test mounts, and that npm run test:kernel mounts', () => {
@@ -140,7 +141,7 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     const side = openText(text), root = freshRoot(), find = finder(root);
     let click: GraphSelect = () => {}, drawn = 0;
     const page = mount({
-      root, side, findings: runThrough(readFindings(side)), title: 't', notices: parseNotices(pageParts().notices), lang: 'en', mode: 'edit', start: 'graph', grid: mountPlainGrid, nav: null, clipboard: () => undefined,
+      root, side, findings: runThrough(readFindings(side)), title: 't', notices: parseNotices(pageParts().notices), lang: 'en', mode: 'edit', start: 'graph', grid: mountPlainGrid, nav: null, clipboard: () => undefined, loadValidator,
       attachGraph: (_host, _elements, _layout, select) => { click = select; drawn++; return fakeGraph({ update: () => void drawn++ }); },
       turn: () => new Promise((done) => setTimeout(done)),
     });

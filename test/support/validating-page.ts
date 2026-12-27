@@ -1,5 +1,5 @@
 import type { TestContext } from 'node:test';
-import { mount } from '../../src/app/mount.ts';
+import { mount, type MountOptions } from '../../src/app/mount.ts';
 import { parseDocument } from '../../src/model/document.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { finder, freshRoot, pageParts } from './page.ts';
@@ -17,7 +17,7 @@ export function packagesSource(packages: number): string {
   });
 }
 
-export function openPage(source: string, t: TestContext) {
+export function openPage(source: string, t: TestContext, extra: Partial<MountOptions> = {}) {
   // A slice takes 12 ms, so a clock that moves 1 ms per reading keeps the check running after the first one.
   let clock = 0;
   t.mock.method(performance, 'now', () => (clock += 1));
@@ -43,6 +43,7 @@ export function openPage(source: string, t: TestContext) {
       attached += 1;
       return fakeGraph();
     },
+    ...extra,
   });
   const find = finder(root);
   const run = (tasks: (() => void)[]): void => {

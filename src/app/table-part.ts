@@ -148,6 +148,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
     flush: field.flush,
     stop: field.stop,
     redraw: table.redraw,
+    focusRoot: table.focusRoot,
     dismiss: table.dismiss,
     filters: () => filters,
     // What an address of the page names.
