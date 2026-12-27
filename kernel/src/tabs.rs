@@ -7,9 +7,9 @@ use crate::state::{Seeded, with};
 use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Target, Text, TextId, Value};
 use std::borrow::Cow;
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
-use std::mem::take;
 
 // The places in TAB_IDS of src/model/tabs.ts.
 pub const PACKAGES: u8 = 0;
@@ -142,21 +142,6 @@ const REMOVED: u32 = u32::MAX;
 
 /// The nodes that one step reads.
 const STEP: usize = 1 << 17;
-/// Those that one step reads to find the users of licenses.
-const USERS_STEP: usize = 1 << 16;
-
-/// The users of the licenses, which are counted in steps.
-#[derive(Default)]
-struct Users {
-    /// The place in the document of the next node to read.
-    next: usize,
-    /// The first node with each id of a license.
-    is_license: Vec<bool>,
-    /// A license and what uses it.
-    pairs: HashSet<(u32, End), Seeded>,
-    /// How many users each license has, by node.
-    counts: Vec<u32>,
-}
 
 pub struct Tabs {
     pub document: Document,
@@ -180,7 +165,8 @@ pub struct Tabs {
     /// Values such as a hash can stand in nodes of their own.
     pub has_values_apart: bool,
     pub contents: Contents,
-    users: Users,
+    /// How many users each license has, by node. Made when it is first asked for.
+    users: OnceCell<Vec<u32>>,
 }
 
 /// tabOfClass of src/model/tabs.ts.
@@ -261,7 +247,7 @@ impl Tabs {
             counts: [0; TAB_COUNT],
             has_values_apart: false,
             contents: Contents::default(),
-            users: Users::default(),
+            users: OnceCell::new(),
         }
     }
 
@@ -452,57 +438,46 @@ impl Tabs {
         named.unwrap_or(node).at().into()
     }
 
-    /// Counts the users of licenses among the next nodes, as licenseUsers of src/model/table-index.ts. False if none was left.
-    pub fn read_users(&mut self) -> bool {
-        let mut users = take(&mut self.users);
-        if users.next == 0 {
-            users.is_license = vec![false; self.node_end()];
-            users.counts = vec![0; self.node_end()];
-            for license in self.nodes_where(|kind| kind.tab == LICENSES) {
-                users.is_license[self.first(self.node(license)) as usize] = true;
-            }
-        }
-        let nodes = users.next..self.document.len().min(users.next + USERS_STEP);
-        users.next = nodes.end;
-        let was_left = !nodes.is_empty();
+    /// The number of elements that use a license.
+    pub fn user_count(&self, license: u32) -> u32 {
+        self.users()[license as usize]
+    }
+
+    fn users(&self) -> &[u32] {
+        self.users.get_or_init(|| self.count_users())
+    }
+
+    /// As licenseUsers of src/model/table-index.ts.
+    fn count_users(&self) -> Vec<u32> {
+        let mut counts = vec![0; self.node_end()];
+        let mut pairs: HashSet<(u32, End), Seeded> = HashSet::default();
         // Only those of a relationship are references, and they have keys of their own.
         let ends = [Property::From, Property::To]
             .map(|end| self.keys[end as usize].map(LinkKey::Property));
-        for node in nodes.filter_map(|position| self.document.nth(position)) {
-            for link in node.links() {
-                let named = link.to.into();
-                let license = match named {
-                    End::Node(node) if users.is_license[node as usize] => node,
-                    _ => continue,
-                };
-                let (licenses, using) = match (link.key, node.relationship()) {
-                    (key, _) if ends.contains(&Some(key)) => continue,
-                    // Several licenses can have the id that a property names.
-                    (LinkKey::Property(_), _) => (
-                        self.node(license).id().map_or(Vec::new(), nodes_with),
-                        vec![End::Node(self.first(node))],
-                    ),
-                    (LinkKey::To, Some(relationship)) => {
-                        (vec![license], relationship.from().map(End::from).collect())
-                    }
-                    _ => continue,
-                };
-                for license in licenses {
-                    for &user in using.iter().filter(|&&user| user != named) {
-                        users.counts[license as usize] +=
-                            users.pairs.insert((license, user)) as u32;
-                    }
+        let licenses = self.nodes_where(|kind| kind.tab == LICENSES);
+        let asked = licenses.map(|license| self.first(self.node(license)).into());
+        for link in self.document.links_to(asked) {
+            let (named, node) = (End::from(link.to), link.from);
+            let End::Node(license) = named else { continue };
+            let (licenses, using) = match (link.key, node.relationship()) {
+                (key, _) if ends.contains(&Some(key)) => continue,
+                // Several licenses can have the id that a property names.
+                (LinkKey::Property(_), _) => (
+                    self.node(license).id().map_or(Vec::new(), nodes_with),
+                    vec![End::Node(self.first(node))],
+                ),
+                (LinkKey::To, Some(relationship)) => {
+                    (vec![license], relationship.from().map(End::from).collect())
+                }
+                _ => continue,
+            };
+            for license in licenses {
+                for &user in using.iter().filter(|&&user| user != named) {
+                    counts[license as usize] += pairs.insert((license, user)) as u32;
                 }
             }
         }
-        self.users = users;
-        was_left
-    }
-
-    /// The number of elements that use a license.
-    pub fn user_count(&self, license: u32) -> u32 {
-        assert_eq!(self.users.next, self.document.len(), "all nodes were read");
-        self.users.counts[license as usize]
+        counts
     }
 
     /// The string of displayName of src/model/tabs.ts.
@@ -583,10 +558,12 @@ extern "C" fn classes() {
     })
 }
 
-/// Makes a part of what the column `usedBy` needs. 0 if nothing was left.
+/// Makes what the column `usedBy` needs.
 #[unsafe(no_mangle)]
-extern "C" fn prepare_users() -> u32 {
-    with(|state| state.made().tabs.read_users() as u32)
+extern "C" fn prepare_users() {
+    with(|state| {
+        state.made().tabs.users();
+    })
 }
 
 /// The input is the order and the title of each class of `classes`.

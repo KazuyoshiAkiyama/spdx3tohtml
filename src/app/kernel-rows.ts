@@ -18,6 +18,8 @@ const isSame = (a: Question, b: Question): boolean => (Object.keys(a) as (keyof 
 // The grid draws again what is another object, so the rows stay the same one until the question changes. Undo comes back to those of the last VERSIONS_DRAWN versions.
 export function kernelRows(side: Kernel, given: () => Given): (question: Question) => Shown {
   const kept = new Map<number, Shown>();
+  // Of the last column that was copied. Not one for each version, because a column can have a text for each file.
+  let copied: { rows: PagedRows; column: string; texts: string[] } | null = null;
   return (question) => {
     const { made } = side.facts(), known = kept.get(made);
     if (known && isSame(question, known.question)) return known;
@@ -29,7 +31,10 @@ export function kernelRows(side: Kernel, given: () => Given): (question: Questio
         if (page?.start !== start) page = { start, rows: rowsOf(side, view, start, Math.min(end, length) - start, given(), question.scope) };
         return page.rows;
       },
-      texts: view.texts,
+      texts(column) {
+        if (copied?.rows !== rows || copied.column !== column) copied = { rows, column, texts: view.texts(column) };
+        return copied.texts;
+      },
     };
     const shown = { question, rows, facets: view.facets };
     kept.set(made, shown);

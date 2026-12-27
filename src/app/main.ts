@@ -3,6 +3,7 @@ import { PartsError, takePartsFromDocument, WorkerError, type PartsInDocument } 
 import { ConfigError, DEFAULT_LAYOUT, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
+import { afterPaint } from './after-paint.ts';
 import { initialLang, text } from './i18n.ts';
 import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
 import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../html/page.ts';
@@ -58,19 +59,6 @@ const CACHE_CHARACTERS = 256_000_000 / HEAP_PER_JSON_CHARACTER;
 function fitsHeap(jsonCharacters: number): boolean {
   const heapLimit = (performance as { memory?: { jsHeapSizeLimit: number } }).memory?.jsHeapSizeLimit;
   return heapLimit === undefined || jsonCharacters * HEAP_PER_JSON_CHARACTER <= heapLimit;
-}
-
-const FRAME_WAIT_MS = 500;
-
-// A background tab and an iframe outside the screen get no frames, so a timer runs the task there.
-function afterPaint(task: () => void): void {
-  const run = (): void => {
-    cancelAnimationFrame(frame);
-    clearTimeout(timer);
-    setTimeout(task, 0);
-  };
-  const frame = requestAnimationFrame(run);
-  const timer = setTimeout(run, FRAME_WAIT_MS);
 }
 
 async function start(root: HTMLElement): Promise<void> {

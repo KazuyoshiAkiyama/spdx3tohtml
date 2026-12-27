@@ -153,12 +153,14 @@ export function stepOver(from: number, to: number, lastPageIndex: number): -1 | 
   return 0;
 }
 
-export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: string) => void): NavSync {
+// `later` runs a write after the drawing, because an address with many values of a filter takes long.
+export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: string) => void, later: (work: () => void) => void = (work) => work()): NavSync {
   let last = '';
   let depth = 0;
   let shownIndex = 0;
   let lastPageIndex = 0;
   let unlisten: (() => void) | null = null;
+  let waiting: 'push' | 'replace' | null = null;
   const write = (how: 'push' | 'replace'): void => {
     const hash = encodeNav(current());
     if (host === null || hash === last) return;
@@ -166,6 +168,16 @@ export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: 
     // A push cuts the entries after the one shown.
     if (how === 'push') shownIndex = lastPageIndex = shownIndex + 1;
     host[how](hash, shownIndex);
+  };
+  const writeWaiting = (): void => {
+    const how = waiting;
+    waiting = null;
+    if (how) write(how);
+  };
+  const writeLater = (how: 'push' | 'replace'): void => {
+    const isPlanned = waiting !== null;
+    if (waiting !== 'push') waiting = how;
+    if (!isPlanned) later(writeWaiting);
   };
   const within = (action: () => void): void => {
     depth += 1;
@@ -177,6 +189,7 @@ export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: 
   };
   const restore = (hash: string): void => {
     last = hash;
+    waiting = null;
     within(() => apply(hash));
     write('replace');
   };
@@ -213,15 +226,17 @@ export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: 
       return true;
     },
     stop() {
+      writeWaiting();
       unlisten?.();
       unlisten = null;
     },
     navigate(action) {
+      writeWaiting();
       within(action);
-      if (depth === 0) write('push');
+      if (depth === 0) writeLater('push');
     },
     drawn() {
-      if (depth === 0) write('replace');
+      if (depth === 0) writeLater('replace');
     },
   };
 }
