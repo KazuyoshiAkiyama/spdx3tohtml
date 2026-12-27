@@ -1,10 +1,11 @@
 // The questions of expected.ts that the kernel cannot answer yet, and what they wait for. A question that it answers fails test/kernel-answers.test.ts.
 export const WAITING_QUESTIONS: Readonly<Record<string, string>> = {
-  details: 'details',
+  // Their answers also have the popup and the elements that refer to one. compareDetails of kernel-details.ts compares the rest.
+  details: 'graph and edits',
   issues: 'validation',
-  suggestions: 'edits',
+  suggestions: 'graph and edits',
   // The parts about tables are in compareViews of kernel-views.ts until the details are there.
-  searches: 'details',
+  searches: 'graph and edits',
   'unmatched-products': 'VEX and diff',
   edits: 'edits',
 };
@@ -14,7 +15,6 @@ export const WAITING_EXTRAS = 'VEX and diff';
 
 // The functions of scripts/browser-smoke.mjs that PAGE=kernel leaves out, and what they wait for.
 export const WAITING_SMOKE: Readonly<Record<string, readonly string[]>> = {
-  details: ['largeDetails', 'detailsLayout', 'fieldSize'],
   graph: ['tablePage', 'labels', 'graphPopup', 'goToRelated', 'labelPriority', 'backForward'],
   edits: ['palette', 'phonePaste', 'focusReturn', 'graphGestures', 'graphDrag', 'tableRows', 'toolbar', 'dragOverLinks', 'menuAfterScroll', 'copyOfCutCopyright', 'cellCommitKeepsScroll', 'rowsOnEmptyTabs', 'interactions'],
   validation: ['goToIssue', 'keyboard', 'audit', 'language', 'packageFindings'],

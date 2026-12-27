@@ -61,4 +61,38 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     page.click('button[data-role="table-add"]');
     assert.deepEqual(seen(), ['2', [['p1000'], ['New software_Package']]]);
   });
+
+  it('goes to a related element in another tab past a search that hides it, and one undo gives both back', () => {
+    const page = open(undefined, { searchDelay: 0 }), label = (): string | null => page.find('[data-role="details-panel-label"]').textContent;
+    page.fire(page.row('library'), 'click');
+    page.search('tool');
+    const choice = page.find<HTMLSelectElement>('#details-panel [data-role="details-go-to-choice"]'), offered = [...choice.options].map((option) => option.textContent);
+    assert.deepEqual(offered, ['↖︎ dependsOn: firmware', '↘︎ contains: lib.c', '↘︎ hasDeclaredLicense: MIT']);
+    // The value of a select of linkedom can only be read.
+    Object.defineProperty(choice, 'value', { value: choice.options[1]!.value });
+    page.click('#details-panel button[data-role="details-go-to"]');
+    assert.deepEqual([label(), shownCellTexts(page.root, ['name'])], ['lib.c · software_File', [['boot.bin'], ['lib.c'], ['stray.txt']]]);
+    page.click('button[data-role="undo"]');
+    assert.deepEqual([label(), page.find<HTMLInputElement>('input[data-role="search"]').value], ['library · software_Package', 'tool']);
+  });
+
+  it('gives a field its value back when the edit would change a read-only element', () => {
+    const inline = { type: 'security_Vulnerability', spdxId: 'urn:v' };
+    const page = open(docOf([{ type: 'software_Package', spdxId: 'urn:p', name: 'p', x_held: [inline] }]), { mode: 'edit' });
+    page.fire(page.row('p'), 'click');
+    const field = (): HTMLTextAreaElement => page.find('#details-panel textarea[data-key="x_held"]'), before = field().value;
+    field().value = '[]';
+    page.fire(field(), 'change');
+    assert.deepEqual([field().value, undoDisabled(page)], [before, true]);
+  });
+
+  // Today's page keeps the halves until the export.
+  it('says how many halves of characters an edit of a field had', { skip: process.env['PAGE'] !== 'kernel' }, () => {
+    const page = open(undefined, { mode: 'edit' });
+    page.fire(page.row('library'), 'click');
+    const field = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]');
+    field.value = 'a\ud800';
+    page.fire(field, 'change');
+    assert.match(page.find('[data-role="clip-status"]').textContent!, /U\+FFFD: 1$/);
+  });
 });

@@ -10,8 +10,9 @@ import { PAGE_ROWS } from './table-pager.ts';
 import type { Grid, GridMount, SelectHow } from './table.ts';
 import type { Lang } from '../html/page.ts';
 import { PROTECTED } from '../model/cell-edit.ts';
+import type { CellSource } from '../model/cell.ts';
 import { ADD_ROW, activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
-import { displayName, type GridTab, type TabId } from '../model/tabs.ts';
+import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
 import { countIn, documentTab, elementAt, tableView, type editing, type Kernel } from '../kernel/index.ts';
 
 type Action = <A extends unknown[]>(action: (...args: A) => void) => (...args: A) => void;
@@ -35,6 +36,10 @@ export interface PageContext {
   afterDrawing(work: () => void): void;
   notify(message: string): void;
   notHere(): void;
+  // Shows the property in the details panel.
+  inspect(source: CellSource): void;
+  // False in View mode, where the user then sees how to start editing.
+  allowEdit(): boolean;
 }
 
 type Wanted = { node: number } | { key: string };
@@ -98,6 +103,21 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
     page.afterDrawing(() => showRow({ key }, true));
   }
 
+  function goTo(node: number): void {
+    state.asOneStep(() => {
+      state.select(node);
+      const tab = side.facts().document === node ? 'document' : gridTabFor(elementAt(side, node));
+      page.send({ type: 'tab', tab });
+      if (tab !== 'document') clearFiltersThatHide(tab, { node });
+    });
+    page.afterDrawing(() => showRow({ node }, false));
+  }
+
+  function remove(): void {
+    const { selected } = state.view();
+    if (selected !== null && page.allowEdit() && state.edit(() => edits.remove(selected))) state.select(null);
+  }
+
   function add(tab: GridTab): void {
     const add = ADD_ROW[tab];
     if (add.kind !== 'create') return notHere();
@@ -135,7 +155,13 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
     searchNow: (query) => field.now(query, search),
     ...page.copies,
     notify: page.notify,
-    editing: isEditing, canEdit: isEditing, paste: () => Promise.resolve(null),
+    editing: isEditing,
+    canEdit() {
+      const isAllowed = page.allowEdit();
+      if (!isAllowed) document.querySelector<HTMLElement>('[data-role="notice-edit"]')?.focus();
+      return isAllowed;
+    },
+    paste: () => Promise.resolve(null),
     rowCountOfElement(node) {
       const { tab } = page.screen();
       return tab === 'document' ? 0 : rowIn(everyRow(tab), { node })?.rowCount ?? 0;
@@ -147,14 +173,13 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
       return isDone;
     },
     add: user(add),
-    remove: user(() => {
-      const { selected } = state.view();
-      if (selected !== null && state.edit(() => edits.remove(selected))) state.select(null);
-    }),
-    finding: user(openFinding), scope: drawing(state.setScope), clearScope: drawing(() => state.setScope(null)), inspect: notHere,
+    remove: user(remove),
+    finding: user(openFinding), scope: drawing(state.setScope), clearScope: drawing(() => state.setScope(null)), inspect: user(page.inspect),
   });
 
   return {
+    goTo,
+    remove,
     flush: field.flush,
     stop: field.stop,
     redraw: table.redraw,

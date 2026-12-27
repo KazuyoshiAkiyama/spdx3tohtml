@@ -2,6 +2,7 @@
 import { createApp } from 'vue';
 import App from './App.vue';
 import { buildClipStatus, copyCommands, type ClipboardApi } from './clipboard.ts';
+import { detailsPart } from './details-part.ts';
 import { el } from './dom.ts';
 import { download } from './download.ts';
 import { fileStem } from './export-as.ts';
@@ -10,14 +11,15 @@ import { text } from './i18n.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { pageState } from './page-state.ts';
-import { nextScreen, startScreen, type InteractionMode, type ScreenEvent } from './screen.ts';
+import { editNoticeShown, nextScreen, startScreen, type InteractionMode, type ScreenEvent } from './screen.ts';
 import { searchField } from './search-field.ts';
 import type { ShellCommands, ShellHandle } from './shell.ts';
 import { columnCheck } from './table-page.ts';
-import { tablePart } from './table-part.ts';
+import { tablePart, type PageContext } from './table-part.ts';
 import type { GridMount } from './table.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import type { Lang } from '../html/page.ts';
+import type { LicenseTexts } from '../model/license-texts.ts';
 import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { Notices } from '../notice/notices.ts';
@@ -27,6 +29,7 @@ import { turn } from './open-kernel.ts';
 const SEARCH_DELAY = 200;
 const NOT_HERE: Record<Lang, string> = { en: 'Not part of this page yet', ja: 'このページにはまだ含まれていません' };
 const REFUSED: Record<Lang, string> = { en: 'The change was refused', ja: '変更できませんでした' };
+const HALVES_REPLACED: Record<Lang, string> = { en: 'Halves of characters (lone surrogates) replaced with U+FFFD', ja: 'U+FFFD に置き換えた片方だけのサロゲートの数' };
 
 export interface PageOptions {
   root: HTMLElement;
@@ -39,18 +42,23 @@ export interface PageOptions {
   grid: GridMount;
   clipboard: () => ClipboardApi | undefined;
   layout?: TableLayout;
+  licenseTexts?: LicenseTexts;
   nav?: NavHost | null;
   searchDelay?: number;
   // Runs work that nothing waits for. A page that draws no frames need not run it.
   afterPaint?: (work: () => void) => void;
 }
 
-export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint }: PageOptions): { unmount: () => void } {
+export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint }: PageOptions): { unmount: () => void } {
   showProperties(side, layoutPropertyKeys(layout));
-  const edits = editing(side, findings), state = pageState(side, (reason) => clip.notify(`${REFUSED[lang]}: ${reason}`));
+  const edits = editing(side, findings, (count) => clip.notify(`${HALVES_REPLACED[lang]}: ${count}`));
+  const state = pageState(side, (reason) => clip.notify(`${REFUSED[lang]}: ${reason}`), () => send({ type: 'editNoticeClosed' }));
   let screen = startScreen(mode, 'table', 'table');
   let shell: ShellHandle | null = null;
   let tables: ReturnType<typeof tablePart> | null = null;
+  let details: ReturnType<typeof detailsPart> | null = null;
+  // What had the focus before the notice about the View mode.
+  let noticeFrom: (() => HTMLElement | null) | null = null;
   let isExporting = false;
   let drawnQuery = '', preparedFor = -1;
   let afterDrawing: (() => void) | null = null;
@@ -88,9 +96,19 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     drawing(action)(...args);
   });
 
+  const rememberFocused = (): (() => HTMLElement | null) | null => {
+    const active = document.activeElement;
+    return active instanceof HTMLElement && active !== document.body ? rememberFocusTarget(active) : null;
+  };
   const send = (event: ScreenEvent): void => {
-    screen = nextScreen(screen, event);
+    const next = nextScreen(screen, event);
+    if (editNoticeShown(next) && !editNoticeShown(screen)) noticeFrom = rememberFocused();
+    screen = next;
     shell?.show(screen);
+  };
+  const allowEdit = (): boolean => {
+    send({ type: 'editAttempted' });
+    return screen.mode.kind === 'edit';
   };
   const step = (isForward: boolean) => (): void => {
     flush();
@@ -125,22 +143,24 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   }
 
   function render(): void {
-    if (!shell || !tables) return;
-    const active = document.activeElement;
-    const find = active instanceof HTMLElement && active !== document.body ? rememberFocusTarget(active) : null;
+    if (!shell || !tables || !details) return;
+    const find = rememberFocused();
     fillTypeFilter();
     const scope = state.scope(), { query } = state.view();
     if (scope === null) state.show({ scope: null });
     if (query !== drawnQuery) root.querySelector<HTMLInputElement>('input[data-role="search"]')!.value = drawnQuery = query;
     tables.draw(scope);
-    shell.detailsPanel.textContent = `${text(lang, 'details')}: ${NOT_HERE[lang]}`;
     shell.validation.textContent = `${text(lang, 'validation')}: ${NOT_HERE[lang]}`;
     shell.update({
-      counts: '', backHidden: true, detailsLabel: text(lang, 'details'), undoDisabled: !state.canStep(false), redoDisabled: !state.canStep(true), bulkStatus: '', boxSelect: false, bulkDisabled: true,
+      counts: '', backHidden: true, detailsLabel: details.draw(), undoDisabled: !state.canStep(false), redoDisabled: !state.canStep(true), bulkStatus: '', boxSelect: false, bulkDisabled: true,
       graphStyle: 'simplified', notExported: false, exportNotice: { text: '', unconfirmed: false }, layout: 'dagre',
     });
     nav.drawn();
-    if (find && focusIsLost(document)) restoreFocus(find() ?? root.querySelector<HTMLElement>('[data-role="tab"][aria-selected="true"]'));
+    if (focusIsLost(document)) {
+      const next = details.leaving();
+      if (next) next.focus();
+      else if (find) restoreFocus(find() ?? noticeFrom?.() ?? root.querySelector<HTMLElement>('[data-role="tab"][aria-selected="true"]'));
+    }
     const work = afterDrawing;
     afterDrawing = null;
     work?.();
@@ -205,8 +225,10 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     },
     validation: () => shell?.validation.scrollIntoView({ block: 'start' }),
     layout: notHere, boxSelect: notHere, graphStyle: notHere, page: notHere, exportHtml: notHere, exportAs: notHere, openElement: notHere, openRelationship: notHere,
-    bulk: notHere, copy: notHere, paste: notHere, back: notHere, zoom: notHere, palette: notHere, show: notHere, detailsPanel: notHere,
-    closeEditNotice: notHere, dismissExportNotice: notHere, exportReceived: notHere,
+    bulk: notHere, copy: notHere, paste: notHere, back: notHere, zoom: notHere, palette: notHere, show: notHere,
+    detailsPanel: drawing((pinned: boolean) => send({ type: 'panelPinned', pinned })),
+    closeEditNotice: drawing(() => send({ type: 'editNoticeClosed' })),
+    dismissExportNotice: notHere, exportReceived: notHere,
   };
 
   function wire(api: ShellHandle): void {
@@ -218,12 +240,19 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       button.disabled = true;
       button.style.opacity = '0.4';
     }
-    tables = tablePart(api.table!.tableHost, grid, {
-      side, edits, state, layout, searchDelay, copies, send, render, drawing, user, notHere, lang: () => lang, screen: () => screen, notify: clip.notify,
+    const page: PageContext = {
+      side, edits, state, layout, searchDelay, copies, send, render, drawing, user, notHere, allowEdit, lang: () => lang, screen: () => screen, notify: clip.notify,
       afterDrawing: (work) => { afterDrawing = work; },
-    });
+      inspect({ index, key }) {
+        send({ type: 'panelCollapsed', collapsed: false });
+        state.select(index);
+        afterDrawing = () => details?.focusField(key);
+      },
+    };
+    tables = tablePart(api.table!.tableHost, grid, page);
+    details = detailsPart(api.detailsPanel, page, tables, licenseTexts ?? null);
     api.dialogHost.append(clip.element, licenses.dialog);
-    document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && !licenses.dialog.open) tables?.dismiss(); }, { signal: closed.signal });
+    document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && !licenses.dialog.open && !tables?.dismiss() && editNoticeShown(screen)) commands.closeEditNotice(); }, { signal: closed.signal });
     applyLabels();
     if (!nav.start()) render();
   }

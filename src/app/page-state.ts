@@ -1,6 +1,5 @@
 // What the page on the kernel shows beside the document, and the steps of undo over both.
-import { elementAt, firstNodeOfId, Refused, SCOPE_TABS, type Kernel } from '../kernel/index.ts';
-import { elementId } from '../model/document.ts';
+import { elementAt, firstNodeOfId, idOfNode, Refused, SCOPE_TABS, type Kernel } from '../kernel/index.ts';
 import { gridTabFor, type TabId } from '../model/tabs.ts';
 
 const HISTORY_LIMIT = 100;
@@ -18,7 +17,8 @@ export interface View {
 
 export type PageState = ReturnType<typeof pageState>;
 
-export function pageState(side: Kernel, refused: (reason: string) => void) {
+// `refused` gets the reason of the kernel, and `leaving` runs before another element is selected.
+export function pageState(side: Kernel, refused: (reason: string) => void, leaving: () => void) {
   let view: View = { query: '', type: '', scope: null, selected: null, selectedRow: null };
   type Step = { view: View; version: number };
   let past: Step[] = [], future: Step[] = [];
@@ -29,12 +29,15 @@ export function pageState(side: Kernel, refused: (reason: string) => void) {
   };
 
   // Shows something else without a step of undo.
-  const show = (patch: Partial<View>): void => { view = { ...view, ...patch }; };
+  const show = (patch: Partial<View>): void => {
+    if (patch.selected !== undefined && patch.selected !== view.selected) leaving();
+    view = { ...view, ...patch };
+  };
   const change = (patch: Partial<View>): void => {
     record(now());
     show(patch);
   };
-  const idOf = (node: number | null): string | null => (node === null ? null : elementId(elementAt(side, node)) ?? null);
+  const idOf = (node: number | null): string | null => (node === null ? null : idOfNode(side, node));
   function nodeOfScope(id: string | null): number | null {
     const node = firstNodeOfId(side, id);
     return node !== null && SCOPE_TABS.includes(gridTabFor(elementAt(side, node))) ? node : null;
@@ -52,6 +55,12 @@ export function pageState(side: Kernel, refused: (reason: string) => void) {
       if (nodeOfScope(id) !== scope()) change({ scope: id });
     },
     select: (node: number | null): void => show({ selected: node, selectedRow: null }),
+    // The steps that the work makes become one.
+    asOneStep(work: () => void): void {
+      const before = now(), earlier = past;
+      work();
+      if (past !== earlier) past = [...earlier, before].slice(-HISTORY_LIMIT);
+    },
     // A change that the kernel refuses changes nothing, and the user reads why.
     edit(make: () => boolean | void): boolean {
       const before = now();

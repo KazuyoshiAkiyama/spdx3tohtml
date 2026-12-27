@@ -11,12 +11,12 @@ let page: ReturnType<typeof mountPage> | undefined;
 const exported = (side: Kernel): SpdxDocument => parseDocument(Buffer.concat([...exportPieces(side)]).toString());
 
 // Stands in for src/app/mount.ts with PAGE=kernel. The options that the page on the kernel does not have yet are left out.
-export function mount({ root, document, parts, lang = 'en', mode = 'view', grid, clipboard, searchDelay, layout, nav }: MountOptions): Mounted {
+export function mount({ root, document, parts, lang = 'en', mode = 'view', grid, clipboard, searchDelay, layout, licenseTexts, nav }: MountOptions): Mounted {
   page?.unmount();
   const side = openText(indented(document)), read = perVersion<SpdxDocument>(side);
   page = mountPage({
     root, side, findings: runThrough(readFindings(side)), title: parts.title, notices: parseNotices(parts.notices), lang, mode: parts.edit === false ? 'viewOnly' : mode, grid,
-    clipboard: () => clipboard ?? undefined, ...(searchDelay !== undefined && { searchDelay }), ...(layout && { layout }), ...(nav !== undefined && { nav }),
+    clipboard: () => clipboard ?? undefined, ...(searchDelay !== undefined && { searchDelay }), ...(layout && { layout }), ...(licenseTexts && { licenseTexts }), ...(nav !== undefined && { nav }),
   });
   read.set(document);
   return {
