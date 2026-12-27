@@ -67,7 +67,7 @@ export function argument(values: readonly (number | string)[]): Bytes {
 }
 
 // The names have the order of `change_of` in kernel/src/edits.rs. `text` is JSON, or the id of a rename.
-const OPERATIONS = ['append', 'set', 'unset', 'rename'] as const;
+const OPERATIONS = ['append', 'set', 'unset', 'rename', 'insert'] as const;
 export interface Operation {
   do: typeof OPERATIONS[number];
   node?: number;

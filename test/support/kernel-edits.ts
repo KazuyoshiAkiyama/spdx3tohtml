@@ -1,11 +1,13 @@
+import { mock } from 'node:test';
 import type { Json } from '../../src/model/json.ts';
 import { copiedOf, editing, legalClassesOf, legalTypesOf, readFindings, type Kernel } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
+import { PALETTE_CLASSES, RELATIONSHIP_CLASSES } from '../../src/model/catalog.ts';
 import { PROTECTED } from '../../src/model/cell-edit.ts';
 import { isReadOnly, primaryType } from '../../src/model/classify.ts';
 import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
-import { changesReadOnly, createElement, removeElementCascade, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
-import { copyFragment } from '../../src/model/fragment.ts';
+import { assignRelationships, changesReadOnly, createElement, createRelationship, removeElementCascade, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
+import { CLIPBOARD_KEY, copyFragment, pasteFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../../src/model/relationship-rules.ts';
 import { tableIndexOf } from '../../src/model/table-index.ts';
@@ -13,6 +15,7 @@ import { indented } from '../fixture.ts';
 import { makeRandom } from '../random-edits.ts';
 import { answersOf as answersOfKernel } from './kernel-answers.ts';
 import { compareDetails } from './kernel-details.ts';
+import { withKnownIds } from './expected.ts';
 import { compareGraphs } from './kernel-graphs.ts';
 import { compareViews, same } from './kernel-views.ts';
 import { answersOf, nodesLeft } from './today.ts';
@@ -45,6 +48,16 @@ const TEXTS = ['', 'a', 'new text', 'line 1\nline 2', 'NOASSERTION', 'https://ex
 const VALUES: readonly Json[] = [true, 7.5, null, [], ['a', { '@id': 'urn:unknown:4' }], { type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }, { type: 'security_Vulnerability', spdxId: 'inside' }, ''];
 const SHOWN = ['software_Package', 'software_File', 'software_Snippet'];
 
+// Runs an edit with new ids that count from the number of the step, and at one time.
+function repeatable<T>(step: number, run: () => T): T {
+  mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) });
+  try {
+    return withKnownIds(step, run);
+  } finally {
+    mock.timers.reset();
+  }
+}
+
 // A small document whose elements refer to each other in every way: by few ids that several elements can have, in lists, in objects inside, to themselves, and to blank nodes. No end of a relationship stands in a list inside of a list, because the tables of the kernel count it and those of today do not.
 export function tangled(seed: number): string {
   const { int, pick } = makeRandom(seed), any = <T>(items: readonly T[]): T => pick(items)!, ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'gone', '', '_:x', '_:y', '_:z'];
@@ -68,6 +81,15 @@ function compareQuestions(label: string, document: SpdxDocument, side: Kernel, n
   same(`${label}: copy of ${places}`, copyFragment(document, places), copiedOf(side, places.map((at) => nodes[at]!)));
 }
 
+// A copy of some elements of a document, or a text that no copy gives.
+function textToPaste(documents: readonly SpdxDocument[], random: (below: number) => number, seed: number): string {
+  const document = documents[random(documents.length)]!, { length } = graphOf(document), kind = random(10);
+  const copied = copyFragment(document, Array.from({ length: 1 + random(6) }, () => random(Math.max(1, length)))).text, whole = JSON.stringify({ ...JSON.parse(tangled(seed)) as object, [CLIPBOARD_KEY]: { version: 1 } });
+  if (kind < 4) return copied;
+  if (kind < 7) return whole;
+  return [copied.replace('"version": 1', '"version": 2'), 'no JSON', '{}', '[]', whole.replace(/"name":"n\d+"/, '"x_number":12345678901234567890'), whole.replace('@graph', '@graphs')][random(6)]!;
+}
+
 // Compares random edits, undo and redo with today's code: the exported JSON, the counts and the questions before an edit after each step, the graphs after each five and after the last, and all views after each `every` steps.
 export function compareEdits(name: string, text: string, { steps, every, seed }: { steps: number; every: number; seed: number }): void {
   const { int: random } = makeRandom(seed), pick = <T>(items: readonly T[]): T => items[random(items.length)]!;
@@ -81,7 +103,7 @@ export function compareEdits(name: string, text: string, { steps, every, seed }:
     const append = (after: SpdxDocument): number[] => { const all = [...nodes, ...Array.from({ length: graphOf(after).length - nodes.length }, () => known++)]; make(after, all); return all; };
     let index = random(Math.max(1, graph.length));
     for (let tries = 0; tries < 20 && graph.length > 0 && random(4) > 0 && !SHOWN.includes(primaryType(graph[index]!)); tries++) index = random(graph.length);
-    const action = graph.length === 0 ? 'add' : pick(['set', 'set', 'set', 'value', 'unset', 'add', 'remove', 'undo', 'undo', 'redo']), label = `${name}, seed ${seed}, step ${step}, ${action} ${index}`;
+    const action = graph.length === 0 ? 'add' : pick(['set', 'set', 'set', 'value', 'unset', 'add', 'about', 'relate', 'assign', 'paste', 'remove', 'undo', 'undo', 'redo']), label = `${name}, seed ${seed}, step ${step}, ${action} ${index}`;
     if (action === 'set') {
       const ids = graph.map(elementId).filter((id) => id !== undefined), chosen = pick(KEYS);
       // The cell of the id edits the property that holds it.
@@ -103,6 +125,26 @@ export function compareEdits(name: string, text: string, { steps, every, seed }:
       const type = pick(['software_Package', 'software_File']), id = (): string => `urn:added:${step}`;
       const node = edits.add(type, `New ${type}`, id);
       same(`${label}: its node`, append(createElement(document, { type, name: `New ${type}` }, id)).at(-1), node);
+    } else if (action === 'about') {
+      const type = pick(PALETTE_CLASSES), name = pick(['', ' x '].concat(type === 'security_Vulnerability' ? 'v' : ''));
+      const [today, node] = [() => createElement(document, { type, name, about: index }), () => edits.add(type, name, undefined, nodes[index]!)].map((run) => repeatable(step, () => { try { return run(); } catch (error) { return String(error); } }));
+      same(`${label}: its node`, typeof today === 'string' ? today : append(today as SpdxDocument).at(-1), node);
+    } else if (action === 'relate') {
+      const ids = [...graph.map(elementId).filter((id) => id !== undefined), 'urn:unknown:5', 'inside'], input = { from: pick(ids), to: Array.from({ length: random(8) === 0 ? 0 : 1 + random(3) }, () => pick(ids)), relationshipType: pick(['contains', 'contains', 'dependsOn', '']), type: pick(RELATIONSHIP_CLASSES) };
+      const [today, node] = [() => createRelationship(document, input), () => edits.relate(input)].map((run) => repeatable(step, () => { try { return run(); } catch (error) { return String(error); } }));
+      same(`${label}: its node`, typeof today === 'string' ? today : append(today as SpdxDocument).at(-1), node);
+    } else if (action === 'assign') {
+      const request = { selected: Array.from({ length: random(6) }, () => random(graph.length)), target: index, relationshipType: pick(['contains', ' contains ', 'dependsOn', 'fixedIn']), direction: pick(['in', 'out'] as const) };
+      const { document: after, ...counts } = repeatable(step, () => assignRelationships(document, request));
+      same(`${label}: what is assigned`, counts, repeatable(step, () => edits.assign({ ...request, selected: request.selected.map((at) => nodes[at]!), target: nodes[index]! })));
+      if (after !== document) append(after);
+    } else if (action === 'paste') {
+      const text = textToPaste([first, document], random, seed * 1000 + step), today = repeatable(step, () => pasteFragment(document, text)), pasted = repeatable(step, () => edits.paste(text));
+      if ('refused' in today) same(`${label}: is it refused`, today, pasted);
+      else {
+        const { document: after, added, ...counts } = today, all = append(after);
+        same(`${label}: what is pasted`, { ...counts, added: added.map((at) => all[at]) }, pasted);
+      }
     } else if (action === 'remove') {
       const withReferrers = random(2) === 0, { document: after, withoutRootElement, ...counts } = removeElementCascade(document, index, withReferrers), left = nodesLeft(document, index, withReferrers, nodes);
       const removed = edits.removeCascade(nodes[index]!, withReferrers);

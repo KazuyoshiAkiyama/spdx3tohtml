@@ -255,7 +255,7 @@ export function createElement(
   return created(withGraph(doc, [...graphOf(doc), obj]), [obj]);
 }
 
-interface RelationshipInput {
+export interface RelationshipInput {
   from: string;
   to: string[];
   relationshipType: string;
@@ -301,7 +301,7 @@ function relationshipObject(
 
 type AssignmentDirection = 'out' | 'in';
 
-interface AssignmentRequest {
+export interface AssignmentRequest {
   selected: readonly number[];
   target: number;
   relationshipType: string;

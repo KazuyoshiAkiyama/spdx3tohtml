@@ -1,5 +1,6 @@
 //! What the page asks about an edit before it is made, beside what a removal takes.
 
+use crate::argument::Argument;
 use crate::scope::referrers;
 use crate::state::{with, words_of};
 use crate::tabs::{Property, Tabs, distinct};
@@ -111,6 +112,30 @@ impl Tabs {
         }
         format!(r#"{{"@graph":[{}]}}"#, all.join(","))
     }
+
+    /// Those of the nodes whose id a relationship of the type joins to that of the target, from them or to them.
+    fn joined_already(&self, target: u32, kind: &str, is_from: bool, nodes: Vec<u32>) -> Vec<u32> {
+        let (near, end, far) = match is_from {
+            true => (LinkKey::To, Property::To, Property::From),
+            false => (LinkKey::From, Property::From, Property::To),
+        };
+        let Some(id) = self.node(target).id() else {
+            return Vec::new();
+        };
+        let mut joined = vec![false; self.node_end()];
+        for (node, is_inside) in self.relationships_at(target, near) {
+            let has_kind = self.string(self.node(node).object(), Property::RelationshipType);
+            if has_kind.is_some_and(|own| own == kind)
+                && (!is_inside || self.ids(node, end).contains(&id))
+            {
+                for other in self.first_named(node, far) {
+                    joined[other as usize] = true;
+                }
+            }
+        }
+        let is_joined = |&node: &u32| joined[self.first(self.node(node)) as usize];
+        nodes.into_iter().filter(is_joined).collect()
+    }
 }
 
 /// The input is nodes. The answer is that of `Tabs::fragment`, in ascending order.
@@ -129,5 +154,33 @@ extern "C" fn pair(source: u32, target: u32) {
     with(|state| {
         let pair = state.made().tabs.pair(source, target);
         state.answer([], pair);
+    })
+}
+
+/// The input is a type of relationships and then nodes. The answer is that of `Tabs::joined_already`.
+#[unsafe(no_mangle)]
+extern "C" fn joined_already(target: u32, is_from: u32) {
+    with(|state| {
+        let input = std::mem::take(&mut state.input);
+        let mut argument = Argument(&input);
+        let kind = argument.text();
+        let nodes = words_of(argument.0);
+        let tabs = &state.made().tabs;
+        let joined = tabs.joined_already(target, kind, is_from == 1, nodes);
+        state.answer([joined], []);
+    })
+}
+
+/// The input is ids. The answer has 1 for each that a node has, and 0 for the others.
+#[unsafe(no_mangle)]
+extern "C" fn known() {
+    with(|state| {
+        let input = std::mem::take(&mut state.input);
+        let (mut ids, mut known) = (Argument(&input), Vec::new());
+        let document = &state.made().tabs.document;
+        while !ids.is_empty() {
+            known.push(document.get(ids.text()).is_some() as u32);
+        }
+        state.answer([known], []);
     })
 }

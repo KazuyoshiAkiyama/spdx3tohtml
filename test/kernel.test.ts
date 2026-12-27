@@ -7,8 +7,8 @@ import { fromBase64 } from '../src/app/open-kernel.ts';
 import { change, copiedOf, detailsOf, editing, encoding, exportPieces, giveCells, impactOf, legalClassesOf, legalTypesOf, opening, perVersion, readFindings, removalOf, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { createElement, deleteImpact, removeElementCascade, setProperty } from '../src/model/edit.ts';
-import { copyFragment } from '../src/model/fragment.ts';
+import { assignRelationships, createElement, createRelationship, deleteImpact, removeElementCascade, setProperty } from '../src/model/edit.ts';
+import { copyFragment, pasteFragment } from '../src/model/fragment.ts';
 import { isKindOf } from '../src/model/classify.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { Json } from '../src/model/json.ts';
@@ -18,11 +18,11 @@ import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.gener
 import { cellText, NO_FILTERS, propertyColumnId, type Row } from '../src/model/tables.ts';
 import { vexFindings } from '../src/model/vex.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
-import { documents } from './support/expected.ts';
+import { documents, withKnownIds } from './support/expected.ts';
 import { answersOf, shownNodes } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, REFUSED } from './support/kernel-documents.ts';
 import { compareEdits, compareRemovals, tangled } from './support/kernel-edits.ts';
-import { compareDocument } from './support/kernel-views.ts';
+import { compareDocument, compareViews } from './support/kernel-views.ts';
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
 const exported = (side: Kernel): string => Buffer.concat([...exportPieces(side)]).toString();
@@ -130,6 +130,52 @@ describe('the edits of the graph on the kernel', () => {
   it('offer the types that no relationship between the two has', () => {
     const side = openText(text);
     for (const [source, target] of pairs) assert.deepEqual([legalTypesOf(side, source, target), legalClassesOf(side, source, target)], [legalRelationshipTypes(doc, source, target), legalRelationshipClasses(doc, source, target)], `${source} to ${target}`);
+  });
+
+  it('skip in an assignment what is joined already, and make no version if nothing is left', () => {
+    const side = openText(text), edits = editingOf(side);
+    for (const target of places) for (const direction of ['in', 'out'] as const) for (const relationshipType of ['contains', 'dependsOn']) {
+      const request = { selected: [...places, 0], target, relationshipType, direction }, { document, ...counts } = withKnownIds(1, () => assignRelationships(doc, request)), { version } = side.facts();
+      assert.deepEqual(withKnownIds(1, () => edits.assign(request)), counts);
+      assert.deepEqual([exported(side), side.facts().version !== version], [indented(document), counts.created > 0], `${target} ${direction} ${relationshipType}`);
+      if (counts.created > 0) side.step(false);
+    }
+  });
+
+  it('import what a new relationship names and no element has, and refuse one without an end', () => {
+    const side = openText(text), edits = editingOf(side), input = { from: 'a', to: ['inside', 'gone', 'f', 'f'], relationshipType: 'contains' }, { version } = side.facts();
+    for (const refused of [{ ...input, from: ' ' }, { ...input, to: [] }, { ...input, relationshipType: '' }]) assert.throws(() => edits.relate(refused), { name: 'EditError' });
+    assert.equal(side.facts().version, version);
+    assert.equal(withKnownIds(1, () => edits.relate(input)), graph.length);
+    assert.equal(exported(side), indented(withKnownIds(1, () => createRelationship(doc, input))));
+  });
+
+  it('paste in one version, and refuse what today is refused with the same reason', () => {
+    const side = openText(text), edits = editingOf(side), { text: copied } = copyFragment(doc, places), { versions } = side.facts();
+    const marked = (elements: readonly object[]): string => JSON.stringify({ '@graph': elements, spdx3tohtmlClipboard: { version: 1 } });
+    for (const [reason, refused] of [['format', 'no JSON'], ['format', text], ['format', copied.replace('"version": 1', '"version": 2')], ['empty', marked([])], ['empty', marked([pack('x', { from: 'gone' }), relation('r', 'gone 2', ['x'])].slice(1))], ['readonly', marked([graph[3]!])], ['number', marked([pack('x', { size: 0 })]).replace('"size":0', '"size":12345678901234567890')]]) {
+      const today = pasteFragment(doc, refused!);
+      assert.equal('refused' in today && today.refused, reason);
+      assert.deepEqual(edits.paste(refused!), today);
+    }
+    assert.deepEqual(side.facts().versions, versions);
+    const today = withKnownIds(1, () => pasteFragment(doc, copied));
+    assert.ok(!('refused' in today));
+    const { document, ...counts } = today;
+    assert.deepEqual(withKnownIds(1, () => edits.paste(copied)), counts);
+    assert.equal(exported(side), indented(document));
+    side.step(false);
+    assert.equal(exported(side), indented(doc));
+  });
+
+  it('list new elements in an SpdxDocument that lists its elements, and sort them with the equal ones', () => {
+    const packages = ['z', 'a'].map((id) => pack(id, { software_packageUrl: 'pkg:x' })), more = pack('own', { software_packageUrl: 'pkg:x', x_own: { suppliedBy: 'a' } });
+    const text = JSON.stringify({ '@graph': [...packages, { type: 'SpdxDocument', spdxId: 'd', element: ['z', { '@id': 'a' }], rootElement: ['z'] }] }), side = openText(text), edits = editingOf(side);
+    const { text: copied } = copyFragment(parseDocument(JSON.stringify({ '@graph': [more] })), [0]), today = withKnownIds(1, () => pasteFragment(parseDocument(text), copied));
+    withKnownIds(1, () => edits.paste(copied));
+    assert.ok('document' in today);
+    assert.equal(exported(side), indented(today.document));
+    compareViews('pasted', today.document, answersOf(side));
   });
 
   it('refuse another id for an element if a read-only element inside names the former one', () => {

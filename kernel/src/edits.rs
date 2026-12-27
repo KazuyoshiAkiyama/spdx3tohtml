@@ -50,6 +50,7 @@ pub fn change_of(mut operations: Argument) -> Change {
             1 => change.set(node, key, text),
             2 => change.unset(node, key),
             3 => change.rename(node, text),
+            4 => change.insert(node, key, text),
             _ => unreachable!("an operation has a place in OPERATIONS"),
         };
     }
@@ -321,15 +322,25 @@ fn is_gone(item: Value, gone: &BTreeSet<Text>) -> bool {
     item.as_text().is_some_and(|id| gone.contains(&id))
 }
 
-/// The input is nodes. The answer is the JSON of a list of them.
+/// The input is nodes. The answer is the JSON of a list of them. With `is_short` an SpdxDocument has no items in its `element`, which can name every element.
 #[unsafe(no_mangle)]
-extern "C" fn elements() {
+extern "C" fn elements(is_short: u32) {
     with(|state| {
         let nodes = words_of(&state.input);
         let tabs = &state.made().tabs;
         let objects: Vec<String> = nodes
             .into_iter()
-            .map(|node| tabs.node(node).object().to_string())
+            .map(|node| {
+                let object = tabs.node(node).object();
+                if is_short == 0 || !tabs.kind(node).is("SpdxDocument") {
+                    return object.to_string();
+                }
+                let fields = object.iter().map(|(key, value)| match value {
+                    Value::Array(_) if key == "element" => r#""element":[]"#.into(),
+                    _ => format!("{}:{value}", json_string(key)),
+                });
+                format!("{{{}}}", fields.collect::<Vec<_>>().join(","))
+            })
             .collect();
         state.answer([], format!("[{}]", objects.join(",")));
     })

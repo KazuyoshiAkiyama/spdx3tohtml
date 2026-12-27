@@ -81,9 +81,9 @@ export function copyFragment(doc: SpdxDocument, indexes: readonly number[], only
   };
 }
 
-type PasteRefusal = { refused: 'format' | 'empty' | 'readonly' } | { refused: 'number'; number: string };
+export type PasteRefusal = { refused: 'format' | 'empty' | 'readonly' } | { refused: 'number'; number: string };
 
-interface Pasted {
+export interface Pasted {
   document: SpdxDocument;
   elements: number;
   relationships: number;
