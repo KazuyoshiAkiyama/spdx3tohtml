@@ -50,6 +50,14 @@ describe('the kernel gives what the code of today gives', () => {
     ] }));
   });
 
+  it('for a Bom that lists a package and its relationship, and for licenses that are relationships', () => {
+    const relation = (spdxId: string, from: string, to: string, relationshipType: string, more: object = {}): object => ({ type: 'Relationship', spdxId, from, to: [to], relationshipType, ...more });
+    compareDocument('lists', JSON.stringify({ '@graph': [
+      { type: 'software_Package', spdxId: 'p' }, { type: 'software_Package', spdxId: 'q' }, relation('r', 'p', 'q', 'contains', { element: ['p'] }),
+      { type: 'Bom', spdxId: 'b', element: ['p', 'r', 'q'], from: 'p' }, relation('l1', 'q', 'r', 'hasDeclaredLicense'), relation('l2', 'q', 'l1', 'hasDeclaredLicense'),
+    ] }));
+  });
+
   it('for lists that name an element 8,000 times, in less than half a second', () => {
     const names = Array<string>(8000).fill('p');
     const text = JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Bom', spdxId: 'b', rootElement: names }, { type: 'Relationship', spdxId: 'r', from: 'b', to: [...names, 'b'], relationshipType: 'contains' }] });
