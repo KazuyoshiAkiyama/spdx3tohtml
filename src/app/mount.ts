@@ -2,12 +2,13 @@ import type { ValidateFunction } from 'ajv';
 import { createApp } from 'vue';
 import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
 import { NO_EXPANSION, startLimit, withoutFadingNodes } from '../model/depth.ts';
-import { readOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { inspect } from '../model/inspect.ts';
 import { cellEditor } from '../model/cell-edit.ts';
-import type { GraphElements } from '../model/presentation.ts';
+import { typeTotals, type GraphElements } from '../model/presentation.ts';
+import { readOnlyAt } from '../model/classify.ts';
 import { objectMatches } from '../model/query.ts';
+import { popupModel } from '../model/popup.ts';
 import { clearDocumentElements } from '../model/drawn-graph.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
@@ -16,7 +17,7 @@ import { tableIndexOf } from '../model/table-index.ts';
 import { documentTabSections, layoutPropertyKeys, NO_FILTERS, tabCounts, type Row, type TableLayout } from '../model/tables.ts';
 import { beforeCellsBuild } from '../model/table-cells.ts';
 import { columnFacets, filterRows, viewRows } from '../model/table-view.ts';
-import type { TabId } from '../model/tabs.ts';
+import { displayName, nodeLabel, type TabId } from '../model/tabs.ts';
 import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import type { Lang, PageInput } from '../html/page.ts';
@@ -31,7 +32,7 @@ import { popupOpen, nextScreen, editNoticeShown, startScreen, type InteractionMo
 import type { GraphHosts, ShellCommands, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel, type Schedule } from './validation-view.ts';
-import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderBreadcrumb, scopeName, type EmptyReason } from './graph-chrome.ts';
+import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderBreadcrumb, type EmptyReason } from './graph-chrome.ts';
 import { reportText, type Report } from './report.ts';
 import { documentExtras, focusField, renderDetails } from './details-panel.ts';
 import { editCommands } from './edit-commands.ts';
@@ -146,7 +147,21 @@ export function mount(options: MountOptions): Mounted {
     showQuery,
     applyTyped,
   });
-  const depth = depthSlider({ state, info: depthInfo, centerOf: neighborGraphCenter, record, keepDrawnSelection, render, setFade: (at) => session.graph?.setDepthFade(at) });
+  const depth = depthSlider({
+    state: () => state,
+    lang: () => state.lang,
+    max: () => depthInfo().max,
+    centerOf: neighborGraphCenter,
+    choose(limit, isStep) {
+      if (isStep) record();
+      state.depthLimit = limit;
+      state.expansion = NO_EXPANSION;
+      keepDrawnSelection();
+      render();
+    },
+    render,
+    setFade: (at) => session.graph?.setDepthFade(at),
+  });
   let detailsKey: RedrawKey | null = null;
   const schedule = options.schedule ?? null;
   const doc = options.root.ownerDocument;
@@ -246,6 +261,12 @@ export function mount(options: MountOptions): Mounted {
     });
   }
 
+  function scopeName(): string | null {
+    const scope = scopeAt();
+    const obj = scope === null ? undefined : graphOf(state.doc)[scope];
+    return obj ? displayName(obj) : null;
+  }
+
   function tableModel(): TablePageModel {
     const scope = scopeAt();
     const held = state.doc;
@@ -256,7 +277,7 @@ export function mount(options: MountOptions): Mounted {
       counts: base ? diffCounts(base, state.doc, scope, propertyKeysOf, vex) : tabCounts(state.doc, scope, propertyKeysOf, vex),
       selected: state.selected,
       selectedRowKey: selectedRowKey(),
-      scope: scopeName(state.doc, scope),
+      scope: scopeName(),
       graphFilter: { query: state.query, type: state.type },
       document: tableIndexOf(state.doc).document,
       diff: null,
@@ -403,15 +424,15 @@ export function mount(options: MountOptions): Mounted {
     const elements = withoutFadingNodes(drawn);
     depth.update();
     const layoutName = center === null ? state.layout : 'neighbors';
-    renderLegend(api.legendHost, elements, center === null ? elementsOfScope() : null, current, center === null ? state.type : null, user(chooseType));
-    renderBreadcrumb(api.breadcrumbHost, state.doc, state.breadcrumb, current, leaveTo);
+    renderLegend(api.legendHost, elements, center === null ? typeTotals(elementsOfScope()) : null, current, center === null ? state.type : null, user(chooseType));
+    renderBreadcrumb(api.breadcrumbHost, state.breadcrumb.map((index) => nodeLabel(graphOf(state.doc)[index] ?? {})), current, leaveTo);
     renderEmpty(api.emptyHost, emptyReason(elements), current, user(clearFilter));
     drawGraph(api.graphHost, drawn, layoutName);
     session.graph?.setDepthFade(center === null ? depth.fade() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
     const redrawKey: RedrawKey = { root: state.doc.root, selected: state.selected, lang: current, popup: popupOpen(state.screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
-    if (!sameRedrawKey(popupKey, redrawKey)) renderPopup(api.popupHost, state.doc, state.selected, popupOpen(state.screen), state.externalId, actions, related, current, {
+    if (!sameRedrawKey(popupKey, redrawKey)) renderPopup(api.popupHost, state.selected === null || !popupOpen(state.screen) ? null : popupModel(state.doc, state.selected) ?? null, state.selected, popupOpen(state.screen), state.externalId, actions, related, current, {
       close() {
         closePopup();
         render();
@@ -483,11 +504,11 @@ export function mount(options: MountOptions): Mounted {
     edits.closeChooser();
     if (state.breadcrumb.some((index) => graphOf(state.doc)[index] === undefined)) clearBreadcrumb();
     const center = neighborGraphCenter();
-    state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
+    state.type = fillTypeFilter(typeFilter, typesOf(state.doc), state.type, current);
     if (state.scope !== null && scopeAt() === null) state.scope = null;
     if (session.tablePage && state.screen.page.kind === 'table') session.tablePage.update(tableModel());
     if (session.tableReturn && session.tableReturn.to !== state.scope) session.tableReturn = null;
-    if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, session.tableReturn ? user(returnToTable) : null);
+    if (shell.graph) renderScope(shell.graph.scopeHost, scopeName(), current, clearScope, session.tableReturn ? user(returnToTable) : null);
     const drawn = state.screen.page.kind === 'graph' ? shell.graph : null;
     if (drawn && schedule && !session.graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
     const related = relatedFor(state.doc, state.selected);
@@ -749,6 +770,17 @@ export function mount(options: MountOptions): Mounted {
   app.mount(options.root);
   activeApp = app;
   return { getDocument: () => state.doc };
+}
+
+const typesByRoot = new WeakMap<SpdxDocument['root'], readonly string[]>();
+
+function typesOf(doc: SpdxDocument): readonly string[] {
+  const known = typesByRoot.get(doc.root);
+  if (known) return known;
+  const types = graphOf(doc).flatMap(({ type }) => (Array.isArray(type) ? type : [type])).filter((type) => typeof type === 'string');
+  const sorted = [...new Set(types)].sort((a, b) => a.localeCompare(b));
+  typesByRoot.set(doc.root, sorted);
+  return sorted;
 }
 
 function isTextTarget(target: EventTarget | null): boolean {

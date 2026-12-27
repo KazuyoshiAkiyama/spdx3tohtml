@@ -1,9 +1,6 @@
-import { graphOf, type SpdxDocument } from '../model/document.ts';
-import type { JsonObject } from '../model/json.ts';
 import type { RelationshipClassChoice } from '../model/relationship-rules.ts';
-import { popupModel, shortenId, type PopupLine } from '../model/popup.ts';
+import { shortenId, type PopupLine, type PopupModel } from '../model/popup.ts';
 import { edgeColor, individualLabel, legendEntries, typeLegend, type GraphElements } from '../model/presentation.ts';
-import { displayName, nodeLabel } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { familyColor, nodeColor } from './theme.ts';
 import { text } from './i18n.ts';
@@ -81,9 +78,8 @@ export function renderChooser(host: HTMLElement, model: ChooserModel): void {
   filter.focus();
 }
 
-export function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number | null, lang: Lang, onClear: () => void, onReturn: (() => void) | null): void {
+export function renderScope(host: HTMLElement, name: string | null, lang: Lang, onClear: () => void, onReturn: (() => void) | null): void {
   host.replaceChildren();
-  const name = scopeName(doc, scope);
   host.hidden = name === null;
   if (!name) return;
   const owner = host.ownerDocument;
@@ -96,11 +92,6 @@ export function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number 
     host.append(back);
   }
   host.append(scopeChip(owner, lang, name, onClear));
-}
-
-export function scopeName(doc: SpdxDocument, scope: number | null): string | null {
-  const obj = scope === null ? undefined : graphOf(doc)[scope];
-  return obj ? displayName(obj) : null;
 }
 
 export type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string };
@@ -135,7 +126,7 @@ export function renderPreparing(host: HTMLElement, lang: Lang): void {
   host.append(box);
 }
 
-export function renderBreadcrumb(host: HTMLElement, doc: SpdxDocument, breadcrumb: readonly number[], lang: Lang, onLevel: (level: number) => void): void {
+export function renderBreadcrumb(host: HTMLElement, breadcrumb: readonly string[], lang: Lang, onLevel: (level: number) => void): void {
   host.replaceChildren();
   host.hidden = breadcrumb.length === 0;
   if (breadcrumb.length === 0) return;
@@ -147,10 +138,9 @@ export function renderBreadcrumb(host: HTMLElement, doc: SpdxDocument, breadcrum
   root.dataset['role'] = 'breadcrumb-root';
   root.addEventListener('click', () => onLevel(0));
   nav.append(root);
-  breadcrumb.forEach((index, place) => {
-    const obj = graphOf(doc)[index];
+  breadcrumb.forEach((name, place) => {
     nav.append(el(owner, 'span', { text: '›', className: 'breadcrumb-separator' }));
-    const step = button(owner, obj ? nodeLabel(obj) : '');
+    const step = button(owner, name);
     step.dataset['role'] = 'breadcrumb-step';
     if (place === breadcrumb.length - 1) step.setAttribute('aria-current', 'location');
     step.addEventListener('click', () => onLevel(place + 1));
@@ -162,7 +152,7 @@ export function renderBreadcrumb(host: HTMLElement, doc: SpdxDocument, breadcrum
 export function renderLegend(
   host: HTMLElement,
   elements: GraphElements,
-  whole: GraphElements | null,
+  totals: ReadonlyMap<string, number> | null,
   lang: Lang,
   activeType: string | null,
   onType: (type: string) => void,
@@ -181,7 +171,7 @@ export function renderLegend(
     details.append(summary, list);
     return { details, list };
   };
-  const types = typeLegend(elements, whole ?? undefined);
+  const types = typeLegend(elements, totals ?? undefined);
   const number = new Intl.NumberFormat(lang);
   if (types.length > 0) {
     const part = section('types', 'legend-types-summary', text(lang, 'legendTypes'));
@@ -226,7 +216,7 @@ interface PopupHandlers extends NodeHandlers {
 
 export function renderPopup(
   host: HTMLElement,
-  doc: SpdxDocument,
+  model: PopupModel | null,
   index: number | null,
   open: boolean,
   externalId: string | null,
@@ -244,9 +234,7 @@ export function renderPopup(
     host.append(content);
     return;
   }
-  if (index === null) return;
-  const model = popupModel(doc, index);
-  if (!model) return;
+  if (index === null || model === null) return;
   const content = popupFrame(owner, model.title, model.type, familyColor(owner, model.family));
   content.append(...goToControl(owner, lang, 'popup', related, handlers.related));
   appendLines(content, model.core, 'popup-core');
@@ -336,28 +324,7 @@ function popupActions(
   return actions;
 }
 
-const typesByRoot = new WeakMap<JsonObject, readonly string[]>();
-
-function typesOf(doc: SpdxDocument): readonly string[] {
-  const known = typesByRoot.get(doc.root);
-  if (known) return known;
-  const types = new Set<string>();
-  for (const obj of graphOf(doc)) {
-    const type = obj['type'];
-    if (typeof type === 'string') types.add(type);
-    if (Array.isArray(type)) {
-      for (const item of type) {
-        if (typeof item === 'string') types.add(item);
-      }
-    }
-  }
-  const sorted = [...types].sort((a, b) => a.localeCompare(b));
-  typesByRoot.set(doc.root, sorted);
-  return sorted;
-}
-
-export function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string, lang: Lang): string {
-  const types = typesOf(doc);
+export function fillTypeFilter(select: HTMLSelectElement, types: readonly string[], current: string, lang: Lang): string {
   select.replaceChildren();
   const owner = select.ownerDocument;
   const all = el(owner, 'option', { text: text(lang, 'allTypes') });

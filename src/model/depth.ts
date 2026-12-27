@@ -263,13 +263,18 @@ function byCount(tally: ReadonlyMap<string, CollapsedLink> | undefined): Collaps
 }
 
 export function startLimit(info: DepthInfo, most: number = START_NODE_LIMIT): number | null {
-  if (info.depth.size <= most) return null;
-  const perLevel: number[] = [];
-  for (const level of info.depth.values()) perLevel[level] = (perLevel[level] ?? 0) + 1;
+  const perLevel = Array.from({ length: info.max + 1 }, () => 0);
+  for (const level of info.depth.values()) perLevel[level]! += 1;
+  return startLimitOf(perLevel, most);
+}
+
+// `perLevel` are the numbers of nodes by depth.
+export function startLimitOf(perLevel: readonly number[], most: number = START_NODE_LIMIT): number | null {
+  if (perLevel.reduce((sum, count) => sum + count, 0) <= most) return null;
   let total = 0;
   let limit = 0;
-  for (let level = 0; level <= info.max; level += 1) {
-    total += perLevel[level] ?? 0;
+  for (const [level, count] of perLevel.entries()) {
+    total += count;
     if (total > most) break;
     limit = level;
   }

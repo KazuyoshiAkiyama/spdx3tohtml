@@ -1,5 +1,5 @@
 import type { Lang } from '../html/page.ts';
-import { NO_EXPANSION, sameDrawnDepth, snapDepth, stepLimit, wholeIfNear, type DepthInfo, type Expansion } from '../model/depth.ts';
+import { sameDrawnDepth, snapDepth, stepLimit, wholeIfNear } from '../model/depth.ts';
 import type { GraphStyle } from '../model/presentation.ts';
 import { text } from './i18n.ts';
 import { SVG_NS } from './shapes.ts';
@@ -190,11 +190,12 @@ function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthCo
 const DEPTH_SETTLE_DELAY = 200;
 
 interface SliderContext {
-  state: { readonly graphStyle: GraphStyle; readonly query: string; readonly type: string; readonly lang: Lang; depthLimit: number | null; expansion: Expansion };
-  info(): DepthInfo;
+  state(): { readonly graphStyle: GraphStyle; readonly query: string; readonly type: string; readonly depthLimit: number | null };
+  lang(): Lang;
+  max(): number;
   centerOf(): number | null;
-  record(): void;
-  keepDrawnSelection(): void;
+  // Draws with another limit and without the expansion. A drag is one step of undo.
+  choose(limit: number | null, isStep: boolean): void;
   render(): void;
   setFade(at: number | null): void;
 }
@@ -208,36 +209,34 @@ interface DepthSlider {
   place(host: HTMLElement): void;
 }
 
-export function depthSlider({ state, info, centerOf, record, keepDrawnSelection, render, setFade }: SliderContext): DepthSlider {
+export function depthSlider({ state, lang, max: maxOf, centerOf, choose, render, setFade }: SliderContext): DepthSlider {
   let control: DepthControl | null = null;
   let drag: 'idle' | 'pending' | 'recorded' = 'idle';
   let value: number | null = null;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
 
   function active(): boolean {
-    return centerOf() === null && state.graphStyle === 'simplified' && state.query.trim() === '' && state.type === '';
+    const { graphStyle, query, type } = state();
+    return centerOf() === null && graphStyle === 'simplified' && query.trim() === '' && type === '';
   }
 
   function set(limit: number | null): void {
-    const max = info().max;
+    const max = maxOf();
     const next = limit !== null && limit >= max ? null : limit;
     const moving = value !== null;
     value = null;
     if (!active()) return;
-    if (next === state.depthLimit) {
+    if (next === state().depthLimit) {
       if (moving) render();
       return;
     }
-    if (drag !== 'recorded') record();
+    const isStep = drag !== 'recorded';
     if (drag === 'pending') drag = 'recorded';
-    state.depthLimit = next;
-    state.expansion = NO_EXPANSION;
-    keepDrawnSelection();
-    render();
+    choose(next, isStep);
   }
 
   function at(): number | null {
-    return value ?? state.depthLimit;
+    return value ?? state().depthLimit;
   }
 
   function fade(): number | null {
@@ -245,13 +244,13 @@ export function depthSlider({ state, info, centerOf, record, keepDrawnSelection,
   }
 
   function update(): void {
-    control?.update({ max: info().max, limit: state.depthLimit, value, disabled: !active() }, state.lang);
+    control?.update({ max: maxOf(), limit: state().depthLimit, value, disabled: !active() }, lang());
   }
 
   function slide(to: number): void {
     if (!active()) return;
     const before = fade();
-    value = Math.max(1, Math.min(info().max, wholeIfNear(to)));
+    value = Math.max(1, Math.min(maxOf(), wholeIfNear(to)));
     const after = fade();
     if (before !== null && sameDrawnDepth(before, after)) {
       setFade(after);
@@ -265,18 +264,18 @@ export function depthSlider({ state, info, centerOf, record, keepDrawnSelection,
     if (settleTimer !== null) clearTimeout(settleTimer);
     settleTimer = null;
     if (value === null) return;
-    set(snapDepth(value, info().max));
+    set(snapDepth(value, maxOf()));
   }
 
   function nudge(delta: number): void {
     if (!active()) return;
-    slide((at() ?? info().max) + delta);
+    slide((at() ?? maxOf()) + delta);
     if (settleTimer !== null) clearTimeout(settleTimer);
     settleTimer = setTimeout(settle, DEPTH_SETTLE_DELAY);
   }
 
   function step(delta: number): void {
-    set(stepLimit(state.depthLimit, delta, info().max));
+    set(stepLimit(state().depthLimit, delta, maxOf()));
   }
 
   return {

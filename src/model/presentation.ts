@@ -198,7 +198,13 @@ interface TypeLegendEntry {
   total?: number;
 }
 
-export function typeLegend(elements: GraphElements, whole?: GraphElements): TypeLegendEntry[] {
+export function typeTotals(elements: GraphElements): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const { data: { type } } of elements.nodes) if (type !== undefined) totals.set(type, (totals.get(type) ?? 0) + 1);
+  return totals;
+}
+
+export function typeLegend(elements: GraphElements, totals?: ReadonlyMap<string, number>): TypeLegendEntry[] {
   const found = new Map<string, TypeLegendEntry>();
   for (const node of elements.nodes) {
     const { type, color, shape } = node.data;
@@ -207,12 +213,7 @@ export function typeLegend(elements: GraphElements, whole?: GraphElements): Type
     if (entry) entry.count += 1;
     else found.set(type, { type, color, shape, count: 1 });
   }
-  if (whole) {
-    const totals = new Map<string, number>();
-    for (const node of whole.nodes) {
-      const type = node.data.type;
-      if (type !== undefined) totals.set(type, (totals.get(type) ?? 0) + 1);
-    }
+  if (totals) {
     for (const entry of found.values()) entry.total = Math.max(entry.count, totals.get(entry.type) ?? 0);
   }
   return [...found.values()].sort((left, right) => right.count - left.count || left.type.localeCompare(right.type, 'en'));

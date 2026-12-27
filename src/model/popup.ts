@@ -21,7 +21,7 @@ export interface PopupRelationship {
   text: string;
 }
 
-interface PopupModel {
+export interface PopupModel {
   title: string;
   type: string;
   family: TypeFamily;
