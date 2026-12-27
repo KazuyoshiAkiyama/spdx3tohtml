@@ -4,4 +4,4 @@ export { classesOf, countIn, elementAt, firstNodeOfId, giveCells, idOfNode, keyO
 export { documentTab, findingsAfter, readFindings, rowsOf, SCOPE_TABS, type Findings, type Given } from './rows.ts';
 export { change, editing, perVersion, removeNode } from './edits.ts';
 export { ancestorsIn, askGraph, drawsElement, matchesOf, neighborsOf, pinsFor, type DrawnGraph, type GraphAsk } from './graph.ts';
-export { candidatesOf, copyOf, detailsOf, hasValues, impactOf } from './details.ts';
+export { candidatesOf, copyOf, detailsOf, hasValues, impactOf, prepareReferences } from './details.ts';

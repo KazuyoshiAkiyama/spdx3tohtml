@@ -13,6 +13,9 @@ import { defined, elementsJson, textsAt } from './view.ts';
 
 type Counts = [type: string, count: number][];
 
+// Makes what the first question about an element would wait for.
+export const prepareReferences = ({ calls: { call } }: Kernel): void => void call('prepare_references');
+
 // `loops` are the relationships from only the element to itself.
 export function detailsOf(side: Kernel, node: number, licenseTexts: LicenseTexts | null): { shown: Inspected; related: Record<RelatedKind, RelatedList>; loops: number[] } {
   const { calls: { call, list, text } } = side;

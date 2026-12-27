@@ -23,7 +23,7 @@ import type { LicenseTexts } from '../model/license-texts.ts';
 import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { Notices } from '../notice/notices.ts';
-import { classesOf, countIn, editing, exportPieces, firstNodeOfId, NONE, prepareUsers, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
+import { classesOf, countIn, editing, exportPieces, firstNodeOfId, NONE, prepareReferences, prepareUsers, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
 import { turn } from './open-kernel.ts';
 
 const SEARCH_DELAY = 200;
@@ -170,8 +170,10 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     afterPaint?.(prepare);
   }
 
-  // Makes what the first use of the tables of licenses and relationships would wait for, in two tasks.
+  // Makes what the first use of the details panel and of the tables of licenses and relationships would wait for, in three tasks.
   async function prepare(): Promise<void> {
+    prepareReferences(side);
+    await turn();
     prepareUsers(side);
     await turn();
     countIn(side, 'relationships', NONE);

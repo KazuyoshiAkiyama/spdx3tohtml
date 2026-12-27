@@ -121,6 +121,15 @@ impl Tabs {
     }
 }
 
+/// Makes the index of the references, which the library builds when they are first asked for.
+#[unsafe(no_mangle)]
+extern "C" fn prepare_references() {
+    with(|state| {
+        let mut nodes = state.made().tabs.document.nodes();
+        nodes.find_map(|node| node.referrers().next());
+    })
+}
+
 /// The answer is that of `Tabs::details`.
 #[unsafe(no_mangle)]
 extern "C" fn details(node: u32) {
