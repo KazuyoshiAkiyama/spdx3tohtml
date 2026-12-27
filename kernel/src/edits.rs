@@ -15,6 +15,9 @@ const LISTS: [Property; 4] = [
     Property::RootElement,
 ];
 
+/// The place in `LISTS` of the first property of a collection. Those before it are the ends of a relationship.
+const COLLECTIONS: usize = 2;
+
 /// What the removal of a node removes and changes.
 struct Cascade<'a> {
     /// The node, and the relationships that have no `from` or no `to` left.
@@ -100,7 +103,8 @@ impl Tabs {
         let mut gone: BTreeSet<Text> = BTreeSet::new();
         let mut queue = vec![node];
         let lists = LISTS.map(|of| self.key(of));
-        let mut references_left = 0;
+        // The node of each reference to `gone` that is counted.
+        let mut holders = Vec::new();
         while let Some(node) = queue.pop() {
             let node = self.node(node);
             let Some(id) = node.id().filter(|id| id.nodes().nth(1).is_none()) else {
@@ -124,11 +128,12 @@ impl Tabs {
                             keys.push(key);
                             // `Node::referrers` gives more of those in an object inside of a node.
                             let is_counted = !link.is_inside || self.has_inside(link.from, key, id);
-                            references_left +=
-                                (is_counted && list.is_none_or(|at| at > 1)) as usize;
+                            if is_counted && list.is_none_or(|at| at >= COLLECTIONS) {
+                                holders.push(from);
+                            }
                         }
                         match list {
-                            Some(at @ 2..) => at,
+                            Some(at @ COLLECTIONS..) => at,
                             _ => continue,
                         }
                     }
@@ -138,7 +143,7 @@ impl Tabs {
                 if changed[start..].last() == Some(&this) || removed.contains(&from) {
                     continue;
                 }
-                if list < 2 && !self.has_ends_left(link.from.object(), &gone) {
+                if list < COLLECTIONS && !self.has_ends_left(link.from.object(), &gone) {
                     removed.insert(from);
                     queue.push(from);
                 } else if !link.is_inside {
@@ -146,23 +151,14 @@ impl Tabs {
                 }
             }
         }
-        // Those of the removed nodes were counted too.
-        for &node in &removed {
-            let mut own = Vec::new();
-            references(self.node(node).object(), &mut |name, id| {
-                if gone.contains(&id) && !own.contains(&(name, id)) {
-                    own.push((name, id));
-                }
-            });
-            references_left -= own.len();
-        }
+        holders.retain(|from| !removed.contains(from));
         changed.retain(|(from, _)| !removed.contains(from));
         changed.sort_unstable();
         Cascade {
             removed,
             changed,
             gone,
-            references_left,
+            references_left: holders.len(),
         }
     }
 
@@ -206,7 +202,7 @@ impl Tabs {
         // The properties of a node come in a row.
         let (mut relationships, mut collections, mut lost) = (Vec::new(), Vec::new(), 0);
         for (from, list) in changed {
-            if list < 2 {
+            if (list as usize) < COLLECTIONS {
                 relationships.push(from);
             } else {
                 collections.push(from);

@@ -58,6 +58,23 @@ describe('the kernel gives what the code of today gives', () => {
     ] }));
   });
 
+  it('for a removal that takes relationships with it', () => {
+    const relation = (spdxId: string, from: Json, to: Json | undefined, more: object = {}): object => ({ type: 'Relationship', spdxId, from, to, relationshipType: 'contains', ...more });
+    const pack = (spdxId: string, more: object = {}): object => ({ type: 'software_Package', spdxId, ...more });
+    compareDocument('a removal', JSON.stringify({ '@graph': [
+      pack('p'), pack('q', { suppliedBy: 'p', createdBy: 'q', x_own: { createdBy: 'p' } }),
+      relation('r', 'p', ['q'], { createdBy: ['p', 'p'] }), relation('no to', ['p', 'q'], undefined),
+      relation('goes later', ['p', 'r'], ['q']), relation('stays 1', ['p', 'r', 'q'], ['q']), relation('stays 2', ['p', 'r', 'q'], ['q']),
+    ] }));
+  });
+
+  it('for a Bom that lists its own 10,000 relationships, in less than half a second', () => {
+    const own = Array.from({ length: 10_000 }, (_, i) => `r${i}`), graph = [{ type: 'Bom', spdxId: 'b', element: own }, { type: 'software_File', spdxId: 'f' }, ...own.map((spdxId) => ({ type: 'Relationship', spdxId, from: 'b', to: ['f'], relationshipType: 'contains' }))];
+    const text = JSON.stringify({ '@graph': graph }), side = openText(text), start = performance.now(), impact = impactOf(side, 0);
+    assert.ok(performance.now() - start < 500);
+    assert.deepEqual(impact, deleteImpact(parseDocument(text), 0));
+  });
+
   it('for lists that name an element 8,000 times, in less than half a second', () => {
     const names = Array<string>(8000).fill('p');
     const text = JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Bom', spdxId: 'b', rootElement: names }, { type: 'Relationship', spdxId: 'r', from: 'b', to: [...names, 'b'], relationshipType: 'contains' }] });
