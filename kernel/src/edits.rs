@@ -4,7 +4,7 @@ use crate::argument::Argument;
 use crate::state::{with, words_of};
 use crate::tabs::{Property, Tabs};
 use crate::whole::references;
-use spdx3_rs::{Change, Key, Link, LinkKey, Node, NodeId, Object, Text, Value};
+use spdx3_rs::{Change, Key, LinkKey, Node, NodeId, Object, Text, Value};
 use std::collections::BTreeSet;
 
 const ENDS: [Property; 2] = [Property::From, Property::To];
@@ -199,11 +199,15 @@ impl Tabs {
                 lost += going.len();
             }
         }
+        let ends = ENDS.map(|end| self.key(end));
         let mut references = 0;
         for &id in &gone {
             // Several references of an element come in a row.
             let (mut last, mut keys) = (None, Vec::new());
-            for link in id.nodes().flat_map(Node::referrers) {
+            let Some(node) = id.nodes().next() else {
+                continue;
+            };
+            for link in node.referrers() {
                 let from = u32::from(link.from.at());
                 let LinkKey::Property(key) = link.key else {
                     continue;
@@ -215,7 +219,8 @@ impl Tabs {
                     continue;
                 }
                 keys.push(key);
-                references += self.refers(link, key, id) as usize;
+                let is_counted = !link.is_inside || self.has_inside(link.from, key, id);
+                references += (is_counted && !ends.contains(&Some(key))) as usize;
             }
         }
         [
@@ -227,17 +232,12 @@ impl Tabs {
         .map(|count| count as u32)
     }
 
-    /// Whether `references` of whole.rs has the reference too, because `Node::referrers` can give more.
-    fn refers(&self, link: Link, key: Key, id: Text) -> bool {
-        if ENDS.iter().any(|&end| self.key(end) == Some(key)) {
-            return false;
-        }
-        let mut is_found = !link.is_inside;
-        if !is_found {
-            references(link.from.object(), &mut |name, named| {
-                is_found |= self.document.key(name) == Some(key) && named == id
-            });
-        }
+    /// Whether `references` of whole.rs has the reference too, because `Node::referrers` gives more of those in an object inside of the node.
+    fn has_inside(&self, node: Node, key: Key, id: Text) -> bool {
+        let mut is_found = false;
+        references(node.object(), &mut |name, named| {
+            is_found |= self.document.key(name) == Some(key) && named == id
+        });
         is_found
     }
 
