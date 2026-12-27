@@ -74,13 +74,14 @@ export const hasCandidates = (side: Kernel, type: string, key: string, shown: st
 export function candidatesOf(side: Kernel, type: string, key: string): readonly Candidate[] {
   if (isIdentity(key)) return [];
   askValues(side, key, 0);
-  const { list } = side.calls, counts = list(1), values = new Map<string, Candidate>(), vocabulary = propertyVocabulary(type, key);
-  textsAt(side, list(0)).forEach((value, at) => {
-    const known = values.get(value), count = word(counts, at);
-    if (known) known.count += count;
-    else values.set(value, { value, count });
-  });
-  const listed = vocabulary.map((value) => values.get(value) ?? { value, count: 0 });
-  vocabulary.forEach((value) => values.delete(value));
-  return [...listed, ...[...values.values()].sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : 1))];
+  const { list } = side.calls, counts = list(1), vocabulary = propertyVocabulary(type, key);
+  let values = textsAt(side, list(0)).map((value, at): Candidate => ({ value, count: word(counts, at) }));
+  // Only an edit gives a string that comes twice, and a Map of all strings takes a fifth of the time.
+  if (side.facts().version > 1) {
+    const merged = new Map<string, Candidate>();
+    for (const { value, count } of values) merged.set(value, { value, count: count + (merged.get(value)?.count ?? 0) });
+    values = [...merged.values()];
+  }
+  const listed = vocabulary.map((value) => values.find((known) => known.value === value) ?? { value, count: 0 });
+  return [...listed, ...values.filter(({ value }) => !vocabulary.includes(value)).sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : 1))];
 }
