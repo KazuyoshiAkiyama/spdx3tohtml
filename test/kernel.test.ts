@@ -4,13 +4,14 @@ import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
 import { kernelRows, type Question } from '../src/app/kernel-rows.ts';
 import { fromBase64 } from '../src/app/open-kernel.ts';
-import { change, editing, encoding, exportPieces, giveCells, opening, perVersion, readFindings, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
+import { change, detailsOf, editing, encoding, exportPieces, giveCells, impactOf, opening, perVersion, readFindings, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { createElement, setProperty } from '../src/model/edit.ts';
+import { createElement, deleteImpact, setProperty } from '../src/model/edit.ts';
 import { isKindOf } from '../src/model/classify.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { Json } from '../src/model/json.ts';
+import { relatedOf } from '../src/model/popup.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
 import { cellText, NO_FILTERS, propertyColumnId, type Row } from '../src/model/tables.ts';
 import { vexFindings } from '../src/model/vex.ts';
@@ -35,6 +36,15 @@ describe('the kernel gives what the code of today gives', () => {
   it('for license relationships that name no license', () => {
     const relation = (spdxId: string, to: string[], relationshipType: string): object => ({ type: 'Relationship', spdxId, from: 'a', to, relationshipType });
     compareDocument('licenses', JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'a' }, relation('r', [], 'hasConcludedLicense'), relation('r2', ['gone'], 'hasDeclaredLicense')] }));
+  });
+
+  it('for lists that name an element 8,000 times, in less than half a second', () => {
+    const names = Array<string>(8000).fill('p');
+    const text = JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Bom', spdxId: 'b', rootElement: names }, { type: 'Relationship', spdxId: 'r', from: 'b', to: [...names, 'b'], relationshipType: 'contains' }] });
+    const side = openText(text), start = performance.now(), { related } = detailsOf(side, 0, null), impact = impactOf(side, 0);
+    assert.ok(performance.now() - start < 500);
+    const doc = parseDocument(text);
+    assert.deepEqual([related.referencedBy, impact], [relatedOf(documentIndex(doc), 0, 'referencedBy'), deleteImpact(doc, 0)]);
   });
 
   for (const { name, text } of documents().filter(({ name }) => /^(rare-order|hub)-/.test(name))) it(`for ${name}`, () => compareDocument(name, text));

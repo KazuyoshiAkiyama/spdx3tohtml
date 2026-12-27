@@ -118,7 +118,7 @@ impl From<Target<'_>> for End {
 
 /// What all nodes of a class share.
 pub struct Kind {
-    pub class: String,
+    class: String,
     pub class_text: Option<TextId>,
     pub is_relationship: bool,
     pub is_element: bool,

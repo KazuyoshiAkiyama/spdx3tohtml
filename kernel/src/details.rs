@@ -18,17 +18,18 @@ const VALUE_LENGTH: usize = 200;
 const EDGES: [Property; 2] = [Property::RootElement, Property::Subject];
 
 impl Tabs {
-    /// The license relationships from the node and what they name, the relationships from only the node to itself, and JSON of what relationLines and relatedOf of src/model/popup.ts say of the node. Reads each reference to it a fixed number of times.
+    /// The license relationships from the node with the licenses that they name, the relationships from only the node to itself, and the JSON of relationLines and relatedOf of src/model/popup.ts.
     fn details(&self, node: u32) -> ([Vec<u32>; 2], String) {
         let id = self.node(node).id();
         let own = End::Node(self.first(self.node(node)));
         let mut names = Names::default();
-        // The first of each two is of the relationships from the node: how many elements each type joins, in the order of the types.
+        // [0] is for the relationships from the node and [1] for those to it: the types in the order in which they first come, each with the number of its other ends.
         let mut counts: [Vec<(u32, usize)>; 2] = Default::default();
         // Nodes, each with the place of a type or property in `names`.
         let mut related: [Vec<(u32, u32)>; 2] = Default::default();
         let (mut properties, mut licenses, mut loops) = (Vec::new(), Vec::new(), Vec::new());
-        let mut last = None;
+        // Several references of an element come in a row.
+        let (mut last, mut last_edge) = (None, None);
         for link in referrers(self.node(node)) {
             let from = u32::from(link.from.at());
             if let LinkKey::Property(key) = link.key {
@@ -37,13 +38,13 @@ impl Tabs {
                     .find(|&property| self.key(property) == Some(key));
                 // The reference can also stand in an object inside the element.
                 if let Some(edge) = edge
+                    && last_edge.replace((from, key)) != Some((from, key))
                     && self.ids(from, edge).into_iter().any(|own| Some(own) == id)
                 {
                     properties.push((from, names.place(edge.name())));
                 }
                 continue;
             }
-            // One that names the node several times comes several times in a row.
             if last.replace(from) == Some(from) {
                 continue;
             }
@@ -52,7 +53,10 @@ impl Tabs {
                 relationship.from().map(End::from).collect(),
                 relationship.to().map(End::from).collect(),
             ];
-            if ends[0].iter().all(|end| *end == own) && ends[1].contains(&own) {
+            if !ends[0].is_empty()
+                && ends[0].iter().all(|end| *end == own)
+                && ends[1].contains(&own)
+            {
                 loops.push(from);
             }
             let Some(kind) = self.text(link.from.object(), Property::RelationshipType) else {

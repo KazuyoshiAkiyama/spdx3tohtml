@@ -7,7 +7,12 @@ use crate::whole::references;
 use spdx3_rs::{Change, Key, LinkKey, Node, NodeId, Object, Text, Value};
 use std::collections::BTreeSet;
 
-/// What goes with a node.
+const ENDS: [Property; 2] = [Property::From, Property::To];
+
+/// The members of a collection: MEMBER_KEYS of src/model/integrity.ts.
+const MEMBERS: [Property; 2] = [Property::Element, Property::RootElement];
+
+/// What the removal of a node removes and changes.
 struct Cascade<'a> {
     /// The node, and the relationships that have no `from` or no `to` left.
     removed: BTreeSet<u32>,
@@ -46,7 +51,7 @@ impl Tabs {
         };
         let info = self
             .nodes_where(|kind| kind.is("CreationInfo"))
-            // A list of types is another value for creationInfoValue.
+            // creationInfoValue of src/model/edit.ts takes no CreationInfo whose `type` is a list.
             .filter(|&node| has(node, "type", |kind| matches!(kind, Value::Text(_))))
             .find(|&node| has(node, "@id", |id| matches!(id, Value::Text(_))));
         let info = info.or_else(|| {
@@ -83,14 +88,7 @@ impl Tabs {
         }
     }
 
-    pub fn json_of(&self, nodes: &[u32]) -> String {
-        let objects = nodes
-            .iter()
-            .map(|&node| self.node(node).object().to_string());
-        format!("[{}]", objects.collect::<Vec<_>>().join(","))
-    }
-
-    /// What removeElementCascade removes and changes without the elements that refer to the node. If another node has its id too, only the node goes.
+    /// What removeElementCascade of src/model/edit.ts removes and changes when `withReferrers` is false. If another node has its id too, only the node goes.
     fn cascade(&self, node: u32) -> Cascade<'_> {
         let mut removed = BTreeSet::from([node]);
         let mut changed = BTreeSet::new();
@@ -102,20 +100,20 @@ impl Tabs {
                 continue;
             };
             gone.insert(id);
+            // Several references of an element come in a row.
+            let mut last = None;
             for link in node.referrers() {
                 let (from, object) = (u32::from(link.from.at()), link.from.object());
-                let properties = match link.key {
-                    LinkKey::Property(key) => match self.member_of(key) {
-                        Some(property) => &[property] as &[_],
-                        None => continue,
-                    },
-                    _ => &[Property::From, Property::To],
+                let is_end = match link.key {
+                    LinkKey::Property(key) if !self.is_member_key(key) => continue,
+                    LinkKey::Property(_) => false,
+                    _ => true,
                 };
-                if removed.contains(&from) {
+                if last.replace((from, is_end)) == Some((from, is_end)) || removed.contains(&from) {
                     continue;
                 }
-                if properties.len() == 2
-                    && properties
+                if is_end
+                    && ENDS
                         .iter()
                         .any(|&end| self.without(object, end, &gone).next().is_none())
                 {
@@ -123,13 +121,17 @@ impl Tabs {
                     queue.push(from);
                     continue;
                 }
-                changed.extend(properties.iter().map(|&property| (from, property)));
+                changed.insert(from);
             }
         }
-        let changed = changed.into_iter();
-        let changed = changed
-            .filter(|(from, _)| !removed.contains(from))
-            .collect();
+        let changed = changed.into_iter().filter(|from| !removed.contains(from));
+        let changed = changed.flat_map(|from| {
+            let ends = ENDS
+                .into_iter()
+                .filter(move |_| self.kind(from).is_relationship);
+            ends.chain(MEMBERS).map(move |property| (from, property))
+        });
+        let changed = changed.collect();
         Cascade {
             removed,
             changed,
@@ -137,13 +139,11 @@ impl Tabs {
         }
     }
 
-    /// The property if it lists the members of a collection: MEMBER_KEYS of src/model/integrity.ts.
-    fn member_of(&self, key: Key) -> Option<Property> {
-        let members = [Property::Element, Property::RootElement];
-        members.into_iter().find(|&of| self.key(of) == Some(key))
+    fn is_member_key(&self, key: Key) -> bool {
+        MEMBERS.iter().any(|&of| self.key(of) == Some(key))
     }
 
-    /// Removes a node with its cascade, and its id from the ends of relationships and from the members of collections.
+    /// The change that removes a node with its `Cascade`.
     pub fn removal(&self, node: u32) -> Change {
         let Cascade {
             removed,
@@ -178,23 +178,28 @@ impl Tabs {
             changed,
             gone,
         } = self.cascade(node);
-        // The ids that go from each property, in the order of `changed`, so that a long list is read once.
-        let trimmed = changed.into_iter().filter_map(|at @ (from, property)| {
+        // The relationships and the collections that lose a reference, and how many the collections lose.
+        let (mut relationships, mut collections, mut lost) = (BTreeSet::new(), BTreeSet::new(), 0);
+        for (from, property) in changed {
             let ids = self.items(self.node(from).object(), property);
-            let ids = ids.filter_map(Value::as_text);
-            // One by one, because collecting them would bring a sort of its own into the module.
             let mut going = BTreeSet::new();
-            for id in ids.filter(|id| gone.contains(id)) {
+            for id in ids
+                .filter_map(Value::as_text)
+                .filter(|id| gone.contains(id))
+            {
                 going.insert(id);
             }
-            (!going.is_empty()).then_some((at, going))
-        });
-        let trimmed: Vec<_> = trimmed.collect();
-        let is_trimmed = |at: (u32, Property), id: Text| {
-            let place = trimmed.binary_search_by_key(&at, |(at, _)| *at);
-            place.is_ok_and(|place| trimmed[place].1.contains(&id))
-        };
-        let mut properties = 0;
+            if going.is_empty() {
+                continue;
+            }
+            if ENDS.contains(&property) {
+                relationships.insert(from);
+            } else {
+                collections.insert(from);
+                lost += going.len();
+            }
+        }
+        let mut references = 0;
         for &id in &gone {
             // Several references of an element come in a row.
             let (mut last, mut keys) = (None, Vec::new());
@@ -210,28 +215,19 @@ impl Tabs {
                     continue;
                 }
                 keys.push(key);
-                let goes = |property| is_trimmed((from, property), id);
-                properties += (!self.member_of(key).is_some_and(goes)
-                    && self.refers(link.from, key, id)) as u32;
+                references += self.refers(link.from, key, id) as usize;
             }
         }
-        let holders = |of_relationships: bool| {
-            let is_end = |property| matches!(property, Property::From | Property::To);
-            let found = trimmed.iter().map(|(at, _)| at);
-            let found = found.filter(|(_, property)| is_end(*property) == of_relationships);
-            let mut nodes: Vec<u32> = found.map(|(from, _)| *from).collect();
-            nodes.dedup();
-            nodes.len() as u32
-        };
         [
-            removed.len() as u32 - 1,
-            holders(true),
-            properties,
-            holders(false),
+            removed.len() - 1,
+            relationships.len(),
+            references - lost,
+            collections.len(),
         ]
+        .map(|count| count as u32)
     }
 
-    /// Is the reference one of `references`? A link of the library can also be another one.
+    /// Whether `references` of whole.rs has the reference too, because `Node::referrers` can give more.
     fn refers(&self, node: Node, key: Key, id: Text) -> bool {
         let object = node.object();
         let Some(name) = self
@@ -241,7 +237,7 @@ impl Tabs {
         else {
             return false;
         };
-        // Most values are only the id, and every element of a document can refer to one.
+        // The quick test first, because every element of a document can refer to one id.
         let mut is_found = matches!(object.value(key), Some(Value::Text(value)) if value.id() == id.id() || value == id);
         if !is_found {
             references(object, &mut |other, named| {
@@ -267,8 +263,12 @@ impl Tabs {
 extern "C" fn elements() {
     with(|state| {
         let nodes = words_of(&state.input);
-        let json = state.made().tabs.json_of(&nodes);
-        state.answer([], json);
+        let tabs = &state.made().tabs;
+        let objects = nodes
+            .into_iter()
+            .map(|node| tabs.node(node).object().to_string());
+        let objects = objects.collect::<Vec<_>>().join(",");
+        state.answer([], format!("[{objects}]"));
     })
 }
 
