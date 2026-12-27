@@ -148,7 +148,7 @@ export function compareEdits(name: string, text: string, { steps, every, seed }:
       }
     } else if (action === 'remove') {
       const withReferrers = random(2) === 0, { document: after, withoutRootElement, ...counts } = removeElementCascade(document, index, withReferrers), left = nodesLeft(document, index, withReferrers, nodes);
-      const removed = edits.removeCascade(nodes[index]!, withReferrers);
+      const removed = edits.remove(nodes[index]!, withReferrers);
       same(`${label}: what is removed`, isReadOnly(graph[index]!) ? false : { ...counts, withoutRootElement: withoutRootElement.map((at) => left[at]) }, removed);
       if (removed) make(after, left);
     } else if (action === 'undo') { side.step(false); now = Math.max(0, now - 1); } else { side.step(true); now = Math.min(states.length - 1, now + 1); }
@@ -170,7 +170,7 @@ export function compareRemovals(name: string, text: string): void {
   const document = parseDocument(text), nodes = graphOf(document).map((_, at) => at), side = openText(text), edits = editing(side, runThrough(readFindings(side)));
   for (const at of nodes) for (const withReferrers of [false, true]) {
     const { document: after, withoutRootElement, ...counts } = removeElementCascade(document, at, withReferrers), left = nodesLeft(document, at, withReferrers, nodes);
-    const removed = edits.removeCascade(at, withReferrers), label = `${name}: removal of ${at}, ${withReferrers}`;
+    const removed = edits.remove(at, withReferrers), label = `${name}: removal of ${at}, ${withReferrers}`;
     same(label, isReadOnly(graphOf(document)[at]!) ? false : { ...counts, withoutRootElement: withoutRootElement.map((at) => left[at]) }, removed);
     if (!removed) continue;
     same(`${label}, export`, indented(after), answersOfKernel(side).exported());

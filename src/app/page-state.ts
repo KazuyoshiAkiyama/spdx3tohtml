@@ -89,7 +89,6 @@ export function pageState(side: Kernel, { refused, selectionChanges, selected, p
     show,
     change,
     idOf,
-    nodeOfScope,
     scope,
     setScope(node: number | null): void {
       const id = idOf(node);
@@ -98,8 +97,8 @@ export function pageState(side: Kernel, { refused, selectionChanges, selected, p
     // Selects from outside of the graph.
     select(node: number | null, selectedRow: View['selectedRow'] = null): void {
       const { depthLimit, toPin } = view, isPinned = node === null || depthLimit === null || toPin.includes(node);
-      selected();
       show({ ...chosen(node), selectedRow, ...(!isPinned && { toPin: [...toPin, node] }) });
+      selected();
     },
     // Going back in the browser is no step of undo.
     quietly(work: () => void): void {
@@ -115,19 +114,22 @@ export function pageState(side: Kernel, { refused, selectionChanges, selected, p
       work();
       if (past !== earlier) past = [...earlier, before].slice(-HISTORY_LIMIT);
     },
-    // A change that the kernel refuses changes nothing, and the user reads why.
-    edit(make: () => boolean | void): boolean {
+    // Gives what the edit says of itself, or null if the kernel refused it, and then the user reads why. An edit that changed nothing is no step of undo.
+    edit<T>(make: () => T, hasChanged: (result: T) => boolean): T | null {
       const before = now();
+      let result: T;
       try {
-        if (make() === false) return false;
+        result = make();
       } catch (error) {
         if (!(error instanceof Refused)) throw error;
         refused(error.message);
-        return false;
+        return null;
       }
-      record(before);
-      show({ selectedRow: null });
-      return true;
+      if (hasChanged(result)) {
+        record(before);
+        show({ selectedRow: null });
+      }
+      return result;
     },
     canStep: (isForward: boolean): boolean => (isForward ? future : past).length > 0,
     step(isForward: boolean): void {

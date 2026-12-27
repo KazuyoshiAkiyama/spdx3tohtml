@@ -147,6 +147,28 @@ function typeFilter(page: Page, value: string): void {
 }
 
 describe('Back and Forward between the screens', () => {
+  it('has the entry of the graph before the first graph is drawn', () => {
+    const page = open(SAMPLE, '', { schedule: { soon() {}, afterPaint() {} } });
+    page.click('button[data-role="graph-view"]');
+    assert.match(page.past.host.hash(), /page=graph/);
+  });
+
+  it('keeps the chosen row of an element with several rows through its neighbors', () => {
+    const affects = (id: string, to: string) => ({ ...rel(id, 'urn:cve', 'affects', [to]), type: 'security_VexAffectedVulnAssessmentRelationship' });
+    const page = open(JSON.stringify({ '@graph': [
+      { type: 'software_Package', spdxId: 'urn:fw', name: 'firmware' }, { type: 'software_Package', spdxId: 'urn:lib', name: 'library' },
+      { type: 'security_Vulnerability', spdxId: 'urn:cve', name: 'CVE-1' }, affects('urn:v1', 'urn:fw'), affects('urn:v2', 'urn:lib'),
+    ] }));
+    const marked = (): (string | undefined)[] => [...page.root.querySelectorAll<HTMLElement>(`${ROW}[aria-selected="true"]`)].map((row) => row.dataset['key']);
+    page.tab('vulnerabilities');
+    page.fire(page.root.querySelectorAll(ROW)[1]!, 'click');
+    const chosen = marked();
+    assert.equal(chosen.length, 1);
+    page.click('[data-role="show-neighbors"]');
+    page.click('button[data-role="table-view"]');
+    assert.deepEqual(marked(), chosen);
+  });
+
   it('moves back and forward over a tab, a selected row, and the Table and Graph switch', () => {
     const page = open();
     assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });

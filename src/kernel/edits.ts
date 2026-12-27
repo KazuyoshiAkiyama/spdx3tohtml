@@ -11,7 +11,7 @@ import type { Candidate } from '../model/suggest.ts';
 import { candidatesOf, impactIn } from './details.ts';
 import { argument, operationsArgument, word, type Kernel, type Operation } from './kernel.ts';
 import { findingsAfter, type Findings, type Given } from './rows.ts';
-import { elementsJson, isDefined, nodesOfId } from './view.ts';
+import { elementAt, elementsJson, isDefined, nodesOfId } from './view.ts';
 
 function frame({ calls }: Kernel): number[] {
   calls.call('frame');
@@ -80,9 +80,8 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     lists.of.set(mark, list);
     return list;
   };
-  const elementOf = (node: number) => graphOf(partOf([node]))[0]!;
   // removeElementCascade of src/model/edit.ts, and false for what is read-only.
-  const removeCascade = (node: number, withReferrers: boolean): Removed | false => !isReadOnly(elementOf(node)) && withFindings(() => removeNode(side, node, withReferrers));
+  const remove = (node: number, withReferrers = false): Removed | false => !isReadOnly(elementAt(side, node)) && withFindings(() => removeNode(side, node, withReferrers));
 
   function operationsOf(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument): Operation[] {
     const old = graphOf(before);
@@ -204,7 +203,6 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
       const { document, added, ...counts } = pasted, made = append(nodes, before, document), start = graphOf(before).length;
       return { ...counts, added: added.map((at) => made[at - start]!) };
     },
-    remove: (node: number): boolean => removeCascade(node, false) !== false,
-    removeCascade,
+    remove,
   };
 }

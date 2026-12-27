@@ -32,7 +32,6 @@ import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { Notices } from '../notice/notices.ts';
 import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, NONE, prepareReferences, prepareUsers, showProperties, type Findings, type Kernel } from '../kernel/index.ts';
-import { turn } from './open-kernel.ts';
 
 const SEARCH_DELAY = 200;
 const NOT_HERE: Record<Lang, string> = { en: 'Not part of this page yet', ja: 'このページにはまだ含まれていません' };
@@ -63,13 +62,21 @@ export interface PageOptions {
   turn?: () => Promise<void>;
 }
 
-export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint, turn: endTask, attachGraph, icon = '', start = 'table', views = 'both' }: PageOptions): { unmount: () => void } {
+export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, afterPaint, turn, attachGraph, icon = '', start = 'table', views = 'both' }: PageOptions): { unmount: () => void } {
   showProperties(side, layoutPropertyKeys(layout));
-  const edits = editing(side, findings, (count) => clip.notify(`${HALVES_REPLACED[lang]}: ${count}`));
+  const edits = editing(side, findings, (count) => {
+    const say = (): void => clip.notify(`${HALVES_REPLACED[lang]}: ${count}`);
+    say();
+    // Again after what a paste says of itself.
+    queueMicrotask(say);
+  });
   const state = pageState(side, {
     refused: (reason) => clip.notify(`${REFUSED[lang]}: ${reason}`),
     selectionChanges: () => send({ type: 'editNoticeClosed' }),
-    selected: () => { report = null; },
+    selected: () => {
+      report = null;
+      send({ type: 'popup', popup: popupOfSelection() });
+    },
     popup: () => popupRequested(screen),
     showPopup: (popup) => send({ type: 'popup', popup }),
   });
@@ -114,7 +121,6 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       graph?.open(want.breadcrumb.flatMap((id) => firstNodeOfId(side, id) ?? []), want.page === 'graph' && want.graphReturnsToTable, want.tab);
       if (tables) tables.open(want.filters, want.row, node);
       else state.select(node);
-      send({ type: 'popup', popup: popupOfSelection() });
       if (screen.page.kind !== want.page && screen.views === 'both') showView(want.page);
       if (screen.page.kind === 'graph') {
         afterDrawing = null;
@@ -123,7 +129,8 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       }
     });
     render();
-  }, afterPaint);
+    // The first graph draws for a second or more, and Back in that time must find the entry.
+  }, (write) => (afterPaint && screen.page.kind === 'table' ? afterPaint(write) : write()));
   const drawing = <A extends unknown[]>(action: (...args: A) => void) => (...args: A): void => {
     action(...args);
     render();
@@ -173,6 +180,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
 
   const step = (isForward: boolean) => (): void => {
     flush();
+    if (!state.canStep(isForward)) return;
     send({ type: 'editNoticeClosed' });
     state.step(isForward);
     graph?.forgetViews();
@@ -259,11 +267,11 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
 
   // Makes what the first use of the details panel and of the tables of licenses and relationships would wait for, in short tasks.
   async function prepare(): Promise<void> {
-    while (!prepareReferences(side)) await turn();
+    while (!prepareReferences(side)) await turn?.();
     if (!tables) return;
-    await turn();
+    await turn?.();
     prepareUsers(side);
-    await turn();
+    await turn?.();
     countIn(side, 'relationships', NONE);
   }
 
@@ -316,7 +324,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
         const pieces: Blob[] = [];
         for (const piece of exportPieces(side)) {
           pieces.push(new Blob([piece]));
-          await turn();
+          await turn?.();
         }
         download(document, `${fileStem(title)}.json`, new Blob(pieces, { type: 'application/ld+json' }));
       } finally {
@@ -360,7 +368,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       button.style.opacity = '0.4';
     }
     const page: PageContext = {
-      side, edits, state, layout, searchDelay, copies, send, render, drawing, user, notHere, allowEdit, showView, popupOfSelection, editSelected, drawLater: redraw, lang: () => lang, screen: () => screen, notify: clip.notify,
+      side, edits, state, layout, searchDelay, copies, send, render, drawing, user, allowEdit, showView, popupOfSelection, editSelected, drawLater: redraw, lang: () => lang, screen: () => screen, notify: clip.notify,
       afterDrawing: (work) => { afterDrawing = work; },
       inspect({ index, key }) {
         send({ type: 'panelCollapsed', collapsed: false });
@@ -379,9 +387,9 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
         }))();
       },
     };
-    editor = editsPart({ root, chooserHost: api.graph?.chooserHost ?? null, clip, board: clipboard, turn: endTask }, page);
+    editor = editsPart({ root, chooserHost: api.graph?.chooserHost ?? null, clip, board: clipboard, turn }, page);
     if (screen.mode.kind !== 'viewOnly') dialogs = [...editor.dialogs, licenses];
-    if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, { afterPaint, turn: endTask });
+    if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, { afterPaint, turn });
     if (api.table) tables = tablePart(api.table.tableHost, grid, page, editor, graph);
     details = detailsPart(api.detailsPanel, page, licenseTexts ?? null, editor, graph);
     api.dialogHost.append(clip.element, ...dialogs.map(({ dialog }) => dialog));

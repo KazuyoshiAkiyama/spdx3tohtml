@@ -89,6 +89,16 @@ function open(source: SpdxDocument, clipboard?: ClipboardApi) {
 }
 
 describe('the dialog of a delete that other objects name', () => {
+  it('leaves the report of the delete on the screen after a Redo with nothing to redo', () => {
+    const page = open(sample());
+    page.remove('urn:b');
+    page.click('button[data-role="cascade-keep"]');
+    const said = page.status();
+    assert.match(said, /^Deleted beta/);
+    page.root.dispatchEvent(Object.assign(new (page.root.ownerDocument.defaultView as Window & typeof globalThis).Event('keydown', { bubbles: true, cancelable: true }), { key: 'y', ctrlKey: true }));
+    assert.equal(page.status(), said);
+  });
+
   it('opens with the objects that name the object, and deletes nothing until it is answered', () => {
     const source = sample();
     const page = open(source);

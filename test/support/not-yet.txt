@@ -252,7 +252,6 @@ test/vex-page.test.ts: stands after the dependencies, and a configuration can le
 test/vex-page.test.ts: stands right after Packages, with its count, and is there when no statement or vulnerability exists
 test/vex-page.test.ts: takes away the scope, the search and the filter that hide the row
 test/vex-page.test.ts: writes no element for the statements when the page has none
-test/vex-page.test.ts: writes the document with no OpenVEX data and no new identifier, and leaves the page unedited
 test/view-option.test.ts: writes an exported page that keeps its view
 test/view-option.test.ts: writes an exported page that keeps its view
 test/view.test.ts: draws each class of a Zephyr build in its shape and color, shows the popup of the build, and points the schema issues at generatedFrom

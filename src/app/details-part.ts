@@ -66,10 +66,7 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
           },
         }),
         related: page.goTo,
-        select: user((node: number) => {
-          state.select(node);
-          page.send({ type: 'popup', popup: page.popupOfSelection() });
-        }),
+        select: user((node: number) => state.select(node)),
       });
       return label;
     },

@@ -7,7 +7,7 @@ import { layoutEngine } from './layout.ts';
 import { NO_NODE_ACTIONS, NO_RELATED, nodeActionsKey, type NodeActions } from './node-actions.ts';
 import type { EditsPart } from './edits-part.ts';
 import type { PageContext } from './page-context.ts';
-import { chosen, NO_NEIGHBORS, START_DEPTH, type View } from './page-state.ts';
+import { adopted, chosen, NO_NEIGHBORS, START_DEPTH, type View } from './page-state.ts';
 import { lastAnswer, questions } from './questions.ts';
 import { popupOpen } from './screen.ts';
 import type { GraphHosts } from './shell.ts';
@@ -18,14 +18,12 @@ import { objectMatches } from '../model/query.ts';
 import { displayName, nodeLabel, type TabId } from '../model/tabs.ts';
 import { askGraph, detailsOf, drawsElement, elementAt, inlineObjectsOf, matchesOf, neighborsOf, pinsFor, popupOf, type DrawnGraph } from '../kernel/index.ts';
 
-type GraphState = Pick<View, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'toPin' | 'breadcrumb' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 // The way back to the table from the graph of a package, and the graph that was behind that table.
-interface TableReturn { to: string | null; tab: TabId; version: number; view: GraphView | null; backView: GraphView | null; graphState: GraphState }
+interface TableReturn { to: string | null; tab: TabId; version: number; view: GraphView | null; backView: GraphView | null; graphState: Partial<View> }
 
 interface Drawing { graph: DrawnGraph; matching: number; inline: number }
 
-const graphStateOf = ({ scope, depthLimit, depthAuto, expansion, toPin, breadcrumb, savedSelection, selected, picked, externalId }: View): GraphState => ({ scope, depthLimit, depthAuto, expansion, toPin, breadcrumb, savedSelection, selected, picked, externalId });
-const startState = (scope: string | null, selected: number | null): GraphState => ({ ...START_DEPTH, ...NO_NEIGHBORS, scope, selected, picked: selected === null ? [] : [selected], externalId: null });
+const startState = (scope: string | null, selected: number | null) => ({ ...START_DEPTH, ...adopted(selected), scope }) satisfies Partial<View>;
 
 export interface GraphTiming {
   // Runs work after the drawing. With it, the page says that it prepares the graph.
@@ -53,6 +51,8 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
 
   const center = (): number | null => view().breadcrumb.at(-1) ?? null;
   const setPopup = (popup: 'none' | 'element' | 'external'): void => page.send({ type: 'popup', popup });
+  // An element that stays selected keeps its row.
+  const choose = (node: number | null) => ({ ...chosen(node), ...(node === view().selected && { selectedRow: view().selectedRow }) });
   const clearSelection = (): void => {
     state.show(chosen(null));
     setPopup('none');
@@ -268,7 +268,7 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     if (breadcrumb.length === 0) savedView = binding?.view() ?? null;
     (center() === node ? state.show : state.change)({
       ...(breadcrumb.length === 0 && { savedSelection: selected }),
-      ...chosen(node),
+      ...choose(node),
       breadcrumb: known >= 0 ? breadcrumb.slice(0, known + 1) : [...breadcrumb, node],
     });
     setPopup('element');
@@ -278,7 +278,7 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     const { breadcrumb, savedSelection } = view();
     if (level >= breadcrumb.length) return;
     const left = breadcrumb.slice(0, Math.max(0, level)), next = left.at(-1);
-    state.change({ breadcrumb: left, ...(next === undefined ? { ...chosen(savedSelection), savedSelection: null } : chosen(next)) });
+    state.change({ breadcrumb: left, ...(next === undefined ? { ...choose(savedSelection), savedSelection: null } : choose(next)) });
     setPopup(next === undefined ? page.popupOfSelection() : 'element');
     if (next !== undefined) return;
     pendingView = savedView;
@@ -295,10 +295,10 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
   }
 
   function openPackageGraph(node: number): void {
-    const graphState = graphStateOf(view()), camera = pendingView ?? binding?.view() ?? null, scope = state.idOf(node);
+    const graphState = view(), camera = pendingView ?? binding?.view() ?? null, scope = state.idOf(node);
     pendingView = null;
     tableReturn = { to: scope, tab: page.screen().tab, version: side.facts().version, view: camera, backView: savedView, graphState };
-    state.change({ ...startState(scope, node), selectedRow: null });
+    state.change(startState(scope, node));
     page.report(null);
     page.showView('graph', 'none');
   }
@@ -308,9 +308,9 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     const saved = tableReturn;
     tableReturn = null;
     if (!saved || saved.to !== view().scope) return false;
-    const { selected, picked, externalId } = view(), isSame = saved.version === side.facts().version;
+    const { selected, picked, externalId, query, type, graphStyle, layout } = view(), isSame = saved.version === side.facts().version;
     if (isSame) savedView = saved.backView;
-    state.change({ ...(isSame ? saved.graphState : startState(saved.graphState.scope, null)), selectedRow: null, ...(keepsSelection && { selected, picked, externalId }) });
+    state.change({ ...(isSame ? saved.graphState : startState(saved.graphState.scope ?? null, null)), query, type, graphStyle, layout, selectedRow: null, ...(keepsSelection && { selected, picked, externalId }) });
     depth.forget();
     page.report(null);
     pendingView = saved.view;
@@ -361,7 +361,6 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
       };
     }(), user(({ isInScope, isInDocument, isInOther, isNeighbor, isFiltered, pinned }) => state.asOneStep(() => {
       state.select(node);
-      setPopup(page.popupOfSelection());
       const { expansion, graphStyle: style } = view();
       if (pinned !== expansion) state.change({ expansion: pinned });
       state.show({ toPin: [] });
@@ -387,7 +386,6 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
       const place = at < 0 ? (step === 1 ? 0 : found.length - 1) : (at + step + found.length) % found.length, node = found[place];
       if (node === undefined) return page.report({ kind: 'noMatch' });
       state.select(node);
-      setPopup(page.popupOfSelection());
       const element = elementAt(side, node);
       page.report({ kind: 'found', at: place + 1, count: found.length, name: `${nodeLabel(element)} · ${primaryType(element)}` });
       afterDrawn.push(() => binding?.center(node));

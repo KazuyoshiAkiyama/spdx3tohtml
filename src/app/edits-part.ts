@@ -35,20 +35,13 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
   const version = (): number => side.facts().version;
   const labelOf = (node: number): string => nodeLabel(elementAt(side, node));
 
-  // Gives what the edit says of itself, or null if the kernel refused it. An edit that changed nothing is no step of undo.
-  function make<T>(edit: () => T, hasChanged: (result: T) => boolean): T | null {
-    let result: T | null = null;
-    state.edit(() => hasChanged(result = edit()));
-    return result;
-  }
-
   function adopt(nodes: readonly number[], popup: PopupContent): void {
     state.show({ ...adopted(nodes[0] ?? null), picked: nodes });
     page.send({ type: 'popup', popup });
   }
 
   function create(edit: () => number, popup: PopupContent): number | null {
-    const node = make(edit, () => true);
+    const node = state.edit(edit, () => true);
     if (node === null) return null;
     page.report(null);
     adopt([node], popup);
@@ -66,7 +59,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
   const elementDialog = buildElementDialog(document, () => classesOf(side).classes.filter((type) => type !== ''), lang, allowEdit, drawing(createTyped));
   const relationshipDialog = buildRelationshipDialog(document, lang, allowEdit, drawing((from, to, relationshipType) => createInView(() => edits.relate({ from, to, relationshipType }), 'none')));
   const bulkDialog = buildBulkDialog(document, lang, allowEdit, drawing((request) => {
-    const result = make(() => edits.assign({ ...request, selected: state.view().picked }), ({ created }) => created > 0);
+    const result = state.edit(() => edits.assign({ ...request, selected: state.view().picked }), ({ created }) => created > 0);
     if (result) page.report({ kind: 'bulk', ...result });
   }));
   const cascadeDialog = buildCascadeDialog(document, lang);
@@ -91,7 +84,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
 
   const join = drawing((source: number, target: number, relationshipType: string, type: string) => {
     const from = state.idOf(source)!, to = state.idOf(target)!, names = { from: labelOf(source), to: labelOf(target) };
-    if (make(() => edits.relate({ from, to: [to], relationshipType, type }), () => true) !== null) page.report({ kind: 'connected', type: relationshipType, ...names });
+    if (state.edit(() => edits.relate({ from, to: [to], relationshipType, type }), () => true) !== null) page.report({ kind: 'connected', type: relationshipType, ...names });
   });
 
   const connect: ConnectHooks = {
@@ -118,7 +111,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     const asked = version(), name = labelOf(node), { impact, referrers, total } = removalOf(side, node);
     const remove = (withReferrers: boolean): void => {
       if (version() !== asked || state.view().selected !== node) return;
-      const removed = make(() => edits.removeCascade(node, withReferrers), (result) => result !== false);
+      const removed = state.edit(() => edits.remove(node, withReferrers), (result) => result !== false);
       if (!removed) return;
       page.report({ kind: 'deleted', name, ...removed, withoutRootElement: removed.withoutRootElement.length });
       adopt([], 'none');
@@ -163,7 +156,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
   // False if the edit is not allowed or refused.
   function set(edit: () => boolean): boolean {
     if (!allowEdit()) return false;
-    const isSet = make(edit, (isDone) => isDone);
+    const isSet = state.edit(edit, (isDone) => isDone);
     if (isSet !== null) page.report(isSet ? null : { kind: 'readOnly' });
     return isSet === true;
   }
@@ -172,7 +165,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     owner: document, lang, clip, board, allowEdit, render: page.render,
     copied: () => copiedOf(side, nodesToCopy(state.view())),
     paste(source) {
-      const result = make(() => edits.paste(source), (pasted) => !('refused' in pasted));
+      const result = state.edit(() => edits.paste(source), (pasted) => !('refused' in pasted));
       if (!result || 'refused' in result) return result;
       page.report(null);
       adopt(result.added, result.added.length === 0 ? 'none' : 'element');
