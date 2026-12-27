@@ -31,6 +31,11 @@ impl Tabs {
         let items = self.items(self.node(node).object(), property);
         items.filter_map(id_of).collect()
     }
+    /// The first node with each id that a property names, but not what an object inside the node names.
+    pub fn first_named(&self, node: u32, property: Property) -> impl Iterator<Item = u32> {
+        let ids = self.ids(node, property).into_iter();
+        ids.filter_map(|id| id.nodes().next().map(|node| node.at().into()))
+    }
     /// The nodes that a property names, with repeats.
     pub fn named(&self, node: u32, property: Property) -> Vec<u32> {
         let ids = self.ids(node, property);

@@ -63,8 +63,8 @@ impl Contents {
             let mut members = tabs.held(collection, &mut seen);
             let named = [Property::Element, Property::RootElement]
                 .into_iter()
-                .flat_map(|property| tabs.references(tabs.node(collection), property));
-            members.extend(nodes_of(named));
+                .flat_map(|property| tabs.first_named(collection, property));
+            members.extend(named);
             members.sort_unstable();
             members.dedup();
             of_collections.extend(
@@ -86,9 +86,7 @@ impl Contents {
             .nodes_where(|kind| kind.tab == FILES && tabs.has(Property::SnippetFrom))
             .filter(|&snippet| !contents.is_owned(snippet))
         {
-            let Some(file) =
-                nodes_of(tabs.references(tabs.node(snippet), Property::SnippetFrom)).next()
-            else {
+            let Some(file) = tabs.first_named(snippet, Property::SnippetFrom).next() else {
                 continue;
             };
             let holder = seconds(&holders, file).next().unwrap_or(file);

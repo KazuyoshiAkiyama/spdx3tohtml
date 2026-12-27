@@ -233,6 +233,14 @@ pub fn rows_of(tabs: &Tabs, tab: u8, given: &Given) -> Vec<Row> {
     }
 }
 
+/// What an id names, or the id if that is no element.
+fn named_by(id: Text) -> Cell {
+    match id.nodes().next() {
+        Some(node) => Cell::Node(node.at().into()),
+        None => Cell::Id(id.id()),
+    }
+}
+
 impl Tabs {
     /// Visits the objects that the items of a property are, or that they name with an id: inlineOrReferencedNodes of src/model/index.ts.
     pub fn values<'a>(
@@ -271,6 +279,15 @@ impl Tabs {
         property: Property,
     ) -> impl Iterator<Item = Text<'a>> + use<'a> {
         self.items(object, property).filter_map(Value::as_text)
+    }
+    /// An edit gives a text a number of its own, also if the document has the same string already.
+    fn distinct_texts<'a>(&'a self, texts: impl Iterator<Item = Text<'a>>) -> Vec<Cell> {
+        let once = distinct(texts.map(Text::id)).into_iter();
+        let texts = distinct(once.filter_map(|id| self.document.text(id)));
+        texts
+            .into_iter()
+            .map(|text| Cell::Text(text.id()))
+            .collect()
     }
     fn identifiers<'a>(&'a self, object: Object<'a>, types: &[&str]) -> Vec<Text<'a>> {
         let mut found = Vec::new();
@@ -428,10 +445,7 @@ impl Cells {
             Reads::Property(key, has_references) => {
                 let value = key.and_then(|key| object.value(key));
                 let named = items_of(value.filter(|_| has_references)).filter_map(id_of);
-                let named = distinct(named.map(|id| match id.nodes().next() {
-                    Some(node) => Cell::Node(node.at().into()),
-                    None => Cell::Id(id.id()),
-                }));
+                let named = distinct(named.map(named_by));
                 if named.is_empty() {
                     return match value {
                         None | Some(Value::Null) => Cell::Nothing,
@@ -443,8 +457,7 @@ impl Cells {
                 named
             }
             Reads::References(property) => {
-                let named = tabs.references(tabs.node(row), property);
-                distinct(named.into_iter().map(Cell::from))
+                distinct(tabs.ids(row, property).into_iter().map(named_by))
             }
             Reads::Joined(fact) => distinct(tabs.joined(row, fact).map(Cell::from)),
             Reads::Dependencies => nodes(tabs.dependencies(row)),
@@ -452,7 +465,7 @@ impl Cells {
             Reads::PackageUrls => {
                 let own = tabs.strings(object, Property::PackageUrl);
                 let others = tabs.identifiers(object, &["packageUrl", "purl"]);
-                distinct(own.chain(others).map(text))
+                tabs.distinct_texts(own.chain(others))
             }
             Reads::Identifiers(types) => {
                 let found = tabs.identifiers(object, types);
@@ -470,7 +483,7 @@ impl Cells {
                 });
                 return self.list(
                     Between::Lines,
-                    distinct(said.filter(|text| !says_nothing(&text.to_str())).map(text)),
+                    tabs.distinct_texts(said.filter(|text| !says_nothing(&text.to_str()))),
                 );
             }
         };

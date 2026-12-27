@@ -410,9 +410,6 @@ impl Tabs {
     }
 
     /// What the values of a property for references name, in their order, also in objects inside the node.
-    pub fn references(&self, node: Node, property: Property) -> Vec<End> {
-        self.references_of(node, self.keys[property as usize])
-    }
     pub fn references_of(&self, node: Node, key: Option<Key>) -> Vec<End> {
         match key {
             Some(key) => node
