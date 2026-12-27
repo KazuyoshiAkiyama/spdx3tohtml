@@ -31,7 +31,7 @@ function renameInside(document: SpdxDocument, names: ReadonlyMap<Json | undefine
     return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, key === '@id' || key === 'spdxId' ? names.get(inner) ?? follow(inner) : follow(inner)]));
   };
   // An element without such a reference stays the same object, because today's code compares elements by identity.
-  return withGraph(document, graphOf(document).map((element) => { const changed = follow(element) as typeof element; return JSON.stringify(changed) === JSON.stringify(element) ? element : changed; }));
+  return withGraph(document, graphOf(document).map((element) => { const changed = Object.fromEntries(Object.entries(element).map(([key, value]) => [key, follow(value)])); return JSON.stringify(changed) === JSON.stringify(element) ? element : changed; }));
 }
 
 interface Renamed { document: SpdxDocument; renames: Renames }

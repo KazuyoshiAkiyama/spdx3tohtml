@@ -250,6 +250,17 @@ describe('an export of an edited document on the kernel', () => {
     assert.deepEqual([renamed?.['spdxId'], renamed?.['@id'], user?.['suppliedBy']], ['p', 'new', 'p']);
   });
 
+  it('leaves the same @id of other elements, and the own one beside a new spdxId', () => {
+    const page = open(doc(), pack('p', { '@id': '_:at' }), pack('q', { '@id': '_:at' }), { type: 'security_Vulnerability', spdxId: 'v', '@id': 's' }, pack('s', { '@id': 's' }), pack('u', { suppliedBy: '_:at', originatedBy: ['s'] }));
+    page.set(2, '@id', '_:new');
+    page.exported();
+    page.set(5, 'spdxId', 'other');
+    page.exported();
+    const same = open(doc({ '@id': 'd' }), pack('p', { '@id': 'd' }));
+    same.set(2, 'name', 'x');
+    same.exported();
+  });
+
   it('knows nothing of an id that was taken back', () => {
     const named = open({ type: 'SpdxDocument', '@id': '_:d', creationInfo: '_:info' }, pack('p')), noId = { type: 'software_Package', name: 'no id' }, page = open(pack('p'), noId);
     named.set(1, 'spdxId', 'urn:typo');

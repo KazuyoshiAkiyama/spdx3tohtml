@@ -11,7 +11,7 @@ import type { Candidate } from '../model/suggest.ts';
 import { candidatesOf, impactIn } from './details.ts';
 import { argument, operationsArgument, word, type Kernel, type Operation } from './kernel.ts';
 import { findingsAfter, type Findings, type Given } from './rows.ts';
-import { elementAt, elementsJson, isDefined, nodesOfId } from './view.ts';
+import { elementAt, elementsJson, isDefined, nodesOfId, renameOperations } from './view.ts';
 
 function frame({ calls }: Kernel): number[] {
   calls.call('frame');
@@ -163,9 +163,9 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
       if ((key === 'spdxId' || key === '@id') && typeof former === 'string' && typeof value === 'string' && former !== value && !(isBeside && former === id) && !isTaken(former, index)) {
         // A read-only element inside can name the former id too.
         if (changesReadOnly(own, renameElement(own, 0, key, value, new Map()).document, 0)) return false;
-        const rename: Operation = { do: 'rename', node: index, text: value };
+        const renames = renameOperations(side, index, former, value), setId = (id: Json): Operation => ({ do: 'set', node: index, key: 'spdxId', text: JSON.stringify(id) });
         // The library renames an `@id` only of a node without an `spdxId`.
-        make(isBeside ? [{ do: 'set', node: index, key: 'spdxId', text: 'null' }, rename, { do: 'set', node: index, key: 'spdxId', text: JSON.stringify(id) }] : [rename]);
+        make(isBeside ? [setId(null), ...renames.filter((operation) => operation.do === 'rename' || operation.node !== index), setId(id)] : renames);
         return true;
       }
       // The SpdxDocument can name every element, so it is read only for a value with references, whose unknown ids it must import.

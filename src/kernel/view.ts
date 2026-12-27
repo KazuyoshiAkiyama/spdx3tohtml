@@ -6,7 +6,7 @@ import type { Json, JsonObject } from '../model/json.ts';
 import { otherOrder } from '../model/tab-rules.ts';
 import { TAB_IDS, type TabId } from '../model/tabs.ts';
 import { activeColumns, cellText, isPropertyColumn, propertyColumnId, tabProperties, wholeText, type ColumnFilters, type ColumnId, type Facet, type PropertyKeys, type TableSort } from '../model/tables.ts';
-import { argument, NONE, word, wordsAsBytes, type Column, type Kernel } from './kernel.ts';
+import { argument, NONE, word, wordsAsBytes, type Column, type Kernel, type Operation } from './kernel.ts';
 
 export interface ViewAsk {
   tab: TabId;
@@ -226,11 +226,18 @@ export const elementAt = (kernel: Kernel, node: number): JsonObject => (JSON.par
 
 export const idOfNode = ({ calls: { call, text } }: Kernel, node: number): string | null => (call('id_of_node', node) === 1 ? text() : null);
 
-export function nodesOfId({ calls }: Kernel, id: string): Uint32Array {
+function nodesBy({ calls }: Kernel, name: 'nodes_of_id' | 'nodes_beside_id', id: string): Uint32Array {
   calls.put(new TextEncoder().encode(id));
-  calls.call('nodes_of_id');
+  calls.call(name);
   return calls.words();
 }
+export const nodesOfId = (kernel: Kernel, id: string): Uint32Array => nodesBy(kernel, 'nodes_of_id', id);
+
+// The library also renames each `@id` beside an `spdxId` that is the same as the former id, so these get it back.
+export const renameOperations = (kernel: Kernel, node: number, former: string, text: string): Operation[] => [
+  { do: 'rename', node, text },
+  ...Array.from(nodesBy(kernel, 'nodes_beside_id', former), (node): Operation => ({ do: 'set', node, key: '@id', text: JSON.stringify(former) })),
+];
 
 // Whether a node or an object inside a node has the id. For an id that no node has, it looks at all strings of the document.
 export function isDefined({ calls }: Kernel, id: string): boolean {

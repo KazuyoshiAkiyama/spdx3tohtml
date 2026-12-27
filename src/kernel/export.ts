@@ -1,7 +1,7 @@
 // What an export changes in an edited document: withNewCreationInfo of src/model/edited-export.ts as operations, from what kernel/src/edited_export.rs answers.
 import { exportedParts, NO_NEW_INFO, specVersionIn, type ExportClock, type ExportedEdits } from '../model/edited-export.ts';
 import type { Kernel, Operation } from './kernel.ts';
-import { elementAt, elementsJson, idOfNode, nodesOfId } from './view.ts';
+import { elementAt, elementsJson, idOfNode, nodesOfId, renameOperations } from './view.ts';
 import type { JsonObject } from '../model/json.ts';
 
 interface Facts { document: number | null; firstId: string | null; info: number | null; verified: boolean; references: number }
@@ -24,7 +24,7 @@ export function newCreationInfo(kernel: Kernel, clock: ExportClock): { operation
   return {
     operations: [
       ...Array.from(takers, (node): Operation => ({ do: 'set', node, key: 'creationInfo', text: JSON.stringify(infoId) })),
-      ...Array.from(names, ([id, name]): Operation => ({ do: 'rename', node: nodesOfId(kernel, id)[0]!, text: name })),
+      ...Array.from(names).flatMap(([id, name]) => renameOperations(kernel, nodesOfId(kernel, id)[0]!, id, name)),
       ...(lister === null ? [] : listed.map((id): Operation => ({ do: 'insert', node: lister, key: 'element', text: JSON.stringify(id) }))),
       ...added.map((element): Operation => ({ do: 'append', text: JSON.stringify(element) })),
     ],

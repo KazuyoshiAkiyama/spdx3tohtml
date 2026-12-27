@@ -5,7 +5,7 @@ use crate::scope::id_of;
 use crate::state::{with, words_of};
 use crate::tabs::{Property, Tabs, distinct};
 use crate::whole::references;
-use spdx3_rs::{Change, Key, LinkKey, NodeId, Object, Text, Value, json_string};
+use spdx3_rs::{Change, Key, LinkKey, Node, NodeId, Object, Text, Value, json_string};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write;
 use std::mem::replace;
@@ -361,6 +361,21 @@ extern "C" fn nodes_of_id() {
     with(|state| {
         let id = String::from_utf8(std::mem::take(&mut state.input)).expect("JS writes UTF-8");
         let nodes = state.made().tabs.document.all(&id);
+        let nodes = nodes.map(|node| node.at().into()).collect();
+        state.answer([nodes], []);
+    })
+}
+
+/// The input is an id. The answer is the nodes with it as an `@id` beside an `spdxId`.
+#[unsafe(no_mangle)]
+extern "C" fn nodes_beside_id() {
+    with(|state| {
+        let id = String::from_utf8(std::mem::take(&mut state.input)).expect("JS writes UTF-8");
+        let is_beside = |node: &Node| {
+            let [spdx_id, at_id] = ["spdxId", "@id"].map(|key| node.object().text(key));
+            spdx_id.is_some() && at_id.is_some_and(|text| *text.to_str() == *id)
+        };
+        let nodes = state.document.nodes().filter(is_beside);
         let nodes = nodes.map(|node| node.at().into()).collect();
         state.answer([nodes], []);
     })
