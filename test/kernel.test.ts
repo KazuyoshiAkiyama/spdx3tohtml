@@ -38,6 +38,18 @@ describe('the kernel gives what the code of today gives', () => {
     compareDocument('licenses', JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'a' }, relation('r', [], 'hasConcludedLicense'), relation('r2', ['gone'], 'hasDeclaredLicense')] }));
   });
 
+  it('for the details of rare values', () => {
+    const element = (type: string, spdxId: string, more: object = {}): object => ({ type, spdxId, ...more });
+    const pack = (spdxId: string, more?: object): object => element('software_Package', spdxId, more), relation = (spdxId: string, from: Json, to: string[], relationshipType: string): object => element('Relationship', spdxId, { from, to, relationshipType });
+    compareDocument('rare values', JSON.stringify({ '@graph': [
+      ...['x'.repeat(200), 'x'.repeat(201), '\u{1f600}'.repeat(100), '\u{1f600}'.repeat(101)].map((comment, i) => pack(`c${i}`, { comment })),
+      pack('X'), pack('X'), pack('Y', { rootElement: ['X'] }), relation('r1', 'Z', ['Y', 'X'], 'contains'), relation('r2', [{ '@id': 'Y' }, 'Z'], ['Z', 'c0'], 'contains'), relation('loop', 'loop', ['loop'], 'contains'),
+      pack(''), relation('l0', '', ['L1'], 'hasDeclaredLicense'),
+      relation('l2', 'Y', ['L2'], 'hasDeclaredLicense'), relation('l1', 'Y', ['L1'], 'hasConcludedLicense'),
+      ...['L1', 'L2'].map((id) => element('simplelicensing_LicenseExpression', id, { simplelicensing_licenseExpression: 'MIT' })),
+    ] }));
+  });
+
   it('for lists that name an element 8,000 times, in less than half a second', () => {
     const names = Array<string>(8000).fill('p');
     const text = JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Bom', spdxId: 'b', rootElement: names }, { type: 'Relationship', spdxId: 'r', from: 'b', to: [...names, 'b'], relationshipType: 'contains' }] });
@@ -187,6 +199,13 @@ describe('the kernel', () => {
     for (const whole of ['\u{1f600}', '\\ud800', 'x']) set('comment', whole);
     const [{ comment, ...rest } = {}] = graphOf(parseDocument(exported(side)));
     assert.equal(JSON.stringify([counts, comment, rest['x_\ufffd'], rest['spdxId']]), JSON.stringify([[2, 3, 1], 'x', [{ '\ufffd': '\ufffd' }], 'urn:\ufffd']));
+  });
+
+  it('changes only the @id of an element that has a spdxId too, as the code of today does', () => {
+    const text = JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'a', '@id': 'b' }, { type: 'Relationship', spdxId: 'r', from: 'a', to: ['b'], relationshipType: 'contains' }] });
+    const side = openText(text);
+    editingOf(side).set({ index: 0, key: '@id' }, 'c');
+    assert.equal(exported(side), indented(setProperty(parseDocument(text), 0, '@id', 'c')));
   });
 
   it('renames also in references that are objects, which is a decided difference from the code of today', () => {

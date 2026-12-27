@@ -101,6 +101,20 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     assert.deepEqual([field().value, undoDisabled(page)], [before, true]);
   });
 
+  it('closes the notice about View mode with a search and with undo', () => {
+    const page = open(), isHidden = (): unknown => page.find('[data-role="view-notice"]').hidden;
+    const ask = (): void => { page.fire(page.find('#details-panel textarea[data-key="name"]'), 'keydown', 'x'); };
+    page.fire(page.row('library'), 'click');
+    ask();
+    assert.equal(isHidden(), false);
+    page.search('lib');
+    assert.equal(isHidden(), true);
+    ask();
+    assert.equal(isHidden(), false);
+    page.click('button[data-role="undo"]');
+    assert.equal(isHidden(), true);
+  });
+
   // Today's page keeps the halves until the export.
   it('says how many halves of characters an edit of a field had', { skip: process.env['PAGE'] !== 'kernel' }, () => {
     const page = open(undefined, { mode: 'edit' });

@@ -113,6 +113,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   };
   const step = (isForward: boolean) => (): void => {
     flush();
+    send({ type: 'editNoticeClosed' });
     state.step(isForward);
     render();
   };
@@ -173,9 +174,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
 
   // Makes what the first use of the details panel and of the tables of licenses and relationships would wait for, in short tasks.
   async function prepare(): Promise<void> {
-    prepareReferences(side, 0);
-    await turn();
-    prepareReferences(side, 1);
+    while (!prepareReferences(side)) await turn();
     await turn();
     prepareUsers(side);
     await turn();
@@ -188,7 +187,10 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   }
 
   const commands: ShellCommands = {
-    search: (value) => field.type(value, search),
+    search(value) {
+      send({ type: 'editNoticeClosed' });
+      field.type(value, search);
+    },
     searchNext: (value) => field.now(value, search),
     lang(next) {
       lang = next;

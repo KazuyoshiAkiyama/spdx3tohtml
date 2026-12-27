@@ -8,7 +8,7 @@ import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { nodeLabel } from '../model/tabs.ts';
-import { candidatesOf, copyOf, detailsOf, hasCandidates, impactOf } from '../kernel/index.ts';
+import { copyOf, detailsOf, hasCandidates, impactOf } from '../kernel/index.ts';
 
 export function detailsPart(section: HTMLElement, page: PageContext, licenseTexts: LicenseTexts | null) {
   const { side, edits, state, user } = page;
@@ -47,7 +47,7 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
           return [consequenceText(impact, lang), impact.properties > 0 ? text(lang, 'propertiesAsk', { properties: impact.properties }) : ''].filter((part) => part !== '').join(' ');
         },
         taken: edits.isTaken,
-        candidates: (type, key, value) => (typeof value === 'string' && hasCandidates(side, type, key, value) ? () => candidatesOf(side, type, key) : undefined),
+        candidates: (type, key, value) => (typeof value === 'string' && hasCandidates(side, type, key, value) ? () => edits.candidates(type, key) : undefined),
       }, lang, mode, {
         set: (key, value) => apply(() => edits.set({ index: selected!, key }, value)),
         removeKey: (key) => apply(() => edits.unset(selected!, key)),

@@ -10,7 +10,7 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-spdx3-rs = { git = "https://github.com/KazuyoshiAkiyama/spdx3-rs", rev = "703ad29707d22341255bb8716264ea074014eb9c" }
+spdx3-rs = { git = "https://github.com/KazuyoshiAkiyama/spdx3-rs", rev = "625a8744e6c8b4399a9d6af3ee6db4ae42fb3e7a" }
 
 [profile.release]
 panic = "abort"

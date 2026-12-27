@@ -3,10 +3,9 @@
 use crate::labels::Names;
 use crate::packages::nodes_of;
 use crate::scope::{nodes_with, referrers};
-use crate::state::{Seeded, with};
+use crate::state::with;
 use crate::tabs::{End, Property, Tabs, items_of, join};
 use spdx3_rs::{LinkKey, TextId, json_string};
-use std::collections::HashMap;
 
 /// RELATED_LIST_LIMIT of src/model/popup.ts.
 const LISTED: usize = 50;
@@ -128,17 +127,10 @@ impl Tabs {
     }
 }
 
-/// Makes the first or the second half of the index of the references, which else the first question about a node makes.
+/// Does a step of the index of the references, which else the first question about a node makes. 1 if the index is there.
 #[unsafe(no_mangle)]
-extern "C" fn prepare_references(second: u32) {
-    with(|state| {
-        let document = &state.made().tabs.document;
-        if second == 0 {
-            document.prepare_referrers();
-        } else {
-            document.nodes().find_map(|node| node.referrers().next());
-        }
-    })
+extern "C" fn prepare_references() -> u32 {
+    with(|state| state.made().tabs.document.prepare_referrers() as u32)
 }
 
 /// The answer is that of `Tabs::details`.
@@ -183,7 +175,7 @@ extern "C" fn values(any: u32) -> u32 {
             let text = document.text(text)?.to_str();
             let is_offered = !text.is_empty()
                 && !text.contains('\n')
-                && text.encode_utf16().count() <= VALUE_LENGTH;
+                && (text.len() <= VALUE_LENGTH || text.encode_utf16().count() <= VALUE_LENGTH);
             is_offered.then_some(text)
         };
         let mut texts = document
@@ -193,12 +185,13 @@ extern "C" fn values(any: u32) -> u32 {
         if any != 0 {
             return texts.any(|text| offered(text).is_some()) as u32;
         }
-        let mut counts: HashMap<TextId, u32, Seeded> = HashMap::default();
-        texts.for_each(|text| *counts.entry(text).or_default() += 1);
+        // Sorted, the ids of equal texts come in a row, and nearly in the order of the document, in which the sort of the page has less to do.
+        let mut texts: Vec<TextId> = texts.collect();
+        texts.sort_unstable();
         let (mut all, mut numbers) = (String::new(), Vec::new());
-        let texts = counts
-            .into_iter()
-            .filter_map(|(text, count)| offered(text).inspect(|_| numbers.push(count)));
+        let texts = texts
+            .chunk_by(|a, b| a == b)
+            .filter_map(|same| offered(same[0]).inspect(|_| numbers.push(same.len() as u32)));
         let ends = join(&mut all, texts);
         state.answer([ends, numbers], all);
         1

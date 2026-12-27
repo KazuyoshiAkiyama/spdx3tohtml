@@ -1,7 +1,7 @@
 // What the details panel shows of an element, from the answers of the kernel. The rules that read few elements are those of src/model/.
 import type { DeleteImpact } from '../model/edit.ts';
 import { documentIndex } from '../model/index.ts';
-import { graphOf, parseDocument } from '../model/document.ts';
+import { elementId, graphOf, parseDocument } from '../model/document.ts';
 import { copyFragment } from '../model/fragment.ts';
 import type { Inspected } from '../model/inspect.ts';
 import { listedText, type LicenseTexts } from '../model/license-texts.ts';
@@ -15,8 +15,8 @@ const NO_ELEMENTS = { root: { '@graph': [] } };
 
 type Counts = [type: string, count: number][];
 
-// Makes a half of what the first question about an element would wait for.
-export const prepareReferences = ({ calls: { call } }: Kernel, half: 0 | 1): void => void call('prepare_references', half);
+// Does a step of what the first question about an element would wait for. True if all is done.
+export const prepareReferences = ({ calls: { call } }: Kernel): boolean => call('prepare_references') === 1;
 
 // `loops` are the relationships from only the element to itself.
 export function detailsOf(side: Kernel, node: number, licenseTexts: LicenseTexts | null): { shown: Inspected; related: Record<RelatedKind, RelatedList>; loops: number[] } {
@@ -25,7 +25,8 @@ export function detailsOf(side: Kernel, node: number, licenseTexts: LicenseTexts
   const nodes = [node, ...list(0)], loops = [...list(1)], { out, in: into, related } = JSON.parse(text()) as { out: Counts; in: Counts; related: Record<RelatedKind, RelatedList> };
   // The element comes first, and again if one of its license relationships names it.
   const [element, ...rest] = graphOf(parseDocument(`{"@graph":${elementsJson(side, nodes)}}`));
-  const relations: PopupRelationship[] = [
+  // As relationLines, which finds nothing for an empty id.
+  const relations: PopupRelationship[] = elementId(element!) === '' ? [] : [
     ...out.map(([type, count]) => ({ direction: 'out' as const, type, count, text: `${type} → ${count}` })),
     ...into.map(([type, count]) => ({ direction: 'in' as const, type, count, text: `← ${type} ${count}` })),
   ];
@@ -45,7 +46,7 @@ export function impactOf({ calls }: Kernel, node: number): DeleteImpact {
 
 // copyFragment needs only these parts of the document: the element, its loops, the blank nodes in use and the context.
 export function copyOf(side: Kernel, node: number, loops: readonly number[]): string {
-  const nodes = [node, ...loops];
+  const nodes = [...new Set([node, ...loops])];
   for (const next of nodes) {
     JSON.parse(elementsJson(side, [next]), (_, value: unknown) => {
       if (typeof value === 'string' && value.startsWith('_:')) nodes.push(...[...defined(side, value).nodes].filter((found) => !nodes.includes(found)));
@@ -73,9 +74,13 @@ export const hasCandidates = (side: Kernel, type: string, key: string, shown: st
 export function candidatesOf(side: Kernel, type: string, key: string): readonly Candidate[] {
   if (isIdentity(key)) return [];
   askValues(side, key, 0);
-  const { list } = side.calls, counts = list(1), values = new Map<string, number>(), vocabulary = propertyVocabulary(type, key);
-  textsAt(side, list(0)).forEach((value, at) => values.set(value, (values.get(value) ?? 0) + word(counts, at)));
-  const listed = vocabulary.map((value) => ({ value, count: values.get(value) ?? 0 }));
+  const { list } = side.calls, counts = list(1), values = new Map<string, Candidate>(), vocabulary = propertyVocabulary(type, key);
+  textsAt(side, list(0)).forEach((value, at) => {
+    const known = values.get(value), count = word(counts, at);
+    if (known) known.count += count;
+    else values.set(value, { value, count });
+  });
+  const listed = vocabulary.map((value) => values.get(value) ?? { value, count: 0 });
   vocabulary.forEach((value) => values.delete(value));
-  return [...listed, ...Array.from(values, ([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : 1))];
+  return [...listed, ...[...values.values()].sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : 1))];
 }

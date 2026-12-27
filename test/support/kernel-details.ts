@@ -24,8 +24,6 @@ export function compareDetails(name: string, doc: SpdxDocument, side: Kernel, no
     const label = `${name}: details of ${at}`, node = nodes[at]!, { shown, related, loops } = detailsOf(side, node, null);
     // The kernel gives a number that is too large for JavaScript as null, as the export does.
     const today = inspect(source, at, null)!;
-    // relationLines finds nothing for an empty id, and relatedOf does.
-    if (elementId(graph[at]!) === '') shown.linked = today.linked;
     same(label, { ...today, element: JSON.parse(JSON.stringify(today.element)) }, placed({ ...shown, element: JSON.parse(JSON.stringify(shown.element)) }));
     same(`${label}, referenced by`, relatedOf(source, at, 'referencedBy'), placedList(related.referencedBy));
     same(`${label}, references`, relatedOf(source, at, 'references'), placedList(related.references));

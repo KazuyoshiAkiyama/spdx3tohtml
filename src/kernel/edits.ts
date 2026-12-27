@@ -6,6 +6,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../model/document.ts'
 import { changesReadOnly, createElement, removeProperty, setProperty } from '../model/edit.ts';
 import { referenceIds } from '../model/integrity.ts';
 import type { Json } from '../model/json.ts';
+import type { Candidate } from '../model/suggest.ts';
 import { candidatesOf } from './details.ts';
 import { operationsArgument, type Kernel, type Operation } from './kernel.ts';
 import { findingsAfter, type Findings, type Given } from './rows.ts';
@@ -58,6 +59,15 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     return parseDocument(`{"@graph":[${[known, ...stubs].filter((text) => text !== '').join()}]}`);
   };
   const isTaken = (id: string, node: number): boolean => defined(side, id).nodes.some((other) => other !== node);
+  // The lists of the shown version, because the fields of the next element offer the same ones.
+  let lists = { version: -1, of: new Map<string, readonly Candidate[]>() };
+  const candidates = (type: string, key: string): readonly Candidate[] => {
+    const { version } = side.facts(), mark = `${type}\0${key}`;
+    if (lists.version !== version) lists = { version, of: new Map() };
+    const list = lists.of.get(mark) ?? candidatesOf(side, type, key);
+    lists.of.set(mark, list);
+    return list;
+  };
   const elementOf = (node: number) => graphOf(partOf([node]))[0]!;
 
   function operationsOf(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument): Operation[] {
@@ -94,15 +104,16 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     given: (): Given => now().given,
     editor({ index, key }: CellSource): CellEditor {
       const part = partOf([index]), editor = cellEditor(part, { index: 0, key });
-      return editor.kind === 'text' ? { ...editor, candidates: () => candidatesOf(side, primaryType(graphOf(part)[0]!), key) } : editor;
+      return editor.kind === 'text' ? { ...editor, candidates: () => candidates(primaryType(graphOf(part)[0]!), key) } : editor;
     },
 
     isTaken,
+    candidates,
 
     // set, unset and remove give false for what is read-only.
     set({ index, key }: CellSource, value: Json): boolean {
       const element = elementOf(index), former = element[key], { document } = side.facts();
-      if ((key === 'spdxId' || key === '@id') && typeof former === 'string' && typeof value === 'string' && former !== value && !isReadOnly(element) && !isTaken(former, index)) {
+      if (key === (typeof element['spdxId'] === 'string' ? 'spdxId' : '@id') && typeof former === 'string' && typeof value === 'string' && former !== value && !isReadOnly(element) && !isTaken(former, index)) {
         make([{ do: 'rename', node: index, text: value }]);
         return true;
       }

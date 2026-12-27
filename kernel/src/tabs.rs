@@ -386,6 +386,7 @@ impl Tabs {
     pub fn key(&self, property: Property) -> Option<Key> {
         self.keys[property as usize]
     }
+
     /// False only if no object of the document has the property.
     pub fn has(&self, property: Property) -> bool {
         self.keys[property as usize].is_some()
@@ -485,6 +486,7 @@ impl Tabs {
         self.text(self.node(node).object(), Property::Expression)
             .or_else(|| self.node_label(node))
     }
+
     /// The string of nodeLabel of src/model/tabs.ts.
     pub fn node_label(&self, node: u32) -> Option<Text<'_>> {
         self.text(self.node(node).object(), Property::Name)
