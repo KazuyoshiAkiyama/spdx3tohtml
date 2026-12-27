@@ -23,7 +23,7 @@ describe('the kernel gives what the code of today gives', () => {
   for (const { name, text, vex } of fixtures) {
     it(`for ${name}, and after random edits`, async () => {
       if (!await openToday(text)) return;
-      const extra = vex ? { vex } : {};
+      const extra = { vex };
       compareDocument(name, text, extra);
       for (const seed of [1, 2]) compareEdits(name, text, { steps: 100, every: 25, seed, ...extra });
     });

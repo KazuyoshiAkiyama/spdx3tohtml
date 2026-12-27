@@ -113,7 +113,7 @@ export interface Findings {
 const listCell = (values: readonly string[], first = values[0] ?? ''): Cell => ({ kind: 'overflow', first, values });
 
 // The cells of vulnerabilityRows of src/model/tables.ts that do not come from the element. A product in no tab with a scope is no link.
-function cellsOfFinding(finding: Finding, elements: readonly JsonObject[]): Cells {
+const cellsOfFinding = (elements: readonly JsonObject[]) => (finding: Finding): Cells => {
   const { vulnerability, product, claims, assessments } = finding, last = claims.at(-1), overridden = overriddenClaims(finding);
   const productCell = (): Cells => {
     if (product === null) return { product: { kind: 'text', text: '' } };
@@ -132,11 +132,12 @@ function cellsOfFinding(finding: Finding, elements: readonly JsonObject[]): Cell
     assessments: listCell(assessments),
     source: { kind: 'text', text: last ? last.source ?? SPDX_SOURCE : '' },
   };
-}
+};
 
 // Gives the kernel the cells for its order and its searches.
-function findingsOf(side: Kernel, statements: readonly VexStatement[], { nodes, graph }: SecurityPart, document: SpdxDocument): Findings {
-  const found = vexFindings(document, statements), elements = graphOf(document);
+function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument): Findings {
+  const { statements, nodes } = part;
+  const found = vexFindings(document, statements);
   const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
   const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
   const labels = (index: number) => (byProduct.get(index) ?? []).map(({ key, vulnerability, claims }) => {
@@ -144,7 +145,8 @@ function findingsOf(side: Kernel, statements: readonly VexStatement[], { nodes, 
     return { key, label: vulnerability, ...(status === undefined ? {} : { status }) };
   });
   const pairs = found.findings.map(({ element, product }) => [element === null ? NONE : word(nodes, element), product?.kind === 'element' ? word(nodes, product.index) : NONE] as const);
-  const rows = found.findings.map((finding) => cellsOfFinding(finding, elements));
+  // `given` is kept for each version, and would keep all elements if a function in here named them.
+  const rows = found.findings.map(cellsOfFinding(graphOf(document)));
   const cells: GivenCell[] = [
     ...Array.from(badges, ([element, statuses]) => ({ tab: 'packages' as const, column: 'vex', element, items: statuses.map(({ status, count }) => ({ value: status, shown: `${status} ${count}` })) })),
     ...Array.from(byProduct.keys(), (element) => ({ tab: 'packages' as const, column: 'vulnerabilities', element, items: labels(element).map(({ label, status }) => ({ value: label, shown: status === undefined ? label : `${label} ${status}` })) })),
@@ -154,14 +156,14 @@ function findingsOf(side: Kernel, statements: readonly VexStatement[], { nodes, 
     })),
   ];
   giveCells(side, pairs, cells);
-  return { statements, nodes, graph, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]! } };
+  return { ...part, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]! } };
 }
 
 // The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph. Only statements need the packages.
-type SecurityPart = Pick<Findings, 'nodes' | 'graph'>;
+type SecurityPart = Omit<Findings, 'given'>;
 function security({ calls }: Kernel, statements: readonly VexStatement[]): SecurityPart {
   calls.call('security', Number(statements.length > 0));
-  return { nodes: calls.words(), graph: calls.text() };
+  return { statements, nodes: calls.words(), graph: calls.text() };
 }
 
 // The rule of src/model/vex.ts runs on the part of the document that it reads. A caller can end the task between the steps, but not inside vexFindings.
@@ -174,14 +176,14 @@ export function* readFindings(side: Kernel, statements: readonly VexStatement[] 
   yield;
   vexFindings(document, statements);
   yield;
-  return findingsOf(side, statements, part, document);
+  return findingsOf(side, part, document);
 }
 
 // The findings after an edit.
 export function findingsAfter(side: Kernel, before: Findings): Findings {
   const part = security(side, before.statements);
   if (part.graph === before.graph && part.nodes.join() === before.nodes.join()) return before;
-  return findingsOf(side, before.statements, part, parseDocument(`{"@graph":${part.graph}}`));
+  return findingsOf(side, part, parseDocument(`{"@graph":${part.graph}}`));
 }
 
 // The tab Document. The rules of documentSections run on the elements that it names.

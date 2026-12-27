@@ -498,15 +498,15 @@ describe('the kernel', () => {
   });
 
   const statements = parseOpenVex(fixture('vex/vendor.openvex.json'), 'vendor');
-  for (const [what, vex] of [['about a vulnerability', NO_VEX], ['about a vulnerability, and of each package if there are statements,', statements]] as const) it(`gives of each element ${what} the properties that vexFindings reads, and no other`, () => {
+  for (const [what, vex] of [['no statement', NO_VEX], ['statements', statements]] as const) it(`gives with ${what} the properties that vexFindings reads of the elements, and no other`, () => {
     const keys = ['@id', ...CLASS_PROPERTIES.flatMap(([, facts]) => facts.map(({ key }) => key))].filter((key) => key !== 'security_withdrawnTime');
     const all = Object.fromEntries(keys.map((key) => [key, 'x']));
     const classes = CLASS_PARENTS.map(([name]) => name).filter((name) => isKindOf(name, 'security_VulnAssessmentRelationship'));
     const graph = [
       { ...all, type: 'security_Vulnerability', spdxId: 'v', externalIdentifier: ['i'] },
       { ...all, type: 'ExternalIdentifier', spdxId: 'i' },
-      ...(vex === NO_VEX ? [] : [{ ...all, type: 'software_Package', spdxId: 'p', externalIdentifier: ['j'] }, { ...all, type: 'ExternalIdentifier', spdxId: 'j' }]),
-      ...classes.map((type) => ({ ...all, type, spdxId: type, from: 'v', to: ['v'], security_withdrawnTime: '' })),
+      { ...all, type: 'software_Package', spdxId: 'p', externalIdentifier: ['i'] },
+      ...classes.map((type) => ({ ...all, type, spdxId: type, from: 'v', to: ['v', 'p'], security_withdrawnTime: '' })),
     ];
     const given = JSON.parse(runThrough(readFindings(openText(JSON.stringify({ '@graph': graph })), vex)).graph) as object[];
     assert.equal(given.length, graph.length);

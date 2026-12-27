@@ -3,12 +3,12 @@
 use crate::packages::nodes_of;
 use crate::scope::{id_of, nodes_with};
 use crate::state::with;
-use crate::tabs::{Property, Tabs};
+use crate::tabs::{PACKAGES, Property, Tabs};
 use spdx3_rs::{Target, json_string};
 use std::fmt::Write;
 
-/// The properties that vexFindings of src/model/vex.ts reads for the cells of src/kernel/rows.ts, beside the identifiers of a vulnerability and of a package, and the package URL.
-const READ: [&str; 21] = [
+/// The properties that vexFindings of src/model/vex.ts reads for the cells of src/kernel/rows.ts. `Tabs::security` leaves some of them out.
+const READ: [&str; 23] = [
     "type",
     "spdxId",
     "@id",
@@ -19,6 +19,8 @@ const READ: [&str; 21] = [
     "security_withdrawnTime",
     "externalIdentifierType",
     "identifier",
+    "externalIdentifier",
+    "software_packageUrl",
     "security_justificationType",
     "security_statusNotes",
     "security_impactStatement",
@@ -113,10 +115,11 @@ impl Tabs {
         }
         found.sort_unstable();
         found.dedup();
-        let graph = self.graph_of(&found, |node, key| {
-            let is_named_by =
-                key == "externalIdentifier" || with_packages && key == "software_packageUrl";
-            READ.contains(&key) || is_named_by && about.binary_search(&node).is_ok()
+        let graph = self.graph_of(&found, |node, key| match key {
+            "externalIdentifier" => about.binary_search(&node).is_ok(),
+            // The cell of a product in this tab comes from the kernel, so an edit of the name leaves the graph as it is.
+            "name" => self.kind(node).tab != PACKAGES,
+            _ => READ.contains(&key),
         });
         (found, graph)
     }

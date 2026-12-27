@@ -125,7 +125,7 @@ function textToPaste(documents: readonly SpdxDocument[], random: (below: number)
 // Compares random edits, undo and redo with today's code: the exported JSON, the counts and the questions before an edit after each step, the graphs after each five and after the last, and all views after each `every` steps.
 export function compareEdits(name: string, text: string, { steps, every, seed, vex }: { steps: number; every: number; seed: number } & Extra): void {
   const { int: random } = makeRandom(seed), pick = <T>(items: readonly T[]): T => items[random(items.length)]!;
-  const extra = vex ? { vex } : {}, first = parseDocument(text), side = openText(text), edits = editing(side, runThrough(readFindings(side, statementsOf(extra))));
+  const extra = { vex }, first = parseDocument(text), side = openText(text), edits = editing(side, runThrough(readFindings(side, statementsOf(extra))));
   const states: (Renamed & { nodes: readonly number[] })[] = [{ document: first, nodes: graphOf(first).map((_, at) => at), renames: new Map() }];
   let now = 0, known = states[0]!.nodes.length;
   for (let step = 0; step < steps; step++) {
