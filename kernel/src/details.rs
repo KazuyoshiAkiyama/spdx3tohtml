@@ -61,7 +61,14 @@ impl Tabs {
             let name = names.place_of(kind, str::to_string);
             for (at, near) in ends.iter().enumerate() {
                 let far = &ends[1 - at];
-                if far.is_empty() || !near.contains(&own) {
+                if !near.contains(&own) {
+                    continue;
+                }
+                if at == 0 && (kind == "hasDeclaredLicense" || kind == "hasConcludedLicense") {
+                    licenses.push(from);
+                    licenses.extend(nodes_of(far.iter().copied()));
+                }
+                if far.is_empty() {
                     continue;
                 }
                 match counts[at].iter_mut().find(|(known, _)| *known == name) {
@@ -69,10 +76,6 @@ impl Tabs {
                     None => counts[at].push((name, far.len())),
                 }
                 related[at].extend(nodes_of(far.iter().copied()).map(|node| (node, name)));
-                if at == 0 && (kind == "hasDeclaredLicense" || kind == "hasConcludedLicense") {
-                    licenses.push(from);
-                    licenses.extend(nodes_of(far.iter().copied()));
-                }
             }
         }
         for edge in EDGES.into_iter().filter(|_| id.is_some()) {

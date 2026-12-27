@@ -131,7 +131,7 @@ async function drivePanel({ page, role, note, shot, clipboard }) {
 // Today's page without a graph has no such control, so the page is compared with what the control said.
 async function driveRelated({ page, role, note }) {
   const label = () => page.locator('[data-role="details-panel-label"]').innerText(), choice = page.locator('[data-role="details-go-to-choice"]');
-  await page.locator('[data-tab="files"]').click();
+  await page.locator('[data-tab="licenses"]').click();
   await waitForRender(page);
   await page.locator('.tabulator-row .tabulator-cell').nth(1).click();
   await waitForRender(page);
