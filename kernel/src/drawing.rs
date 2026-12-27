@@ -371,7 +371,7 @@ impl State {
     }
 }
 
-/// Makes a part of what the answers to a question need. 1 if more can be left. `graph`, `matches`, `draws`, `pins` and `ancestors` are about the last question, after this gave 0.
+/// Makes a part of what the answers to a question need. 1 if more can be left. `graph`, `matches`, `draws`, `pins`, `ancestors` and `inline_objects` are about the last question, after this gave 0.
 /// The input is that of `questionOf` in src/kernel/graph.ts.
 #[unsafe(no_mangle)]
 extern "C" fn make_graph() -> u32 {
@@ -412,6 +412,12 @@ extern "C" fn neighbors(center: u32) {
         lists.push(left_out.into());
         state.answer(lists, texts);
     })
+}
+
+/// The number of objects in the document that are written inside other objects, which no graph draws.
+#[unsafe(no_mangle)]
+extern "C" fn inline_objects() -> u32 {
+    with(|state| state.graph_parts().1.simplified.whole.inline_objects)
 }
 
 /// The answer is the elements of the graph that match the query and the type, drawn or not.

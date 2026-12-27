@@ -9,7 +9,7 @@ import { popupModel, type PopupModel, type PopupRelationship, type RelatedKind, 
 import { hasPropertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import { licenseNotes } from '../model/tables.ts';
 import { word, type Kernel } from './kernel.ts';
-import { defined, elementAt, elementsJson, textsAt } from './view.ts';
+import { elementAt, elementsJson, nodesOfId, textsAt } from './view.ts';
 
 const NO_ELEMENTS = { root: { '@graph': [] } };
 
@@ -52,7 +52,7 @@ const NAMED_BY_ID = new Set(['element', 'rootElement']);
 // popupModel runs on the element, its license relationships, and what they and its own properties name.
 export function popupOf(side: Kernel, node: number): PopupModel {
   const { nodes: linked, relations } = linksOf(side, node), element = elementAt(side, node);
-  const firstOf = (ids: readonly string[]): number[] => ids.flatMap((id) => defined(side, id).nodes[0] ?? []);
+  const firstOf = (ids: readonly string[]): number[] => ids.flatMap((id) => nodesOfId(side, id)[0] ?? []);
   const named = firstOf(Object.entries(element).flatMap(([key, value]) => (NAMED_BY_ID.has(key) ? [] : refIds(value))));
   const info = element['creationInfo'], creation = isNode(info) ? [info] : firstOf(refIds(info)).map((at) => elementAt(side, at));
   const nodes = [...new Set([node, ...linked, ...named, ...firstOf(creation.flatMap(({ createdBy }) => refIds(createdBy)))])].sort((a, b) => a - b);

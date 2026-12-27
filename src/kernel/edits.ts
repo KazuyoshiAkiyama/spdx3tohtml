@@ -11,7 +11,7 @@ import type { Candidate } from '../model/suggest.ts';
 import { candidatesOf, impactIn } from './details.ts';
 import { argument, operationsArgument, word, type Kernel, type Operation } from './kernel.ts';
 import { findingsAfter, type Findings, type Given } from './rows.ts';
-import { defined, elementsJson } from './view.ts';
+import { elementsJson, isDefined, nodesOfId } from './view.ts';
 
 function frame({ calls }: Kernel): number[] {
   calls.call('frame');
@@ -69,8 +69,8 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     return others.length === 0 ? part : withGraph(part, [...graphOf(part), ...others]);
   };
   const havingIds = (ids: readonly string[]): JsonObject[] => ids.map((spdxId) => ({ spdxId }));
-  const definedIn = (ids: readonly string[]): JsonObject[] => havingIds(ids.filter((id) => defined(side, id).isDefined));
-  const isTaken = (id: string, node: number): boolean => defined(side, id).nodes.some((other) => other !== node);
+  const definedIn = (ids: readonly string[]): JsonObject[] => havingIds(ids.filter((id) => isDefined(side, id)));
+  const isTaken = (id: string, node: number): boolean => nodesOfId(side, id).some((other) => other !== node);
   // The lists of the shown version, because the fields of the next element offer the same ones.
   let lists = { version: -1, of: new Map<string, readonly Candidate[]>() };
   const candidates = (type: string, key: string): readonly Candidate[] => {

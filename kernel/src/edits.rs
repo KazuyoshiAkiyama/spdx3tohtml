@@ -355,21 +355,23 @@ extern "C" fn frame() {
     })
 }
 
-/// The input is an id. 1 if it is defined as `Tabs::is_defined` says. The answer is the nodes that have it.
+/// The input is an id. The answer is the nodes that have it.
+#[unsafe(no_mangle)]
+extern "C" fn nodes_of_id() {
+    with(|state| {
+        let id = String::from_utf8(std::mem::take(&mut state.input)).expect("JS writes UTF-8");
+        let nodes = state.made().tabs.document.all(&id);
+        let nodes = nodes.map(|node| node.at().into()).collect();
+        state.answer([nodes], []);
+    })
+}
+
+/// The input is an id. 1 if it is defined as `Tabs::is_defined` says.
 #[unsafe(no_mangle)]
 extern "C" fn defined() -> u32 {
     with(|state| {
         let id = String::from_utf8(std::mem::take(&mut state.input)).expect("JS writes UTF-8");
-        let tabs = &state.made().tabs;
-        let (nodes, is_defined) = (
-            tabs.document
-                .all(&id)
-                .map(|node| node.at().into())
-                .collect(),
-            tabs.is_defined(&id),
-        );
-        state.answer([nodes], []);
-        is_defined as u32
+        state.made().tabs.is_defined(&id).into()
     })
 }
 

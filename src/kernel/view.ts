@@ -226,13 +226,19 @@ export const elementAt = (kernel: Kernel, node: number): JsonObject => (JSON.par
 
 export const idOfNode = ({ calls: { call, text } }: Kernel, node: number): string | null => (call('id_of_node', node) === 1 ? text() : null);
 
-// The nodes that have the id, and whether those or an object inside a node have it.
-export function defined({ calls }: Kernel, id: string): { nodes: Uint32Array; isDefined: boolean } {
+export function nodesOfId({ calls }: Kernel, id: string): Uint32Array {
   calls.put(new TextEncoder().encode(id));
-  return { isDefined: calls.call('defined') === 1, nodes: calls.words() };
+  calls.call('nodes_of_id');
+  return calls.words();
 }
 
-export const firstNodeOfId = (kernel: Kernel, id: string | null): number | null => (id === null ? null : defined(kernel, id).nodes[0] ?? null);
+// Whether a node or an object inside a node has the id. For an id that no node has, it looks at all strings of the document.
+export function isDefined({ calls }: Kernel, id: string): boolean {
+  calls.put(new TextEncoder().encode(id));
+  return calls.call('defined') === 1;
+}
+
+export const firstNodeOfId = (kernel: Kernel, id: string | null): number | null => (id === null ? null : nodesOfId(kernel, id)[0] ?? null);
 
 // The number of rows of a tab in a scope, as `View::in_scope` of kernel/src/view.rs.
 export const countIn = ({ calls }: Kernel, tab: TabId, scope: number): number => calls.call('count', place(tab), scope);
