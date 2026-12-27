@@ -5,8 +5,8 @@ import { isUint8Array } from 'node:util/types';
 import { createGzip } from 'node:zlib';
 import type { Assets } from '../assets.ts';
 import { escapeHtmlText } from '../html/escape.ts';
-import { DATA_END, dataStart, IMAGE_ID, KERNEL_ID } from '../html/documents.ts';
-import { KERNEL_SECURITY_POLICY, pageHead, pageTail, type PageInput } from '../html/page.ts';
+import { DATA_END, dataStart, IMAGE_ID } from '../html/documents.ts';
+import { kernelPageStart, pageTail, type PageInput } from '../html/page.ts';
 import { encoding, Refused, seedHashes } from '../kernel/index.ts';
 import { LICENSES_READ, textCollector } from '../model/license-texts.ts';
 import { oneLine } from '../model/one-line.ts';
@@ -109,9 +109,7 @@ export async function streamPage({ source, page, diff, assets, licenseTexts, vex
     }
     const texts = collector.texts();
     // Nothing is written before this line, so a failure until here leaves no part of a page.
-    await put(pageHead({ ...page, policy: KERNEL_SECURITY_POLICY }));
-    await put(dataStart(KERNEL_ID) + kernel.packed + DATA_END);
-    await put(dataStart(IMAGE_ID.main));
+    await put(kernelPageStart(page, kernel.packed));
     for await (const piece of packed(reading)) await put(piece);
     await put(DATA_END);
     if (diff !== undefined) await put(dataStart(IMAGE_ID.base, ` data-name="${escapeHtmlText(diff.name)}"`) + diff.packed + DATA_END);

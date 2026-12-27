@@ -6,9 +6,9 @@ import type { VexStatement } from '../model/vex.ts';
 import { afterPaint } from './after-paint.ts';
 import { initialLang, text } from './i18n.ts';
 import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
-import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../html/page.ts';
 import { graphAttach } from './graph-script.ts';
 import { mount } from './mount.ts';
+import { pagePartsIn } from './page-parts.ts';
 import { mountStoredDocument } from './stored-document-page.ts';
 import { mountTabulator } from './table.ts';
 import { openDocument, readWholeDocument } from './open.ts';
@@ -17,17 +17,8 @@ import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
 
 const root = document.getElementById('app');
-const notices = document.getElementById('license-notices')?.textContent ?? '';
-const columns = document.getElementById('column-config')?.textContent ?? '';
-const vex = document.getElementById('vex-statements')?.textContent ?? '';
-const licenseTexts = document.getElementById('license-texts')?.textContent ?? '';
-const css = document.querySelector('style')?.textContent ?? '';
-const js = document.getElementById('app-script')?.textContent ?? '';
-const graph = document.getElementById(GRAPH_SCRIPT.id)?.textContent ?? '';
-const validator = document.getElementById(VALIDATOR_SCRIPT.id)?.textContent ?? '';
-const viewAttribute = root?.getAttribute('data-view');
-const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
-const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
+const parts = pagePartsIn(document);
+const { columns, vex, licenseTexts } = parts;
 
 const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument(document, role, ROOT_ID[role]);
 
@@ -68,15 +59,15 @@ async function start(root: HTMLElement): Promise<void> {
     mount({
       root,
       document: data,
-      parts: { title: document.title, css, js, graph, validator, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
+      parts,
       ...(layout ? { layout } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
       ...(diff ? { diff } : {}),
       lang,
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint },
-      attachGraph: graphAttach(graph),
-      loadValidator: validatorLoader(validator),
+      attachGraph: graphAttach(parts.graph),
+      loadValidator: validatorLoader(parts.validator),
       grid: mountTabulator,
     });
   } catch (error) {

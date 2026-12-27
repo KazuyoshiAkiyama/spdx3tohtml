@@ -1,6 +1,7 @@
 import type { ValidateFunction } from 'ajv';
 import { createApp } from 'vue';
-import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
+import { graphOf, indentedPieces, relatableId, type SpdxDocument } from '../model/document.ts';
+import { withNewCreationInfo } from '../model/edited-export.ts';
 import { NO_EXPANSION, startLimit, withoutFadingNodes } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { copyFragment, pasteFragment } from '../model/fragment.ts';
@@ -21,8 +22,9 @@ import { columnFacets, filterRows, viewRows } from '../model/table-view.ts';
 import { displayName, nodeLabel, type TabId } from '../model/tabs.ts';
 import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
-import type { Lang, PageInput } from '../html/page.ts';
+import { exportedPage, type Lang, type PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
+import { blobInBatches } from './download.ts';
 import { depthSlider } from './depth-control.ts';
 import { el } from './dom.ts';
 import { NO_NODE_ACTIONS, nodeActionsKey, relatedFor, sameRedrawKey, type NodeActions, type RedrawKey, type RelatedElements } from './node-actions.ts';
@@ -41,7 +43,7 @@ import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
 import type { GridMount, SelectHow } from './table.ts';
-import { focusIsLost, isTextTarget, restoreFocus, tabStopsOf, rememberFocusTarget } from './focus.ts';
+import { commitField, focusIsLost, isTextTarget, restoreFocus, tabStopsOf, rememberFocusTarget } from './focus.ts';
 import { buildClipStatus, clipCommands, nodesToCopy, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type NavHost } from './nav-history.ts';
 import { searchField } from './search-field.ts';
@@ -184,11 +186,21 @@ export function mount(options: MountOptions): Mounted {
   const checks = validationPanel({ owner: doc, lang, schedule, loadValidator: options.loadValidator, onIssue: user(goToIssue), paint });
   const exporting = exportCommands({
     owner: doc,
-    original: options.document,
-    pageParts: options.parts,
+    title: options.parts.title,
+    source: {
+      version: () => state.doc,
+      write(clock) {
+        const edited = withNewCreationInfo(options.document, state.doc, { ...clock, renames: state.renames }), exported = edited?.document ?? state.doc;
+        return {
+          edits: edited?.edits ?? null,
+          json: (done) => done(blobInBatches(indentedPieces(exported), 'application/ld+json')),
+          page: () => exportedPage({ ...options.parts, lang: state.lang }, exported).then((parts) => blobInBatches(parts, 'text/html')),
+        };
+      },
+    },
     now: options.now ?? (() => new Date()),
     host: { ...browserHost(window), ...options.host },
-    state,
+    lang,
     validated: () => checks.done(),
     render,
   });
@@ -617,12 +629,7 @@ export function mount(options: MountOptions): Mounted {
         if (base) return;
         event.preventDefault();
         if (dialogOpen) return;
-        const active = doc.activeElement;
-        if (active instanceof HTMLElement && isTextTarget(active)) {
-          const find = rememberFocusTarget(active);
-          active.blur();
-          restoreFocus(find());
-        }
+        commitField(doc);
         void exporting.exportAs();
         return;
       }

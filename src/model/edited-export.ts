@@ -14,19 +14,29 @@ type PageId = string;
 type FileId = string;
 export type Renames = ReadonlyMap<PageId, FileId>;
 
-interface EditedExportInput {
+export interface ExportClock {
   now: Date;
   version: string;
+}
+
+interface EditedExportInput extends ExportClock {
   renames: Renames;
 }
 
-export interface EditedExport {
-  document: SpdxDocument;
+// What the notice after an export says of an edited document.
+export interface ExportedEdits {
   newInfo: 'document' | 'created' | 'none';
   documentId: string | null;
   verified: boolean;
   references: number;
 }
+
+export interface EditedExport {
+  document: SpdxDocument;
+  edits: ExportedEdits;
+}
+
+export const NO_NEW_INFO = { newInfo: 'none', documentId: null } as const;
 
 export function sameDocument(initial: SpdxDocument, current: SpdxDocument): boolean {
   if (initial === current) return true;
@@ -34,26 +44,84 @@ export function sameDocument(initial: SpdxDocument, current: SpdxDocument): bool
   return before.length === after.length && rootJson(initial, []) === rootJson(current, []) && before.every((obj, at) => obj === after[at] || JSON.stringify(obj) === JSON.stringify(after[at]));
 }
 
-function free(wanted: string, taken: Set<string>, bump: (name: string, attempt: number) => string): string {
+interface TakenIds {
+  has(id: string): boolean;
+  add(id: string): unknown;
+}
+
+function free(wanted: string, taken: TakenIds, bump: (name: string, attempt: number) => string): string {
   let name = wanted;
   for (let attempt = 2; taken.has(name); attempt += 1) name = bump(name, attempt);
   taken.add(name);
   return name;
 }
 
-function editedId(id: string, taken: Set<string>): string {
+function editedId(id: string, taken: TakenIds): string {
   return free(editedStem(id, true), taken, (name) => editedStem(name, true));
 }
 
-function addedId(wanted: string, taken: Set<string>): string {
+function addedId(wanted: string, taken: TakenIds): string {
   return free(wanted, taken, (_name, attempt) => `${wanted}-${attempt}`);
 }
 
-function specVersionOf(graph: readonly JsonObject[], holder: JsonObject | undefined): string {
+// `holder` is the element whose CreationInfo tells the version. `infoOf` gives an element by its @id.
+export function specVersionIn(holder: JsonObject | undefined, infoOf: (id: string) => JsonObject | undefined): string {
   const named = holder?.['creationInfo'];
-  const info = isNode(named) ? named : graph.find((obj) => typeof named === 'string' && obj['@id'] === named);
+  const info = isNode(named) ? named : typeof named === 'string' ? infoOf(named) : undefined;
   const version = info?.['specVersion'];
   return typeof version === 'string' && version !== '' ? version : FALLBACK_SPEC_VERSION;
+}
+
+interface EditedFacts {
+  // The id of the SpdxDocument, or null, and the one that it had first.
+  formerId: string | null;
+  firstId: string | null;
+  // The ids of the SpdxDocument and of each Sbom, in the order of the document. None without an SpdxDocument.
+  renamed: readonly string[];
+  specVersion: string;
+  taken: TakenIds;
+}
+
+interface ExportedParts {
+  // The new id of each of `renamed`.
+  names: ReadonlyMap<string, string>;
+  documentId: string | null;
+  infoId: string;
+  added: readonly JsonObject[];
+  // Those of `added` that the SpdxDocument lists.
+  listed: readonly string[];
+}
+
+export function exportedParts({ formerId, firstId, renamed, specVersion, taken }: EditedFacts, { now, version }: ExportClock): ExportedParts {
+  const names = new Map<string, string>();
+  for (const id of renamed) if (!names.has(id)) names.set(id, editedId(id, taken));
+  const documentId = formerId === null ? null : names.get(formerId) ?? formerId;
+  const created = now.toISOString().replace(/\.\d+Z$/, 'Z');
+  const base = documentId ?? `urn:spdx:${TOOL_NAME}:edit:${created}`;
+  const infoId = addedId('_:spdx3tohtmlCreationInfo', taken);
+  const agentId = addedId(`${base}-${TOOL_NAME}-agent`, taken);
+  const toolId = addedId(`${base}-${TOOL_NAME}-tool`, taken);
+  const info = bareObject();
+  info['type'] = 'CreationInfo';
+  info['@id'] = infoId;
+  info['created'] = created;
+  // createdBy takes an Agent, and a Tool is not one, so the tool is written
+  // as both.
+  info['createdBy'] = [agentId];
+  info['createdUsing'] = [toolId];
+  info['specVersion'] = specVersion;
+  info['comment'] = `Edited with ${TOOL_NAME} ${version}.${firstId === null ? '' : ` Original document: ${firstId}`}`;
+  const agent = bareObject();
+  agent['type'] = 'SoftwareAgent';
+  agent['spdxId'] = agentId;
+  agent['creationInfo'] = infoId;
+  agent['name'] = TOOL_NAME;
+  const tool = bareObject();
+  tool['type'] = 'Tool';
+  tool['spdxId'] = toolId;
+  tool['creationInfo'] = infoId;
+  tool['name'] = `${TOOL_NAME} ${version}`;
+  return { names, documentId, infoId, added: [info, agent, tool], listed: [agentId, toolId] };
 }
 
 function referencesTo(doc: SpdxDocument, ids: Iterable<string>): number {
@@ -73,7 +141,7 @@ export function withNewCreationInfo(initial: SpdxDocument, current: SpdxDocument
   const graph = graphOf(current);
   const documentAt = graph.findIndex((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
   const holder = graph[documentAt];
-  const formerId = holder && elementId(holder);
+  const formerId = (holder && elementId(holder)) ?? null;
   const verified = graph.some((obj) => obj['verifiedUsing'] !== undefined);
   const references = input.renames.size === 0 ? 0 : referencesTo(current, input.renames.keys());
 
@@ -84,27 +152,21 @@ export function withNewCreationInfo(initial: SpdxDocument, current: SpdxDocument
   }
   const originOf = (id: string): string => input.renames.get(id) ?? id;
   const takesInfo = (obj: JsonObject, at: number): boolean => at === documentAt || (typeof obj['spdxId'] === 'string' && !known.has(originOf(obj['spdxId'])));
-  if (!holder && !graph.some(takesInfo)) return { document: current, newInfo: 'none', documentId: null, verified, references };
+  if (!holder && !graph.some(takesInfo)) return { document: current, edits: { ...NO_NEW_INFO, verified, references } };
 
   const taken = new Set<string>();
   for (const obj of graph) {
     const id = elementId(obj);
     if (id !== undefined) taken.add(id);
   }
-  const names = new Map<string, string>();
-  if (holder) {
-    graph.forEach((obj, at) => {
-      const id = elementId(obj);
-      if (id === undefined || names.has(id)) return;
-      if (at === documentAt || isKindOf(primaryType(obj), 'software_Sbom')) names.set(id, editedId(id, taken));
-    });
-  }
-  const documentId = formerId === undefined ? null : names.get(formerId) ?? formerId;
-  const created = input.now.toISOString().replace(/\.\d+Z$/, 'Z');
-  const base = documentId ?? `urn:spdx:${TOOL_NAME}:edit:${created}`;
-  const infoId = addedId('_:spdx3tohtmlCreationInfo', taken);
-  const agentId = addedId(`${base}-${TOOL_NAME}-agent`, taken);
-  const toolId = addedId(`${base}-${TOOL_NAME}-tool`, taken);
+  const renamed = holder ? graph.filter((obj, at) => at === documentAt || isKindOf(primaryType(obj), 'software_Sbom')).flatMap((obj) => elementId(obj) ?? []) : [];
+  const { names, documentId, infoId, added, listed } = exportedParts({
+    formerId,
+    firstId: formerId === null ? null : originOf(formerId),
+    renamed,
+    specVersion: specVersionIn(holder ?? graph.find((obj) => obj['creationInfo'] !== undefined), (id) => graph.find((obj) => obj['@id'] === id)),
+    taken,
+  }, input);
 
   const graphWithNewCreationInfo = graphOf(renameReferences(withGraph(current, graph.map((obj, at) => {
     const id = elementId(obj);
@@ -114,30 +176,9 @@ export function withNewCreationInfo(initial: SpdxDocument, current: SpdxDocument
     return copy;
   })), names)).slice();
 
-  const info = bareObject();
-  info['type'] = 'CreationInfo';
-  info['@id'] = infoId;
-  info['created'] = created;
-  // createdBy takes an Agent, and a Tool is not one, so the tool is written
-  // as both.
-  info['createdBy'] = [agentId];
-  info['createdUsing'] = [toolId];
-  info['specVersion'] = specVersionOf(graph, holder ?? graph.find((obj) => obj['creationInfo'] !== undefined));
-  info['comment'] = `Edited with ${TOOL_NAME} ${input.version}.${formerId === undefined ? '' : ` Original document: ${originOf(formerId)}`}`;
-  const agent = bareObject();
-  agent['type'] = 'SoftwareAgent';
-  agent['spdxId'] = agentId;
-  agent['creationInfo'] = infoId;
-  agent['name'] = TOOL_NAME;
-  const tool = bareObject();
-  tool['type'] = 'Tool';
-  tool['spdxId'] = toolId;
-  tool['creationInfo'] = infoId;
-  tool['name'] = `${TOOL_NAME} ${input.version}`;
-
   const documentObject = graphWithNewCreationInfo[documentAt];
-  const listed = documentObject?.['element'];
-  if (documentObject && Array.isArray(listed)) graphWithNewCreationInfo[documentAt] = withKey(documentObject, 'element', [...listed, agentId, toolId]);
+  const elements = documentObject?.['element'];
+  if (documentObject && Array.isArray(elements)) graphWithNewCreationInfo[documentAt] = withKey(documentObject, 'element', [...elements, ...listed]);
 
-  return { document: withGraph(current, [...graphWithNewCreationInfo, info, agent, tool]), newInfo: holder ? 'document' : 'created', documentId, verified, references };
+  return { document: withGraph(current, [...graphWithNewCreationInfo, ...added]), edits: { newInfo: holder ? 'document' : 'created', documentId, verified, references } };
 }

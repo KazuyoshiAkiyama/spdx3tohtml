@@ -2,7 +2,7 @@ import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './esc
 import { documentWriter, gzipBase64Pack, type DocumentWriter, type Pack } from '../parts/index.ts';
 import { graphOf, type SpdxDocument } from '../model/document.ts';
 import { gridTabFor } from '../model/tabs.ts';
-import { ROOT_ID, type DocumentRole } from './documents.ts';
+import { DATA_END, dataStart, IMAGE_ID, KERNEL_ID, ROOT_ID, type DocumentRole } from './documents.ts';
 
 export const CONTENT_SECURITY_POLICY =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
@@ -66,6 +66,10 @@ export function pageTail(input: PageInput): string {
 </html>
 `;
 }
+
+// The page on the kernel until its image. `kernel` is the module as gzip in base64.
+export const kernelPageStart = (input: PageInput, kernel: string): string =>
+  pageHead({ ...input, policy: KERNEL_SECURITY_POLICY }) + dataStart(KERNEL_ID) + kernel + DATA_END + dataStart(IMAGE_ID.main);
 
 export async function exportedPage(input: PageInput, exported: SpdxDocument): Promise<string[]> {
   const scripts: string[] = [];

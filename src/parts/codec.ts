@@ -10,11 +10,14 @@ const gzipped = (bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer
 export const inflated = (bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> => piped(bytes, new DecompressionStream('gzip'));
 
 export const gzipBase64Pack: Pack = async (text) => {
-  const bytes = await gzipped(new TextEncoder().encode(text));
+  return bytesBase64(await gzipped(new TextEncoder().encode(text)));
+};
+
+export function bytesBase64(bytes: Uint8Array): string {
   let binary = '';
   for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
   return btoa(binary);
-};
+}
 
 export function base64Bytes(data: string): Uint8Array<ArrayBuffer> {
   const binary = atob(data);

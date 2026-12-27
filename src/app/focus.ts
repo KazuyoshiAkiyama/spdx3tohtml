@@ -41,6 +41,15 @@ export function restoreFocus(node: HTMLElement | null): void {
   restoringFocus = false;
 }
 
+// Ends the typing in the field that has the focus, so that its value counts.
+export function commitField(owner: Document): void {
+  const active = owner.activeElement;
+  if (!(active instanceof HTMLElement) || !isTextTarget(active)) return;
+  const find = rememberFocusTarget(active);
+  active.blur();
+  restoreFocus(find());
+}
+
 export function focusIsFree(view: Element): boolean {
   const active = view.ownerDocument.activeElement;
   return !active || active === view.ownerDocument.body || view.contains(active);

@@ -1,10 +1,9 @@
-import { indentedPieces, type SpdxDocument } from '../model/document.ts';
 import { htmlStem, locationFileName, editedStem } from '../model/export-name.ts';
-import { sameDocument, withNewCreationInfo, TOOL_NAME, type Renames, type EditedExport } from '../model/edited-export.ts';
+import { TOOL_NAME, type ExportClock, type ExportedEdits } from '../model/edited-export.ts';
 import { TOOL_VERSION } from '../model/version.ts';
-import { exportedPage, type Lang, type PageInput } from '../html/page.ts';
+import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
-import { blobInBatches, download } from './download.ts';
+import { download } from './download.ts';
 import { buildQuestionDialog, type Question, type QuestionDialog } from './question-dialog.ts';
 
 interface ExportTarget {
@@ -82,13 +81,27 @@ function exportedQuestion(kind: 'other' | 'same', name: string, open: () => void
   };
 }
 
+// The document of one moment, with the changes that an export makes in an edited one.
+interface Writing {
+  // Null if the document has the content that was read.
+  edits: ExportedEdits | null;
+  json(done: (content: Blob) => void): void;
+  page(): Promise<Blob>;
+}
+
+export interface ExportSource {
+  // Names the document that is shown. An edit makes another one, and undo gives back the one before.
+  version(): unknown;
+  write(clock: ExportClock): Writing;
+}
+
 interface ExportContext {
   owner: Document;
-  original: SpdxDocument;
-  pageParts: Omit<PageInput, 'lang'>;
+  title: string;
+  source: ExportSource;
   now: () => Date;
   host: ExportHost;
-  state: { readonly doc: SpdxDocument; readonly renames: Renames; readonly lang: Lang };
+  lang: () => Lang;
   validated(): boolean;
   render(): void;
 }
@@ -110,23 +123,15 @@ interface ExportCommands {
   exportHtml(): void;
 }
 
-export function exportCommands({ owner, original, pageParts, now, host, state, validated, render }: ExportContext): ExportCommands {
-  const dialog = buildQuestionDialog(owner, () => state.lang, { dialog: 'exported-dialog', text: 'exported-text', no: 'exported-decline', yes: 'exported-open' }, exportedQuestion('other', '', () => {}));
-  let exportedDocument = state.doc;
-  let lastExport: Omit<EditedExport, 'document'> | null = null;
+export function exportCommands({ owner, title, source, now, host, lang, validated, render }: ExportContext): ExportCommands {
+  const dialog = buildQuestionDialog(owner, lang, { dialog: 'exported-dialog', text: 'exported-text', no: 'exported-decline', yes: 'exported-open' }, exportedQuestion('other', '', () => {}));
+  let exportedVersion = source.version();
+  let lastExport: ExportedEdits | null = null;
   let exportedUnvalidated = false;
   let unconfirmed: string | null = null;
-  let noticeDocument = state.doc;
+  let noticeVersion = exportedVersion;
 
-  function written(): { exported: SpdxDocument; editedExport: EditedExport | null } {
-    const editedExport = withNewCreationInfo(original, state.doc, { now: now(), version: TOOL_VERSION, renames: state.renames });
-    return { exported: editedExport?.document ?? state.doc, editedExport };
-  }
-
-  function pageBlob(exported: SpdxDocument): Promise<Blob> {
-    const page = exportedPage({ ...pageParts, lang: state.lang }, exported);
-    return page.then((parts) => blobInBatches(parts, 'text/html'));
-  }
+  const write = (): Writing => source.write({ now: now(), version: TOOL_VERSION });
 
   function forget(): void {
     lastExport = null;
@@ -134,30 +139,30 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     unconfirmed = null;
   }
 
-  function noteExported(exported: SpdxDocument, editedExport: Omit<EditedExport, 'document'> | null, unsure: string | null = null): void {
-    if (unsure === null) exportedDocument = exported;
-    noticeDocument = exported;
+  function noteExported(version: unknown, edits: ExportedEdits | null, unsure: string | null = null): void {
+    if (unsure === null) exportedVersion = version;
+    noticeVersion = version;
     unconfirmed = unsure;
     exportedUnvalidated = !validated();
-    lastExport = editedExport ? { newInfo: editedExport.newInfo, documentId: editedExport.documentId, verified: editedExport.verified, references: editedExport.references } : null;
+    lastExport = edits;
     render();
   }
 
   // A frame cannot see whether its embedding page blocked the download, so there an edited document stays not exported.
-  function delivered(name: string, content: Blob, doc: SpdxDocument, editedExport: EditedExport | null): boolean {
+  function delivered(name: string, content: Blob, version: unknown, edits: ExportedEdits | null): boolean {
     download(owner, name, content);
-    const counted = !host.framed || doc === exportedDocument;
-    noteExported(doc, editedExport, counted ? null : name);
+    const counted = !host.framed || version === exportedVersion;
+    noteExported(version, edits, counted ? null : name);
     return counted;
   }
 
   async function exportAs(): Promise<void> {
-    const doc = state.doc;
-    const { exported, editedExport } = written();
+    const version = source.version();
+    const written = write(), { edits } = written;
     // The picker opens before the compression ends, while the click still counts as a user activation.
-    const page = pageBlob(exported);
+    const page = written.page();
     const current = locationFileName(host.location.pathname);
-    const name = `${editedStem(htmlStem(current) ?? fileStem(pageParts.title), !sameDocument(original, doc))}.html`;
+    const name = `${editedStem(htmlStem(current) ?? fileStem(title), edits !== null)}.html`;
     let chosen = name;
     let picked = false;
     if (host.pick) {
@@ -169,8 +174,8 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
         picked = true;
       } catch {}
     }
-    if (picked) noteExported(doc, editedExport);
-    else if (!delivered(name, await page, doc, editedExport)) return;
+    if (picked) noteExported(version, edits);
+    else if (!delivered(name, await page, version, edits)) return;
     const html = await page;
     const same = picked && chosen === current;
     dialog.ask(exportedQuestion(same ? 'same' : 'other', chosen, () => {
@@ -181,26 +186,26 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
 
   return {
     dialog,
-    notExported: () => state.doc !== exportedDocument,
+    notExported: () => source.version() !== exportedVersion,
     notice() {
-      if (state.doc !== noticeDocument) return { text: '', unconfirmed: false };
-      const parts = unconfirmed === null ? [] : [text(state.lang, 'exportUnconfirmed', { name: unconfirmed, button: text(state.lang, 'exportReceived') })];
+      if (source.version() !== noticeVersion) return { text: '', unconfirmed: false };
+      const parts = unconfirmed === null ? [] : [text(lang(), 'exportUnconfirmed', { name: unconfirmed, button: text(lang(), 'exportReceived') })];
       if (lastExport) {
-        if (lastExport.newInfo === 'none') parts.push(text(state.lang, 'exportedWithoutNewCreationInfo'));
+        if (lastExport.newInfo === 'none') parts.push(text(lang(), 'exportedWithoutNewCreationInfo'));
         else {
-          parts.push(text(state.lang, 'exportedWithNewCreationInfo', { tool: TOOL_NAME }));
-          if (lastExport.newInfo === 'created') parts.push(text(state.lang, 'exportedNoDocument'));
-          else if (lastExport.documentId === null) parts.push(text(state.lang, 'exportedNoIdentifier'));
-          else parts.push(text(state.lang, 'exportedIdentifier', { id: lastExport.documentId }));
+          parts.push(text(lang(), 'exportedWithNewCreationInfo', { tool: TOOL_NAME }));
+          if (lastExport.newInfo === 'created') parts.push(text(lang(), 'exportedNoDocument'));
+          else if (lastExport.documentId === null) parts.push(text(lang(), 'exportedNoIdentifier'));
+          else parts.push(text(lang(), 'exportedIdentifier', { id: lastExport.documentId }));
         }
-        if (lastExport.references > 0) parts.push(text(state.lang, 'exportedMoved', { count: lastExport.references }));
-        if (lastExport.verified) parts.push(text(state.lang, 'exportedVerification'));
+        if (lastExport.references > 0) parts.push(text(lang(), 'exportedMoved', { count: lastExport.references }));
+        if (lastExport.verified) parts.push(text(lang(), 'exportedVerification'));
       }
-      if (exportedUnvalidated && !validated()) parts.push(text(state.lang, 'exportedUnvalidated'));
+      if (exportedUnvalidated && !validated()) parts.push(text(lang(), 'exportedUnvalidated'));
       return { text: parts.join(' '), unconfirmed: unconfirmed !== null };
     },
     // The person says that the download arrived, which the frame cannot see.
-    received: () => noteExported(noticeDocument, lastExport),
+    received: () => noteExported(noticeVersion, lastExport),
     dismiss() {
       forget();
       render();
@@ -208,14 +213,12 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     forget,
     exportAs,
     exportJson() {
-      const { exported, editedExport } = written();
-      delivered(`${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(exported), 'application/ld+json'), state.doc, editedExport);
+      const version = source.version(), { edits, json } = write();
+      json((content) => delivered(`${fileStem(title)}.json`, content, version, edits));
     },
     exportHtml() {
-      const doc = state.doc;
-      const { exported, editedExport } = written();
-      const name = `${fileStem(pageParts.title)}.html`;
-      void pageBlob(exported).then((page) => delivered(name, page, doc, editedExport));
+      const version = source.version(), { edits, page } = write();
+      void page().then((content) => delivered(`${fileStem(title)}.html`, content, version, edits));
     },
   };
 }
