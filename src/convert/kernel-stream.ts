@@ -35,7 +35,7 @@ type Reading = ReturnType<typeof encoding>;
 const TURN_MS = 10;
 const CHUNK = 1 << 20;
 
-const STOPPED = 'The conversion stopped. The document needs more than the 4 GB of memory that WebAssembly has, or spdx3tohtml has a fault. Divide a large document into smaller ones. If the document is small, report the fault at https://github.com/KazuyoshiAkiyama/spdx3tohtml/issues';
+const STOPPED = 'spdx3tohtml stopped. The document needs more than the 4 GB of memory that WebAssembly has, or spdx3tohtml has a fault. Divide a large document into smaller ones. If the document is small, report the fault at https://github.com/KazuyoshiAkiyama/spdx3tohtml/issues';
 
 export async function refusing<T>(prefix: string, work: () => Promise<T>): Promise<T> {
   try {
