@@ -129,7 +129,7 @@ async function drivePanel({ page, role, note, shot, clipboard }) {
 }
 
 // The control is not in each of today's pages, so the page is compared with what the control said.
-async function driveRelated({ page, role, note }) {
+async function driveRelated({ page }) {
   const label = () => page.locator('[data-role="details-panel-label"]').innerText(), choice = page.locator('[data-role="details-go-to-choice"]');
   await page.locator('[data-tab="licenses"]').click();
   await waitForRender(page);
@@ -144,7 +144,7 @@ async function driveRelated({ page, role, note }) {
     const isThere = (await label()).startsWith(name), isSelected = await page.locator('.tabulator-row[aria-selected="true"], .tabulator-row.selected').count() > 0;
     await page.goBack();
     await waitForRender(page);
-    if (!isThere || await label() !== first) throw new Error(`The related element ${name} was not shown, or Back did not return from it (row marked: ${isSelected})`);
+    if (!isThere || !isSelected || await label() !== first) throw new Error(`The related element ${name} or its row was not shown, or Back did not return from it`);
   }
   console.log(`went to ${Math.min(count, 5)} of ${count} related elements and back`);
 }
