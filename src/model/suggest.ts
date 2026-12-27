@@ -5,20 +5,20 @@ import type { Json, JsonObject } from './json.ts';
 const SUGGESTION_LIMIT = 100;
 
 interface Suggestions {
-  shown: readonly string[];
+  shown: readonly Candidate[];
   more: number;
 }
 
-export function filterCandidates(values: readonly string[], query: string): Suggestions {
+export function filterCandidates(candidates: readonly Candidate[], query: string): Suggestions {
   const needle = query.trim().toLowerCase();
-  let matched: readonly string[] = values;
+  let matched = candidates;
   if (needle !== '') {
-    const starts: string[] = [];
-    const contains: string[] = [];
-    for (const value of values) {
-      const at = value.toLowerCase().indexOf(needle);
-      if (at === 0) starts.push(value);
-      else if (at > 0) contains.push(value);
+    const starts: Candidate[] = [];
+    const contains: Candidate[] = [];
+    for (const candidate of candidates) {
+      const at = candidate.value.toLowerCase().indexOf(needle);
+      if (at === 0) starts.push(candidate);
+      else if (at > 0) contains.push(candidate);
     }
     matched = [...starts, ...contains];
   }

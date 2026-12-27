@@ -42,10 +42,9 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
   input.setAttribute('autocomplete', 'off');
 
   const multiline = options.multiline === true;
-  let values: readonly string[] | undefined;
-  const counts = new Map<string, number>();
+  let candidates: readonly Candidate[] | undefined;
   let typed = false;
-  let shown: readonly string[] = [];
+  let shown: readonly Candidate[] = [];
   let items: HTMLElement[] = [];
   let active = -1;
 
@@ -101,21 +100,16 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
       hide();
       return;
     }
-    if (!values) {
-      const candidates = options.candidates();
-      values = candidates.map((candidate) => candidate.value);
-      for (const candidate of candidates) counts.set(candidate.value, candidate.count);
-    }
-    const found = filterCandidates(values, typed ? input.value : '');
+    candidates ??= options.candidates();
+    const found = filterCandidates(candidates, typed ? input.value : '');
     shown = found.shown;
-    items = shown.map((value, at) => {
+    items = shown.map(({ value, count }, at) => {
       const item = owner.createElement('li');
       item.id = `${list.id}-${at}`;
       item.dataset['role'] = 'combobox-option';
       item.dataset['value'] = value;
       item.setAttribute('role', 'option');
       item.textContent = value;
-      const count = counts.get(value) ?? 0;
       if (count > 0) item.dataset['count'] = String(count);
       if (value === input.value) item.classList.add('combobox-current');
       // A press on a candidate must not take the focus from the input.
@@ -175,7 +169,7 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
         return;
       }
       case 'Enter': {
-        const chosen = isOpen() ? shown[active] : undefined;
+        const chosen = isOpen() ? shown[active]?.value : undefined;
         if (multiline && chosen === undefined) return;
         event.preventDefault();
         event.stopPropagation();

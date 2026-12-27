@@ -12,14 +12,15 @@ import { mountPlainGrid } from './support/plain-grid.ts';
 import { loadValidator } from './support/validation.ts';
 
 const PURPOSES = ['application', 'archive', 'container', 'install', 'library', 'operatingSystem', 'other'];
+const shownFor = (values: readonly string[], query: string) => filterCandidates(values.map((value) => ({ value, count: 0 })), query).shown.map(({ value }) => value);
 
 describe('candidate filter', () => {
   it('keeps the order given for an empty text, ranks the values that start with the text first, and compares without case', () => {
-    assert.deepEqual(filterCandidates(['b', 'a', 'c'], '').shown, ['b', 'a', 'c']);
-    assert.deepEqual(filterCandidates(PURPOSES, 'a').shown, ['application', 'archive', 'container', 'install', 'library', 'operatingSystem']);
-    assert.deepEqual(filterCandidates(PURPOSES, 'o').shown, ['operatingSystem', 'other', 'application', 'container']);
-    assert.deepEqual(filterCandidates(PURPOSES, 'INS').shown, ['install']);
-    assert.deepEqual(filterCandidates(['MIT', 'mit-0', 'Permit'], 'mit').shown, ['MIT', 'mit-0', 'Permit']);
+    assert.deepEqual(shownFor(['b', 'a', 'c'], ''), ['b', 'a', 'c']);
+    assert.deepEqual(shownFor(PURPOSES, 'a'), ['application', 'archive', 'container', 'install', 'library', 'operatingSystem']);
+    assert.deepEqual(shownFor(PURPOSES, 'o'), ['operatingSystem', 'other', 'application', 'container']);
+    assert.deepEqual(shownFor(PURPOSES, 'INS'), ['install']);
+    assert.deepEqual(shownFor(['MIT', 'mit-0', 'Permit'], 'mit'), ['MIT', 'mit-0', 'Permit']);
   });
 });
 
