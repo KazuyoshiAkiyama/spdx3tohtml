@@ -158,10 +158,14 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     // set, unset and remove give false for what is read-only.
     set({ index, key }: CellSource, value: Json): boolean {
       const own = partOf([index]), element = graphOf(own)[0]!, former = element[key];
-      if (key === (typeof element['spdxId'] === 'string' ? 'spdxId' : '@id') && typeof former === 'string' && typeof value === 'string' && former !== value && !isTaken(former, index)) {
+      const id = element['spdxId'], isBeside = key === '@id' && typeof id === 'string';
+      // A reference to an id that stands under both keys names the spdxId.
+      if ((key === 'spdxId' || key === '@id') && typeof former === 'string' && typeof value === 'string' && former !== value && !(isBeside && former === id) && !isTaken(former, index)) {
         // A read-only element inside can name the former id too.
         if (changesReadOnly(own, renameElement(own, 0, key, value, new Map()).document, 0)) return false;
-        make([{ do: 'rename', node: index, text: value }]);
+        const rename: Operation = { do: 'rename', node: index, text: value };
+        // The library renames an `@id` only of a node without an `spdxId`.
+        make(isBeside ? [{ do: 'set', node: index, key: 'spdxId', text: 'null' }, rename, { do: 'set', node: index, key: 'spdxId', text: JSON.stringify(id) }] : [rename]);
         return true;
       }
       // The SpdxDocument can name every element, so it is read only for a value with references, whose unknown ids it must import.

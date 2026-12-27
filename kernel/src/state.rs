@@ -169,7 +169,8 @@ impl State {
         let Version { made, renames, .. } = &self.versions[self.now];
         let before = &made.as_ref().expect("`show` made it").tabs.document;
         let mut renames = renames.clone();
-        for &node in changed {
+        // A change can have several operations for a node.
+        for node in BTreeSet::from_iter(changed.iter().copied()) {
             let ids = ids_in(before, node)
                 .into_iter()
                 .zip(ids_in(&self.document, node));

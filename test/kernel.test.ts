@@ -7,7 +7,7 @@ import { fromBase64 } from '../src/app/open-kernel.ts';
 import { change, copiedOf, detailsOf, editing, encoding, exportPieces, giveCells, impactOf, legalClassesOf, legalTypesOf, opening, perVersion, readFindings, removalOf, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { assignRelationships, createElement, createRelationship, deleteImpact, removeElementCascade, setProperty } from '../src/model/edit.ts';
+import { assignRelationships, createElement, createRelationship, deleteImpact, removeElementCascade, renameElement, setProperty } from '../src/model/edit.ts';
 import { copyFragment, pasteFragment } from '../src/model/fragment.ts';
 import { isKindOf } from '../src/model/classify.ts';
 import { documentIndex } from '../src/model/index.ts';
@@ -226,6 +226,18 @@ describe('an export of an edited document on the kernel', () => {
     page.set(3, 'spdxId', 'given');
     page.set(2, 'spdxId', 'too');
     page.exported();
+  });
+
+  it('counts the references to an @id beside an spdxId after several changes, and leaves those that name the spdxId too', () => {
+    const page = open(doc(), pack('p', { '@id': '_:at' }), pack('u', { suppliedBy: '_:at', originatedBy: ['p'] }));
+    for (const id of ['_:b', '_:c']) page.set(2, '@id', id);
+    assert.equal(page.exported()?.references, 1);
+    page.set(2, '@id', '_:at');
+    assert.equal(page.exported(), null);
+    const side = openText(JSON.stringify({ '@graph': [pack('p', { '@id': 'p' }), pack('u', { suppliedBy: 'p' })] }));
+    editingOf(side).set({ index: 0, key: '@id' }, 'new');
+    const [renamed, user] = graphOf(parseDocument(exported(side)));
+    assert.deepEqual([renamed?.['spdxId'], renamed?.['@id'], user?.['suppliedBy']], ['p', 'new', 'p']);
   });
 
   it('knows nothing of an id that was taken back', () => {
@@ -474,11 +486,11 @@ describe('the kernel', () => {
     assert.equal(JSON.stringify([counts, comment, rest['x_\ufffd'], rest['spdxId']]), JSON.stringify([[2, 3, 1], 'x', [{ '\ufffd': '\ufffd' }], 'urn:\ufffd']));
   });
 
-  it('changes only the @id of an element that has a spdxId too, as the code of today does', () => {
+  it('moves the references to the @id of an element that has a spdxId too, as the code of today does', () => {
     const text = JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'a', '@id': 'b' }, { type: 'Relationship', spdxId: 'r', from: 'a', to: ['b'], relationshipType: 'contains' }] });
     const side = openText(text);
     editingOf(side).set({ index: 0, key: '@id' }, 'c');
-    assert.equal(exported(side), indented(setProperty(parseDocument(text), 0, '@id', 'c')));
+    assert.equal(exported(side), indented(renameElement(parseDocument(text), 0, '@id', 'c', new Map()).document));
   });
 
   it('renames also in references that are objects, which is a decided difference from the code of today', () => {

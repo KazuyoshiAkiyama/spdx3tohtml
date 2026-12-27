@@ -138,8 +138,9 @@ export function compareEdits(name: string, text: string, { steps, every, seed, v
     const action = graph.length === 0 ? 'add' : pick(['set', 'set', 'set', 'value', 'unset', 'add', 'about', 'relate', 'assign', 'paste', 'remove', 'undo', 'undo', 'redo']), label = `${name}, seed ${seed}, step ${step}, ${action} ${index}`;
     if (action === 'set') {
       const ids = graph.map(elementId).filter((id) => id !== undefined), chosen = pick(KEYS);
-      // The cell of the id edits the property that holds it.
-      const key = chosen === 'spdxId' && graph[index]!['spdxId'] === undefined ? '@id' : chosen;
+      // The cell of the id edits the property that holds it. The panel also edits an `@id` beside an `spdxId`, which today's page renames as the spdxId if both are the same.
+      const { spdxId, '@id': atId } = graph[index]!, isBeside = step % 2 === 0 && atId !== undefined && atId !== spdxId;
+      const key = chosen === 'spdxId' && (spdxId === undefined || isBeside) ? '@id' : chosen;
       const value = chosen === 'spdxId' ? pick([`urn:new:${step}`, `urn:new:${step}`, ids[0] ?? '', '']) : key === 'suppliedBy' || key === 'software_snippetFromFile' ? pick([...ids.slice(random(ids.length)).slice(0, 1), 'urn:unknown:2', 'urn:unknown:3']) : pick(TEXTS);
       const next = setToday(states[now]!, index, key, value);
       const isRefused = PROTECTED.has(key) && (value.trim() === '' || edits.isTaken(value, nodes[index]!));
