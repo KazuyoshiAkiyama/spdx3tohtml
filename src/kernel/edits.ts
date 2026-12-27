@@ -1,31 +1,25 @@
-// The edits of the table, made by the TypeScript of src/model/ on the few elements that they read. Removing is in the kernel, because any number of elements can name the removed one.
-import { cellEditor, PROTECTED, type CellEditor, type CellValue } from '../model/cell-edit.ts';
+// The edits of the table and the details panel, made by the TypeScript of src/model/ on the few elements that they read. Removing is in the kernel, because any number of elements can name the removed one.
+import { cellEditor, type CellEditor } from '../model/cell-edit.ts';
 import type { CellSource } from '../model/cell.ts';
-import { isReadOnly } from '../model/classify.ts';
+import { isReadOnly, primaryType } from '../model/classify.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../model/document.ts';
-import { changesReadOnly, createElement, setProperty } from '../model/edit.ts';
+import { changesReadOnly, createElement, removeProperty, setProperty } from '../model/edit.ts';
 import { referenceIds } from '../model/integrity.ts';
-import { operationsArgument, wordsAsBytes, type Kernel, type Operation } from './kernel.ts';
+import type { Json } from '../model/json.ts';
+import { candidatesOf } from './details.ts';
+import { operationsArgument, type Kernel, type Operation } from './kernel.ts';
 import { findingsAfter, type Findings, type Given } from './rows.ts';
-
-function elements({ calls }: Kernel, nodes: Iterable<number>): string {
-  calls.put(wordsAsBytes(nodes));
-  calls.call('elements');
-  return calls.text();
-}
+import { defined, elementsJson } from './view.ts';
 
 function frame({ calls }: Kernel): number[] {
   calls.call('frame');
   return [...calls.words()];
 }
 
-// The nodes that have the id, and whether those or an object inside a node have it.
-function defined({ calls }: Kernel, id: string): { nodes: Uint32Array; isDefined: boolean } {
-  calls.put(new TextEncoder().encode(id));
-  return { isDefined: calls.call('defined') === 1, nodes: calls.words() };
-}
+// JSON.stringify writes a lone surrogate, and nothing else, as \ud800 to \udfff.
+const HALF = /(?<!\\)(?:\\\\)*\\ud[89a-f]/g;
+const halvesOf = ({ do: name, key = '', text = '' }: Operation): number => [JSON.stringify(key), name === 'rename' ? JSON.stringify(text) : text].join().match(HALF)?.length ?? 0;
 
-// Gives the nodes that the operations were for.
 export function change({ calls }: Kernel, operations: readonly Operation[]): Uint32Array {
   calls.put(operationsArgument(operations));
   calls.accepted(calls.call('edit'));
@@ -49,7 +43,8 @@ export function perVersion<T>(side: Kernel, kept = new Map<number, T>()) {
 }
 
 // shortcut: a document that lists its elements in `element` crosses as a whole with each new one, until the kernel offers Change::insert of spdx3-rs.
-export function editing(side: Kernel, first: Findings) {
+// `replaced` is told how many lone surrogates of an edit became U+FFFD.
+export function editing(side: Kernel, first: Findings, replaced?: (count: number) => void) {
   const findings = perVersion<Findings>(side);
   findings.set(first);
   const now = (): Findings => {
@@ -59,9 +54,10 @@ export function editing(side: Kernel, first: Findings) {
   };
   // `ids` are defined in the document, outside of the nodes.
   const partOf = (nodes: Iterable<number>, ids: readonly string[] = []): SpdxDocument => {
-    const known = elements(side, nodes).slice(1, -1), stubs = ids.map((spdxId) => JSON.stringify({ spdxId }));
+    const known = elementsJson(side, nodes).slice(1, -1), stubs = ids.map((spdxId) => JSON.stringify({ spdxId }));
     return parseDocument(`{"@graph":[${[known, ...stubs].filter((text) => text !== '').join()}]}`);
   };
+  const isTaken = (id: string, node: number): boolean => defined(side, id).nodes.some((other) => other !== node);
   const elementOf = (node: number) => graphOf(partOf([node]))[0]!;
 
   function operationsOf(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument): Operation[] {
@@ -75,44 +71,56 @@ export function editing(side: Kernel, first: Findings) {
     });
   }
 
-  function make(edit: () => void): void {
-    const before = now();
-    edit();
+  // Gives the nodes that the operations were for.
+  function make(operations: readonly Operation[]): Uint32Array {
+    const before = now(), nodes = change(side, operations), halves = operations.reduce((sum, operation) => sum + halvesOf(operation), 0);
     findings.set(findingsAfter(side, before));
+    if (halves > 0) replaced?.(halves);
+    return nodes;
+  }
+
+  // False if the edit changes what is read-only.
+  function apply(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument, at: number): boolean {
+    if (changesReadOnly(before, after, at)) return false;
+    make(operationsOf(nodes, before, after));
+    return true;
   }
 
   return {
     given: (): Given => now().given,
-    editor: ({ index, key }: CellSource): CellEditor => cellEditor(partOf([index]), { index: 0, key }),
+    editor({ index, key }: CellSource): CellEditor {
+      const part = partOf([index]), editor = cellEditor(part, { index: 0, key });
+      return editor.kind === 'text' ? { ...editor, candidates: () => candidatesOf(side, primaryType(graphOf(part)[0]!), key) } : editor;
+    },
 
-    // False if the value is refused, as editCell of src/app/edit-commands.ts.
-    set({ index, key }: CellSource, value: CellValue): boolean {
-      const isId = key === 'spdxId' || key === '@id';
-      const others = isId && typeof value === 'string' && defined(side, value).nodes.some((node) => node !== index);
-      if (PROTECTED.has(key) && (typeof value !== 'string' || value.trim() === '' || others)) return false;
+    isTaken,
+
+    // set, unset and remove give false for what is read-only.
+    set({ index, key }: CellSource, value: Json): boolean {
       const element = elementOf(index), former = element[key], { document } = side.facts();
-      if (isId && typeof former === 'string' && former !== value && !isReadOnly(element) && defined(side, former).nodes.length === 1) {
-        make(() => change(side, [{ do: 'rename', node: index, text: String(value) }]));
+      if ((key === 'spdxId' || key === '@id') && typeof former === 'string' && typeof value === 'string' && former !== value && !isReadOnly(element) && !isTaken(former, index)) {
+        make([{ do: 'rename', node: index, text: value }]);
         return true;
       }
-      const nodes = [...new Set([index, document ?? index])].sort((a, b) => a - b), at = nodes.indexOf(index);
-      const ids = referenceIds(key, value).filter((id) => defined(side, id).isDefined);
-      const before = partOf(nodes, ids), after = setProperty(before, at, key, value);
-      if (changesReadOnly(before, after, at)) return false;
-      make(() => change(side, operationsOf(nodes, before, after)));
-      return true;
+      // Only the import of an unknown id changes the SpdxDocument, which can name every element.
+      const named = referenceIds(key, value), nodes = [...new Set([index, named.length > 0 ? document ?? index : index])].sort((a, b) => a - b), at = nodes.indexOf(index);
+      const before = partOf(nodes, named.filter((id) => defined(side, id).isDefined));
+      return apply(nodes, before, setProperty(before, at, key, value), at);
+    },
+    unset(node: number, key: string): boolean {
+      const before = partOf([node]);
+      return apply([node], before, removeProperty(before, 0, key), 0);
     },
     // Gives the node of the new element.
     add(type: string, name: string, newId?: () => string): number {
       const nodes = frame(side), before = partOf(nodes);
-      let node = 0;
-      make(() => { node = change(side, operationsOf(nodes, before, createElement(before, { type, name }, newId))).at(-1)!; });
-      return node;
+      return make(operationsOf(nodes, before, createElement(before, { type, name }, newId))).at(-1)!;
     },
-    // False for an element that cannot be edited.
     remove(node: number): boolean {
       if (isReadOnly(elementOf(node))) return false;
-      make(() => removeNode(side, node));
+      const before = now();
+      removeNode(side, node);
+      findings.set(findingsAfter(side, before));
       return true;
     },
   };

@@ -1,0 +1,38 @@
+import { candidatesOf, copyOf, detailsOf, idOfNode, impactOf, type Kernel } from '../../src/kernel/index.ts';
+import { primaryType } from '../../src/model/classify.ts';
+import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
+import { deleteImpact } from '../../src/model/edit.ts';
+import { copyFragment } from '../../src/model/fragment.ts';
+import { documentIndex } from '../../src/model/index.ts';
+import { inspect, type Inspected } from '../../src/model/inspect.ts';
+import { relatedOf, type RelatedList } from '../../src/model/popup.ts';
+import { propertyCandidates } from '../../src/model/suggest.ts';
+import { same } from './kernel-views.ts';
+
+const MOST = 400;
+
+// Compares what the panel shows of elements that are spread over the document. `nodes` are their numbers in the kernel.
+export function compareDetails(name: string, doc: SpdxDocument, side: Kernel, nodes: readonly number[]): void {
+  const graph = graphOf(doc), source = documentIndex(doc), places = new Map(nodes.map((node, at) => [node, at])), placeOf = (node: number): number => places.get(node)!;
+  const placedList = ({ listed, total }: RelatedList): RelatedList => ({ total, listed: listed.map((other) => ({ ...other, index: placeOf(other.index) })) });
+  const placed = ({ index, linked, ...rest }: Inspected): Inspected => ({
+    ...rest, index: placeOf(index),
+    linked: linked && { relations: linked.relations, licenses: linked.licenses.map((note) => ({ ...note, relationship: placeOf(note.relationship), licenses: note.licenses.map((chip) => ({ ...chip, index: chip.index === null ? null : placeOf(chip.index) })) })) },
+  });
+  const asked = new Map<string, [type: string, key: string]>();
+  for (let at = 0; at < graph.length; at += Math.ceil(graph.length / MOST)) {
+    const label = `${name}: details of ${at}`, node = nodes[at]!, { shown, related, loops } = detailsOf(side, node, null);
+    // The kernel gives a number that is too large for JavaScript as null, as the export does.
+    const today = inspect(source, at, null)!;
+    // relationLines finds nothing for an empty id, and relatedOf does.
+    if (elementId(graph[at]!) === '') shown.linked = today.linked;
+    same(label, { ...today, element: JSON.parse(JSON.stringify(today.element)) }, placed({ ...shown, element: JSON.parse(JSON.stringify(shown.element)) }));
+    same(`${label}, referenced by`, relatedOf(source, at, 'referencedBy'), placedList(related.referencedBy));
+    same(`${label}, references`, relatedOf(source, at, 'references'), placedList(related.references));
+    same(`${label}, impact`, deleteImpact(doc, at), impactOf(side, node));
+    same(`${label}, copy`, copyFragment(doc, [at], false).text, copyOf(side, node, loops));
+    same(`${label}, id`, elementId(graph[at]!) ?? null, idOfNode(side, node));
+    for (const key of Object.keys(graph[at]!)) asked.set(`${primaryType(graph[at]!)} ${key}`, [primaryType(graph[at]!), key]);
+  }
+  for (const [label, [type, key]] of [...asked].slice(0, 60)) same(`${name}: values of ${label}`, propertyCandidates(doc, type, key), candidatesOf(side, type, key));
+}

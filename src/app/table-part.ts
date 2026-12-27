@@ -9,6 +9,7 @@ import { createTablePage, type TablePage } from './table-page.ts';
 import { PAGE_ROWS } from './table-pager.ts';
 import type { Grid, GridMount, SelectHow } from './table.ts';
 import type { Lang } from '../html/page.ts';
+import { PROTECTED } from '../model/cell-edit.ts';
 import { ADD_ROW, activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
 import { displayName, type GridTab, type TabId } from '../model/tabs.ts';
 import { countIn, documentTab, elementAt, tableView, type editing, type Kernel } from '../kernel/index.ts';
@@ -140,6 +141,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
       return tab === 'document' ? 0 : rowIn(everyRow(tab), { node })?.rowCount ?? 0;
     },
     edit: (source, value) => {
+      if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || edits.isTaken(value, source.index))) return false;
       const isDone = state.edit(() => edits.set(source, value));
       page.render();
       return isDone;

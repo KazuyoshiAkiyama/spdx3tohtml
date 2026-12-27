@@ -6,14 +6,16 @@ import { kernelRows, type Question } from '../src/app/kernel-rows.ts';
 import { fromBase64 } from '../src/app/open-kernel.ts';
 import { change, editing, encoding, exportPieces, giveCells, opening, perVersion, readFindings, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
-import { parseDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument } from '../src/model/document.ts';
 import { createElement, setProperty } from '../src/model/edit.ts';
 import { isKindOf } from '../src/model/classify.ts';
 import { documentIndex } from '../src/model/index.ts';
+import type { Json } from '../src/model/json.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
 import { cellText, NO_FILTERS, propertyColumnId, type Row } from '../src/model/tables.ts';
 import { vexFindings } from '../src/model/vex.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
+import { documents } from './support/expected.ts';
 import { answersOf, shownNodes } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, REFUSED } from './support/kernel-documents.ts';
 import { compareEdits } from './support/kernel-edits.ts';
@@ -29,6 +31,8 @@ describe('the kernel gives what the code of today gives', () => {
   for (const [name, text] of Object.entries(DOCUMENTS).filter(([name]) => !HEAVY.includes(name))) it(`for ${name}`, () => compareDocument(name, text));
 
   for (const name of ['rich-sample.spdx.json', 'vex/sbom.spdx.json']) it(`for ${name}`, () => compareDocument(name, fixture(name)));
+
+  for (const { name, text } of documents().filter(({ name }) => /^(rare-order|hub)-/.test(name))) it(`for ${name}`, () => compareDocument(name, text));
 
   for (const name of ['minimum-elements.spdx.json', 'incomplete-sample.spdx.json']) it(`after random edits of ${name}`, () => compareEdits(name, fixture(name), { steps: 60, every: 20, seed: 1 }));
 });
@@ -149,6 +153,25 @@ describe('the kernel', () => {
     edits.set({ index: 2, key: 'suppliedBy' }, 'inside');
     edits.add('software_File', 'x', id);
     assert.equal(exported(side), indented(createElement(setProperty(parseDocument(text), 2, 'suppliedBy', 'inside'), { type: 'software_File', name: 'x' }, id)));
+  });
+
+  it('takes no CreationInfo with a list of types for a new element, as the code of today does', () => {
+    const info = (id: string, type: string | string[]): object => ({ type, '@id': id, created: '2026-01-01T00:00:00Z' });
+    const text = JSON.stringify({ '@graph': [info('_:list', ['CreationInfo', 'x_Own']), info('_:text', 'CreationInfo')] });
+    const side = openText(text), id = (): string => 'new';
+    editingOf(side).add('software_File', 'x', id);
+    assert.equal(exported(side), indented(createElement(parseDocument(text), { type: 'software_File', name: 'x' }, id)));
+  });
+
+  it('counts the halves of characters that an edit gives, which the library replaces', () => {
+    const side = openText(PAIR), counts: number[] = [], edits = editing(side, runThrough(readFindings(side)), (count) => counts.push(count));
+    const half = '\ud800', set = (key: string, value: Json): void => { edits.set({ index: 0, key }, value); };
+    set('comment', `a${half}b\udfff`);
+    set(`x_${half}`, [{ [half]: half }]);
+    set('spdxId', `urn:${half}`);
+    for (const whole of ['\u{1f600}', '\\ud800', 'x']) set('comment', whole);
+    const [{ comment, ...rest } = {}] = graphOf(parseDocument(exported(side)));
+    assert.equal(JSON.stringify([counts, comment, rest['x_\ufffd'], rest['spdxId']]), JSON.stringify([[2, 3, 1], 'x', [{ '\ufffd': '\ufffd' }], 'urn:\ufffd']));
   });
 
   it('renames also in references that are objects, which is a decided difference from the code of today', () => {

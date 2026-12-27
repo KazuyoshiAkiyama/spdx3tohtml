@@ -75,7 +75,7 @@ function columnAt(kernel: Kernel, tab: TabId, column: string): number {
 }
 
 // The texts of an answer by their ends. One long text is decoded sooner than many short ones.
-function textsAt({ calls }: Kernel, ends: Uint32Array): string[] {
+export function textsAt({ calls }: Kernel, ends: Uint32Array): string[] {
   const all = calls.text();
   return Array.from(ends, (end, i) => all.slice(i === 0 ? 0 : word(ends, i - 1), end));
 }
@@ -216,18 +216,24 @@ function numbersOfKey(tab: TabId, key: string): [number, number, number] {
   return tab === 'vulnerabilities' ? [NONE, node, NONE] : [node, first, second];
 }
 
-export function elementAt({ calls }: Kernel, node: number): JsonObject {
-  calls.put(wordsAsBytes([node]));
+// The JSON of a list of them.
+export function elementsJson({ calls }: Kernel, nodes: Iterable<number>): string {
+  calls.put(wordsAsBytes(nodes));
   calls.call('elements');
-  return (JSON.parse(calls.text()) as JsonObject[])[0]!;
+  return calls.text();
 }
 
-export function firstNodeOfId({ calls }: Kernel, id: string | null): number | null {
-  if (id === null) return null;
+export const elementAt = (kernel: Kernel, node: number): JsonObject => (JSON.parse(elementsJson(kernel, [node])) as JsonObject[])[0]!;
+
+export const idOfNode = ({ calls: { call, text } }: Kernel, node: number): string | null => (call('id_of_node', node) === 1 ? text() : null);
+
+// The nodes that have the id, and whether those or an object inside a node have it.
+export function defined({ calls }: Kernel, id: string): { nodes: Uint32Array; isDefined: boolean } {
   calls.put(new TextEncoder().encode(id));
-  calls.call('defined');
-  return calls.words()[0] ?? null;
+  return { isDefined: calls.call('defined') === 1, nodes: calls.words() };
 }
+
+export const firstNodeOfId = (kernel: Kernel, id: string | null): number | null => (id === null ? null : defined(kernel, id).nodes[0] ?? null);
 
 // The number of rows of a tab in a scope, as `View::in_scope` of kernel/src/view.rs.
 export const countIn = ({ calls }: Kernel, tab: TabId, scope: number): number => calls.call('count', place(tab), scope);

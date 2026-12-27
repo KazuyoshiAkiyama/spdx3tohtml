@@ -6,6 +6,7 @@ mod cells;
 mod collate;
 mod columns;
 mod depth;
+mod details;
 mod document;
 mod drawing;
 mod edits;

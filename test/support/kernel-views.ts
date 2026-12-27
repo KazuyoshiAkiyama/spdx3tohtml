@@ -9,6 +9,7 @@ import { canonical } from '../normalized.ts';
 import { GRID_TABS } from '../../src/model/tabs.ts';
 import type { Answers, TableAsk } from './expected.ts';
 import { answersOf as answersOfKernel } from './kernel-answers.ts';
+import { compareDetails } from './kernel-details.ts';
 import { NEEDLES } from './kernel-documents.ts';
 import { answersOf } from './today.ts';
 
@@ -117,6 +118,7 @@ export function compareDocument(name: string, text: string): void {
   const document = parseDocument(text.replace(HALF, '\ufffd'), { onInexactNumber: () => inexactNumbers++ }), side = openText(text), kernel = answersOfKernel(side);
   same(`${name}: warnings`, { replaced: false, halves: text.match(HALF)?.length ?? 0, inexactNumbers }, side.report);
   compareViews(name, document, kernel, graphOf(document).length > 20_000 ? undefined : NEEDLES);
+  compareDetails(name, document, side, graphOf(document).map((_, at) => at));
   same(`${name}: counts`, answersOf(document).counts(null), kernel.counts(null));
   same(`${name}: document`, tableIndexOf(document).document, side.facts().document);
   same(`${name}: export`, indented(document), kernel.exported());

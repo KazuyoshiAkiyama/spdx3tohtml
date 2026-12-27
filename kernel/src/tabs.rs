@@ -118,7 +118,7 @@ impl From<Target<'_>> for End {
 
 /// What all nodes of a class share.
 pub struct Kind {
-    class: String,
+    pub class: String,
     pub class_text: Option<TextId>,
     pub is_relationship: bool,
     pub is_element: bool,
@@ -397,6 +397,9 @@ impl Tabs {
             .map(|(node, _)| node)
     }
 
+    pub fn key(&self, property: Property) -> Option<Key> {
+        self.keys[property as usize]
+    }
     /// False only if no object of the document has the property.
     pub fn has(&self, property: Property) -> bool {
         self.keys[property as usize].is_some()
@@ -444,7 +447,7 @@ impl Tabs {
     }
 
     /// The first node with the id of the node, which gets the references to it.
-    fn first(&self, node: Node) -> u32 {
+    pub fn first(&self, node: Node) -> u32 {
         let named = node.id().and_then(|id| id.nodes().next());
         named.unwrap_or(node).at().into()
     }
@@ -504,10 +507,12 @@ impl Tabs {
 
     /// The string of displayName of src/model/tabs.ts.
     pub fn label(&self, node: u32) -> Option<Text<'_>> {
-        let object = self.node(node).object();
-        let text = |property| self.text(object, property);
-        text(Property::Expression)
-            .or_else(|| text(Property::Name))
+        self.text(self.node(node).object(), Property::Expression)
+            .or_else(|| self.node_label(node))
+    }
+    /// The string of nodeLabel of src/model/tabs.ts.
+    pub fn node_label(&self, node: u32) -> Option<Text<'_>> {
+        self.text(self.node(node).object(), Property::Name)
             .or_else(|| self.node(node).id())
             .or_else(|| self.document.text(self.kind(node).class_text?))
     }
