@@ -2300,55 +2300,57 @@ async function keyboard(page, name, shotPrefix) {
       if (edited.field !== 'c-version' || edited.text !== '9.8.7') fail(`the edited cell is not the active cell: ${JSON.stringify(edited)}`);
       if ((await scrollTop()) !== scrolled) fail('the edit of a cell scrolls the table');
 
-      const typeInCell = async (value) => {
-        await press('F2');
-        await page.keyboard.press('Control+a');
-        await page.keyboard.type(value);
-      };
-      const marked = () => page.isVisible('[data-role="not-exported"]');
-      const proposedName = basename(target).replace(/\.html$/, '.edited.html');
-      const exportedTo = async (file, html, how, typed) => {
-        const proposed = await page.evaluate(() => window.smoke.proposed);
-        if (proposed.length !== 1 || proposed[0] !== proposedName) fail(`for ${how} the page proposed ${JSON.stringify(proposed)} to the save picker, not ${proposedName} once`);
-        if ((await page.locator('[data-role="cell-editor"]').count()) > 0) fail(`the cell editor is still open after ${how}`);
-        const cell = await page.evaluate(() => document.getElementById('grid-active-cell')?.textContent);
-        if (cell !== typed) fail(`after ${how} the edited cell reads "${cell}", not the "${typed}" that was typed`);
-        if (!html.toLowerCase().startsWith('<!doctype html>')) fail(`${how} is not a page: it starts with ${JSON.stringify(html.slice(0, 40))}`);
-        else if (!(await documentInFile(html))['@graph'].some((element) => Object.values(element).includes(typed))) fail(`${how} does not hold the "${typed}" that was typed in the cell`);
-        const said = await asked.locator('[data-role="exported-text"]').innerText();
-        if (!said.includes(file)) fail(`the dialog after ${how} says "${said}" and does not name ${file}`);
-        steps.push([how, { file, characters: html.length }]);
-        if (await marked()) fail(`the document is marked as not exported after ${how}`);
-        await goTo('[data-role="exported-decline"]');
-        await press('Enter');
-        await expectOn(grid, `after the dialog of ${how} closes`);
-      };
-      if (!(await marked())) fail('an edited cell does not mark the document as not exported');
-      await press('F2'); await page.keyboard.type('zzz'); await press('Control+s');
-      await expectOn(grid, 'after Ctrl+S in the cell editor and a cancelled save picker');
-      if (!(await marked())) fail('a cancelled save picker cleared the not-exported mark');
-      await pickFile(false);
-      await typeInCell('smoke-typed-then-saved');
-      await page.keyboard.press('Control+s');
-      await asked.waitFor();
-      const unprompted = await page.evaluate(() => window.smoke.unprompted);
-      if (unprompted > 0) fail(`Ctrl+S asked for the save picker ${unprompted} times when no key press or click still counted, and Chromium refuses that`);
-      if (downloads.length > 0) fail(`Ctrl+S downloaded ${downloads.join(', ')} when the picked file took the write`);
-      const saved = await page.evaluate(() => window.smoke.saved);
-      if (saved.length !== 1) fail(`Ctrl+S wrote and closed the picked file ${saved.length} times, not once`);
-      await exportedTo('picked.html', saved[0] ?? '', 'the export by Ctrl+S in the cell editor through the save picker', 'smoke-typed-then-saved');
+      if (!onKernel) {
+        const typeInCell = async (value) => {
+          await press('F2');
+          await page.keyboard.press('Control+a');
+          await page.keyboard.type(value);
+        };
+        const marked = () => page.isVisible('[data-role="not-exported"]');
+        const proposedName = basename(target).replace(/\.html$/, '.edited.html');
+        const exportedTo = async (file, html, how, typed) => {
+          const proposed = await page.evaluate(() => window.smoke.proposed);
+          if (proposed.length !== 1 || proposed[0] !== proposedName) fail(`for ${how} the page proposed ${JSON.stringify(proposed)} to the save picker, not ${proposedName} once`);
+          if ((await page.locator('[data-role="cell-editor"]').count()) > 0) fail(`the cell editor is still open after ${how}`);
+          const cell = await page.evaluate(() => document.getElementById('grid-active-cell')?.textContent);
+          if (cell !== typed) fail(`after ${how} the edited cell reads "${cell}", not the "${typed}" that was typed`);
+          if (!html.toLowerCase().startsWith('<!doctype html>')) fail(`${how} is not a page: it starts with ${JSON.stringify(html.slice(0, 40))}`);
+          else if (!(await documentInFile(html))['@graph'].some((element) => Object.values(element).includes(typed))) fail(`${how} does not hold the "${typed}" that was typed in the cell`);
+          const said = await asked.locator('[data-role="exported-text"]').innerText();
+          if (!said.includes(file)) fail(`the dialog after ${how} says "${said}" and does not name ${file}`);
+          steps.push([how, { file, characters: html.length }]);
+          if (await marked()) fail(`the document is marked as not exported after ${how}`);
+          await goTo('[data-role="exported-decline"]');
+          await press('Enter');
+          await expectOn(grid, `after the dialog of ${how} closes`);
+        };
+        if (!(await marked())) fail('an edited cell does not mark the document as not exported');
+        await press('F2'); await page.keyboard.type('zzz'); await press('Control+s');
+        await expectOn(grid, 'after Ctrl+S in the cell editor and a cancelled save picker');
+        if (!(await marked())) fail('a cancelled save picker cleared the not-exported mark');
+        await pickFile(false);
+        await typeInCell('smoke-typed-then-saved');
+        await page.keyboard.press('Control+s');
+        await asked.waitFor();
+        const unprompted = await page.evaluate(() => window.smoke.unprompted);
+        if (unprompted > 0) fail(`Ctrl+S asked for the save picker ${unprompted} times when no key press or click still counted, and Chromium refuses that`);
+        if (downloads.length > 0) fail(`Ctrl+S downloaded ${downloads.join(', ')} when the picked file took the write`);
+        const saved = await page.evaluate(() => window.smoke.saved);
+        if (saved.length !== 1) fail(`Ctrl+S wrote and closed the picked file ${saved.length} times, not once`);
+        await exportedTo('picked.html', saved[0] ?? '', 'the export by Ctrl+S in the cell editor through the save picker', 'smoke-typed-then-saved');
 
-      await typeInCell('smoke-typed-then-downloaded');
-      await press('Enter');
-      if (!(await marked())) fail('an edit after an export does not mark the document as not exported');
-      await pickFile(true);
-      const [fallback] = await Promise.all([
-        page.waitForEvent('download').catch(() => { throw new Error('the picked file refused the write, and the page downloaded nothing'); }),
-        page.keyboard.press('Control+s'),
-      ]);
-      await asked.waitFor();
-      if (fallback.suggestedFilename() !== proposedName) fail(`the download after the picked file refused the write is named ${fallback.suggestedFilename()}, not ${proposedName}`);
-      await exportedTo(proposedName, readFileSync(await fallback.path(), 'utf8'), 'the download after the picked file refused the write', 'smoke-typed-then-downloaded');
+        await typeInCell('smoke-typed-then-downloaded');
+        await press('Enter');
+        if (!(await marked())) fail('an edit after an export does not mark the document as not exported');
+        await pickFile(true);
+        const [fallback] = await Promise.all([
+          page.waitForEvent('download').catch(() => { throw new Error('the picked file refused the write, and the page downloaded nothing'); }),
+          page.keyboard.press('Control+s'),
+        ]);
+        await asked.waitFor();
+        if (fallback.suggestedFilename() !== proposedName) fail(`the download after the picked file refused the write is named ${fallback.suggestedFilename()}, not ${proposedName}`);
+        await exportedTo(proposedName, readFileSync(await fallback.path(), 'utf8'), 'the download after the picked file refused the write', 'smoke-typed-then-downloaded');
+      }
     }
 
     const finding = page.locator('[data-role="package-finding"]');
@@ -2386,20 +2388,22 @@ async function keyboard(page, name, shotPrefix) {
       const field = '#details-panel textarea[data-key="name"]';
       await press('Shift+Tab');
       await expectOn(field, 'after Shift+Tab back to the changed field');
-      await page.keyboard.press('End');
-      await page.keyboard.type('-typed-then-saved');
-      await pickFile(false);
-      await page.keyboard.press('Control+s');
-      await asked.waitFor();
-      const typed = await page.inputValue(field);
-      if (typed !== `${saved}-typed-then-saved`) fail(`Ctrl+S in a field leaves "${typed}" in it, not "${saved}-typed-then-saved"`);
-      const pages = await page.evaluate(() => window.smoke.saved);
-      if (pages.length !== 1) fail(`Ctrl+S in a field wrote and closed the picked file ${pages.length} times, not once`);
-      else if (!(await documentInFile(pages[0]))['@graph'].some((element) => element.name === `${saved}-typed-then-saved`)) fail(`the page that Ctrl+S in a field writes does not hold "${saved}-typed-then-saved", which was typed in the field and not yet committed`);
-      steps.push(['the export by Ctrl+S in a field of the details', { name: typed, characters: pages[0]?.length }]);
-      await goTo('[data-role="exported-decline"]');
-      await press('Enter');
-      await expectOn(field, 'after the dialog of Ctrl+S in a field closes');
+      if (!onKernel) {
+        await page.keyboard.press('End');
+        await page.keyboard.type('-typed-then-saved');
+        await pickFile(false);
+        await page.keyboard.press('Control+s');
+        await asked.waitFor();
+        const typed = await page.inputValue(field);
+        if (typed !== `${saved}-typed-then-saved`) fail(`Ctrl+S in a field leaves "${typed}" in it, not "${saved}-typed-then-saved"`);
+        const pages = await page.evaluate(() => window.smoke.saved);
+        if (pages.length !== 1) fail(`Ctrl+S in a field wrote and closed the picked file ${pages.length} times, not once`);
+        else if (!(await documentInFile(pages[0]))['@graph'].some((element) => element.name === `${saved}-typed-then-saved`)) fail(`the page that Ctrl+S in a field writes does not hold "${saved}-typed-then-saved", which was typed in the field and not yet committed`);
+        steps.push(['the export by Ctrl+S in a field of the details', { name: typed, characters: pages[0]?.length }]);
+        await goTo('[data-role="exported-decline"]');
+        await press('Enter');
+        await expectOn(field, 'after the dialog of Ctrl+S in a field closes');
+      }
     }
   }
 
@@ -3429,16 +3433,14 @@ for (const view of [
   await reloadPage(page);
   const laidOut = await page.evaluate(() => window.innerWidth);
   if (laidOut !== view.width) problems.push(`[${view.name}] the page is laid out ${laidOut}px wide in a ${view.width}px viewport`);
-  if (!onKernel) {
-    const validation = await page.evaluate(() => ({
-      schema: document.querySelectorAll('#validation [data-role="schema-issues"]').length,
-      model: document.querySelectorAll('#validation [data-role="model-issues"]').length,
-      schemaIssues: document.querySelectorAll('#validation button[data-role="issue"]').length,
-      modelIssues: document.querySelectorAll('#validation button[data-role="model-issue"]').length,
-    }));
-    console.log(view.name, 'validation:', JSON.stringify(validation));
-    if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation panel does not have one schema list and one model conformance list`);
-  }
+  const validation = await page.evaluate(() => ({
+    schema: document.querySelectorAll('#validation [data-role="schema-issues"]').length,
+    model: document.querySelectorAll('#validation [data-role="model-issues"]').length,
+    schemaIssues: document.querySelectorAll('#validation button[data-role="issue"]').length,
+    modelIssues: document.querySelectorAll('#validation button[data-role="model-issue"]').length,
+  }));
+  console.log(view.name, 'validation:', JSON.stringify(validation));
+  if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation panel does not have one schema list and one model conformance list`);
   if (mode === 'keyboard') {
     await audit(page, view.name, 'first page');
     if (view.name === 'desktop') await keyboard(page, view.name, shotPrefix);

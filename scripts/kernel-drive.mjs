@@ -33,6 +33,7 @@ function around() {
     status: document.querySelector('[data-role="table-shown"]')?.innerText,
     tabs: [...document.querySelectorAll('[role=tab]')].map((tab) => tab.innerText),
     panel: document.querySelector('[data-role="document-tab"]')?.innerText,
+    validation: document.querySelector('#validation').innerText,
     hash: location.hash,
     heads: [...document.querySelectorAll('.tabulator-col')].map((head) => [head.innerText, head.getAttribute('aria-sort')]),
   };
@@ -51,6 +52,7 @@ function panel() {
     box: [box.left, box.top, box.width],
     notice: document.querySelector('[data-role="view-notice"]')?.hidden,
     undo: ['undo', 'redo'].map((name) => document.querySelector(`[data-role="${name}"]`)?.disabled),
+    validation: document.querySelector('#validation').innerText,
     hash: location.hash,
   };
 }
