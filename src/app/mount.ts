@@ -33,6 +33,7 @@ import { popupOpen, nextScreen, editNoticeShown, startScreen, type InteractionMo
 import type { GraphHosts, ShellCommands, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel, type Schedule } from './validation-view.ts';
+import { sourceOf } from '../model/validate.ts';
 import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderBreadcrumb, type EmptyReason } from './graph-chrome.ts';
 import { reportText, type Report } from './report.ts';
 import { documentExtras, focusField, renderDetails } from './details-panel.ts';
@@ -553,7 +554,7 @@ export function mount(options: MountOptions): Mounted {
       select: user((index: number) => select(index)),
     });
     detailsKey = detailsNow;
-    checks.draw(shell.validation, state.doc);
+    checks.draw(shell.validation, sourceOf(state.doc));
     paint();
   }
 

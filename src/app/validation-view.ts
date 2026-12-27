@@ -1,15 +1,14 @@
 import type { ValidateFunction } from 'ajv';
-import type { SpdxDocument } from '../model/document.ts';
-import { allIssuesInChunks, type Findings, type ValidationIssue } from '../model/validate.ts';
+import { findingsInChunks, type Findings, type ValidationIssue, type ValidationSource } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { button, el } from './dom.ts';
 
 type Validation =
-  | { kind: 'pending'; root: SpdxDocument['root'] }
-  | ({ kind: 'done'; root: SpdxDocument['root'] } & Findings)
-  | { kind: 'failed'; root: SpdxDocument['root'] };
+  | { kind: 'pending'; root: ValidationSource['root'] }
+  | ({ kind: 'done'; root: ValidationSource['root'] } & Findings)
+  | { kind: 'failed'; root: ValidationSource['root'] };
 
 export type IssuePlace = Pick<ValidationIssue, 'graphIndex' | 'field'>;
 
@@ -30,15 +29,15 @@ interface ValidationContext {
   paint(): void;
 }
 
-export function validationPanel({ owner, lang, schedule, loadValidator, onIssue, paint }: ValidationContext): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
+export function validationPanel({ owner, lang, schedule, loadValidator, onIssue, paint }: ValidationContext): { draw(host: HTMLElement, source: ValidationSource): void; done(): boolean } {
   let validation: Validation | null = null;
   let validationShown: Validation | null = null;
   let shownLang: Lang | null = null;
 
-  function validate(host: HTMLElement, doc: SpdxDocument): void {
+  function validate(host: HTMLElement, source: ValidationSource): void {
     const isFirst = validation === null;
-    const run = allIssuesInChunks(doc, VALIDATION_CHUNK, loadValidator);
-    const pending: Validation = { kind: 'pending', root: doc.root };
+    const run = findingsInChunks(source, VALIDATION_CHUNK, loadValidator);
+    const pending: Validation = { kind: 'pending', root: source.root };
     validation = pending;
     const superseded = (): boolean => validation !== pending;
     const advance = (first: boolean): void => {
@@ -48,7 +47,7 @@ export function validationPanel({ owner, lang, schedule, loadValidator, onIssue,
         for (;;) {
           const step = run.next();
           if (step.done) {
-            validation = { kind: 'done', root: doc.root, ...step.value };
+            validation = { kind: 'done', root: source.root, ...step.value };
             break;
           }
           if (schedule && performance.now() >= until) {
@@ -57,7 +56,7 @@ export function validationPanel({ owner, lang, schedule, loadValidator, onIssue,
           }
         }
       } catch {
-        validation = { kind: 'failed', root: doc.root };
+        validation = { kind: 'failed', root: source.root };
       }
       if (!first) showValidation(host, validation);
     };
@@ -75,9 +74,9 @@ export function validationPanel({ owner, lang, schedule, loadValidator, onIssue,
   }
 
   return {
-    draw(host, doc) {
+    draw(host, source) {
       const current = lang();
-      if (validation?.root !== doc.root) validate(host, doc);
+      if (validation?.root !== source.root) validate(host, source);
       if (validation && (shownLang !== current || validationShown !== validation)) {
         renderValidation(host, validation, current, onIssue);
         validationShown = validation;

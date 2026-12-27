@@ -2,7 +2,7 @@ import type { ErrorObject, ValidateFunction } from 'ajv';
 import { graphOf, type SpdxDocument } from './document.ts';
 import type { JsonObject } from './json.ts';
 import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
-import { modelIssuesInChunks, type ModelIssue } from './conformance.ts';
+import { modelIssuesOf, type ModelIssue } from './conformance.ts';
 
 export interface ValidationIssue {
   instancePath: string;
@@ -12,22 +12,42 @@ export interface ValidationIssue {
   field: string | null;
 }
 
-const issuesByRoot = new WeakMap<JsonObject, ValidationIssue[]>();
+export interface Findings {
+  issues: readonly ValidationIssue[];
+  modelIssues: readonly ModelIssue[];
+}
+
+// The document as the validation reads it. Another root object stands for another state of the document.
+export interface ValidationSource {
+  root: JsonObject;
+  // The members of @graph in their order, `size` at a time. A document without members gives one empty list.
+  members(size: number): Iterable<readonly JsonObject[]>;
+}
+
+export const sourceOf = (doc: SpdxDocument): ValidationSource => ({
+  root: doc.root,
+  * members(size) {
+    const graph = graphOf(doc);
+    for (let from = 0; from === 0 || from < graph.length; from += size) yield graph.slice(from, from + size);
+  },
+});
+
+const findingsByRoot = new WeakMap<JsonObject, Findings>();
 
 const IN_GRAPH = /^\/@graph\/(\d+)/;
 
 // The schema checks each member by itself, so a part of @graph gives the errors of the whole at shifted indexes.
-export function* schemaIssuesInChunks(doc: SpdxDocument, chunk: number, loadValidator: () => ValidateFunction): Generator<number, ValidationIssue[]> {
-  const known = issuesByRoot.get(doc.root);
+export function* findingsInChunks({ root, members }: ValidationSource, chunk: number, loadValidator: () => ValidateFunction): Generator<void, Findings> {
+  const known = findingsByRoot.get(root);
   if (known) return known;
   const validateSpdx = loadValidator();
-  const graph = graphOf(doc);
   const inGraph: ValidationIssue[] = [];
   const atRoot: ValidationIssue[] = [];
-  for (let from = 0; from === 0 || from < graph.length; from += chunk) {
-    if (from > 0) yield from;
-    if (validateSpdx({ ...doc.root, '@graph': graph.slice(from, from + chunk) })) continue;
-    const found = (validateSpdx.errors ?? []).map((error) => toIssue(error, from));
+  const modelIssues: ModelIssue[] = [];
+  let from = 0;
+  for (const part of members(chunk)) {
+    const errors = validateSpdx({ ...root, '@graph': part }) ? [] : validateSpdx.errors ?? [];
+    const found = errors.map((error) => toIssue(error, from));
     const specific = new Set<number>();
     for (const issue of found) {
       if (issue.graphIndex !== null && !isWrapperError(issue)) specific.add(issue.graphIndex);
@@ -36,22 +56,14 @@ export function* schemaIssuesInChunks(doc: SpdxDocument, chunk: number, loadVali
       if (issue.graphIndex === null) atRoot.push(issue);
       else if (!specific.has(issue.graphIndex) || !isWrapperError(issue)) inGraph.push(issue);
     }
+    for (const issue of modelIssuesOf(part, from)) modelIssues.push(issue);
+    from += part.length;
+    yield;
   }
-  const root = inGraph.length === 0 ? atRoot : atRoot.filter((issue) => !isWrapperError(issue) && !isRepeatedGraphError(issue));
-  const issues = unique([...inGraph, ...root]);
-  issuesByRoot.set(doc.root, issues);
-  return issues;
-}
-
-export interface Findings {
-  issues: readonly ValidationIssue[];
-  modelIssues: readonly ModelIssue[];
-}
-
-export function* allIssuesInChunks(doc: SpdxDocument, chunk: number, loadValidator: () => ValidateFunction): Generator<number, Findings> {
-  const issues = yield* schemaIssuesInChunks(doc, chunk, loadValidator);
-  const modelIssues = yield* modelIssuesInChunks(doc, chunk);
-  return { issues, modelIssues };
+  const ofRoot = inGraph.length === 0 ? atRoot : atRoot.filter((issue) => !isWrapperError(issue) && !isRepeatedGraphError(issue));
+  const findings = { issues: unique([...inGraph, ...ofRoot]), modelIssues };
+  findingsByRoot.set(root, findings);
+  return findings;
 }
 
 export function relationshipTypeValues(): string[] {

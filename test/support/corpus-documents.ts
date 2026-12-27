@@ -5,7 +5,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { parseDocument } from '../../src/model/document.ts';
-import { schemaIssuesInChunks } from '../../src/model/validate.ts';
+import { findingsInChunks, sourceOf } from '../../src/model/validate.ts';
 import { mount } from '../../src/app/mount.ts';
 import { embeddedJson, repoPath } from '../fixture.ts';
 import { isValid, presentOrSkip, sampleText, type Sample } from '../corpus.ts';
@@ -108,7 +108,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
           if (!presentOrSkip(sample, t)) return;
           const text = await embedded(sample, index);
           const whole = validateDocument(parseDocument(text));
-          for (const chunk of [1, 2, 64]) assert.deepEqual(drain(schemaIssuesInChunks(parseDocument(text), chunk, loadValidator)), whole, `in parts of ${chunk}`);
+          for (const chunk of [1, 2, 64]) assert.deepEqual(drain(findingsInChunks(sourceOf(parseDocument(text)), chunk, loadValidator)).issues, whole, `in parts of ${chunk}`);
         });
 
         it('comes up in the table and in the graph without a console error or warning', async (t) => {

@@ -7,11 +7,12 @@ import { afterPaint } from './after-paint.ts';
 import { initialLang, text } from './i18n.ts';
 import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
 import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../html/page.ts';
-import { graphAttach, runScript } from './graph-script.ts';
-import { mount, type MountOptions } from './mount.ts';
+import { graphAttach } from './graph-script.ts';
+import { mount } from './mount.ts';
 import { mountStoredDocument } from './stored-document-page.ts';
 import { mountTabulator } from './table.ts';
 import { openDocument, readWholeDocument } from './open.ts';
+import { validatorLoader } from './validator-script.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
 
@@ -27,15 +28,6 @@ const validator = document.getElementById(VALIDATOR_SCRIPT.id)?.textContent ?? '
 const viewAttribute = root?.getAttribute('data-view');
 const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
-
-declare global {
-  var Spdx3ToHtmlValidator: typeof import('../model/validate-spdx.generated.js') | undefined;
-}
-
-const loadValidator: MountOptions['loadValidator'] = () => {
-  if (!globalThis[VALIDATOR_SCRIPT.global]) runScript(validator);
-  return globalThis[VALIDATOR_SCRIPT.global]!.default;
-};
 
 const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument(document, role, ROOT_ID[role]);
 
@@ -84,7 +76,7 @@ async function start(root: HTMLElement): Promise<void> {
       lang,
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint },
       attachGraph: graphAttach(graph),
-      loadValidator,
+      loadValidator: validatorLoader(validator),
       grid: mountTabulator,
     });
   } catch (error) {

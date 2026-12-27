@@ -1,5 +1,5 @@
 import { classAndSuperclasses, isKindOf, primaryType } from './classify.ts';
-import { elementId, graphOf, type SpdxDocument } from './document.ts';
+import { elementId } from './document.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
 import { MODEL_CARDINALITY_UPDATES } from './model-cardinality.generated.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from './schema-facts.generated.ts';
@@ -112,8 +112,6 @@ function objectModelIssues(obj: JsonObject, graphIndex: number, holder?: string)
   return issues;
 }
 
-const issuesByRoot = new WeakMap<JsonObject, ModelIssue[]>();
-
 function inlineElements(top: JsonObject): { holder: string; element: JsonObject }[] {
   const found: { holder: string; element: JsonObject }[] = [];
   const walk = (value: Json | undefined, holder: string): void => {
@@ -129,18 +127,8 @@ function inlineElements(top: JsonObject): { holder: string; element: JsonObject 
   return found;
 }
 
-export function* modelIssuesInChunks(doc: SpdxDocument, chunk: number): Generator<number, ModelIssue[]> {
-  const known = issuesByRoot.get(doc.root);
-  if (known) return known;
-  const graph = graphOf(doc);
-  const issues: ModelIssue[] = [];
-  for (let from = 0; from < graph.length; from += chunk) {
-    if (from > 0) yield from;
-    graph.slice(from, from + chunk).forEach((obj, at) => {
-      issues.push(...objectModelIssues(obj, from + at));
-      for (const { holder, element } of inlineElements(obj)) issues.push(...objectModelIssues(element, from + at, holder));
-    });
-  }
-  issuesByRoot.set(doc.root, issues);
-  return issues;
-}
+// `from` is the index in @graph of the first member.
+export const modelIssuesOf = (members: readonly JsonObject[], from: number): ModelIssue[] => members.flatMap((member, at) => [
+  ...objectModelIssues(member, from + at),
+  ...inlineElements(member).flatMap(({ holder, element }) => objectModelIssues(element, from + at, holder)),
+]);
