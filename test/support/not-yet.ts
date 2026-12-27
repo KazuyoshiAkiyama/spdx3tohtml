@@ -1,10 +1,10 @@
 // The questions of expected.ts that the kernel cannot answer yet, and what they wait for. A question that it answers fails test/kernel-answers.test.ts.
 export const WAITING_QUESTIONS: Readonly<Record<string, string>> = {
-  // Their answers also have the popup and the elements that refer to one. compareDetails of kernel-details.ts compares the rest.
+  // The answer also has the popup, the changes and the elements that refer to one. compareDetails of kernel-details.ts compares the rest.
   details: 'graph and edits',
   issues: 'validation',
   suggestions: 'graph and edits',
-  // The parts about tables are in compareViews of kernel-views.ts until the details are there.
+  // The parts about tables are in compareViews of kernel-views.ts, because the question also asks for the popup.
   searches: 'graph and edits',
   'unmatched-products': 'VEX and diff',
   edits: 'edits',

@@ -3285,7 +3285,7 @@ async function largeDetails(page, fail) {
   await page.click('[data-role="details-go-to"]');
   await page.waitForFunction(() => document.querySelector('[data-role="details-type"]')?.textContent === 'software_Package', null, { timeout: 10_000 }).catch(() => {});
   const relative = await shown();
-  // The view of a large document stays on its tab, which has no row of the package.
+  // Today's page of a large document stays on its tab, which has no row of the package.
   if (relative.type !== 'software_Package' || relative.marked.length !== (onKernel ? 1 : 0)) fail(`the referencing element of ${clicked} shows ${JSON.stringify(relative)}`);
   if (await page.evaluate(() => document.activeElement === document.body)) fail('the focus is lost after going to a related element');
   if (onKernel) {

@@ -38,7 +38,7 @@ function around() {
   };
 }
 
-// The details panel without the choice of related elements, which today's page has only beside a graph.
+// The details panel without the choice of related elements, which today's page of a document that is not large has only beside a graph.
 function panel() {
   const side = document.querySelector('#details-panel').cloneNode(true), box = document.querySelector('#side').getBoundingClientRect(), { activeElement: active } = document;
   for (const control of side.querySelectorAll('[data-role^="details-go-to"]')) control.remove();
@@ -128,7 +128,7 @@ async function drivePanel({ page, role, note, shot, clipboard }) {
   await noted('View mode');
 }
 
-// Today's page without a graph has no such control, so the page is compared with what the control said.
+// The control is not in each of today's pages, so the page is compared with what the control said.
 async function driveRelated({ page, role, note }) {
   const label = () => page.locator('[data-role="details-panel-label"]').innerText(), choice = page.locator('[data-role="details-go-to-choice"]');
   await page.locator('[data-tab="licenses"]').click();
