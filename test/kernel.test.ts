@@ -16,12 +16,13 @@ import { relatedOf } from '../src/model/popup.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../src/model/relationship-rules.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
 import { cellText, NO_FILTERS, propertyColumnId, type Row } from '../src/model/tables.ts';
-import { vexFindings } from '../src/model/vex.ts';
+import { parseOpenVex } from '../src/model/openvex.ts';
+import { NO_VEX, vexFindings } from '../src/model/vex.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
 import { documents, withKnownIds } from './support/expected.ts';
 import { answersOf, shownNodes } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, REFUSED } from './support/kernel-documents.ts';
-import { bothEdited, compareEdits, compareRemovals, tangled } from './support/kernel-edits.ts';
+import { bothEdited, compareEdits, compareRemovals, tangled, tangledVex } from './support/kernel-edits.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -114,6 +115,9 @@ describe('the kernel gives what the code of today gives', () => {
     compareDocument('empty id', JSON.stringify({ '@graph': [{ type: 'security_Vulnerability', spdxId: 'v' }, { type: 'Relationship', spdxId: 'r', from: '', to: ['v'], relationshipType: 'hasAssociatedVulnerability' }] }));
   });
 
+  const vex = ['vendor', 'distributor'].map((name) => ({ name, text: fixture(`vex/${name}.openvex.json`) })), sbom = fixture('vex/sbom.spdx.json');
+  it('for the statements of OpenVEX files', () => compareDocument('statements', sbom, { vex }));
+
   it('for identifiers that a package and a vulnerability name as objects with an @id', () => {
     const identifier = (id: string, externalIdentifierType: string, identifier: string): object => ({ type: 'ExternalIdentifier', '@id': id, externalIdentifierType, identifier });
     const text = JSON.stringify({ '@graph': [
@@ -121,6 +125,12 @@ describe('the kernel gives what the code of today gives', () => {
       { type: 'security_Vulnerability', spdxId: 'v', externalIdentifier: { '@id': '_:cve' } }, identifier('_:cve', 'cve', 'CVE-2026-1001'),
     ] });
     compareDocument('no statements', text);
+    compareDocument('statements', text, { vex });
+  });
+
+  it('for the statements of OpenVEX files after random edits', () => {
+    compareEdits('statements', sbom, { steps: 40, every: 10, seed: 1, vex });
+    for (let seed = 1; seed <= 30; seed++) compareEdits(`tangled ${seed} with statements`, tangled(seed), { steps: 15, every: 5, seed, vex: tangledVex(seed) });
   });
 });
 
@@ -487,22 +497,25 @@ describe('the kernel', () => {
     assert.equal(Buffer.concat(pieces).toString(), exported(side));
   });
 
-  it('gives of each element about a vulnerability the properties that vexFindings reads, and no other', () => {
+  const statements = parseOpenVex(fixture('vex/vendor.openvex.json'), 'vendor');
+  for (const [what, vex] of [['about a vulnerability', NO_VEX], ['about a vulnerability, and of each package if there are statements,', statements]] as const) it(`gives of each element ${what} the properties that vexFindings reads, and no other`, () => {
     const keys = ['@id', ...CLASS_PROPERTIES.flatMap(([, facts]) => facts.map(({ key }) => key))].filter((key) => key !== 'security_withdrawnTime');
     const all = Object.fromEntries(keys.map((key) => [key, 'x']));
     const classes = CLASS_PARENTS.map(([name]) => name).filter((name) => isKindOf(name, 'security_VulnAssessmentRelationship'));
     const graph = [
       { ...all, type: 'security_Vulnerability', spdxId: 'v', externalIdentifier: ['i'] },
       { ...all, type: 'ExternalIdentifier', spdxId: 'i' },
+      ...(vex === NO_VEX ? [] : [{ ...all, type: 'software_Package', spdxId: 'p', externalIdentifier: ['j'] }, { ...all, type: 'ExternalIdentifier', spdxId: 'j' }]),
       ...classes.map((type) => ({ ...all, type, spdxId: type, from: 'v', to: ['v'], security_withdrawnTime: '' })),
     ];
-    const given = JSON.parse(runThrough(readFindings(openText(JSON.stringify({ '@graph': graph })))).graph) as object[];
+    const given = JSON.parse(runThrough(readFindings(openText(JSON.stringify({ '@graph': graph })), vex)).graph) as object[];
+    assert.equal(given.length, graph.length);
     const read = new Set<string>();
     const recorded = graph.map((element) => new Proxy(element, { get: (target, key) => (read.add(String(key)), Reflect.get(target, key)) }));
     const today = { root: { '@graph': recorded } };
     assert.equal(documentIndex(today).relationships.length, classes.length);
     read.clear();
-    vexFindings(today);
+    vexFindings(today, vex);
     // The index, which reads all to count the objects inside, finds an element by its id.
     for (const key of ['spdxId', '@id']) read.add(key);
     assert.deepEqual([...new Set(given.flatMap((element) => Object.keys(element)))].sort(), [...read].sort());

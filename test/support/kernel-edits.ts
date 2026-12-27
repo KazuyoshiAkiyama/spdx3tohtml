@@ -16,10 +16,10 @@ import { indented } from '../fixture.ts';
 import { makeRandom } from '../random-edits.ts';
 import { answersOf as answersOfKernel } from './kernel-answers.ts';
 import { compareDetails } from './kernel-details.ts';
-import { withKnownIds } from './expected.ts';
+import { withKnownIds, type Extra } from './expected.ts';
 import { compareGraphs } from './kernel-graphs.ts';
 import { compareViews, same } from './kernel-views.ts';
-import { answersOf, nodesLeft } from './today.ts';
+import { answersOf, nodesLeft, statementsOf } from './today.ts';
 
 const idsOf = (document: SpdxDocument, id: unknown): readonly number[] => (typeof id === 'string' ? documentIndex(document).byId.get(id) ?? [] : []);
 
@@ -62,10 +62,11 @@ function setToday(state: Renamed, index: number, key: string, value: Json): Rena
   return changesReadOnly(document, next.document, index) ? null : next;
 }
 
-const KEYS = ['name', 'name', 'software_packageVersion', 'comment', 'software_copyrightText', 'software_downloadLocation', 'software_homePage', 'software_primaryPurpose', 'contentType', 'suppliedBy', 'suppliedBy', 'software_snippetFromFile', 'spdxId', 'spdxId'];
-const TEXTS = ['', 'a', 'new text', 'line 1\nline 2', 'NOASSERTION', 'https://example.org/x y', 'Größe 日本', 'urn:unknown:1', '10.2'];
+const KEYS = ['name', 'name', 'software_packageVersion', 'comment', 'software_copyrightText', 'software_downloadLocation', 'software_homePage', 'software_primaryPurpose', 'software_packageUrl', 'contentType', 'suppliedBy', 'suppliedBy', 'software_snippetFromFile', 'spdxId', 'spdxId'];
+const PURLS = ['pkg:npm/a@1', 'pkg:npm/b@2', 'pkg:NPM/A@1?arch=x', 'pkg:npm/c'];
+const TEXTS = [...PURLS, '', 'a', 'new text', 'line 1\nline 2', 'NOASSERTION', 'https://example.org/x y', 'Größe 日本', 'urn:unknown:1', '10.2'];
 // Values that only the details panel gives.
-const VALUES: readonly Json[] = [true, 7.5, null, [], ['a', { '@id': 'urn:unknown:4' }], { type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }, { type: 'security_Vulnerability', spdxId: 'inside' }, ''];
+const VALUES: readonly Json[] = [[{ type: 'ExternalIdentifier', externalIdentifierType: 'purl', identifier: 'pkg:npm/b@2' }, 'i'], true, 7.5, null, [], ['a', { '@id': 'urn:unknown:4' }], { type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }, { type: 'security_Vulnerability', spdxId: 'inside' }, ''];
 const SHOWN = ['software_Package', 'software_File', 'software_Snippet'];
 
 const CLOCK = { now: new Date('2026-02-03T04:05:06Z'), version: '1.0.0' };
@@ -86,13 +87,21 @@ export function tangled(seed: number): string {
   const reference = (): unknown => any([any(ids), any(ids), any(ids), any(ids), { '@id': any(ids) }, { type: 'Person', spdxId: any(ids), createdBy: any(ids) }, { type: 'security_Vulnerability', name: 'inside', element: any(ids) }, null]);
   const value = (): unknown => (int(3) === 0 ? reference() : Array.from({ length: int(4) }, reference)), nested = (): unknown => [value(), [any(ids)]];
   const own = (at: number): object => any([{ spdxId: ids[at % 8] }, { spdxId: ids[at % 8] }, { spdxId: ids[at % 8] }, { spdxId: any(ids) }, { '@id': any(ids) }, { spdxId: any(ids), '@id': any(ids) }, {}]);
-  const properties = ['suppliedBy', 'originatedBy', 'createdBy', 'subject', 'element', 'element', 'rootElement', 'rootElement', 'creationInfo', 'externalRef', 'x_own', 'from', 'comment'];
+  const properties = ['suppliedBy', 'originatedBy', 'createdBy', 'subject', 'element', 'element', 'rootElement', 'rootElement', 'creationInfo', 'externalRef', 'x_own', 'from', 'comment', 'externalIdentifier'];
   const some = (): object => Object.fromEntries(Array.from({ length: int(4) }, () => { const key = any(properties); return [key, int(5) === 0 ? { creationInfo: any(ids), x_own: [any(ids)], suppliedBy: value() } : key !== 'from' && int(4) === 0 ? nested() : value()]; }));
-  const element = (at: number): object => ({ type: any(['software_Package', 'software_File', 'Person', 'Bom', 'software_Sbom', 'Annotation', 'security_Vulnerability', 'x_Own', ['Person', 'x_Own']]), ...own(at), ...(int(2) === 0 && { name: `n${at}` }), ...some() });
+  const element = (at: number): object => ({ type: any(['software_Package', 'software_Package', 'software_Package', 'software_File', 'Person', 'Bom', 'software_Sbom', 'Annotation', 'security_Vulnerability', 'x_Own', ['Person', 'x_Own']]), ...own(at), ...(int(2) === 0 && { name: `n${at}` }), ...(int(2) === 0 && { software_packageUrl: any(PURLS) }), ...some() });
   const relationship = (at: number): object => ({ type: any(['Relationship', 'Relationship', 'LifecycleScopedRelationship', 'security_VexFixedVulnAssessmentRelationship', ['Tool', 'x_Relationship']]), ...own(at), ...(int(8) > 0 && { from: value() }), ...(int(8) > 0 && { to: value() }), relationshipType: any(['contains', 'dependsOn', 'fixedIn', 7]), ...(int(3) === 0 && some()) });
+  const identifier = (at: number): object => ({ type: 'ExternalIdentifier', ...own(at), externalIdentifierType: any(['purl', 'packageUrl', 'cve']), identifier: any([...PURLS, 'CVE-2026-0001']) });
   const info = (): object => ({ type: any(['CreationInfo', ['CreationInfo', 'x_Own']]), '@id': any(ids), created: '2026-01-01T00:00:00Z', createdBy: value(), ...(int(4) === 0 && { spdxId: any(ids) }) });
   const holder = (): object => ({ type: any(['SpdxDocument', 'SpdxDocument', ['SpdxDocument', 'x_Relationship']]), spdxId: any(['https://example.org/d/doc', 'a']), rootElement: value(), ...(int(2) === 0 && { element: [any(ids), any(ids)] }), ...(int(2) === 0 && { profileConformance: ['core'] }) });
-  return JSON.stringify({ '@context': 'c', '@graph': Array.from({ length: 4 + int(14) }, (_, at) => any([element, element, element, relationship, relationship, relationship, info, holder])(at)) });
+  return JSON.stringify({ '@context': 'c', '@graph': Array.from({ length: 4 + int(14) }, (_, at) => any([element, element, element, relationship, relationship, relationship, identifier, info, holder])(at)) });
+}
+
+// An OpenVEX file about the packages and the vulnerabilities of tangled().
+export function tangledVex(seed: number): { name: string; text: string }[] {
+  const { int, pick } = makeRandom(seed), any = <T>(items: readonly T[]): T => pick(items)!, names = ['n0', 'n1', 'n2', 'n3', 'CVE-2026-0001', 'CVE-2026-0002', 'GHSA-1'];
+  const statements = Array.from({ length: 1 + int(6) }, (_, at) => ({ vulnerability: { name: any(names), aliases: int(2) === 0 ? [any(names)] : [] }, products: [{ '@id': any(PURLS) }, { identifiers: { purl: any([...PURLS, 'pkg:npm/none@1']) } }], status: any(['affected', 'fixed', 'under_investigation']), action_statement: `Action ${at}` }));
+  return [{ name: 'tangled.json', text: JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements }) }];
 }
 
 // What the page asks before it makes a relationship or a copy.
@@ -114,9 +123,9 @@ function textToPaste(documents: readonly SpdxDocument[], random: (below: number)
 }
 
 // Compares random edits, undo and redo with today's code: the exported JSON, the counts and the questions before an edit after each step, the graphs after each five and after the last, and all views after each `every` steps.
-export function compareEdits(name: string, text: string, { steps, every, seed }: { steps: number; every: number; seed: number }): void {
+export function compareEdits(name: string, text: string, { steps, every, seed, vex }: { steps: number; every: number; seed: number } & Extra): void {
   const { int: random } = makeRandom(seed), pick = <T>(items: readonly T[]): T => items[random(items.length)]!;
-  const first = parseDocument(text), side = openText(text), edits = editing(side, runThrough(readFindings(side)));
+  const extra = vex ? { vex } : {}, first = parseDocument(text), side = openText(text), edits = editing(side, runThrough(readFindings(side, statementsOf(extra))));
   const states: (Renamed & { nodes: readonly number[] })[] = [{ document: first, nodes: graphOf(first).map((_, at) => at), renames: new Map() }];
   let now = 0, known = states[0]!.nodes.length;
   for (let step = 0; step < steps; step++) {
@@ -137,7 +146,7 @@ export function compareEdits(name: string, text: string, { steps, every, seed }:
       same(`${label}: is ${key} set`, next !== null, !isRefused && edits.set({ index: nodes[index]!, key }, value));
       if (next) make(next.document, nodes, next.renames);
     } else if (action === 'value') {
-      const key = pick(['x_own', 'comment', 'verifiedUsing', 'suppliedBy', 'type']), value = key === 'type' ? ['software_Package', 'x_Own'] : pick(VALUES), next = setToday(states[now]!, index, key, value);
+      const key = pick(['x_own', 'comment', 'verifiedUsing', 'externalIdentifier', 'suppliedBy', 'type']), value = key === 'type' ? ['software_Package', 'x_Own'] : pick(VALUES), next = setToday(states[now]!, index, key, value);
       same(`${label}: is ${key} set`, next !== null, edits.set({ index: nodes[index]!, key }, value));
       if (next) make(next.document, nodes, next.renames);
     } else if (action === 'unset') {
@@ -177,12 +186,12 @@ export function compareEdits(name: string, text: string, { steps, every, seed }:
 
     const today = states[now]!, { document: at } = tableIndexOf(today.document), places = new Map(today.nodes.map((node, at) => [node, at]));
     const kernel = answersOfKernel(side, { placeOf: (node) => places.get(node) ?? -1, given: edits.given() });
-    const facts = side.facts(), counts = answersOf(today.document).counts(null);
+    const facts = side.facts(), counts = answersOf(today.document, extra).counts(null);
     same(`${label}: export`, indented(today.document), kernel.exported());
     same(`${label}: export of an edited document`, exportToday(first, today), exportNow(side));
     same(`${label}: counts, document, undo and redo`, [counts, at === null ? null : today.nodes[at], now > 0, now < states.length - 1], [facts.counts, facts.document, facts.version !== facts.versions[0], facts.version !== facts.versions.at(-1)]);
     if (today.nodes.length > 0) for (let asked = 0; asked < 3; asked++) compareQuestions(label, today.document, side, today.nodes, random);
-    if (step % every === every - 1) compareViews(label, today.document, kernel);
+    if (step % every === every - 1) compareViews(label, today.document, kernel, undefined, extra);
     if (step % 5 === 4 || step === steps - 1) {
       same(`${label}: issues`, answersOf(today.document).issues(), kernel.issues());
       same(`${label}: node of each place`, today.nodes, [...graphNodes(side)]);

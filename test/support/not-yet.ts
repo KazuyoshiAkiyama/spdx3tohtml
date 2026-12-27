@@ -5,14 +5,13 @@ export const WAITING_QUESTIONS: Readonly<Record<string, string>> = {
   suggestions: 'graph and edits',
   // The parts about tables are in compareViews of kernel-views.ts, because the question also asks for the popup.
   searches: 'graph and edits',
-  'unmatched-products': 'VEX and diff',
   edits: 'edits',
 };
 
-// The answers about documents that were read with --vex or --diff.
-export const WAITING_EXTRAS = 'VEX and diff';
+// The answers about documents that were read with --diff.
+export const WAITING_EXTRAS = 'diff';
 
 // The functions of scripts/browser-smoke.mjs that PAGE=kernel leaves out, and what they wait for.
 export const WAITING_SMOKE: Readonly<Record<string, readonly string[]>> = {
-  'VEX and diff': ['packageFindings', 'diff'],
+  diff: ['diff'],
 };

@@ -16,7 +16,7 @@ import { propertyCandidates } from '../../src/model/suggest.ts';
 import { columnFacets, filterRows, viewRows } from '../../src/model/table-view.ts';
 import { documentTabSections, NO_FILTERS, scopeIndex, tabCounts, tabRows, wholeText, type PropertyKeys } from '../../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../../src/model/tabs.ts';
-import { NO_VEX, unmatchedProducts } from '../../src/model/vex.ts';
+import { NO_VEX, unmatchedProducts, type VexStatement } from '../../src/model/vex.ts';
 import { indented } from '../fixture.ts';
 import { chooseDelete, choosePaste, chooseRename, makeRandom, nextEdit } from '../random-edits.ts';
 import { apply, CREATED_AT, type Answers, type Choose, type Edit, type Extra, type Open, type Step, type TableAsk } from './expected.ts';
@@ -43,8 +43,10 @@ export function nodesLeft(doc: SpdxDocument, at: number, withReferrers: boolean,
   return graphOf(removeElementCascade(marked, at, withReferrers).document).map((obj) => nodes[Number(obj[NODE])] ?? -1);
 }
 
+export const statementsOf = ({ vex }: Extra): readonly VexStatement[] => vex?.flatMap(({ name, text }) => parseOpenVex(text, name)) ?? NO_VEX;
+
 export function answersOf(first: SpdxDocument, extra: Extra = {}): Today {
-  const vex = extra.vex?.flatMap((file) => parseOpenVex(file.text, file.name)) ?? NO_VEX;
+  const vex = statementsOf(extra);
   const base = extra.before === undefined ? null : { name: 'before', doc: parseDocument(extra.before) };
   const start: State = { doc: first, renames: new Map(), nodes: graphOf(first).map((_, at) => at) };
   const states = [start];

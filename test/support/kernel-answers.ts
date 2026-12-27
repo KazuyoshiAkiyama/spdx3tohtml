@@ -1,12 +1,14 @@
-import { ancestorsIn, askGraph, classesOf, countIn, documentTab, elementAt, exportPieces, firstNodeOfId, keyOf, neighborsOf, newCreationInfo, NONE, readFindings, Refused, rowsOf, showProperties, tableView, validationSource, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
-import { openText, runThrough } from '../../src/kernel/node.ts';
+import { ancestorsIn, askGraph, classesOf, countIn, documentTab, elementAt, encoding, exportPieces, firstNodeOfId, keyOf, neighborsOf, newCreationInfo, NONE, readFindings, Refused, rowsOf, showProperties, tableView, validationSource, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
+import { newInstance, openText, runThrough } from '../../src/kernel/node.ts';
 import { elementId } from '../../src/model/document.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
 import type { PropertyKeys } from '../../src/model/tables.ts';
 import type { GridTab } from '../../src/model/tabs.ts';
 import { findingsInChunks } from '../../src/model/validate.ts';
 import { loadValidator } from './validation.ts';
-import type { Answers, Open, TableAsk } from './expected.ts';
+import { PACKAGES_READ, unmatchedProducts } from '../../src/model/vex.ts';
+import type { Answers, Extra, Open, TableAsk } from './expected.ts';
+import { statementsOf } from './today.ts';
 
 const NO_KEYS: PropertyKeys = { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [], other: [] };
 
@@ -89,9 +91,18 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
   };
 }
 
-export const openKernel: Open = async (text) => {
+function unmatchedIn(text: string, extra: Extra): ReturnType<Answers['unmatchedProducts']> {
+  const reading = encoding(newInstance()), unmatched = unmatchedProducts(statementsOf(extra));
+  reading.add(Buffer.from(text));
+  [...reading.end()];
+  for (const name of PACKAGES_READ.classes) for (const { elements } of reading.elements(name, PACKAGES_READ.properties)) elements.forEach(unmatched.add);
+  return unmatched.products();
+}
+
+export const openKernel: Open = async (text, extra = {}) => {
   try {
-    return answersOf(openText(text));
+    const side = openText(text), { given } = runThrough(readFindings(side, statementsOf(extra)));
+    return { ...answersOf(side, { given }), unmatchedProducts: () => unmatchedIn(text, extra) };
   } catch (error) {
     if (error instanceof Refused) return null;
     throw error;

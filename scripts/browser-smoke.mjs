@@ -1057,13 +1057,11 @@ async function cellCommitKeepsScroll(page, name) {
   await page.click('[data-role="mode-edit"]');
   await waitForRender(page);
   const scroll = () => page.evaluate(() => { const holder = document.querySelector('.tabulator-tableholder'); return [holder.scrollLeft, holder.scrollTop]; });
-  // Without the sort that packageFindings leaves, the first rows are low and the seventh is in view before a scroll.
-  const row = onKernel ? 9 : 6;
   for (const way of name === 'desktop' ? ['editor', 'menu'] : ['touch']) {
     const [field, value] = way === 'touch' ? ['c-version', '9.9.9-smoke'] : ['c-homePage', `https://smoke.example/${way}`];
-    const cell = page.locator('.tabulator-row').nth(row).locator(`.tabulator-cell[tabulator-field="${field}"]`);
+    const cell = page.locator('.tabulator-row').nth(6).locator(`.tabulator-cell[tabulator-field="${field}"]`);
     if ((await cell.count()) === 0) {
-      console.log(name, `commit by ${way} keeps the scroll: skipped: the table has no row ${row + 1} with ${field}`);
+      console.log(name, `commit by ${way} keeps the scroll: skipped: the table has no seventh row with ${field}`);
       continue;
     }
     await cell.evaluate((element) => element.scrollIntoView({ block: 'end', inline: 'center' }));
@@ -1763,7 +1761,7 @@ async function tablePage(page, name, shotPrefix) {
   if (cutIdentifiers < 1) fail('no identifier was too long for its cell, so the smoke did not see one cut at its start');
   if (start.counts.vulnerabilities > 0) {
     await vulnerabilityTab(page, name, shotPrefix);
-    if (!onKernel) await packageFindings(page, name, shotPrefix);
+    await packageFindings(page, name, shotPrefix);
   }
 
   if (name === 'desktop') {

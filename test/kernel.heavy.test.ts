@@ -8,7 +8,7 @@ import { indented } from './fixture.ts';
 import { aglDocument, documents } from './support/expected.ts';
 import { answersOf as answersOfKernel } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, LONG_LISTS, NESTED } from './support/kernel-documents.ts';
-import { compareEdits, tangled } from './support/kernel-edits.ts';
+import { compareEdits, tangled, tangledVex } from './support/kernel-edits.ts';
 import { compareGraphs } from './support/kernel-graphs.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 import { openToday } from './support/today.ts';
@@ -19,17 +19,18 @@ describe('the kernel gives what the code of today gives', () => {
   // One text to search for, because these documents are large.
   for (const [name, text] of Object.entries({ ...NESTED, ...LONG_LISTS })) it(`for ${name}`, () => compareViews(name, parseDocument(text), answersOfKernel(openText(text)), ['e']));
 
-  const fixtures = documents().filter(({ before, vex }) => !before && !vex);
-  for (const { name, text } of fixtures) {
+  const fixtures = documents().filter(({ before }) => !before);
+  for (const { name, text, vex } of fixtures) {
     it(`for ${name}, and after random edits`, async () => {
       if (!await openToday(text)) return;
-      compareDocument(name, text);
-      for (const seed of [1, 2]) compareEdits(name, text, { steps: 100, every: 25, seed });
+      const extra = vex ? { vex } : {};
+      compareDocument(name, text, extra);
+      for (const seed of [1, 2]) compareEdits(name, text, { steps: 100, every: 25, seed, ...extra });
     });
   }
 
   it('after random edits of small documents whose elements refer to each other in every way', () => {
-    for (let seed = 1000; seed < 2000; seed++) compareEdits(`tangled ${seed}`, tangled(seed), { steps: 25, every: 100, seed });
+    for (let seed = 1000; seed < 2000; seed++) compareEdits(`tangled ${seed}`, tangled(seed), { steps: 25, every: 25, seed, ...(seed % 2 === 0 && { vex: tangledVex(seed) }) });
   });
 
   const agl = aglDocument(), skip = agl ? false : 'fixtures/external/agl holds no image. scripts/measure-samples.json says where it comes from';

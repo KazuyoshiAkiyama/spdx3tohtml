@@ -3,15 +3,16 @@ import { isDeepStrictEqual } from 'node:util';
 import { offersValues, propertyColumnId, TAB_CELL_KINDS, tabProperties, type ColumnFilters, type ColumnId } from '../../src/model/tables.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
 import { tableIndexOf } from '../../src/model/table-index.ts';
-import { openText } from '../../src/kernel/node.ts';
+import { readFindings } from '../../src/kernel/index.ts';
+import { openText, runThrough } from '../../src/kernel/node.ts';
 import { indented } from '../fixture.ts';
 import { canonical } from '../normalized.ts';
 import { GRID_TABS } from '../../src/model/tabs.ts';
-import type { Answers, TableAsk } from './expected.ts';
+import type { Answers, Extra, TableAsk } from './expected.ts';
 import { answersOf as answersOfKernel } from './kernel-answers.ts';
 import { compareDetails } from './kernel-details.ts';
 import { NEEDLES } from './kernel-documents.ts';
-import { answersOf } from './today.ts';
+import { answersOf, statementsOf } from './today.ts';
 
 const MOST_MS = 1000;
 
@@ -31,9 +32,9 @@ function timed<T>(what: string, ask: () => T): T {
   return answer;
 }
 
-export function compareViews(name: string, document: SpdxDocument, kernel: Answers, needles: readonly string[] = NEEDLES.filter((_, i) => i % 6 === 1)): void {
+export function compareViews(name: string, document: SpdxDocument, kernel: Answers, needles: readonly string[] = NEEDLES.filter((_, i) => i % 6 === 1), extra: Extra = {}): void {
   // src/model/ keeps what it made for a document and its elements, and that of all tabs of a large document does not fit in the memory, so each tab gets new ones.
-  const openToday = (): Answers => answersOf(withGraph(document, graphOf(document).map((element) => ({ ...element }))));
+  const openToday = (): Answers => answersOf(withGraph(document, graphOf(document).map((element) => ({ ...element }))), extra);
   let today = openToday();
   // A large document gets fewer needles, filters and columns of properties.
   const isSmall = needles.length === NEEDLES.length;
@@ -113,13 +114,13 @@ export function compareViews(name: string, document: SpdxDocument, kernel: Answe
 const HALF = /(?<=(?<!\\)(?:\\\\)*)(?:\\ud[89ab]..(?!\\ud[c-f])|(?<!\\ud[89ab]..)\\ud[c-f]..)/gi;
 
 // Compares what the kernel has of a document with today's code: the warnings, the views, the counts and the export.
-export function compareDocument(name: string, text: string): void {
+export function compareDocument(name: string, text: string, extra: Extra = {}): void {
   let inexactNumbers = 0;
-  const document = parseDocument(text.replace(HALF, '\ufffd'), { onInexactNumber: () => inexactNumbers++ }), side = openText(text), kernel = answersOfKernel(side);
+  const document = parseDocument(text.replace(HALF, '\ufffd'), { onInexactNumber: () => inexactNumbers++ }), side = openText(text), kernel = answersOfKernel(side, { given: runThrough(readFindings(side, statementsOf(extra))).given });
   same(`${name}: warnings`, { replaced: false, halves: text.match(HALF)?.length ?? 0, inexactNumbers }, side.report);
-  compareViews(name, document, kernel, graphOf(document).length > 20_000 ? undefined : NEEDLES);
+  compareViews(name, document, kernel, graphOf(document).length > 20_000 ? undefined : NEEDLES, extra);
   compareDetails(name, document, side, graphOf(document).map((_, at) => at));
-  same(`${name}: counts`, answersOf(document).counts(null), kernel.counts(null));
+  same(`${name}: counts`, answersOf(document, extra).counts(null), kernel.counts(null));
   same(`${name}: document`, tableIndexOf(document).document, side.facts().document);
   same(`${name}: export`, indented(document), kernel.exported());
 }
