@@ -22,7 +22,7 @@ pub fn id_of(item: Value<'_>) -> Option<Text<'_>> {
 /// The references to the id of a node. An element can have the id of one before it, and then has the references of that one.
 pub fn referrers<'a>(node: Node<'a>) -> impl Iterator<Item = Link<'a>> + use<'a> {
     let first = node.id().and_then(|id| id.nodes().next());
-    first.into_iter().flat_map(Node::referrers)
+    first.unwrap_or(node).referrers()
 }
 
 impl Tabs {
