@@ -640,7 +640,6 @@ test/table-view.test.ts: opens on the Packages tab and leaves the graph undrawn 
 test/table-view.test.ts: opens on the graph when the caller asks for it
 test/table-view.test.ts: opens the row menu from the button, a right click, and the context menu key
 test/table-view.test.ts: searches inside the shown tab only, beside the column filters, and leaves the search of the document alone
-test/table-view.test.ts: shows an element of two unrelated classes as the same one of them, in whatever order the document lists them
 test/table-view.test.ts: shows the element of a selected row, of a focused row, and of a clicked chip in the details panel below
 test/table-view.test.ts: shows the end of an identifier first and keeps the whole of it in the title
 test/table-view.test.ts: shows the rows of each tab and the document as a panel

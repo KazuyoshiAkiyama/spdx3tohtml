@@ -315,7 +315,11 @@ impl View {
             if text.is_empty() {
                 continue;
             }
-            let found = self.search(tabs, &Needle::new(tabs, text), whole_nodes);
+            let found = self.search(
+                tabs,
+                &Needle::new(tabs, text, &self.open().rows),
+                whole_nodes,
+            );
             kept.retain(|&row| found[row as usize]);
         }
         if order != NO_COLUMN {
@@ -353,7 +357,7 @@ impl View {
                 });
             }
             if !contains.is_empty() {
-                let needle = Needle::new(tabs, contains);
+                let needle = Needle::new(tabs, contains, &self.open().rows);
                 let mut holding = vec![false; rows];
                 self.test(tabs, column, &mut holding, |cells, cell| {
                     cells.holds(tabs, cell, &needle)

@@ -1,6 +1,6 @@
 //! Cells and their texts. Search, order, filters and drawing read a cell in the same way.
 
-use crate::columns::{Reads, SUMMARY};
+use crate::columns::{Reads, Row, SUMMARY};
 use crate::graph::individual;
 use crate::state::Seeded;
 use crate::tabs::{End, Tabs};
@@ -163,11 +163,12 @@ pub struct Needle<'a> {
 }
 
 impl<'a> Needle<'a> {
-    pub fn new(tabs: &Tabs, text: &'a str) -> Needle<'a> {
+    pub fn new(tabs: &Tabs, text: &'a str, rows: &[Row]) -> Needle<'a> {
+        let nodes = rows.iter().map(|row| row.node.into());
         Needle {
             text,
             may_join: text.contains([',', ':', '\n']),
-            hits: tabs.document.find(text),
+            hits: tabs.document.find_in(text, nodes),
         }
     }
     fn is_in(&self, tabs: &Tabs, text: TextId) -> bool {

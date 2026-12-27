@@ -239,3 +239,20 @@ it('shares the cells of properties between the rows of a relationship that names
   assert.deepEqual([...new Set(rows.slice(0, 100).map((row) => cellText(row.cells()[propertyColumnId('to')]).split(', ').length))], [20_000]);
   assert.ok(performance.now() - start < 2000);
 });
+
+// spdx3-rs reads only the rows of a table that has at most a 32nd of all values, and else the whole document. The files move that limit over the same tables.
+it('finds the same rows on both sides of the limit between the two searches', () => {
+  const id = (name: string): string => `https://example.org/${name}`, five = (make: (i: number) => object) => Array.from({ length: 5 }, (_, i) => make(i));
+  const tables = [
+    ...five((i) => ({ type: 'software_Package', spdxId: id(`Paket/${i}`), name: ['zlib', 'ZLIB-dev', 'İstanbul', 'ΟΔΟΣ', 'straße'][i], software_packageVersion: `1.${i}`, suppliedBy: id(`agent#${i}`), verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: `abc${i}` }] })),
+    ...five((i) => ({ type: 'Person', spdxId: id(`agent#${i}`), name: `Ann ${i}`, comment: 'first\nlast', isReal: i === 0, size: i + 0.5 })),
+    ...five((i) => ({ type: 'Relationship', spdxId: id(`r${i}`), from: id('Paket/0'), to: [id(`Paket/${i}`), 'gone'], relationshipType: 'dependsOn' })),
+  ];
+  const needles = ['zlib', 'ann 1', 'org/paket/2', 'paket/', 'agent#3', 'i\u0307', 'οδος', 'strasse', 'straße', 'sha256: abc4', 'last', 'true', '2.5', 'gone', 'e', 'suppliedby', 'file'];
+  const found = (count: number): unknown => {
+    const side = openText(JSON.stringify({ '@graph': [...tables, ...Array.from({ length: count - tables.length }, (_, i) => ({ type: 'software_File', spdxId: id(`file/${i}`), name: `zlib gone ${i}` }))] }));
+    return (['packages', 'other', 'relationships'] as const).flatMap((tab) => needles.flatMap((text) => [{ query: text }, { within: text }, { filters: { id: { contains: text, values: null } } }].map((asked) => [tab, asked, shownNodes(tableView(side, { tab, ...asked }))])));
+  };
+  const whole = found(tables.length);
+  for (const count of [100, 200, 400, 600, 800, 1000, 4000]) assert.deepEqual(found(count), whole, `${count} elements`);
+});

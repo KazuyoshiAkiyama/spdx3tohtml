@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { loadAssets, StartError } from '../src/assets.ts';
 import { StreamError, inputWarnings, type ChunkSource } from '../src/convert/input.ts';
 import { rehash } from '../src/cli/kernel-verification-code.ts';
+import { rehash as rehashToday } from '../src/cli/verification-code.ts';
 import { readBase, streamPage } from '../src/convert/kernel-stream.ts';
 import { encoding } from '../src/kernel/index.ts';
 import { newInstance } from '../src/kernel/node.ts';
@@ -230,6 +231,24 @@ describe('rehash with the kernel', () => {
   it('replaces a lone surrogate, and says so', async () => {
     const { text, result } = await written(['{"@graph":[{"a":"x\\ud800"}]}']);
     assert.deepEqual([JSON.parse(text), result.problems], [{ '@graph': [{ a: 'x\ufffd' }] }, { replaced: false, halves: 1, inexactNumbers: 0 }]);
+  });
+
+  it('takes the class of an element with several types as today', async () => {
+    const both = ['software_Package', 'software_File'], { '@graph': graph } = JSON.parse(document(3)) as { '@graph': Record<string, unknown>[] };
+    const typed = (node: Record<string, unknown>, type: unknown): object => ({ ...node, type });
+    const [holder, relationship, first, ...rest] = graph, documents = [
+      [holder!, relationship!, typed(first!, both), ...rest], [holder!, relationship!, typed(first!, ['software_File', 'ai_AIPackage']), ...rest], [holder!, relationship!, typed(first!, ['x_Own', 'software_File']), ...rest],
+      [typed(holder!, both), relationship!, first!, ...rest], [typed(holder!, ['Person', 'software_Package']), relationship!, first!, ...rest],
+    ].map((graph) => JSON.stringify({ '@graph': graph }));
+    const recomputed: number[] = [];
+    for (const text of documents) {
+      const now = await rehashToday([text], assets), { text: output, result } = await written([text]);
+      let expected = '';
+      await now.write(async (piece) => { expected += Buffer.from(piece as string).toString(); });
+      assert.deepEqual([output, result.recomputed, result.changed, result.skipped], [expected, now.recomputed, now.changed, now.skipped]);
+      recomputed.push(result.recomputed);
+    }
+    assert.deepEqual(recomputed, [1, 1, 1, 0, 1]);
   });
 
   it('refuses a change that takes the document over a limit, and writes nothing', async () => {
