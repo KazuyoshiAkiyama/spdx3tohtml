@@ -5,7 +5,7 @@ use crate::packages::nodes_of;
 use crate::scope::{nodes_with, referrers};
 use crate::state::{Seeded, with};
 use crate::tabs::{End, Property, Tabs, items_of, join};
-use spdx3_rs::{LinkKey, TextId, Value, json_string};
+use spdx3_rs::{LinkKey, TextId, json_string};
 use std::collections::HashMap;
 
 /// RELATED_LIST_LIMIT of src/model/popup.ts.
@@ -151,33 +151,36 @@ extern "C" fn id_of_node(node: u32) -> u32 {
     })
 }
 
-/// The input is the name of a property. The answer is its strings in all elements that a field offers, by their ends, and how often each is there. A string can come more than once.
+/// The input is the name of a property. The answer is its strings in all elements that a field offers, by their ends, and how often each is there. A string can come more than once. With `any` it is only whether there is one.
 #[unsafe(no_mangle)]
-extern "C" fn values() {
+extern "C" fn values(any: u32) -> u32 {
     with(|state| {
         let input = std::mem::take(&mut state.input);
         let name = str::from_utf8(&input).expect("JS writes UTF-8");
         let document = &state.made().tabs.document;
         let key = document.key(name);
-        let mut counts: HashMap<TextId, u32, Seeded> = HashMap::default();
-        for node in document.nodes() {
-            let value = key.and_then(|key| node.object().value(key));
-            for text in items_of(value).filter_map(Value::as_text) {
-                *counts.entry(text.id()).or_default() += 1;
-            }
-        }
-        let (mut all, mut numbers) = (String::new(), Vec::new());
-        let offered = counts.into_iter().filter_map(|(text, count)| {
+        let offered = |text: TextId| {
             let text = document.text(text)?.to_str();
             let is_offered = !text.is_empty()
                 && !text.contains('\n')
                 && text.encode_utf16().count() <= VALUE_LENGTH;
-            is_offered.then(|| {
-                numbers.push(count);
-                text
-            })
-        });
-        let ends = join(&mut all, offered);
+            is_offered.then_some(text)
+        };
+        let mut texts = document
+            .nodes()
+            .flat_map(|node| items_of(key.and_then(|key| node.object().value(key))))
+            .filter_map(|value| Some(value.as_text()?.id()));
+        if any != 0 {
+            return texts.any(|text| offered(text).is_some()) as u32;
+        }
+        let mut counts: HashMap<TextId, u32, Seeded> = HashMap::default();
+        texts.for_each(|text| *counts.entry(text).or_default() += 1);
+        let (mut all, mut numbers) = (String::new(), Vec::new());
+        let texts = counts
+            .into_iter()
+            .filter_map(|(text, count)| offered(text).inspect(|_| numbers.push(count)));
+        let ends = join(&mut all, texts);
         state.answer([ends, numbers], all);
+        1
     })
 }

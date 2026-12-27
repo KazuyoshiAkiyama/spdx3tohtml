@@ -53,12 +53,19 @@ export function copyOf(side: Kernel, node: number, loops: readonly number[]): st
   return copyFragment(parseDocument(`{${context && `"@context":${context},`}"@graph":${elementsJson(side, nodes)}}`), [nodes.indexOf(node)], false).text;
 }
 
+// Whether candidatesOf has a value of an element for the key.
+export function hasValues({ calls: { call, put } }: Kernel, key: string): boolean {
+  if (key === 'spdxId' || key === '@id') return false;
+  put(new TextEncoder().encode(key));
+  return call('values', 1) === 1;
+}
+
 // propertyCandidates of src/model/suggest.ts.
 export function candidatesOf(side: Kernel, type: string, key: string): readonly Candidate[] {
   if (key === 'spdxId' || key === '@id') return [];
   const { calls: { call, put, list } } = side;
   put(new TextEncoder().encode(key));
-  call('values');
+  call('values', 0);
   const counts = list(1), values = new Map<string, number>(), vocabulary = propertyVocabulary(type, key);
   textsAt(side, list(0)).forEach((value, at) => values.set(value, (values.get(value) ?? 0) + word(counts, at)));
   const listed = vocabulary.map((value) => ({ value, count: values.get(value) ?? 0 }));

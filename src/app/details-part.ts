@@ -9,7 +9,7 @@ import { primaryType } from '../model/classify.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { hasPropertyCandidates } from '../model/suggest.ts';
 import { nodeLabel } from '../model/tabs.ts';
-import { candidatesOf, copyOf, detailsOf, impactOf } from '../kernel/index.ts';
+import { candidatesOf, copyOf, detailsOf, hasValues, impactOf } from '../kernel/index.ts';
 
 const NO_ELEMENTS = { root: { '@graph': [] } };
 
@@ -53,7 +53,7 @@ export function detailsPart(section: HTMLElement, page: PageContext, { goTo, rem
         },
         taken: edits.isTaken,
         // Most values answer without a question about all elements.
-        candidates: (type, key, value) => (typeof value === 'string' && (hasPropertyCandidates(NO_ELEMENTS, type, key, value) || candidatesOf(side, type, key).length > 0) ? () => candidatesOf(side, type, key) : undefined),
+        candidates: (type, key, value) => (typeof value === 'string' && (hasPropertyCandidates(NO_ELEMENTS, type, key, value) || hasValues(side, key)) ? () => candidatesOf(side, type, key) : undefined),
       }, lang, mode, {
         set: (key, value) => apply(() => edits.set({ index: selected!, key }, value)),
         removeKey: (key) => apply(() => edits.unset(selected!, key)),

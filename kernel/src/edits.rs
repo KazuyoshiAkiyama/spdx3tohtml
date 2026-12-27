@@ -242,9 +242,8 @@ impl Tabs {
             return false;
         };
         // Most values are only the id, and every element of a document can refer to one.
-        let is_value = matches!(object.value(key), Some(Value::Text(value)) if value.id() == id.id() || value == id);
-        let mut is_found = is_value;
-        if !is_value {
+        let mut is_found = matches!(object.value(key), Some(Value::Text(value)) if value.id() == id.id() || value == id);
+        if !is_found {
             references(object, &mut |other, named| {
                 is_found |= other == name && named == id
             });
