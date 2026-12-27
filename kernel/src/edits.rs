@@ -103,12 +103,12 @@ impl Tabs {
             // Several references of an element come in a row.
             let mut last = None;
             for link in node.referrers() {
-                let (from, object) = (u32::from(link.from.at()), link.from.object());
                 let is_end = match link.key {
                     LinkKey::Property(key) if !self.is_member_key(key) => continue,
                     LinkKey::Property(_) => false,
                     _ => true,
                 };
+                let (from, object) = (u32::from(link.from.at()), link.from.object());
                 if last.replace((from, is_end)) == Some((from, is_end)) || removed.contains(&from) {
                     continue;
                 }
