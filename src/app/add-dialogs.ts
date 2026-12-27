@@ -1,8 +1,5 @@
-import { assignRelationships, EditError, type AssignmentResult } from '../model/edit.ts';
-import { graphOf, isRelatable, type SpdxDocument } from '../model/document.ts';
-import { isReadOnlyClass, primaryType } from '../model/classify.ts';
-import type { JsonObject } from '../model/json.ts';
-import { nodeLabel } from '../model/tabs.ts';
+import { EditError, type AssignmentRequest, type RelationshipEnd } from '../model/edit.ts';
+import { isReadOnlyClass } from '../model/classify.ts';
 import { relationshipTypeValues } from '../model/validate.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
@@ -15,10 +12,10 @@ type DialogFailure = EditError['failure'] | 'cannot-create' | 'cannot-add';
 
 export function buildElementDialog(
   owner: Document,
-  current: () => SpdxDocument,
+  typesInUse: () => readonly string[],
   lang: () => Lang,
   allow: () => boolean,
-  onCreate: (type: string, name: string | undefined) => void,
+  onCreate: (type: string, name: string) => void,
 ): { dialog: HTMLDialogElement; apply(): void; open(typeName?: string): void } {
   const dialog = el(owner, 'dialog');
   const heading = el(owner, 'h2');
@@ -55,7 +52,7 @@ export function buildElementDialog(
     open(typeName?: string) {
       type.value = typeName ?? '';
       showError(null);
-      fillSuggestions(list, current());
+      fillSuggestions(list, typesInUse());
       dialog.showModal();
     },
     apply() {
@@ -73,12 +70,10 @@ export function buildElementDialog(
 
 export function buildBulkDialog(
   owner: Document,
-  current: () => SpdxDocument,
-  picked: () => readonly number[],
   lang: () => Lang,
   allow: () => boolean,
-  onApply: (result: AssignmentResult) => void,
-): { dialog: HTMLDialogElement; refresh(): void; apply(): void } {
+  onApply: (request: Omit<AssignmentRequest, 'selected'>) => void,
+): { dialog: HTMLDialogElement; open(targets: readonly RelationshipEnd[]): void; apply(): void } {
   const dialog = el(owner, 'dialog', { dataRole: 'bulk-dialog' });
   const heading = el(owner, 'h2');
   const typeLabel = el(owner, 'label');
@@ -105,7 +100,7 @@ export function buildBulkDialog(
   const cancel = button(owner, '', 'action');
   const applyButton = button(owner, '', 'primary');
   applyButton.dataset['role'] = 'bulk-apply';
-  let candidates: { index: number; id: string; label: string; type: string }[] = [];
+  let candidates: readonly RelationshipEnd[] = [];
 
   const fillTargets = (): void => {
     const previous = target.value;
@@ -113,11 +108,11 @@ export function buildBulkDialog(
     target.replaceChildren();
     const matches = candidates.filter((item) => {
       if (needle === '') return true;
-      const haystack = `${item.label}\n${item.id}\n${item.type}`.toLowerCase();
+      const haystack = `${candidateLabel(item)}\n${item.type}`.toLowerCase();
       return haystack.includes(needle);
     });
     for (const item of matches) {
-      const option = el(owner, 'option', { text: item.label });
+      const option = el(owner, 'option', { text: candidateLabel(item) });
       option.value = String(item.index);
       option.title = item.id;
       if (option.value === previous) option.selected = true;
@@ -138,21 +133,12 @@ export function buildBulkDialog(
     const targetIndex = Number(chosen.value);
     if (!Number.isInteger(targetIndex)) return;
     const way = direction.value === 'in' ? 'in' : 'out';
-    let result: AssignmentResult;
     try {
-      result = assignRelationships(current(), {
-        selected: picked(),
-        target: targetIndex,
-        relationshipType: relationshipType.value,
-        direction: way,
-      });
+      onApply({ target: targetIndex, relationshipType: relationshipType.value, direction: way });
+      dialog.close();
     } catch {
       showError('cannot-add');
-      return;
     }
-    showError(null);
-    dialog.close();
-    onApply(result);
   });
   dialog.addEventListener('close', () => showError(null));
   menu.append(cancel, applyButton);
@@ -160,16 +146,10 @@ export function buildBulkDialog(
 
   return {
     dialog,
-    refresh() {
-      const excluded = new Set(picked());
-      candidates = [];
-      graphOf(current()).forEach((obj, index) => {
-        if (excluded.has(index) || !isRelatable(obj)) return;
-        const id = obj['spdxId'];
-        if (typeof id !== 'string') return;
-        candidates.push({ index, id, label: candidateLabel(obj, id), type: primaryType(obj) });
-      });
+    open(targets) {
+      candidates = targets;
       fillTargets();
+      dialog.showModal();
     },
     apply() {
       heading.textContent = text(lang(), 'bulkDialog');
@@ -189,11 +169,10 @@ export function buildBulkDialog(
 
 export function buildRelationshipDialog(
   owner: Document,
-  current: () => SpdxDocument,
   lang: () => Lang,
   allow: () => boolean,
   onCreate: (from: string, to: string[], relationshipType: string) => void,
-): { dialog: HTMLDialogElement; refresh(): void; apply(): void } {
+): { dialog: HTMLDialogElement; open(ends: readonly RelationshipEnd[]): void; apply(): void } {
   const dialog = el(owner, 'dialog', { dataRole: 'relationship-dialog' });
   const heading = el(owner, 'h2');
   const search = el(owner, 'input');
@@ -239,9 +218,10 @@ export function buildRelationshipDialog(
 
   return {
     dialog,
-    refresh() {
-      candidates = idCandidates(current());
+    open(ends) {
+      candidates = idCandidates(ends);
       fill();
+      dialog.showModal();
     },
     apply() {
       heading.textContent = text(lang(), 'openRelationship');
@@ -298,21 +278,18 @@ interface IdCandidate {
   haystack: string;
 }
 
-function candidateLabel(obj: JsonObject, id: string): string {
-  const name = nodeLabel(obj);
+function candidateLabel({ id, name }: RelationshipEnd): string {
   return name === id ? id : `${name} (${id})`;
 }
 
-function idCandidates(doc: SpdxDocument): IdCandidate[] {
+function idCandidates(ends: readonly RelationshipEnd[]): IdCandidate[] {
   const seen = new Set<string>();
   const found: IdCandidate[] = [];
-  for (const obj of graphOf(doc)) {
-    if (!isRelatable(obj)) continue;
-    const id = obj['spdxId'];
-    if (typeof id !== 'string' || seen.has(id)) continue;
-    seen.add(id);
-    const label = candidateLabel(obj, id);
-    found.push({ id, label, haystack: `${label}\n${primaryType(obj)}`.toLowerCase() });
+  for (const end of ends) {
+    if (seen.has(end.id)) continue;
+    seen.add(end.id);
+    const label = candidateLabel(end);
+    found.push({ id: end.id, label, haystack: `${label}\n${end.type}`.toLowerCase() });
   }
   return found;
 }
@@ -354,13 +331,9 @@ function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidat
   select.append(more);
 }
 
-function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
+function fillSuggestions(list: HTMLDataListElement, typesInUse: readonly string[]): void {
   list.replaceChildren();
-  const types = new Set<string>(PALETTE_CLASSES);
-  for (const obj of graphOf(doc)) {
-    const type = obj['type'];
-    if (typeof type === 'string' && !isReadOnlyClass(type)) types.add(type);
-  }
+  const types = new Set([...PALETTE_CLASSES, ...typesInUse.filter((type) => !isReadOnlyClass(type))]);
   for (const type of [...types].sort((a, b) => a.localeCompare(b))) {
     const option = el(list.ownerDocument, 'option');
     option.value = type;

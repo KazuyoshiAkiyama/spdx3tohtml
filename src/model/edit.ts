@@ -417,6 +417,21 @@ export function randomUuid(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+export interface RelationshipEnd {
+  index: number;
+  id: string;
+  type: string;
+  name: string;
+}
+
+// What the dialogs offer to relate. Elements with the same identifier are each there.
+export function relationshipEnds(doc: SpdxDocument): RelationshipEnd[] {
+  return graphOf(doc).flatMap((obj, index) => {
+    const id = obj['spdxId'];
+    return typeof id === 'string' && id !== '' ? [{ index, id, type: primaryType(obj), name: nodeLabel(obj) }] : [];
+  });
+}
+
 export interface RootCandidate {
   id: string;
   type: string;

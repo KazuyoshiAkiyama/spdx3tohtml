@@ -3,6 +3,7 @@ import { createApp } from 'vue';
 import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
 import { NO_EXPANSION, startLimit, withoutFadingNodes } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
+import { copyFragment, pasteFragment } from '../model/fragment.ts';
 import { inspect } from '../model/inspect.ts';
 import { cellEditor } from '../model/cell-edit.ts';
 import { typeTotals, type GraphElements } from '../model/presentation.ts';
@@ -39,8 +40,8 @@ import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
 import type { GridMount, SelectHow } from './table.ts';
-import { focusIsLost, restoreFocus, tabStopsOf, rememberFocusTarget } from './focus.ts';
-import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
+import { focusIsLost, isTextTarget, restoreFocus, tabStopsOf, rememberFocusTarget } from './focus.ts';
+import { buildClipStatus, clipCommands, nodesToCopy, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type NavHost } from './nav-history.ts';
 import { searchField } from './search-field.ts';
 import { pageCommands, type PageState, type Session, type UndoHistory } from './page-commands.ts';
@@ -191,7 +192,17 @@ export function mount(options: MountOptions): Mounted {
     render,
   });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
-  const clips = clipCommands({ owner: doc, state, clip, board, allowEdit, edited, adopt, render });
+  const clips = clipCommands({
+    owner: doc, lang, clip, board, allowEdit, render,
+    copied: () => copyFragment(state.doc, nodesToCopy(state)),
+    paste(source) {
+      const result = pasteFragment(state.doc, source);
+      if ('refused' in result) return result;
+      edited(result.document);
+      adopt(result.added, result.added.length === 0 ? 'none' : 'element');
+      return result;
+    },
+  });
   const dialogs = state.screen.mode.kind === 'viewOnly' ? [exporting.dialog, licenseDialog] : [...edits.dialogs, exporting.dialog, licenseDialog, clips.dialog];
 
   function send(event: ScreenEvent): void {
@@ -781,10 +792,4 @@ function typesOf(doc: SpdxDocument): readonly string[] {
   const sorted = [...new Set(types)].sort((a, b) => a.localeCompare(b));
   typesByRoot.set(doc.root, sorted);
   return sorted;
-}
-
-function isTextTarget(target: EventTarget | null): boolean {
-  if (!target || !('tagName' in target) || typeof target.tagName !== 'string') return false;
-  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
-  return 'isContentEditable' in target && target.isContentEditable === true;
 }

@@ -52,6 +52,13 @@ export function focusIsLost(owner: Document): boolean {
   return !(active instanceof HTMLElement) || active === owner.body || !usable(active);
 }
 
+// Its keys are for the text, and not for the page.
+export function isTextTarget(target: EventTarget | null): boolean {
+  if (!target || !('tagName' in target) || typeof target.tagName !== 'string') return false;
+  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
+  return 'isContentEditable' in target && target.isContentEditable === true;
+}
+
 const STEPS: Readonly<Record<'row' | 'column', Readonly<Record<string, 1 | -1>>>> = {
   row: { ArrowRight: 1, ArrowLeft: -1 },
   column: { ArrowDown: 1, ArrowUp: -1 },

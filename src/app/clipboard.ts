@@ -1,9 +1,7 @@
-import type { SpdxDocument } from '../model/document.ts';
-import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
+import type { Copied, Pasted, PasteRefusal } from '../model/fragment.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import type { Clip } from '../model/tsv.ts';
-import type { PopupContent } from './screen.ts';
 
 export type ClipboardApi = Pick<Clipboard, 'writeText' | 'readText'> & Partial<Pick<Clipboard, 'write'>>;
 
@@ -129,7 +127,7 @@ function buildPasteDialog(owner: Document, lang: () => Lang, boardOf: () => Clip
 
 const STATUS_DELAY = 6000;
 
-interface ClipStatus {
+export interface ClipStatus {
   element: HTMLElement;
   notify(message: string): void;
 }
@@ -163,14 +161,21 @@ export function copyCommands(owner: Document, clip: ClipStatus, board: () => Cli
   };
 }
 
+// The chosen nodes of the graph, or else the selected element.
+export function nodesToCopy({ picked, selected }: { readonly picked: readonly number[]; readonly selected: number | null }): readonly number[] {
+  return picked.length > 0 || selected === null ? picked : [selected];
+}
+
 interface ClipContext {
   owner: Document;
-  state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[] };
+  lang(): Lang;
   clip: ClipStatus;
   board(): ClipboardApi | undefined;
   allowEdit(): boolean;
-  edited(next: SpdxDocument): void;
-  adopt(picked: number[], popup: PopupContent): void;
+  // A copy of what is chosen in the graph.
+  copied(): Copied;
+  // Makes the elements and selects them. Null if the page has said already why it cannot.
+  paste(text: string): Omit<Pasted, 'document'> | PasteRefusal | null;
   render(): void;
 }
 
@@ -185,22 +190,18 @@ interface ClipCommands {
   read(): Promise<string | null>;
 }
 
-export function clipCommands({ owner, state, clip, board, allowEdit, edited, adopt, render }: ClipContext): ClipCommands {
-  const dialog = buildPasteDialog(owner, () => state.lang, board);
-  const copies = copyCommands(owner, clip, board, () => state.lang);
-
-  function copiedSelection(): Copied {
-    return copyFragment(state.doc, state.picked.length > 0 ? state.picked : state.selected === null ? [] : [state.selected]);
-  }
+export function clipCommands({ owner, lang, clip, board, allowEdit, copied: copiedSelection, paste, render }: ClipContext): ClipCommands {
+  const dialog = buildPasteDialog(owner, lang, board);
+  const copies = copyCommands(owner, clip, board, lang);
 
   function copiedText(copied: Copied): string {
-    return text(state.lang, 'clipCopied', { elements: copied.elements, relationships: copied.relationships })
-      + (copied.skipped > 0 ? text(state.lang, 'clipLeftOut', { count: copied.skipped }) : '');
+    return text(lang(), 'clipCopied', { elements: copied.elements, relationships: copied.relationships })
+      + (copied.skipped > 0 ? text(lang(), 'clipLeftOut', { count: copied.skipped }) : '');
   }
 
   async function copySelection(): Promise<void> {
     const copied = copiedSelection();
-    if (copied.text === '') clip.notify(text(state.lang, 'clipNothing'));
+    if (copied.text === '') clip.notify(text(lang(), 'clipNothing'));
     else await copies.copy(copied.text, copiedText(copied));
   }
 
@@ -218,17 +219,16 @@ export function clipCommands({ owner, state, clip, board, allowEdit, edited, ado
       render();
       return;
     }
-    const result = pasteFragment(state.doc, pasted);
+    const result = paste(pasted);
+    if (!result) return;
     if ('refused' in result) {
-      clip.notify(result.refused === 'number' ? text(state.lang, 'clipRefusedNumber', { number: result.number }) : text(state.lang, result.refused === 'format' ? 'clipRefusedFormat' : result.refused === 'empty' ? 'clipRefusedEmpty' : 'clipRefusedReadonly'));
+      clip.notify(result.refused === 'number' ? text(lang(), 'clipRefusedNumber', { number: result.number }) : text(lang(), result.refused === 'format' ? 'clipRefusedFormat' : result.refused === 'empty' ? 'clipRefusedEmpty' : 'clipRefusedReadonly'));
       return;
     }
-    edited(result.document);
-    adopt(result.added, result.added.length === 0 ? 'none' : 'element');
     render();
-    clip.notify(text(state.lang, 'clipPasted', { elements: result.elements, relationships: result.relationships })
-      + (result.dropped > 0 ? text(state.lang, 'clipDropped', { count: result.dropped }) : '')
-      + (result.skipped > 0 ? text(state.lang, 'clipSkipped', { count: result.skipped }) : ''));
+    clip.notify(text(lang(), 'clipPasted', { elements: result.elements, relationships: result.relationships })
+      + (result.dropped > 0 ? text(lang(), 'clipDropped', { count: result.dropped }) : '')
+      + (result.skipped > 0 ? text(lang(), 'clipSkipped', { count: result.skipped }) : ''));
   }
 
   return {

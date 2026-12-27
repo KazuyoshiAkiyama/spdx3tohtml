@@ -1,4 +1,4 @@
-import { changesReadOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty } from '../model/edit.ts';
+import { assignRelationships, changesReadOnly, createElement, createRelationship, deleteImpact, deleteReferrers, relationshipEnds, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty } from '../model/edit.ts';
 import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
 import { primaryType, readOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
@@ -53,12 +53,13 @@ interface EditCommands {
 export function editCommands({ root, state, shellOf, select, allowEdit, edited, adopt, showNewElement, redrawDetails, render }: EditContext): EditCommands {
   const owner = root.ownerDocument;
   const lang = (): Lang => state.lang;
-  const elementDialog = buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);
-  const relationshipDialog = buildRelationshipDialog(owner, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
+  const elementDialog = buildElementDialog(owner, () => graphOf(state.doc).flatMap(({ type }) => (typeof type === 'string' ? [type] : [])), lang, allowEdit, createTyped);
+  const relationshipDialog = buildRelationshipDialog(owner, lang, allowEdit, (from, to, relationshipType) => {
     addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');
     showNewElement();
   });
-  const bulkDialog = buildBulkDialog(owner, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
+  const bulkDialog = buildBulkDialog(owner, lang, allowEdit, (request) => {
+    const result = assignRelationships(state.doc, { ...request, selected: state.picked });
     edited(result.document, { kind: 'bulk', created: result.created, skipped: result.skipped });
     render();
   });
@@ -123,7 +124,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
     render();
   }
 
-  function createTyped(type: string, name: string | undefined): void {
+  function createTyped(type: string, name: string): void {
     addAndSelect(createElement(state.doc, { type, name }), 'element');
     showNewElement();
   }
@@ -135,8 +136,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
 
   function openRelationshipDialog(): void {
     if (!allowEdit()) return;
-    relationshipDialog.refresh();
-    relationshipDialog.dialog.showModal();
+    relationshipDialog.open(relationshipEnds(state.doc));
   }
 
   function addForTab(tab: GridTab): void {
@@ -270,8 +270,8 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
     openRelationship: openRelationshipDialog,
     openBulk() {
       if (!allowEdit()) return;
-      bulkDialog.refresh();
-      bulkDialog.dialog.showModal();
+      const picked = new Set(state.picked);
+      bulkDialog.open(relationshipEnds(state.doc).filter(({ index }) => !picked.has(index)));
     },
     palette(type) {
       if (!allowEdit()) return;
