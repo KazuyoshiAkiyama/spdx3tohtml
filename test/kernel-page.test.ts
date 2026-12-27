@@ -3,13 +3,16 @@ import { describe, it } from 'node:test';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/page.ts';
 import { loadAssets } from '../src/assets.ts';
+import { DATA_END } from '../src/html/documents.ts';
+import { kernelPageStart, pageTail } from '../src/html/page.ts';
 import { readFindings } from '../src/kernel/index.ts';
 import { openText, runThrough } from '../src/kernel/node.ts';
-import { parseNotices } from '../src/notice/notices.ts';
-import { embeddedJson, repoPath } from './fixture.ts';
+import { parseDocument } from '../src/model/document.ts';
+import { embeddedJson, indented, repoPath } from './fixture.ts';
 import { runCli } from './support/cli.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { fakeHistory } from './support/fake-history.ts';
+import { PACKED_KERNEL } from './support/kernel-mount.ts';
 import { finder, freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { loadValidator } from './support/validation.ts';
@@ -141,7 +144,7 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     const side = openText(text), root = freshRoot(), find = finder(root);
     let click: GraphSelect = () => {}, drawn = 0;
     const page = mount({
-      root, side, findings: runThrough(readFindings(side)), title: 't', notices: parseNotices(pageParts().notices), lang: 'en', mode: 'edit', start: 'graph', grid: mountPlainGrid, nav: null, clipboard: () => undefined, loadValidator,
+      root, side, findings: runThrough(readFindings(side)), kernel: PACKED_KERNEL, parts: pageParts({ title: 't' }), lang: 'en', mode: 'edit', start: 'graph', grid: mountPlainGrid, nav: null, clipboard: () => undefined, loadValidator,
       attachGraph: (_host, _elements, _layout, select) => { click = select; drawn++; return fakeGraph({ update: () => void drawn++ }); },
       turn: () => new Promise((done) => setTimeout(done)),
     });
@@ -157,6 +160,32 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     await until(3);
     click(1, 'node');
     assert.equal(label(), 'b · software_Package');
+    page.unmount();
+  });
+
+  it('exports the document of the click with all that the page has, also when two exports run at once and an edit comes before they end', async (t) => {
+    const parts = pageParts({ title: 'a & b', css: 'p{}', js: 'js()', graph: 'graph()', validator: 'validator()', icon: 'data:,x', view: 'table', columns: '{}', vex: '[]', licenseTexts: '{}' });
+    const pack = (name: string): string => JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'urn:a', name }, { type: 'software_Package', spdxId: 'urn:b', name: 'x'.repeat(3 << 20) }] });
+    const side = openText(pack('read')), root = freshRoot('ja'), find = finder(root), blobs: Blob[] = [];
+    let clock = 0;
+    const page = mount({
+      root, side, findings: runThrough(readFindings(side)), kernel: PACKED_KERNEL, parts, lang: 'ja', mode: 'edit', grid: mountPlainGrid, nav: null, clipboard: () => undefined, loadValidator, attachGraph: () => fakeGraph(),
+      turn: () => new Promise((done) => setTimeout(done)),
+    });
+    t.mock.method(URL, 'createObjectURL', (blob: Blob) => `blob:${blobs.push(blob)}`);
+    t.mock.method(Object.getPrototypeOf(document.createElement('a')) as { click(): void }, 'click', () => {});
+    // Each look at the clock is a long time after the one before, so the exports wait after each step.
+    t.mock.method(performance, 'now', () => (clock += 100));
+    find('header button[data-role="export-html"]').click();
+    find('header button[data-role="export-json"]').click();
+    assert.equal(blobs.length, 0);
+    find('button[data-role="table-add"]').click();
+    while (blobs.length < 2) await new Promise((done) => setTimeout(done));
+    const texts = await Promise.all(blobs.map((blob) => blob.text())), html = texts.find((text) => text.startsWith('<!DOCTYPE'))!, json = texts.find((text) => text !== html)!;
+    assert.equal(json, indented(parseDocument(pack('read'))));
+    assert.equal(await embeddedJson(html), json);
+    assert.equal(html.replace(/(<script type="text\/plain" id="image">)[^<]*/, '$1'), kernelPageStart({ ...parts, lang: 'ja' }, PACKED_KERNEL.packed) + DATA_END + pageTail(parts));
+    assert.equal(find('[data-role="not-exported"]').hidden, false);
     page.unmount();
   });
 });

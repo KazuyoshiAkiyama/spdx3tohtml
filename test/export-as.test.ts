@@ -216,6 +216,18 @@ describe('exporting an edited document', () => {
     assert.equal(find('[data-role="export-notice"]').hidden, false);
   });
 
+  it('drops the notice with the next edit, also when Undo takes that edit back', async () => {
+    const { click, edit, settle, dialog, find } = open('/work/report.html', 'file:', (name) => name);
+    edit('2.0');
+    click('header button[data-role="export-as"]');
+    await settle();
+    dialog.close();
+    edit('3.0');
+    click('button[data-role="undo"]');
+    assert.equal(find('[data-role="not-exported"]').hidden, true);
+    assert.equal(find('[data-role="export-notice"]').hidden, true);
+  });
+
   it('writes a new CreationInfo and identifier for an edited document in Export JSON-LD and Export HTML too, and leaves an unedited one as it was read', async () => {
     const page = open('/work/report.html', 'file:');
     const blobs: Blob[] = [];

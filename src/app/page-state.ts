@@ -47,6 +47,8 @@ const START: View = { query: '', type: '', scope: null, graphStyle: 'simplified'
 interface StateHooks {
   // Gets the reason of the kernel.
   refused(reason: string): void;
+  // Runs after an edit that changed the document.
+  edited(): void;
   // Runs before another element is selected, but not in a step of undo or redo.
   selectionChanges(): void;
   // Runs when something is selected from outside of the graph, also the same element again.
@@ -58,7 +60,7 @@ interface StateHooks {
 
 export type PageState = ReturnType<typeof pageState>;
 
-export function pageState(side: Kernel, { refused, selectionChanges, selected, popup, showPopup }: StateHooks) {
+export function pageState(side: Kernel, { refused, edited, selectionChanges, selected, popup, showPopup }: StateHooks) {
   let view = START;
   type Step = { view: View; version: number; popup: PopupContent };
   let past: Step[] = [], future: Step[] = [], isQuiet = false;
@@ -128,6 +130,7 @@ export function pageState(side: Kernel, { refused, selectionChanges, selected, p
       if (hasChanged(result)) {
         record(before);
         show({ selectedRow: null });
+        edited();
       }
       return result;
     },

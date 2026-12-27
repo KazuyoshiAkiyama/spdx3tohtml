@@ -3,9 +3,6 @@ test/cli-contract.test.ts: writes the page of -o <file> to standard output, and 
 test/cli.test.ts: counts the same inexact numbers as a reviver in random input
 test/cli.test.ts: writes the program and the style so that parsing the page gives them back escaped, under the policy and the width of the page
 test/clipboard.test.ts: opens the column menu on a heading
-test/clipboard.test.ts: pastes into another page with new identifiers as one step of undo and redo
-test/column-layout.test.ts: writes no configuration when the page had none
-test/column-layout.test.ts: writes the same configuration into the page
 test/delete-dialog.test.ts: stays closed when no other object names the object in a property
 test/diff-cli.test.ts: names the old file in its errors and warnings
 test/diff-page.test.ts: counts no change for a document compared with itself
@@ -21,60 +18,6 @@ test/diff-page.test.ts: names the basis that matched a row after its state and a
 test/diff-page.test.ts: shows a removed row without a link, and a click on it marks the row and clears the details
 test/diff-page.test.ts: shows the first change of a row as signed lines, a value change as a removed and an added line
 test/drawn-graph-page.test.ts: frees the whole-document graph of a move to an element when a tab of the table builds its cells
-test/edit-off.test.ts: builds no dialog that edits, and keeps the dialog of Export as
-test/edit-off.test.ts: marks the HTML that Export HTML writes as view-only and writes no new CreationInfo
-test/edit-off.test.ts: still has the way into Edit, and edits
-test/edit-off.test.ts: writes a view-only page from Export as, with the document as it was read
-test/export-as.test.ts: asks after an export under another name whether to open the file, and opens what was exported in a new tab
-test/export-as.test.ts: asks for spdx3tohtml rehash when only a package holds a verification code
-test/export-as.test.ts: clears the mark when Export as wrote the file through the picker
-test/export-as.test.ts: clears the mark when the person says the file arrived, and then tells what a top-level page tells
-test/export-as.test.ts: cuts the name to 80 characters
-test/export-as.test.ts: downloads under the same proposed name where the browser has no save picker
-test/export-as.test.ts: exports nothing and asks nothing when the person cancels the picker
-test/export-as.test.ts: falls back to spdx3tohtml when nothing is left
-test/export-as.test.ts: frees the address of the downloaded data later, not at the click that starts the download
-test/export-as.test.ts: gives a document with no CreationInfo a new one with specVersion 3.0.1, and says nothing of hashes
-test/export-as.test.ts: gives an SpdxDocument without spdxId new creation information and leaves it without an identifier
-test/export-as.test.ts: gives an element created in a document that has no SpdxDocument new creation information, and says that the identifier does not change
-test/export-as.test.ts: goes back to the plain name when Undo brings back the document that was read
-test/export-as.test.ts: hides the notice when the person says the file arrived and nothing else is left to tell
-test/export-as.test.ts: hides the notice while Undo shows the document from before the export, and shows it again on Redo
-test/export-as.test.ts: hides the notice with the mark when Undo brings back the document that was exported
-test/export-as.test.ts: keeps the Not exported mark after a download, says that the embedding page can block it, and says what the export changed
-test/export-as.test.ts: keeps the edit of a document that has no SpdxDocument, and adds no creation information, agent or tool to it
-test/export-as.test.ts: leaves a value that equals the identifier of the SpdxDocument as it is when the export renames the document
-test/export-as.test.ts: lists the agent and the tool of the export in the element list of the exported SpdxDocument
-test/export-as.test.ts: maps each new reference to another document once in the import list, and no element of the document, no individual, no term of the specification, no blank, no placeholder and no text
-test/export-as.test.ts: moves every reference to an element renamed in the details panel, keeps its creation information, and counts the moved references
-test/export-as.test.ts: moves every reference to an element whose @id changed in the details panel
-test/export-as.test.ts: offers the button only while the notice of an unconfirmed download shows
-test/export-as.test.ts: opens the exported page with the edit, the language and no Not exported mark, and exports it again with the next identifier
-test/export-as.test.ts: opens the picker every time with the name of the open file, and with .edited once the document is edited
-test/export-as.test.ts: points an element that was created in the page at the new creation information
-test/export-as.test.ts: presses for reopening after an export over the open file, and reads a local file again from the disk
-test/export-as.test.ts: proposes for an edited document the stem of the open file with .edited or its next number
-test/export-as.test.ts: runs on Ctrl+S and on Command+S in the place of the save of the browser, and not on a plain s
-test/export-as.test.ts: says so in Japanese on a Japanese page
-test/export-as.test.ts: shows the button as a toolbar icon that is always enabled, with or without a save picker
-test/export-as.test.ts: shows what was exported in a new tab after an export over the open file of a page that is not a local file
-test/export-as.test.ts: starts no element list in an SpdxDocument that has none when a palette class is created and exported
-test/export-as.test.ts: strips a leading or trailing hyphen or dot
-test/export-as.test.ts: takes the next number for a document that is already an edited one, and steps over an identifier that is taken
-test/export-as.test.ts: takes the next number from a file that is already an edited one, and the title where the location names no HTML file
-test/export-as.test.ts: turns each run of disallowed characters in the title into one hyphen
-test/export-as.test.ts: warns before the tab closes or reloads only while changes are not exported
-test/export-as.test.ts: writes a new CreationInfo and identifier for an edited document in Export JSON-LD and Export HTML too, and leaves an unedited one as it was read
-test/export-as.test.ts: writes the creation information, the agent and the tool of the export, renames the SpdxDocument and the Sbom everywhere else, and stays valid
-test/export-as.test.ts: writes the document that was read byte for byte, and an edited one with new creation information from this tool
-test/export-as.test.ts: writes the document that was read under the plain name when an edit is typed back
-test/export-as.test.ts: writes the original again after Undo brings the document back, and the new identifier again after Redo
-test/export-as.test.ts: writes the other root keys back in the order that was read, also a key before @context
-test/history.test.ts: brings back a deleted element with one undo and clears the Not exported mark
-test/lazy-validation.test.ts: exports the same document before the validation ends, and says that the result was not known
-test/lazy-validation.test.ts: says nothing of the validation when it exports after the validation ends
-test/license-texts.test.ts: are not written by Export JSON-LD, and stay in the page of Export HTML
-test/nav-mount.test.ts: keeps an edit, the Not exported mark, and the undo of the edit when it goes back
 test/nav-mount.test.ts: tells apart the rows of one vulnerability that the Vulnerabilities tab shows, by the row in the hash
 test/packed-page.test.ts: holds the JSON of the parts that the page writes for the same document
 test/packed-page.test.ts: holds the document in parts of gzip in base64, one group of each tab
@@ -88,9 +31,7 @@ test/packed-page.test.ts: says that it cannot read a document that lost a part, 
 test/packed-page.test.ts: says that it cannot read parts of another version
 test/packed-page.test.ts: says that it is loading, then which part it reads, until the document is read, in the language of the page
 test/packed-page.test.ts: validates the document by the validator in its text, also when the browser draws no frame
-test/packed-page.test.ts: writes a page that holds the document that Export JSON-LD writes
 test/packed-page.test.ts: writes the graph code and the validator into the page of Export HTML
-test/packed-page.test.ts: writes the page of Export as
 test/stream-input.test.ts: @graph three times: exit code 2, the message, and no output file
 test/stream-input.test.ts: @graph twice, the first not an array: exit code 2, the message, and no output file
 test/stream-input.test.ts: @graph twice, the first with an element that is not an object: exit code 2, the message, and no output file
@@ -149,54 +90,6 @@ test/stream-input.test.ts: white space only: exit code 2, one line, and no outpu
 test/stream-input.test.ts: whole-number root keys in descending order: exit code 2, the message, and no output file
 test/stream-input.test.ts: whole-number root keys in descending order: the conversion, rehash, and --diff exit and report alike
 test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
 test/table-rows.test.ts: is absent on Document, in View mode, on a page made with --edit off, and in a comparison
 test/verification-code.test.ts: exits 2 on a root that is not an object, an @graph that is not an array, and an @graph item that is not an object
 test/vex-page.test.ts: filters the rows by status, the rows with no claim too, together with the filter of another column
@@ -204,7 +97,6 @@ test/vex-page.test.ts: finds the packages of a vulnerability with the search and
 test/vex-page.test.ts: is absent by default, and draws one badge for each status of a package when a configuration names it
 test/vex-page.test.ts: is named 脆弱性 in Japanese
 test/vex-page.test.ts: keeps its links in Japanese and in Edit
-test/vex-page.test.ts: keeps the statements in the HTML that it writes
 test/vex-page.test.ts: leads from every entry of every package to its own row
 test/vex-page.test.ts: leads from every entry of every package to its own row on a page with only the table
 test/vex-page.test.ts: marks a product that matches no package as text, and a product that does as a link
@@ -221,7 +113,3 @@ test/vex-page.test.ts: shows three vulnerabilities of a package and leads from t
 test/vex-page.test.ts: stands after the dependencies, and a configuration can leave it out or move it
 test/vex-page.test.ts: stands right after Packages, with its count, and is there when no statement or vulnerability exists
 test/vex-page.test.ts: takes away the scope, the search and the filter that hide the row
-test/vex-page.test.ts: writes no element for the statements when the page has none
-test/view-option.test.ts: writes an exported page that keeps its view
-test/view-option.test.ts: writes an exported page that keeps its view
-test/view.test.ts: starts in view mode and keeps an edit when the mode changes back

@@ -5,19 +5,20 @@ import App from './App.vue';
 import { buildClipStatus, copyCommands, type ClipboardApi } from './clipboard.ts';
 import { detailsPart } from './details-part.ts';
 import { el } from './dom.ts';
-import { download } from './download.ts';
 import { editsPart, type EditsPart } from './edits-part.ts';
-import { fileStem } from './export-as.ts';
-import { focusIsLost, isTextTarget, rememberFocusTarget, restoreFocus } from './focus.ts';
+import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
+import { commitField, focusIsLost, isTextTarget, rememberFocusTarget, restoreFocus } from './focus.ts';
 import { text } from './i18n.ts';
 import type { GraphAttach } from './graph-binding.ts';
 import { fillTypeFilter } from './graph-chrome.ts';
 import { graphPart } from './graph-part.ts';
+import { jsonBlob, kernelPageBlob, type PackedKernel } from './kernel-page.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { NO_NODE_ACTIONS } from './node-actions.ts';
 import type { PageContext } from './page-context.ts';
 import { pageState } from './page-state.ts';
+import { questions } from './questions.ts';
 import { reportText, type Report } from './report.ts';
 import { editNoticeShown, nextScreen, popupOpen, popupRequested, startScreen, type InteractionMode, type PopupContent, type ScreenEvent, type ViewName } from './screen.ts';
 import { searchField } from './search-field.ts';
@@ -27,17 +28,16 @@ import { tablePart } from './table-part.ts';
 import type { GridMount } from './table.ts';
 import { validationPanel, type IssuePlace, type Schedule } from './validation-view.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
-import type { Lang, Views } from '../html/page.ts';
+import type { Lang, PageInput } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { isRelationship } from '../model/document.ts';
 import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { ValidationSource } from '../model/validate.ts';
-import type { Notices } from '../notice/notices.ts';
-import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, graphNodes, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Kernel } from '../kernel/index.ts';
+import { parseNotices } from '../notice/notices.ts';
+import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, graphNodes, newCreationInfo, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Kernel } from '../kernel/index.ts';
 
 const SEARCH_DELAY = 200;
-const NOT_HERE: Record<Lang, string> = { en: 'Not part of this page yet', ja: 'このページにはまだ含まれていません' };
 const REFUSED: Record<Lang, string> = { en: 'The change was refused', ja: '変更できませんでした' };
 const HALVES_REPLACED: Record<Lang, string> = { en: 'Halves of characters (lone surrogates) replaced with U+FFFD', ja: 'U+FFFD に置き換えた片方だけのサロゲートの数' };
 
@@ -45,19 +45,19 @@ export interface PageOptions {
   root: HTMLElement;
   side: Kernel;
   findings: Findings;
-  title: string;
-  notices: Notices;
+  kernel: PackedKernel;
+  parts: Omit<PageInput, 'lang'>;
   lang: Lang;
-  mode?: InteractionMode | 'viewOnly';
+  mode?: InteractionMode;
   grid: GridMount;
   attachGraph: GraphAttach;
   loadValidator: () => ValidateFunction;
-  icon?: string;
   start?: ViewName;
-  views?: Views;
   clipboard: () => ClipboardApi | undefined;
   layout?: TableLayout;
   licenseTexts?: LicenseTexts;
+  host?: Partial<ExportHost>;
+  now?: () => Date;
   nav?: NavHost | null;
   searchDelay?: number;
   // Runs work after the drawing, also in a page that draws no frames, and in another task. Without it, the validation runs through in the drawing.
@@ -66,7 +66,7 @@ export interface PageOptions {
   turn?: () => Promise<void>;
 }
 
-export function mount({ root, side, findings, title, notices, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, nav: navHost, searchDelay = SEARCH_DELAY, schedule, turn, attachGraph, loadValidator, icon = '', start = 'table', views = 'both' }: PageOptions): { unmount: () => void } {
+export function mount({ root, side, findings, kernel, parts, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, host, now = () => new Date(), nav: navHost, searchDelay = SEARCH_DELAY, schedule, turn, attachGraph, loadValidator, start = 'table' }: PageOptions): { unmount: () => void } {
   showProperties(side, layoutPropertyKeys(layout));
   const edits = editing(side, findings, (count) => {
     const say = (): void => clip.notify(`${HALVES_REPLACED[lang]}: ${count}`);
@@ -76,6 +76,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   });
   const state = pageState(side, {
     refused: (reason) => clip.notify(`${REFUSED[lang]}: ${reason}`),
+    edited: () => exporting.forget(),
     selectionChanges: () => send({ type: 'editNoticeClosed' }),
     selected: () => {
       report = null;
@@ -84,7 +85,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     popup: () => popupRequested(screen),
     showPopup: (popup) => send({ type: 'popup', popup }),
   });
-  let screen = startScreen(mode, start, views);
+  let screen = startScreen(parts.edit === false ? 'viewOnly' : mode, start, parts.view);
   let shell: ShellHandle | null = null;
   let tables: ReturnType<typeof tablePart> | null = null;
   let graph: ReturnType<typeof graphPart> | null = null;
@@ -95,7 +96,6 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   let isTableNew = false;
   // What had the focus before the notice about the View mode.
   let noticeFrom: (() => HTMLElement | null) | null = null;
-  let isExporting = false;
   let drawnQuery = '', preparedFor = -1;
   let afterDrawing: (() => void)[] = [];
   let unlisten = (): void => {};
@@ -103,9 +103,28 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   const types = el(document, 'select', { dataRole: 'type-filter' });
   const clip = buildClipStatus(document);
   const copies = copyCommands(document, clip, clipboard, () => lang);
-  const licenses = buildLicenseDialog(document, () => lang, notices);
-  let dialogs: readonly { dialog: HTMLDialogElement; apply(): void }[] = [licenses];
-  const notHere = (): void => clip.notify(NOT_HERE[lang]);
+  const licenses = buildLicenseDialog(document, () => lang, parseNotices(parts.notices));
+  const exporting = exportCommands({
+    owner: document,
+    title: parts.title,
+    source: {
+      version: () => side.facts().version,
+      write(clock) {
+        const edited = newCreationInfo(side, clock), json = () => exportPieces(side, edited?.operations);
+        return {
+          edits: edited?.edits ?? null,
+          json: (done) => questions(turn).ask(jsonBlob(json()), done),
+          page: () => kernelPageBlob({ ...parts, lang }, json(), kernel, turn),
+        };
+      },
+    },
+    now,
+    host: { ...browserHost(window), ...host },
+    lang: () => lang,
+    validated: () => checks.done(),
+    render,
+  });
+  let dialogs: readonly { dialog: HTMLDialogElement; apply(): void }[] = [exporting.dialog, licenses];
 
   const flush = (): void => {
     field.flush();
@@ -276,7 +295,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     const { breadcrumb, picked, graphStyle, layout } = state.view();
     shell.update({
       counts: graph?.counts() ?? '', backHidden: breadcrumb.length === 0, detailsLabel: details.draw(graph?.actions() ?? NO_NODE_ACTIONS), undoDisabled: !state.canStep(false), redoDisabled: !state.canStep(true),
-      bulkStatus: reportText(report, lang), boxSelect: graph?.boxSelect() ?? false, bulkDisabled: picked.length === 0, graphStyle, notExported: false, exportNotice: { text: '', unconfirmed: false }, layout,
+      bulkStatus: reportText(report, lang), boxSelect: graph?.boxSelect() ?? false, bulkDisabled: picked.length === 0, graphStyle, notExported: exporting.notExported(), exportNotice: exporting.notice(), layout,
     });
     nav.drawn();
   }
@@ -353,21 +372,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     redo: step(true),
     menu: (open) => send({ type: 'menu', open }),
     licenses: licenses.open,
-    async exportJson() {
-      if (isExporting) return;
-      isExporting = true;
-      try {
-        // Each piece goes to the browser as a blob, which can lie on the disk, and a turn lets the page answer.
-        const pieces: Blob[] = [];
-        for (const piece of exportPieces(side)) {
-          pieces.push(new Blob([piece]));
-          await turn?.();
-        }
-        download(document, `${fileStem(title)}.json`, new Blob(pieces, { type: 'application/ld+json' }));
-      } finally {
-        isExporting = false;
-      }
-    },
+    exportJson: exporting.exportJson,
     validation() {
       send({ type: 'panelRequested' });
       render();
@@ -384,7 +389,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     },
     back: drawing(() => graph?.back()),
     zoom: (kind) => graph?.zoom(kind),
-    exportHtml: notHere, exportAs: notHere,
+    exportHtml: exporting.exportHtml, exportAs: () => void exporting.exportAs(),
     openElement: drawing(() => editor?.openElement()),
     openRelationship: drawing(() => editor?.openRelationship()),
     bulk: drawing(() => editor?.openBulk()),
@@ -393,7 +398,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     palette: drawing((type: string) => editor?.palette(type)),
     detailsPanel: drawing((pinned: boolean) => send({ type: 'panelPinned', pinned })),
     closeEditNotice: drawing(() => send({ type: 'editNoticeClosed' })),
-    dismissExportNotice: notHere, exportReceived: notHere,
+    dismissExportNotice: exporting.dismiss, exportReceived: exporting.received,
   };
 
   function wire(api: ShellHandle): void {
@@ -401,10 +406,6 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     api.typeHost.append(types);
     // The value is read here: a typed search that user() applies first redraws the options.
     types.addEventListener('change', () => user((type: string) => state.change({ type }))(types.value));
-    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-role="export-as"], [data-role="export-html"], [data-role="menu-export-html"]')) {
-      button.disabled = true;
-      button.style.opacity = '0.4';
-    }
     const page: PageContext = {
       side, edits, state, layout, searchDelay, copies, send, render, drawing, user, allowEdit, showView, popupOfSelection, editSelected, drawLater: redraw, lang: () => lang, screen: () => screen, notify: clip.notify,
       afterDrawing: (work) => { afterDrawing.push(work); },
@@ -419,7 +420,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       goTo,
     };
     editor = editsPart({ root, chooserHost: api.graph?.chooserHost ?? null, clip, board: clipboard, turn }, page);
-    if (screen.mode.kind !== 'viewOnly') dialogs = [...editor.dialogs, licenses];
+    if (screen.mode.kind !== 'viewOnly') dialogs = [...editor.dialogs, ...dialogs];
     if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, { afterPaint: schedule?.afterPaint, turn });
     if (api.table) tables = tablePart(api.table.tableHost, grid, page, editor, graph);
     details = detailsPart(api.detailsPanel, page, licenseTexts ?? null, editor, graph);
@@ -433,9 +434,16 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   function listen({ clips, removeRows, removeSelected }: EditsPart): void {
     const isFree = ({ target }: Event): boolean => !dialogs.some(({ dialog }) => dialog.open) && !isTextTarget(target);
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (dialogs.some(({ dialog }) => dialog.open)) return;
-      const key = event.key.toLowerCase(), isEditable = isFree(event) && screen.mode.kind !== 'viewOnly', { selected } = state.view();
-      if ((event.ctrlKey || event.metaKey) && isEditable && (key === 'z' || key === 'y')) {
+      const key = event.key.toLowerCase(), isCommand = event.ctrlKey || event.metaKey, isBusy = dialogs.some(({ dialog }) => dialog.open);
+      if (isCommand && key === 's') {
+        event.preventDefault();
+        if (isBusy) return;
+        commitField(document);
+        return void exporting.exportAs();
+      }
+      if (isBusy) return;
+      const isEditable = isFree(event) && screen.mode.kind !== 'viewOnly', { selected } = state.view();
+      if (isCommand && isEditable && (key === 'z' || key === 'y')) {
         event.preventDefault();
         return step(key === 'y' || event.shiftKey)();
       }
@@ -461,11 +469,18 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       event.preventDefault();
       clips.applyPaste(pasted);
     };
+    const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+      if (!exporting.notExported()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('copy', onCopy);
     document.addEventListener('paste', onPaste);
     unlisten = () => {
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('copy', onCopy);
       document.removeEventListener('paste', onPaste);
     };
@@ -473,7 +488,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
 
   root.replaceChildren();
   const app = createApp(App, {
-    initialLang: lang, initialScreen: screen, title, icon, exportable: true, commands, onReady: wire,
+    initialLang: lang, initialScreen: screen, title: parts.title, icon: parts.icon ?? '', exportable: true, commands, onReady: wire,
   });
   app.mount(root);
   return {

@@ -12,8 +12,7 @@ export const WAITING_QUESTIONS: Readonly<Record<string, string>> = {
 // The answers about documents that were read with --vex or --diff.
 export const WAITING_EXTRAS = 'VEX and diff';
 
-// The functions of scripts/browser-smoke.mjs that PAGE=kernel leaves out, and what they wait for. Of `language` and `keyboard` only the exports of the HTML are left out.
+// The functions of scripts/browser-smoke.mjs that PAGE=kernel leaves out, and what they wait for.
 export const WAITING_SMOKE: Readonly<Record<string, readonly string[]>> = {
   'VEX and diff': ['packageFindings', 'diff'],
-  'export HTML': ['language', 'keyboard'],
 };
