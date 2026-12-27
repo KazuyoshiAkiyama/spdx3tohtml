@@ -5,7 +5,6 @@ use crate::columns::TABS;
 use crate::edits::change_of;
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
-use crate::verification::is_kind_of;
 use spdx3_rs::{
     Document, EditError, ImageReader, JsonForm, JsonPieces, Limit, Node, NodeId, ReadError, Reader,
     WriteOptions, limits,
@@ -176,11 +175,7 @@ extern "C" fn elements_of() {
         let (class, names) = input.split_once('\n').expect("a class and properties");
         let key = |name: &str| Some((name.into(), state.read.key(name)?));
         state.wanted_keys = names.split('\n').filter_map(key).collect();
-        let nodes = state
-            .read
-            .of_class(class)
-            .filter(|node| is_kind_of(node, class));
-        let found: Vec<_> = nodes.map(Node::at).collect();
+        let found: Vec<_> = state.read.of_class(class).map(Node::at).collect();
         state.wanted = found.into_iter();
     })
 }

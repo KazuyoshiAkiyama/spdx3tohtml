@@ -6,7 +6,7 @@ use spdx3_rs::{LinkKey, Node, NodeId, Target};
 use std::collections::HashSet;
 
 /// Whether the class of a node inherits from another one. `Node::is` looks at each of its types.
-pub fn is_kind_of(node: &Node, class: &str) -> bool {
+fn is_kind_of(node: &Node, class: &str) -> bool {
     node.class()
         .is_some_and(|name| is_subclass(&name.to_str(), class))
 }

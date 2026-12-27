@@ -4,6 +4,7 @@ import type { Assets } from '../assets.ts';
 import type { ChunkSource, InputProblems } from '../convert/input.ts';
 import { paced, read, refusing } from '../convert/kernel-stream.ts';
 import { elementJson, type Operation } from '../kernel/index.ts';
+import { isKindOf, primaryType } from '../model/classify.ts';
 import { elementId } from '../model/document.ts';
 import { inlineOrReferencedNodes, referenceOf, type NodeLookup } from '../model/index.ts';
 import { isNode, type Json, type JsonObject } from '../model/json.ts';
@@ -72,7 +73,7 @@ export async function rehash(source: ChunkSource, assets: Pick<Assets, 'kernel'>
       for (const { node, element } of elements) {
         const { verifiedUsing = [] } = element, methods = Array.isArray(verifiedUsing) ? verifiedUsing : [verifiedUsing];
         const codes = [...methods.keys()].filter((at) => inlineOrReferencedNodes(lookup, [methods[at]!])[0]?.['type'] === 'PackageVerificationCode');
-        if (codes.length > 0) packages.push({ node, element, methods, codes });
+        if (codes.length > 0 && isKindOf(primaryType(element), 'software_Package')) packages.push({ node, element, methods, codes });
       }
     }
     const files = new Map<number, CountedFile>();

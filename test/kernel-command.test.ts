@@ -10,6 +10,7 @@ import { readBase, streamPage } from '../src/convert/kernel-stream.ts';
 import { encoding } from '../src/kernel/index.ts';
 import { newInstance } from '../src/kernel/node.ts';
 import { LICENSES_READ } from '../src/model/license-texts.ts';
+import type { VexStatement } from '../src/model/vex.ts';
 import { embeddedJson, fixture, indentedByJsonParse, repoPath } from './fixture.ts';
 import { REFUSED } from './support/kernel-documents.ts';
 
@@ -142,6 +143,16 @@ describe('the conversion with the kernel', () => {
     assert.match(html, /script-src 'unsafe-inline' 'wasm-unsafe-eval';/);
     assert.match(html, /id="diff-base" data-name="old &quot;1&quot;.json">/);
     assert.deepEqual(JSON.parse(await embeddedJson(html, 'base')), { '@graph': [{ a: 1 }] });
+  });
+
+  it('finds the package of a VEX statement by an identifier that is an element of another class too', async () => {
+    const text = JSON.stringify({ '@graph': [
+      { type: ['ExternalIdentifier', 'software_File'], spdxId: 'i', externalIdentifierType: 'packageUrl', identifier: 'pkg:npm/a@1' }, { type: 'software_Package', spdxId: 'p', externalIdentifier: ['i'] },
+    ] });
+    const products = ['a', 'b'].map((label) => ({ label, purls: [`pkg:npm/${label}@1`] })) as unknown as VexStatement['products'];
+    const vex: VexStatement[] = [{ source: 's', vulnerability: 'CVE-1', aliases: [], status: 'fixed', products, justification: '', details: [] }];
+    const { unmatched } = await streamPage({ source: [text], page, assets, licenseTexts: false, vex, put: () => {} });
+    assert.deepEqual(unmatched.map(({ label }) => label), ['b']);
   });
 
   it('writes two pages at once, whose pieces arrive in turn, as it writes each alone', async () => {
