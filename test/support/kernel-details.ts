@@ -24,7 +24,7 @@ export function compareDetails(name: string, doc: SpdxDocument, side: Kernel, no
   });
   const asked = new Map<string, [type: string, key: string]>();
   for (let at = 0; at < graph.length; at += Math.ceil(graph.length / MOST)) {
-    const label = `${name}: details of ${at}`, node = nodes[at]!, { shown, related, loops } = detailsOf(side, node, null);
+    const label = `${name}: details of ${at}`, node = nodes[at]!, { shown, related } = detailsOf(side, node, null);
     const today = inspect(source, at, null)!;
     same(label, { ...today, element: JSON.parse(JSON.stringify(today.element)) }, placed({ ...shown, element: JSON.parse(JSON.stringify(shown.element)) }));
     same(`${label}, referenced by`, relatedOf(source, at, 'referencedBy'), placedList(related.referencedBy));
@@ -33,7 +33,7 @@ export function compareDetails(name: string, doc: SpdxDocument, side: Kernel, no
     const referrers = deleteReferrers(doc, at).map(({ index, keys }) => ({ index: nodes[index], type: primaryType(graph[index]!), name: nodeLabel(graph[index]!), keys }));
     same(`${label}, dialog of its removal`, { impact: deleteImpact(doc, at), referrers, total: graph.length - graphOf(removeElementCascade(doc, at, true).document).length }, removalOf(side, node));
     same(`${label}, root candidates`, rootCandidates(doc, graph[at]!), rootCandidatesOf(side, node));
-    same(`${label}, copy`, copyFragment(doc, [at], false).text, copyOf(side, node, loops));
+    same(`${label}, copy`, copyFragment(doc, [at], false).text, copyOf(side, node));
     same(`${label}, popup`, popupModel(written, at), popupOf(side, node));
     same(`${label}, id`, elementId(graph[at]!) ?? null, idOfNode(side, node));
     for (const key of Object.keys(graph[at]!)) asked.set(`${primaryType(graph[at]!)} ${key}`, [primaryType(graph[at]!), key]);

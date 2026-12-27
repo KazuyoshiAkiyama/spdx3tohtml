@@ -1,12 +1,12 @@
 import { mock } from 'node:test';
 import type { Json } from '../../src/model/json.ts';
-import { copiedOf, editing, legalClassesOf, legalTypesOf, readFindings, type Kernel } from '../../src/kernel/index.ts';
+import { copiedOf, editing, legalClassesOf, legalTypesOf, readFindings, relationshipEndsOf, type Kernel } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { PALETTE_CLASSES, RELATIONSHIP_CLASSES } from '../../src/model/catalog.ts';
 import { PROTECTED } from '../../src/model/cell-edit.ts';
 import { isReadOnly, primaryType } from '../../src/model/classify.ts';
 import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
-import { assignRelationships, changesReadOnly, createElement, createRelationship, removeElementCascade, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
+import { assignRelationships, changesReadOnly, createElement, createRelationship, relationshipEnds, removeElementCascade, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
 import { CLIPBOARD_KEY, copyFragment, pasteFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../../src/model/relationship-rules.ts';
@@ -78,6 +78,7 @@ function compareQuestions(label: string, document: SpdxDocument, side: Kernel, n
   const at = (): number => random(nodes.length), [source, target] = [at(), at()], places = Array.from({ length: random(5) }, at);
   same(`${label}: types from ${source} to ${target}`, legalRelationshipTypes(document, source, target), legalTypesOf(side, nodes[source]!, nodes[target]!));
   same(`${label}: classes from ${source} to ${target}`, legalRelationshipClasses(document, source, target), legalClassesOf(side, nodes[source]!, nodes[target]!));
+  same(`${label}: what a relationship can join`, relationshipEnds(document).map((end) => ({ ...end, index: nodes[end.index] })), runThrough(relationshipEndsOf(side)));
   same(`${label}: copy of ${places}`, copyFragment(document, places), copiedOf(side, places.map((at) => nodes[at]!)));
 }
 

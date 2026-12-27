@@ -5,6 +5,7 @@ import { renderBreadcrumb, renderEmpty, renderLegend, renderPopup, renderPrepari
 import { text } from './i18n.ts';
 import { layoutEngine } from './layout.ts';
 import { NO_NODE_ACTIONS, NO_RELATED, nodeActionsKey, type NodeActions } from './node-actions.ts';
+import type { EditsPart } from './edits-part.ts';
 import type { PageContext } from './page-context.ts';
 import { chosen, NO_NEIGHBORS, START_DEPTH, type View } from './page-state.ts';
 import { lastAnswer, questions } from './questions.ts';
@@ -33,7 +34,7 @@ export interface GraphTiming {
   turn?: (() => Promise<void>) | undefined;
 }
 
-export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageContext, { afterPaint, turn }: GraphTiming) {
+export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageContext, editor: Pick<EditsPart, 'connect' | 'connectSource'>, { afterPaint, turn }: GraphTiming) {
   const { side, state, user, drawing } = page;
   const { view } = state, question = questions(turn);
   const levelsOf = lastAnswer<readonly number[]>(), matchingOf = lastAnswer<number>(), graphOf = lastAnswer<DrawnGraph>();
@@ -41,10 +42,14 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
   let savedView: GraphView | null = null, pendingView: GraphView | null = null, tableReturn: TableReturn | null = null;
   let boxSelect = false;
   let levels: readonly number[] = [];
-  let drawn: GraphElements = { nodes: [], edges: [] }, drawnScope: string | null = null, counts = '', popupKey = '';
+  let drawn: GraphElements = { nodes: [], edges: [] }, drawnScope: string | null = null, counts = '', popupKey = '', drawnVersion = 0;
   // What the next drawing takes out of the selection if it does not draw it.
   let check: 'selection' | 'picked' | null = null;
   let afterDrawn: (() => void)[] = [];
+
+  // A long question about an edited document leaves the former graph on the screen, and its nodes can be gone.
+  const isCurrent = (): boolean => drawnVersion === side.facts().version;
+  const ifCurrent = <A extends unknown[]>(action: (...args: A) => void) => (...args: A): void => { if (isCurrent()) action(...args); };
 
   const center = (): number | null => view().breadcrumb.at(-1) ?? null;
   const setPopup = (popup: 'none' | 'element' | 'external'): void => page.send({ type: 'popup', popup });
@@ -103,11 +108,11 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
   function drawBinding(elements: GraphElements, layout: string): void {
     try {
       if (binding) binding.update(elements, layout);
-      else binding = attach(hosts.graphHost, elements, layout, pick, applyBox, depth.step, { probe: () => false, complete: page.notHere, label: (key) => text(page.lang(), key) });
+      else binding = attach(hosts.graphHost, elements, layout, ifCurrent(pick), ifCurrent(applyBox), depth.step, { ...editor.connect, probe: (source, target) => isCurrent() && editor.connect.probe(source, target), complete: ifCurrent(editor.connect.complete) });
       binding.show(view().picked);
       binding.setBoxSelect(boxSelect);
       binding.setNodeDrag(page.screen().mode.kind === 'edit');
-      binding.setConnect(null);
+      binding.setConnect(editor.connectSource());
       if (pendingView) binding.setView(pendingView);
       pendingView = null;
       hasFailed = false;
@@ -166,17 +171,18 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     const isElement = isOpen && selected !== null;
     renderPopup(hosts.popupHost, isElement ? popupOf(side, selected) : null, selected, isOpen, externalId, now, isElement ? detailsOf(side, selected, null).related : NO_RELATED, lang, {
       close: drawing(closePopup),
-      openNeighbors: drawing(openNeighbors),
+      openNeighbors: ifCurrent(drawing(openNeighbors)),
       ...(page.screen().views === 'both' && { table: user(showInTable) }),
       expand: drawing(expand),
       collapse: drawing(collapse),
-      related: page.goTo,
+      related: ifCurrent(page.goTo),
       ...(mode !== 'viewOnly' && !(isElement && isReadOnly(elementAt(side, selected))) && { edit: page.editSelected }),
     });
   }
 
   function place({ graph, matching }: Drawing): void {
     const lang = page.lang(), at = center(), layout = at === null ? view().layout : 'neighbors';
+    drawnVersion = side.facts().version;
     drawn = withoutFadingNodes(graph.elements);
     keepDrawn(drawn);
     check = null;

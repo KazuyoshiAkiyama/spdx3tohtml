@@ -162,6 +162,24 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.equal(page.undo.disabled, true);
   });
 
+  // Today's page overwrites the inline element.
+  it('refuses the roots of a collection that keeps an inline read-only one, and says so', { skip: process.env['PAGE'] !== 'kernel' }, () => {
+    const inline = { type: 'security_Vulnerability', name: 'CVE-2026-0001' };
+    const page = open(documentOf([{ type: 'Bundle', spdxId: 'urn:bundle', name: 'bundle', element: ['urn:a', 'urn:b'], rootElement: ['urn:a', inline] }, FILE('urn:a', 'alpha'), FILE('urn:b', 'beta')]));
+    const source = page.written();
+    page.remove('urn:a');
+    const deleted = page.written();
+    page.choose('urn:b');
+    page.click('button[data-role="root-set"]');
+    assert.equal(page.written(), deleted);
+    assert.deepEqual(page.roots('urn:bundle'), [inline]);
+    assert.equal(page.status(), 'Elements of the Security profile are read-only: the page does not change or delete them. It creates only security_Vulnerability');
+    assert.equal(page.dialog.open, false);
+    page.click('button[data-role="undo"]');
+    assert.equal(page.written(), source);
+    assert.equal(page.undo.disabled, true);
+  });
+
   it('stays closed when the collection keeps a root, or keeps no member', () => {
     const page = open(sample());
     page.remove('urn:b');

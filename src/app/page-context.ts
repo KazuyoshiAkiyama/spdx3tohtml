@@ -34,8 +34,8 @@ export interface PageContext {
   inspect(source: CellSource): void;
   // Shows an element where the page shows elements, in one step of undo. It draws the page itself, because it can wait for a question.
   goTo(node: number): void;
-  // Shows the row of an element in its tab.
-  reveal(node: number): void;
+  // Shows the row of an element in its tab, and with `focus` gives it the focus.
+  reveal(node: number, focus?: boolean): void;
   // Shows the table or the graph.
   showView(view: ViewName, popup?: PopupContent): void;
   popupOfSelection(): PopupContent;
@@ -43,8 +43,6 @@ export interface PageContext {
   // What the toolbar of the graph says of the last action.
   report(report: Report | null): void;
   elementCount(): number;
-  // Removes the selected element.
-  remove(): void;
   // False outside of Edit mode. In View mode the user then sees how to start editing.
   allowEdit(): boolean;
 }

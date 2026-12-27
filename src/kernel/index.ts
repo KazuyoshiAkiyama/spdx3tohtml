@@ -5,4 +5,4 @@ export { documentTab, findingsAfter, readFindings, rowsOf, SCOPE_TABS, type Find
 export { change, editing, perVersion, removeNode, type Removed } from './edits.ts';
 export { ancestorsIn, askGraph, drawsElement, matchesOf, neighborsOf, pinsFor, type DrawnGraph, type GraphAsk } from './graph.ts';
 export { candidatesOf, detailsOf, hasCandidates, impactOf, popupOf, prepareReferences } from './details.ts';
-export { copiedOf, copyOf, legalClassesOf, legalTypesOf, removalOf, rootCandidatesOf, type Removal } from './questions.ts';
+export { copiedOf, copyOf, legalClassesOf, legalTypesOf, relationshipEndsOf, removalOf, rootCandidatesOf, type Removal } from './questions.ts';

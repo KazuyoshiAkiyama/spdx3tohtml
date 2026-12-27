@@ -20,12 +20,12 @@ export const prepareReferences = ({ calls: { call } }: Kernel): boolean => call(
 
 type Related = Record<RelatedKind, RelatedList>;
 
-// `nodes` are the license relationships of the element and their licenses, and `loops` the relationships from only the element to itself.
-function linksOf({ calls: { call, list, text } }: Kernel, node: number): { nodes: number[]; loops: number[]; relations: PopupRelationship[]; related: Related } {
+// `nodes` are the license relationships of the element and their licenses.
+function linksOf({ calls: { call, list, text } }: Kernel, node: number): { nodes: number[]; relations: PopupRelationship[]; related: Related } {
   call('details', node);
   const { out, in: into, related } = JSON.parse(text()) as { out: Counts; in: Counts; related: Related };
   return {
-    nodes: [...list(0)], loops: [...list(1)], related,
+    nodes: [...list(0)], related,
     relations: [
       ...out.map(([type, count]) => ({ direction: 'out' as const, type, count, text: `${type} → ${count}` })),
       ...into.map(([type, count]) => ({ direction: 'in' as const, type, count, text: `← ${type} ${count}` })),
@@ -33,8 +33,8 @@ function linksOf({ calls: { call, list, text } }: Kernel, node: number): { nodes
   };
 }
 
-export function detailsOf(side: Kernel, node: number, licenseTexts: LicenseTexts | null): { shown: Inspected; related: Related; loops: number[] } {
-  const { nodes, loops, related, ...links } = linksOf(side, node);
+export function detailsOf(side: Kernel, node: number, licenseTexts: LicenseTexts | null): { shown: Inspected; related: Related } {
+  const { nodes, related, ...links } = linksOf(side, node);
   // The element comes first, and again if one of its license relationships names it.
   const [element, ...rest] = graphOf(parseDocument(`{"@graph":${elementsJson(side, [node, ...nodes])}}`));
   // As relationLines, which finds nothing for an empty id.
@@ -43,7 +43,7 @@ export function detailsOf(side: Kernel, node: number, licenseTexts: LicenseTexts
   const licenses = licenseNotes(documentIndex({ root: { '@graph': rest } }), element!).map((note) => ({
     ...note, relationship: nodeOf(note.relationship), licenses: note.licenses.map((chip) => ({ ...chip, index: chip.index === null ? null : nodeOf(chip.index) })),
   }));
-  return { shown: { index: node, element: element!, linked: { relations, licenses }, listed: listedText(licenseTexts, element!) }, related, loops };
+  return { shown: { index: node, element: element!, linked: { relations, licenses }, listed: listedText(licenseTexts, element!) }, related };
 }
 
 // A collection can name each element of the document here, and the popup shows only the ids.

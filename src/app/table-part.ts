@@ -1,22 +1,21 @@
 // The tables of the page on the kernel: their questions, what the user does in them, and how the page shows a row.
-import { text } from './i18n.ts';
+import type { EditsPart } from './edits-part.ts';
 import { kernelRows, type Question } from './kernel-rows.ts';
 import type { PageContext } from './page-context.ts';
-import { adopted } from './page-state.ts';
 import { searchField } from './search-field.ts';
 import { createTablePage, type TablePage } from './table-page.ts';
 import { PAGE_ROWS } from './table-pager.ts';
 import type { Grid, GridMount, SelectHow } from './table.ts';
 import { PROTECTED } from '../model/cell-edit.ts';
-import { ADD_ROW, activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableSort } from '../model/tables.ts';
+import { activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableSort } from '../model/tables.ts';
 import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
 import { countIn, documentTab, elementAt, tableView } from '../kernel/index.ts';
 
 type Wanted = { node: number } | { key: string };
 type ByTab<T> = Partial<Record<TabId, T>>;
 
-export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageContext, graph: { openPackageGraph(node: number): void; showInGraph(node: number): void } | null) {
-  const { side, edits, state, layout, drawing, user, notHere } = page;
+export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageContext, editor: EditsPart, graph: { openPackageGraph(node: number): void; showInGraph(node: number): void } | null) {
+  const { side, edits, state, layout, drawing, user } = page;
   let sorts: ByTab<TableSort> = {}, filters: ByTab<ColumnFilters> = {}, within: ByTab<string> = {};
   let grid: Pick<Grid<Row>, 'scrollToElement'> | null = null;
   const field = searchField(page.searchDelay), shownRows = kernelRows(side, edits.given);
@@ -81,22 +80,17 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
   }
 
   // Shows the row of an element in its tab.
-  function reveal(node: number): void {
+  function reveal(node: number, focus = false): void {
     const tab = side.facts().document === node ? 'document' : gridTabFor(elementAt(side, node));
     page.send({ type: 'tab', tab });
     if (tab !== 'document') clearFiltersThatHide(tab, { node });
-    page.afterDrawing(() => showRow({ node }, false));
+    page.afterDrawing(() => showRow({ node }, focus));
   }
 
-  function add(tab: GridTab): void {
-    const add = ADD_ROW[tab];
-    if (add.kind !== 'create') return notHere();
-    const name = text(page.lang(), 'newElementName', { type: add.type });
-    let node = 0;
-    if (!state.edit(() => { node = edits.add(add.type, name); })) return;
-    state.show(adopted(node));
-    clearFiltersThatHide(tab, { node });
-    page.afterDrawing(() => showRow({ node }, true));
+  // How many rows of the shown tab show the element.
+  function rowsOfElement(node: number): number {
+    const { tab } = page.screen();
+    return tab === 'document' ? 0 : rowIn(everyRow(tab), { node })?.rowCount ?? 0;
   }
 
   const search = (query: string): void => {
@@ -131,14 +125,11 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
       if (!isAllowed) document.querySelector<HTMLElement>('[data-role="notice-edit"]')?.focus();
       return isAllowed;
     },
-    paste: () => Promise.resolve(null),
-    rowCountOfElement(node) {
-      const { tab } = page.screen();
-      return tab === 'document' ? 0 : rowIn(everyRow(tab), { node })?.rowCount ?? 0;
-    },
+    paste: editor.clips.read,
+    rowCountOfElement: rowsOfElement,
     edit: (source, value) => {
       if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || edits.isTaken(value, source.index))) return false;
-      const isDone = state.edit(() => edits.set(source, value));
+      const isDone = editor.set(() => edits.set(source, value));
       page.render();
       return isDone;
     },
@@ -146,13 +137,14 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
       packageGraph: user(graph.openPackageGraph),
       showInGraph: graph.showInGraph,
     }),
-    add: user(add),
-    remove: user(page.remove),
+    add: user(editor.addForTab),
+    remove: user((node: number) => editor.removeRows(node, rowsOfElement(node))),
     finding: user(openFinding), scope: drawing(state.setScope), clearScope: drawing(() => state.setScope(null)), inspect: user(page.inspect),
   });
 
   return {
     reveal,
+    rowsOfElement,
     flush: field.flush,
     stop: field.stop,
     redraw: table.redraw,

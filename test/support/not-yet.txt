@@ -2,61 +2,11 @@ test/api.test.ts: refuses a root that one string cannot hold
 test/cli-contract.test.ts: writes the page of -o <file> to standard output, and nothing when the input fails after the page began
 test/cli.test.ts: counts the same inexact numbers as a reviver in random input
 test/cli.test.ts: writes the program and the style so that parsing the page gives them back escaped, under the policy and the width of the page
-test/clipboard.test.ts: asks for the text in a dialog when the clipboard cannot be read
-test/clipboard.test.ts: checks the format of a paste before its numbers, and only the numbers of what it pastes
-test/clipboard.test.ts: copies nothing when only read-only elements are picked, and copies a Security element as a whole element
-test/clipboard.test.ts: copies the one selected node when nothing is picked, and asks for a selection when nothing is chosen
-test/clipboard.test.ts: copies the picked elements, the relationships among them, and says what it left out
-test/clipboard.test.ts: cuts the targets of a copied relationship to the chosen elements, and holds the context and the blank nodes in use
-test/clipboard.test.ts: drops a reference that the target lacks and the CreationInfo where the target has none
-test/clipboard.test.ts: keeps a reference that the target defines and drops one that it lacks, counting the drop
-test/clipboard.test.ts: leaves out each element that loses a reference it requires, keeps one that loses only optional ones, and pastes a valid document
-test/clipboard.test.ts: never pastes a Security element
 test/clipboard.test.ts: opens the column menu on a heading
-test/clipboard.test.ts: pastes a number into a number cell as a number, and refuses text that is not one or only a tab, with a message
-test/clipboard.test.ts: pastes into a cell through the path of the cell editor, as one step of undo
 test/clipboard.test.ts: pastes into another page with new identifiers as one step of undo and redo
-test/clipboard.test.ts: pastes the same copy twice without a clash of identifiers
-test/clipboard.test.ts: pastes with identifiers new to the target, the references among the pasted objects rewritten, and listed in the SpdxDocument
-test/clipboard.test.ts: puts a space for each line break of a paste, a leading one included, drops the trailing ones as the cell editor does, and refuses a paste that changes nothing, with a message
-test/clipboard.test.ts: reads a boolean word without its spaces and case, and refuses 'yes' with undo still disabled
-test/clipboard.test.ts: refuses 0.30000000000000001 in a number cell, which it cannot store exactly, with a message
-test/clipboard.test.ts: refuses 12345678901234567890 in a number cell, which it cannot store exactly, with a message
-test/clipboard.test.ts: refuses 1e-400 in a number cell, which it cannot store exactly, with a message
-test/clipboard.test.ts: refuses a copy that holds a number it cannot store exactly, names the number, and changes nothing
-test/clipboard.test.ts: refuses a fraction in an integer cell, with a message
-test/clipboard.test.ts: refuses text of another form, a copy with nothing to paste, and a relationship alone, and leaves out a document and a relationship that loses its source
-test/clipboard.test.ts: refuses text that is not a copy of this tool, with a message and no change
-test/clipboard.test.ts: renames a pasted blank node only where a property refers to it, and gives a nested element an identifier and the CreationInfo of the target
-test/clipboard.test.ts: takes a paste event in Edit, and in View shows the notice and changes nothing
 test/column-layout.test.ts: writes no configuration when the page had none
 test/column-layout.test.ts: writes the same configuration into the page
-test/connect.test.ts: creates a valid annotation about the selected element and offers the fields of its class
-test/connect.test.ts: creates an element at once, selects it, and offers its name for editing
-test/connect.test.ts: creates every class of the palette valid for the schema and the model, and offers no Security class
-test/connect.test.ts: creates nothing in View mode or for an illegal pair
-test/connect.test.ts: creates the element that is dragged from the palette and dropped on the graph, as one step
-test/connect.test.ts: creates the relationship class chosen in the chooser
-test/connect.test.ts: declares the profile of a created element in the SpdxDocument, in the spelling of the schema
-test/connect.test.ts: lies in the namespace of the document, for an element and for a relationship
-test/connect.test.ts: offers a relationship type only in the direction of its rule, a general type to an unknown class, and no assessment class
-test/connect.test.ts: opens a chooser of the legal types at the drop point and adds the chosen relationship
-test/connect.test.ts: shows the handle for a selected element in Edit mode only
-test/connect.test.ts: takes the namespace that the identifiers of a urn share, and the urn form when they share none
-test/connect.test.ts: tells a legal target from an illegal one and labels the refusal
-test/delete-dialog.test.ts: asks about a CreationInfo as about any other object
-test/delete-dialog.test.ts: deletes nothing when the document changed while it asked
-test/delete-dialog.test.ts: deletes nothing when the selection moved while it asked
-test/delete-dialog.test.ts: deletes the objects that name it too, in one step of the history
-test/delete-dialog.test.ts: deletes the one object and leaves the references, as a delete did before
-test/delete-dialog.test.ts: leaves every reference alone while another object has the same identifier
-test/delete-dialog.test.ts: lists each created object at the end of the element list of the SpdxDocument, and declares its profile
-test/delete-dialog.test.ts: lists twenty objects and counts the rest, and follows the language
-test/delete-dialog.test.ts: names every property of an object that names it, and counts no relationship that goes with the set as changed
-test/delete-dialog.test.ts: opens with the objects that name the object, and deletes nothing until it is answered
-test/delete-dialog.test.ts: removes a relationship that names a removed relationship, and takes the object out of one that names another
 test/delete-dialog.test.ts: stays closed when no other object names the object in a property
-test/details-panel-history.test.ts: undoes and redoes a Relate as one step
 test/diff-cli.test.ts: names the old file in its errors and warnings
 test/diff-page.test.ts: counts no change for a document compared with itself
 test/diff-page.test.ts: filters a removed row by its type, like the others
@@ -139,22 +89,14 @@ test/go-to-issue.test.ts: shows the tab and the row of the element for every row
 test/go-to-issue.test.ts: shows the tab and the row of the element for every row of schema-issues
 test/go-to-issue.test.ts: shows the tab and the row of the element for every row of schema-issues on a page with only the table
 test/go-to-issue.test.ts: takes away each search and filter that hides the row
-test/graph-copy.test.ts: Ctrl+C on the graph copies several picked nodes with the relationships among them
-test/graph-copy.test.ts: Ctrl+C on the graph copies the one picked node as a fragment that Paste takes
 test/history.test.ts: brings back a deleted element with one undo and clears the Not exported mark
-test/history.test.ts: deletes the selection with the Backspace key in Edit mode, and not while typing in a field
-test/history.test.ts: deletes the selection with the Delete key in Edit mode
-test/history.test.ts: locks the fields of the details panel and answers an attempt with the notice
 test/lazy-validation.test.ts: exports the same document before the validation ends, and says that the result was not known
 test/lazy-validation.test.ts: keeps the page of the table and the focus when the result arrives after a page turn
 test/lazy-validation.test.ts: lists the issues of the whole document once, at the indexes of the whole, after it validated in parts
 test/lazy-validation.test.ts: says nothing of the validation when it exports after the validation ends
 test/lazy-validation.test.ts: shows the table first and never a result before the validation ends
 test/license-texts.test.ts: are not written by Export JSON-LD, and stay in the page of Export HTML
-test/license-texts.test.ts: keep the license when Delete is pressed in its text
 test/nav-mount.test.ts: adds no Undo step for a move to an element that the simplified graph does not draw while an expansion exists
-test/nav-mount.test.ts: changes the screen with one Back after a delete that leaves the screen of the entry before it
-test/nav-mount.test.ts: closes a dialog that is open before it goes back
 test/nav-mount.test.ts: keeps an edit, the Not exported mark, and the undo of the edit when it goes back
 test/nav-mount.test.ts: makes one entry of a move to a validation issue, and goes back to the screen before it
 test/nav-mount.test.ts: pins the node of a move made where the depth limit is off, so the simplified graph with no filter draws it, and one Undo takes the pin away
@@ -176,29 +118,8 @@ test/packed-page.test.ts: validates the document by the validator in its text, a
 test/packed-page.test.ts: writes a page that holds the document that Export JSON-LD writes
 test/packed-page.test.ts: writes the graph code and the validator into the page of Export HTML
 test/packed-page.test.ts: writes the page of Export as
-test/read-only.test.ts: comes from the element dialog as a vulnerability, which is read-only from then on
-test/read-only.test.ts: does not come from the element dialog as a vulnerability with a blank name
-test/read-only.test.ts: does not come from the element dialog as security_CvssV3VulnAssessmentRelationship
-test/read-only.test.ts: does not come from the element dialog as security_EpssVulnAssessmentRelationship
-test/read-only.test.ts: does not come from the element dialog as security_ExploitCatalogVulnAssessmentRelationship
-test/read-only.test.ts: does not come from the element dialog as security_SsvcVulnAssessmentRelationship
-test/read-only.test.ts: does not come from the element dialog as security_VexAffectedVulnAssessmentRelationship
-test/read-only.test.ts: does not come from the element dialog as security_VexNotAffectedVulnAssessmentRelationship
-test/review-view.test.ts: keeps the SPDX headings, and localizes the derived headings and the dialog labels
-test/review-view.test.ts: lists each element once with its name and leaves out CreationInfo
-test/review-view.test.ts: relates the elements of the latest box and nothing else
 test/review-view.test.ts: says how many inline objects the graph leaves out
-test/review-view.test.ts: states what a delete removes, and asks when a relationship is touched or another object names the object
-test/review-view.test.ts: stops at 300 candidates, says how many more match, and keeps a selected one beyond the limit
-test/review-view.test.ts: undoes a query typed just before Ctrl+Z as its own step, and keeps Redo
 test/root-dialog.test.ts: leaves rootElement empty when it is closed, and the model check reports it
-test/root-dialog.test.ts: narrows a long list with the search, keeps what is chosen, and follows the language
-test/root-dialog.test.ts: opens after the delete is done, with the members that can be a root
-test/root-dialog.test.ts: sets the chosen members as the roots, in a step of the history after the delete
-test/root-dialog.test.ts: stays closed when the collection keeps a root, or keeps no member
-test/screen.test.ts: keeps the notice through a second attempt
-test/screen.test.ts: offers Edit after a Delete in View
-test/screen.test.ts: shows the notice over an open menu after an attempt
 test/stream-input.test.ts: @graph three times: exit code 2, the message, and no output file
 test/stream-input.test.ts: @graph twice, the first not an array: exit code 2, the message, and no output file
 test/stream-input.test.ts: @graph twice, the first with an element that is not an object: exit code 2, the message, and no output file
@@ -307,34 +228,7 @@ test/support/corpus-documents.ts: is exported as JSON-LD with the same normalize
 test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
 test/table-edit.test.ts: commits when the editor loses the focus, an emptied text included, and refreshes the validation
 test/table-edit.test.ts: takes text outside the vocabulary in the details panel, and restores the stored value on Escape
-test/table-return-after-edit.test.ts: Back to the table after a delete in the opened graph shows the table, its tab and its scope, and selects nothing
-test/table-rows.test.ts: adds a vulnerability on the Vulnerabilities tab: the row shows and is selected, and Undo takes it away
-test/table-rows.test.ts: asks how many rows go before it asks about the relationships, in Japanese on a Japanese page
-test/table-rows.test.ts: asks in Japanese on a Japanese page
-test/table-rows.test.ts: asks in a dialog of the page, deletes on Delete, and undo brings the element back
-test/table-rows.test.ts: asks no question of rows in the graph view, where no row is in view
-test/table-rows.test.ts: asks nothing about an element of the Security profile, which the page does not delete
-test/table-rows.test.ts: asks nothing in View, where the key deletes nothing
-test/table-rows.test.ts: asks the question of the row menu, keeps every row when it is refused, and deletes them all on Delete
-test/table-rows.test.ts: deletes a relationship of one row at once, as before
-test/table-rows.test.ts: deletes a row that nothing names without a question, and undo brings it back
-test/table-rows.test.ts: does nothing on a second press while the question is open
-test/table-rows.test.ts: goes through the cascade dialog when other objects name the element, and undo restores all of it in one step
 test/table-rows.test.ts: is absent on Document, in View mode, on a page made with --edit off, and in a comparison
-test/table-rows.test.ts: is labelled and asked in Japanese on a Japanese page
-test/table-rows.test.ts: keeps the document when the dialog is cancelled or closed with Escape
-test/table-rows.test.ts: keeps the references when the dialog is answered so
-test/table-rows.test.ts: keeps the single-row case as it was: the label, no question, and one step of Undo
-test/table-rows.test.ts: lands on the new relationship when the relationship dialog makes it
-test/table-rows.test.ts: lands on the new row when the dialog that Add row opened makes it
-test/table-rows.test.ts: leaves no type behind when its dialog is cancelled, so Create Element of the menu starts empty
-test/table-rows.test.ts: opens the dialogs on the tabs that list no one type
-test/table-rows.test.ts: opens the element dialog on the license type from Licenses and on no type from Other, and shows the element it makes
-test/table-rows.test.ts: opens the relationship dialog from Relationships
-test/table-rows.test.ts: returns to the row when Delete row is cancelled in the cascade dialog
-test/table-rows.test.ts: returns to the row when the dialog that Add row opens is cancelled
-test/table-rows.test.ts: says how many rows go in the item and in the question, and keeps every row when it is refused
-test/table-rows.test.ts: takes the type of the deleted row out of the type filter, and undo and redo follow
 test/verification-code.test.ts: exits 2 on a root that is not an object, an @graph that is not an array, and an @graph item that is not an object
 test/vex-page.test.ts: filters the rows by status, the rows with no claim too, together with the filter of another column
 test/vex-page.test.ts: finds the packages of a vulnerability with the search and the filter of the column
@@ -360,14 +254,10 @@ test/vex-page.test.ts: stands right after Packages, with its count, and is there
 test/vex-page.test.ts: takes away the scope, the search and the filter that hide the row
 test/vex-page.test.ts: writes no element for the statements when the page has none
 test/vex-page.test.ts: writes the document with no OpenVEX data and no new identifier, and leaves the page unedited
-test/view-option.test.ts: deletes the selected element with the Delete key in Edit mode
 test/view-option.test.ts: writes an exported page that keeps its view
 test/view-option.test.ts: writes an exported page that keeps its view
-test/view.test.ts: creates one relationship for each selected row and reports the skip
 test/view.test.ts: draws each class of a Zephyr build in its shape and color, shows the popup of the build, and points the schema issues at generatedFrom
 test/view.test.ts: judges each object by the bounds of its most specific class and its ancestors, and skips an unknown class
 test/view.test.ts: lists what the model requires beyond the schema apart from the schema issues
-test/view.test.ts: navigates from the menu and closes the panel behind each entry
 test/view.test.ts: selects the object named by a validation path
 test/view.test.ts: starts in view mode and keeps an edit when the mode changes back
-test/view.test.ts: switches the interface language without changing the SPDX document

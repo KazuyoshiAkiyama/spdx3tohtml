@@ -5,8 +5,9 @@ import { buildClipStatus, copyCommands, type ClipboardApi } from './clipboard.ts
 import { detailsPart } from './details-part.ts';
 import { el } from './dom.ts';
 import { download } from './download.ts';
+import { editsPart, type EditsPart } from './edits-part.ts';
 import { fileStem } from './export-as.ts';
-import { focusIsLost, rememberFocusTarget, restoreFocus } from './focus.ts';
+import { focusIsLost, isTextTarget, rememberFocusTarget, restoreFocus } from './focus.ts';
 import { text } from './i18n.ts';
 import type { GraphAttach } from './graph-binding.ts';
 import { fillTypeFilter } from './graph-chrome.ts';
@@ -15,7 +16,7 @@ import { buildLicenseDialog } from './license-dialog.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { NO_NODE_ACTIONS } from './node-actions.ts';
 import type { PageContext } from './page-context.ts';
-import { adopted, pageState } from './page-state.ts';
+import { pageState } from './page-state.ts';
 import { reportText, type Report } from './report.ts';
 import { editNoticeShown, nextScreen, popupOpen, popupRequested, startScreen, type InteractionMode, type PopupContent, type ScreenEvent, type ViewName } from './screen.ts';
 import { searchField } from './search-field.ts';
@@ -77,6 +78,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   let tables: ReturnType<typeof tablePart> | null = null;
   let graph: ReturnType<typeof graphPart> | null = null;
   let details: ReturnType<typeof detailsPart> | null = null;
+  let editor: EditsPart | null = null;
   let report: Report | null = null;
   // The size of a table that was hidden is known after it is shown.
   let isTableNew = false;
@@ -85,12 +87,13 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   let isExporting = false;
   let drawnQuery = '', preparedFor = -1;
   let afterDrawing: (() => void) | null = null;
-  const closed = new AbortController();
+  let unlisten = (): void => {};
   const field = searchField(searchDelay);
   const types = el(document, 'select', { dataRole: 'type-filter' });
   const clip = buildClipStatus(document);
   const copies = copyCommands(document, clip, clipboard, () => lang);
   const licenses = buildLicenseDialog(document, () => lang, notices);
+  let dialogs: readonly { dialog: HTMLDialogElement; apply(): void }[] = [licenses];
   const notHere = (): void => clip.notify(NOT_HERE[lang]);
 
   const flush = (): void => {
@@ -102,7 +105,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     const want = decodeNav(hash, isColumn);
     flush();
     if (document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) document.activeElement.blur();
-    if (licenses.dialog.open) licenses.dialog.close();
+    for (const { dialog } of dialogs) if (dialog.open) dialog.close();
     send({ type: 'tab', tab: want.tab });
     const node = firstNodeOfId(side, want.element);
     state.quietly(() => {
@@ -235,6 +238,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
 
   function drawParts(): void {
     if (!shell) return;
+    editor?.settle();
     state.show({ type: fillTypeFilter(types, classesNow().types, state.view().type, lang) });
     const scope = state.scope(), { query } = state.view();
     if (scope === null) state.show({ scope: null });
@@ -265,7 +269,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
 
   function applyLabels(): void {
     types.setAttribute('aria-label', text(lang, 'typeFilter'));
-    licenses.apply();
+    for (const { apply } of dialogs) apply();
   }
 
   const commands: ShellCommands = {
@@ -334,8 +338,13 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     },
     back: drawing(() => graph?.back()),
     zoom: (kind) => graph?.zoom(kind),
-    exportHtml: notHere, exportAs: notHere, openElement: notHere, openRelationship: notHere,
-    bulk: notHere, copy: notHere, paste: notHere, palette: notHere,
+    exportHtml: notHere, exportAs: notHere,
+    openElement: drawing(() => editor?.openElement()),
+    openRelationship: drawing(() => editor?.openRelationship()),
+    bulk: drawing(() => editor?.openBulk()),
+    copy: () => void editor?.clips.copySelection(),
+    paste: () => void editor?.clips.pasteSelection(),
+    palette: drawing((type: string) => editor?.palette(type)),
     detailsPanel: drawing((pinned: boolean) => send({ type: 'panelPinned', pinned })),
     closeEditNotice: drawing(() => send({ type: 'editNoticeClosed' })),
     dismissExportNotice: notHere, exportReceived: notHere,
@@ -360,7 +369,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
       },
       report: (next) => { report = next; },
       elementCount: () => classesNow().elementCount,
-      reveal: (node) => tables?.reveal(node),
+      reveal: (node, focus) => tables?.reveal(node, focus),
       goTo(node) {
         flush();
         if (graph) graph.goTo(node);
@@ -369,26 +378,58 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
           tables?.reveal(node);
         }))();
       },
-      remove() {
-        const { selected } = state.view();
-        if (selected !== null && allowEdit() && state.edit(() => edits.remove(selected))) {
-          state.show(adopted(null));
-          send({ type: 'popup', popup: 'none' });
-        }
-      },
     };
-    if (api.graph) graph = graphPart(api.graph, attachGraph, page, { afterPaint, turn: endTask });
-    if (api.table) tables = tablePart(api.table.tableHost, grid, page, graph);
-    details = detailsPart(api.detailsPanel, page, licenseTexts ?? null, graph);
-    api.dialogHost.append(clip.element, licenses.dialog);
-    document.addEventListener('keydown', ({ key }) => {
-      if (key !== 'Escape' || licenses.dialog.open || tables?.dismiss() || !(popupOpen(screen) || editNoticeShown(screen))) return;
+    editor = editsPart({ root, chooserHost: api.graph?.chooserHost ?? null, clip, board: clipboard, turn: endTask }, page);
+    if (screen.mode.kind !== 'viewOnly') dialogs = [...editor.dialogs, licenses];
+    if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, { afterPaint, turn: endTask });
+    if (api.table) tables = tablePart(api.table.tableHost, grid, page, editor, graph);
+    details = detailsPart(api.detailsPanel, page, licenseTexts ?? null, editor, graph);
+    api.dialogHost.append(clip.element, ...dialogs.map(({ dialog }) => dialog));
+    listen(editor);
+    applyLabels();
+    if (!nav.start()) render();
+  }
+
+  // The keys, and the copy and paste events, that no field and no dialog takes.
+  function listen({ clips, removeRows, removeSelected }: EditsPart): void {
+    const isFree = ({ target }: Event): boolean => !dialogs.some(({ dialog }) => dialog.open) && !isTextTarget(target);
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (dialogs.some(({ dialog }) => dialog.open)) return;
+      const key = event.key.toLowerCase(), isEditable = isFree(event) && screen.mode.kind !== 'viewOnly', { selected } = state.view();
+      if ((event.ctrlKey || event.metaKey) && isEditable && (key === 'z' || key === 'y')) {
+        event.preventDefault();
+        return step(key === 'y' || event.shiftKey)();
+      }
+      const isReading = event.target instanceof Element && event.target.closest('[data-role="listed-text"]') !== null;
+      if ((key === 'delete' || key === 'backspace') && isEditable && !isReading && selected !== null) {
+        event.preventDefault();
+        const rows = screen.page.kind === 'table' ? tables?.rowsOfElement(selected) ?? 0 : 0;
+        return drawing(() => (rows > 1 ? removeRows(selected, rows) : removeSelected()))();
+      }
+      if (key !== 'escape' || tables?.dismiss() || !(popupOpen(screen) || editNoticeShown(screen))) return;
       send({ type: 'editNoticeClosed' });
       if (popupOpen(screen)) graph?.closePopup();
       render();
-    }, { signal: closed.signal });
-    applyLabels();
-    if (!nav.start()) render();
+    };
+    const onCopy = (event: ClipboardEvent): void => {
+      const selection = document.getSelection();
+      if (screen.page.kind !== 'graph' || !isFree(event) || !event.clipboardData || state.view().picked.length === 0 || (selection && !selection.isCollapsed)) return;
+      if (clips.copyTo(event.clipboardData)) event.preventDefault();
+    };
+    const onPaste = (event: ClipboardEvent): void => {
+      const pasted = event.clipboardData?.getData('text/plain');
+      if (screen.page.kind !== 'graph' || screen.mode.kind === 'viewOnly' || !isFree(event) || !pasted) return;
+      event.preventDefault();
+      clips.applyPaste(pasted);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('copy', onCopy);
+    document.addEventListener('paste', onPaste);
+    unlisten = () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('copy', onCopy);
+      document.removeEventListener('paste', onPaste);
+    };
   }
 
   root.replaceChildren();
@@ -398,7 +439,7 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
   app.mount(root);
   return {
     unmount() {
-      closed.abort();
+      unlisten();
       nav.stop();
       graph?.stop();
       field.stop();

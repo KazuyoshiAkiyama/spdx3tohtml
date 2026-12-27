@@ -4,13 +4,14 @@ import { focusField, renderDetails } from './details-panel.ts';
 import { rememberFocusTarget, tabStopsOf } from './focus.ts';
 import { text } from './i18n.ts';
 import { NO_RELATED, nodeActionsKey, type NodeActions, type NodeHandlers } from './node-actions.ts';
+import type { EditsPart } from './edits-part.ts';
 import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { copyOf, detailsOf, hasCandidates, impactOf } from '../kernel/index.ts';
 
-export function detailsPart(section: HTMLElement, page: PageContext, licenseTexts: LicenseTexts | null, graph: (Pick<NodeHandlers, 'expand' | 'collapse'> & { openNeighbors(node: number): void }) | null) {
+export function detailsPart(section: HTMLElement, page: PageContext, licenseTexts: LicenseTexts | null, editor: Pick<EditsPart, 'set' | 'removeSelected'>, graph: (Pick<NodeHandlers, 'expand' | 'collapse'> & { openNeighbors(node: number): void }) | null) {
   const { side, edits, state, user } = page;
   let drawnKey = '', label = '';
   // The Tab key commits a field, and the commit draws the panel anew before the focus arrives.
@@ -26,7 +27,7 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
 
   // A field whose edit is refused shows the stored value again.
   const apply = (make: () => boolean): void => {
-    if (!page.allowEdit() || !state.edit(make)) drawnKey = '';
+    if (!editor.set(make)) drawnKey = '';
     page.render();
   };
 
@@ -37,11 +38,11 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
       const { selected } = state.view(), lang = page.lang(), mode = page.screen().mode.kind, now = [side.facts().version, selected, lang, mode, JSON.stringify(nodeActionsKey(actions))].join();
       if (now === drawnKey) return label;
       drawnKey = now;
-      const { shown, related, loops } = selected === null ? { shown: null, related: NO_RELATED, loops: [] } : detailsOf(side, selected, licenseTexts);
+      const { shown, related } = selected === null ? { shown: null, related: NO_RELATED } : detailsOf(side, selected, licenseTexts);
       label = shown ? `${nodeLabel(shown.element)} · ${primaryType(shown.element)}` : text(lang, 'noneSelected');
       renderDetails(section, shown, actions, related, {
         changes: [],
-        copyOf: (node) => copyOf(side, node, loops),
+        copyOf: (node) => copyOf(side, node),
         warning(node) {
           const impact = impactOf(side, node);
           return [consequenceText(impact, lang), impact.properties > 0 ? text(lang, 'propertiesAsk', { properties: impact.properties }) : ''].filter((part) => part !== '').join(' ');
@@ -51,7 +52,7 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
       }, lang, mode, {
         set: (key, value) => apply(() => edits.set({ index: selected!, key }, value)),
         removeKey: (key) => apply(() => edits.unset(selected!, key)),
-        removeObject: page.drawing(page.remove),
+        removeObject: page.drawing(editor.removeSelected),
         attempt: page.allowEdit,
         copy: page.copies.copy,
         ...(graph && {

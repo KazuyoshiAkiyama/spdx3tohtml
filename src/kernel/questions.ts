@@ -1,9 +1,10 @@
 // What the page asks about an edit before it is made: the dialog of a removal, the types that a new relationship can have, and what a copy takes.
-import type { DeleteImpact, RootCandidate } from '../model/edit.ts';
+import { relationshipEnds, type DeleteImpact, type RelationshipEnd, type RootCandidate } from '../model/edit.ts';
 import { parseDocument } from '../model/document.ts';
 import { copyFragment, type Copied } from '../model/fragment.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { impactIn } from './details.ts';
+import { matchesOf } from './graph.ts';
 import { word, wordsAsBytes, type Kernel } from './kernel.ts';
 import { elementsJson } from './view.ts';
 
@@ -23,6 +24,21 @@ export function removalOf({ calls }: Kernel, node: number): Removal {
 export function rootCandidatesOf({ calls }: Kernel, node: number): RootCandidate[] {
   calls.call('root_candidates', node);
   return JSON.parse(calls.text()) as RootCandidate[];
+}
+
+// Not all elements at once, because the memory of the kernel never gets smaller.
+const ELEMENTS_AT_ONCE = 1 << 11;
+
+// relationshipEnds of src/model/edit.ts, of the whole document. A caller can end the task between two steps, but an edit between them ends the question.
+// shortcut: it reads each element as a whole for its id, type and name. The kernel can give only those if the dialogs open too slowly.
+export function* relationshipEndsOf(side: Kernel): Generator<void, RelationshipEnd[]> {
+  const nodes = yield* matchesOf(side, { style: 'full' }), found: RelationshipEnd[] = [];
+  for (let from = 0; from < nodes.length; from += ELEMENTS_AT_ONCE) {
+    const read = nodes.subarray(from, from + ELEMENTS_AT_ONCE);
+    for (const end of relationshipEnds(parseDocument(`{"@graph":${elementsJson(side, read, true)}}`))) found.push({ ...end, index: read[end.index]! });
+    yield;
+  }
+  return found;
 }
 
 // The two elements, and what joins them already. An element is not joined to itself.
@@ -45,5 +61,4 @@ export function copiedOf(side: Kernel, nodes: readonly number[], onlyPastable = 
 }
 
 // What the details panel copies, also of an element that no paste takes.
-// shortcut: `_loops` is not read. It goes when src/app/details-part.ts no longer gives it.
-export const copyOf = (side: Kernel, node: number, _loops?: readonly number[]): string => copiedOf(side, [node], false).text;
+export const copyOf = (side: Kernel, node: number): string => copiedOf(side, [node], false).text;

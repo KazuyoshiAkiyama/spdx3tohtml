@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { GraphSelect } from '../src/app/graph-binding.ts';
+import { mount } from '../src/app/page.ts';
 import { loadAssets } from '../src/assets.ts';
+import { readFindings } from '../src/kernel/index.ts';
+import { openText, runThrough } from '../src/kernel/node.ts';
+import { parseNotices } from '../src/notice/notices.ts';
 import { embeddedJson, repoPath } from './fixture.ts';
 import { runCli } from './support/cli.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 import { fakeHistory } from './support/fake-history.ts';
+import { finder, freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { docOf, open, openEditor, SAMPLE, shownCellTexts, stored, undoDisabled } from './support/table-page.ts';
 
@@ -123,5 +130,32 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     field.value = 'a\ud800';
     page.fire(field, 'change');
     assert.match(page.find('[data-role="clip-status"]').textContent!, /U\+FFFD: 1$/);
+  });
+
+  it('takes no click on a graph that still shows a removed element', async (t) => {
+    // Each look at the clock is a long time after the one before, so a question waits after each step.
+    let clock = 0;
+    t.mock.method(performance, 'now', () => (clock += 100));
+    const text = JSON.stringify({ '@graph': ['a', 'b'].map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name })) });
+    const side = openText(text), root = freshRoot(), find = finder(root);
+    let click: GraphSelect = () => {}, drawn = 0;
+    const page = mount({
+      root, side, findings: runThrough(readFindings(side)), title: 't', notices: parseNotices(pageParts().notices), lang: 'en', mode: 'edit', start: 'graph', grid: mountPlainGrid, nav: null, clipboard: () => undefined,
+      attachGraph: (_host, _elements, _layout, select) => { click = select; drawn++; return fakeGraph({ update: () => void drawn++ }); },
+      turn: () => new Promise((done) => setTimeout(done)),
+    });
+    const until = async (count: number): Promise<void> => { while (drawn < count) await new Promise((done) => setTimeout(done)); };
+    const label = (): string | null => find('[data-role="details-panel-label"]').textContent;
+    await until(1);
+    click(0, 'node');
+    await until(2);
+    find('button[data-role="delete-object"]').click();
+    assert.equal(side.facts().counts.packages, 1);
+    click(0, 'node');
+    assert.equal(label(), 'No object is selected');
+    await until(3);
+    click(1, 'node');
+    assert.equal(label(), 'b · software_Package');
+    page.unmount();
   });
 });
