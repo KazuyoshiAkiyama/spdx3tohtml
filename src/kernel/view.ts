@@ -215,9 +215,10 @@ function numbersOfKey(tab: TabId, key: string): [number, number, number] {
   return tab === 'vulnerabilities' ? [NONE, node, NONE] : [node, first, second];
 }
 
-export function elementsJson({ calls }: Kernel, nodes: Iterable<number>): string {
+// With `isShort` an SpdxDocument comes without the items of its `element`.
+export function elementsJson({ calls }: Kernel, nodes: Iterable<number>, isShort = false): string {
   calls.put(wordsAsBytes(nodes));
-  calls.call('elements');
+  calls.call('elements', Number(isShort));
   return calls.text();
 }
 

@@ -1,14 +1,15 @@
-// The edits of the table and the details panel, made by the TypeScript of src/model/ on the few elements that they read. Removing an element is in the kernel, because any number of elements can name the removed one.
+// The edits of the page, made by the TypeScript of src/model/ on the few elements that they read. What any number of elements can take part in is in the kernel: a removal, and which elements a relationship joins already.
 import { cellEditor, type CellEditor } from '../model/cell-edit.ts';
 import type { CellSource } from '../model/cell.ts';
 import { isReadOnly, primaryType } from '../model/classify.ts';
-import { graphOf, parseDocument, type SpdxDocument } from '../model/document.ts';
-import { changesReadOnly, createElement, removeProperty, setProperty } from '../model/edit.ts';
-import { referenceIds } from '../model/integrity.ts';
-import type { Json } from '../model/json.ts';
+import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../model/document.ts';
+import { assignRelationships, changesReadOnly, createElement, createRelationship, removeProperty, renameElement, setProperty, type AssignmentRequest, type AssignmentResult, type DeleteImpact, type RelationshipInput } from '../model/edit.ts';
+import { pasteFragment, type Pasted, type PasteRefusal } from '../model/fragment.ts';
+import { ELEMENT_REFERENCE_KEYS, referenceIds } from '../model/integrity.ts';
+import type { Json, JsonObject } from '../model/json.ts';
 import type { Candidate } from '../model/suggest.ts';
-import { candidatesOf } from './details.ts';
-import { operationsArgument, type Kernel, type Operation } from './kernel.ts';
+import { candidatesOf, impactIn } from './details.ts';
+import { argument, operationsArgument, word, type Kernel, type Operation } from './kernel.ts';
 import { findingsAfter, type Findings, type Given } from './rows.ts';
 import { defined, elementsJson } from './view.ts';
 
@@ -16,6 +17,8 @@ function frame({ calls }: Kernel): number[] {
   calls.call('frame');
   return [...calls.words()];
 }
+
+const inOrder = (nodes: Iterable<number>): number[] => [...new Set(nodes)].sort((a, b) => a - b);
 
 // JSON.stringify writes a lone surrogate, and nothing else, as \ud800 to \udfff.
 const HALF = /(?<!\\)(?:\\\\)*\\ud[89a-f]/g;
@@ -27,8 +30,16 @@ export function change({ calls }: Kernel, operations: readonly Operation[]): Uin
   return calls.words();
 }
 
-export function removeNode({ calls }: Kernel, node: number): void {
-  calls.accepted(calls.call('remove_node', node));
+// The elements that go because they refer to the removed one are not in `impact`. `withoutRootElement` are the collections that have elements and lost their last root element.
+export interface Removed {
+  impact: DeleteImpact;
+  referrers: number;
+  withoutRootElement: number[];
+}
+
+export function removeNode({ calls }: Kernel, node: number, withReferrers = false): Removed {
+  calls.accepted(calls.call('remove_node', node, Number(withReferrers)));
+  return { impact: impactIn(calls.list(0)), referrers: word(calls.list(1), 0), withoutRootElement: [...calls.list(2)] };
 }
 
 // What is kept for each version, as long as the kernel has the version. get and set are for the shown one.
@@ -43,7 +54,6 @@ export function perVersion<T>(side: Kernel, kept = new Map<number, T>()) {
   };
 }
 
-// shortcut: a document that lists its elements in `element` crosses as a whole with each new one, until the kernel offers Change::insert of spdx3-rs.
 // `replaced` is told how many lone surrogates of an edit became U+FFFD.
 export function editing(side: Kernel, first: Findings, replaced?: (count: number) => void) {
   const findings = perVersion<Findings>(side);
@@ -53,11 +63,13 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     if (!found) throw new Error('The version has no findings');
     return found;
   };
-  // `ids` are defined in the document, outside of the nodes.
-  const partOf = (nodes: Iterable<number>, ids: readonly string[] = []): SpdxDocument => {
-    const known = elementsJson(side, nodes).slice(1, -1), stubs = ids.map((spdxId) => JSON.stringify({ spdxId }));
-    return parseDocument(`{"@graph":[${[known, ...stubs].filter((text) => text !== '').join()}]}`);
+  // The nodes ascend, because the rules take the first SpdxDocument and the first CreationInfo. `others` stand for what else the rules find in the document.
+  const partOf = (nodes: Iterable<number>, others: readonly JsonObject[] = [], isShort = false): SpdxDocument => {
+    const part = parseDocument(`{"@graph":${elementsJson(side, nodes, isShort)}}`);
+    return others.length === 0 ? part : withGraph(part, [...graphOf(part), ...others]);
   };
+  const havingIds = (ids: readonly string[]): JsonObject[] => ids.map((spdxId) => ({ spdxId }));
+  const definedIn = (ids: readonly string[]): JsonObject[] => havingIds(ids.filter((id) => defined(side, id).isDefined));
   const isTaken = (id: string, node: number): boolean => defined(side, id).nodes.some((other) => other !== node);
   // The lists of the shown version, because the fields of the next element offer the same ones.
   let lists = { version: -1, of: new Map<string, readonly Candidate[]>() };
@@ -69,6 +81,8 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     return list;
   };
   const elementOf = (node: number) => graphOf(partOf([node]))[0]!;
+  // removeElementCascade of src/model/edit.ts, and false for what is read-only.
+  const removeCascade = (node: number, withReferrers: boolean): Removed | false => !isReadOnly(elementOf(node)) && withFindings(() => removeNode(side, node, withReferrers));
 
   function operationsOf(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument): Operation[] {
     const old = graphOf(before);
@@ -94,6 +108,38 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     return nodes;
   }
 
+  // For `append`: the SpdxDocument can list every element, so the part has none of them. New ids are in no list.
+  const partToAppend = (nodes: readonly number[], others: readonly JsonObject[] = []): SpdxDocument => partOf(nodes, others, true);
+
+  // Gives the nodes of the new elements.
+  function append(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument): number[] {
+    const operations = operationsOf(nodes, before, after).flatMap((operation): Operation[] => {
+      if (operation.key !== 'element') return [operation];
+      return (JSON.parse(operation.text!) as Json[]).map((id) => ({ ...operation, do: 'insert', text: JSON.stringify(id) }));
+    });
+    return [...make(operations).slice(graphOf(before).length - graphOf(after).length)];
+  }
+
+  // The ids of elements that references in the text name. A text that is no JSON is refused later.
+  function idsIn(text: string): string[] {
+    const named = new Set<string>();
+    const read = (value: Json, key: string): void => {
+      if (typeof value === 'string') { if (ELEMENT_REFERENCE_KEYS.has(key)) named.add(value); }
+      else if (Array.isArray(value)) for (const item of value) read(item, key);
+      else if (value !== null && typeof value === 'object') for (const field of Object.keys(value)) read(value[field]!, field);
+    };
+    try {
+      read(JSON.parse(text) as Json, '');
+    } catch {
+      return [];
+    }
+    const ids = [...named];
+    side.calls.put(argument(ids));
+    side.calls.call('known');
+    const known = side.calls.words();
+    return ids.filter((_, at) => known[at] === 1);
+  }
+
   function apply(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument, at: number): boolean {
     if (changesReadOnly(before, after, at)) return false;
     make(operationsOf(nodes, before, after));
@@ -112,29 +158,53 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
 
     // set, unset and remove give false for what is read-only.
     set({ index, key }: CellSource, value: Json): boolean {
-      const element = elementOf(index), former = element[key], { document } = side.facts();
-      if (key === (typeof element['spdxId'] === 'string' ? 'spdxId' : '@id') && typeof former === 'string' && typeof value === 'string' && former !== value && !isReadOnly(element) && !isTaken(former, index)) {
+      const own = partOf([index]), element = graphOf(own)[0]!, former = element[key];
+      if (key === (typeof element['spdxId'] === 'string' ? 'spdxId' : '@id') && typeof former === 'string' && typeof value === 'string' && former !== value && !isTaken(former, index)) {
+        // A read-only element inside can name the former id too.
+        if (changesReadOnly(own, renameElement(own, 0, key, value, new Map()).document, 0)) return false;
         make([{ do: 'rename', node: index, text: value }]);
         return true;
       }
       // The SpdxDocument can name every element, so it is read only for a value with references, whose unknown ids it must import.
-      const named = referenceIds(key, value), nodes = [...new Set([index, named.length > 0 ? document ?? index : index])].sort((a, b) => a - b), at = nodes.indexOf(index);
-      const before = partOf(nodes, named.filter((id) => defined(side, id).isDefined));
+      const named = referenceIds(key, value), nodes = inOrder([index, ...(named.length > 0 ? frame(side) : [])]), at = nodes.indexOf(index);
+      const before = partOf(nodes, definedIn(named));
       return apply(nodes, before, setProperty(before, at, key, value), at);
     },
     unset(node: number, key: string): boolean {
       const before = partOf([node]);
       return apply([node], before, removeProperty(before, 0, key), 0);
     },
-    // Gives the node of the new element.
-    add(type: string, name: string, newId?: () => string): number {
-      const nodes = frame(side), before = partOf(nodes);
-      return make(operationsOf(nodes, before, createElement(before, { type, name }, newId))).at(-1)!;
+    // Gives the node of the new element. References that it requires name the element `about`, if they can.
+    add(type: string, name: string, newId?: () => string, about?: number): number {
+      const nodes = inOrder([...frame(side), ...(about === undefined ? [] : [about])]), before = partToAppend(nodes);
+      return append(nodes, before, createElement(before, { type, name, ...(about !== undefined && { about: nodes.indexOf(about) }) }, newId))[0]!;
     },
-    remove(node: number): boolean {
-      if (isReadOnly(elementOf(node))) return false;
-      withFindings(() => removeNode(side, node));
-      return true;
+    // Gives the node of the new relationship.
+    relate(input: RelationshipInput): number {
+      const nodes = frame(side), before = partToAppend(nodes, definedIn([input.from, ...input.to]));
+      return append(nodes, before, createRelationship(before, input))[0]!;
     },
+    // Joins each selected node to the target, or the target to each. What is joined already is skipped.
+    assign({ selected, target, relationshipType, direction }: AssignmentRequest): Omit<AssignmentResult, 'document'> {
+      const nodes = inOrder([...frame(side), target, ...selected]), places = new Map(nodes.map((node, at) => [node, at])), part = partToAppend(nodes), type = relationshipType.trim();
+      const idsOf = (of: Iterable<number>): string[] => Array.from(of, (node) => elementId(graphOf(part)[places.get(node)!]!) ?? '');
+      side.calls.put(argument([type, ...selected]));
+      side.calls.call('joined_already', target, Number(direction === 'out'));
+      // One relationship stands for all of them.
+      const [from, to] = direction === 'out' ? [idsOf(side.calls.words()), idsOf([target])] : [idsOf([target]), idsOf(side.calls.words())];
+      const before = withGraph(part, [...graphOf(part), { type: 'Relationship', from, to, relationshipType: type }]);
+      const { document, created, skipped } = assignRelationships(before, { selected: selected.map((node) => places.get(node)!), target: places.get(target)!, relationshipType, direction });
+      if (created > 0) append(nodes, before, document);
+      return { created, skipped };
+    },
+    // `added` are the nodes of the new elements that are no relationships.
+    paste(text: string): Omit<Pasted, 'document'> | PasteRefusal {
+      const nodes = frame(side), before = partToAppend(nodes, havingIds(idsIn(text))), pasted = pasteFragment(before, text);
+      if ('refused' in pasted) return pasted;
+      const { document, added, ...counts } = pasted, made = append(nodes, before, document), start = graphOf(before).length;
+      return { ...counts, added: added.map((at) => made[at - start]!) };
+    },
+    remove: (node: number): boolean => removeCascade(node, false) !== false,
+    removeCascade,
   };
 }

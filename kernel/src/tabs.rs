@@ -368,6 +368,9 @@ impl Tabs {
     pub fn kind_at(&self, node: u32) -> u32 {
         self.kind_of[node as usize]
     }
+    pub fn class(&self, kind: u32) -> &str {
+        &self.kinds[kind as usize].class
+    }
     pub fn title(&self, kind: u32) -> &str {
         &self.kinds[kind as usize].title
     }
@@ -410,9 +413,6 @@ impl Tabs {
     }
 
     /// What the values of a property for references name, in their order, also in objects inside the node.
-    pub fn references(&self, node: Node, property: Property) -> Vec<End> {
-        self.references_of(node, self.keys[property as usize])
-    }
     pub fn references_of(&self, node: Node, key: Option<Key>) -> Vec<End> {
         match key {
             Some(key) => node

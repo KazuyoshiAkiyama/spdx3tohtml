@@ -8,7 +8,7 @@ import { indented } from './fixture.ts';
 import { aglDocument, documents } from './support/expected.ts';
 import { answersOf as answersOfKernel } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, LONG_LISTS, NESTED } from './support/kernel-documents.ts';
-import { compareEdits } from './support/kernel-edits.ts';
+import { compareEdits, tangled } from './support/kernel-edits.ts';
 import { compareGraphs } from './support/kernel-graphs.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 import { openToday } from './support/today.ts';
@@ -27,6 +27,10 @@ describe('the kernel gives what the code of today gives', () => {
       for (const seed of [1, 2]) compareEdits(name, text, { steps: 100, every: 25, seed });
     });
   }
+
+  it('after random edits of small documents whose elements refer to each other in every way', () => {
+    for (let seed = 1000; seed < 2000; seed++) compareEdits(`tangled ${seed}`, tangled(seed), { steps: 25, every: 100, seed });
+  });
 
   const agl = aglDocument(), skip = agl ? false : 'fixtures/external/agl holds no image. scripts/measure-samples.json says where it comes from';
   it('for the AGL image', { skip }, () => compareDocument(agl!.name, agl!.text));

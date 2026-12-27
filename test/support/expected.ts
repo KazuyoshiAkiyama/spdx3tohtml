@@ -392,7 +392,7 @@ function parseRuns(text: string): Run[] {
 }
 
 // New identifiers count from the number of the step, so each run gives the same.
-function withKnownIds<T>(step: number, run: () => T): T {
+export function withKnownIds<T>(step: number, run: () => T): T {
   let issued = 0;
   Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: () => `00000000-0000-4000-8000-${String(step * 1000 + (issued += 1)).padStart(12, '0')}` });
   try {

@@ -4,23 +4,25 @@ import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
 import { kernelRows, type Question } from '../src/app/kernel-rows.ts';
 import { fromBase64 } from '../src/app/open-kernel.ts';
-import { change, detailsOf, editing, encoding, exportPieces, giveCells, impactOf, opening, perVersion, readFindings, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
+import { change, copiedOf, detailsOf, editing, encoding, exportPieces, giveCells, impactOf, legalClassesOf, legalTypesOf, opening, perVersion, readFindings, removalOf, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { createElement, deleteImpact, setProperty } from '../src/model/edit.ts';
+import { assignRelationships, createElement, createRelationship, deleteImpact, removeElementCascade, setProperty } from '../src/model/edit.ts';
+import { copyFragment, pasteFragment } from '../src/model/fragment.ts';
 import { isKindOf } from '../src/model/classify.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { Json } from '../src/model/json.ts';
 import { relatedOf } from '../src/model/popup.ts';
+import { legalRelationshipClasses, legalRelationshipTypes } from '../src/model/relationship-rules.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
 import { cellText, NO_FILTERS, propertyColumnId, type Row } from '../src/model/tables.ts';
 import { vexFindings } from '../src/model/vex.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
-import { documents } from './support/expected.ts';
+import { documents, withKnownIds } from './support/expected.ts';
 import { answersOf, shownNodes } from './support/kernel-answers.ts';
 import { DOCUMENTS, HEAVY, REFUSED } from './support/kernel-documents.ts';
-import { compareEdits } from './support/kernel-edits.ts';
-import { compareDocument } from './support/kernel-views.ts';
+import { compareEdits, compareRemovals, tangled } from './support/kernel-edits.ts';
+import { compareDocument, compareViews } from './support/kernel-views.ts';
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
 const exported = (side: Kernel): string => Buffer.concat([...exportPieces(side)]).toString();
@@ -75,6 +77,22 @@ describe('the kernel gives what the code of today gives', () => {
     assert.deepEqual(impact, deleteImpact(parseDocument(text), 0));
   });
 
+  it('for a removal with the elements that refer to the removed one', () => {
+    const pack = (spdxId: string, more: object = {}): object => ({ type: 'software_Package', spdxId, ...more }), bom = (spdxId: string, rootElement: Json, element: Json): object => ({ type: 'Bom', spdxId, rootElement, element });
+    compareRemovals('referrers', JSON.stringify({ '@graph': [
+      // r goes with x, which comes before y, so it is not one of those that refer.
+      pack('p'), pack('x', { suppliedBy: 'p' }), pack('y', { suppliedBy: ['p'], originatedBy: 'p' }), { type: 'Relationship', spdxId: 'r', from: 'x', to: ['p2'], createdBy: 'y', relationshipType: 'contains' }, pack('p2'),
+      bom('root and elements', ['p'], ['p', 'p2']), bom('no element left', ['p'], ['p']), bom('another root', ['p', 'p2'], ['p']), bom('an object as root', ['p', { '@id': 'gone' }], ['p2']), bom('no list', 'p', { '@id': 'p' }),
+      { type: 'security_Vulnerability', spdxId: 'v', suppliedBy: 'p' }, pack('inside', { x_own: { createdBy: 'p' }, suppliedBy: 'p', createdBy: 'p' }), pack('p3'), pack('p3', { suppliedBy: 'p3' }),
+    ] }));
+  });
+
+  // The tables count an end of a relationship in a list inside of the list, and today's code does not, so compareDocument has no such document.
+  it('for a removal of what a relationship names in a list inside of its list', () => {
+    const text = JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Relationship', spdxId: 'r', from: [], to: [['p']], relationshipType: 'contains' }] }), doc = parseDocument(text);
+    assert.deepEqual(removalOf(openText(text), 0), { impact: deleteImpact(doc, 0), referrers: [], total: 2 - graphOf(removeElementCascade(doc, 0, true).document).length });
+  });
+
   it('for lists that name an element 8,000 times, in less than half a second', () => {
     const names = Array<string>(8000).fill('p');
     const text = JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Bom', spdxId: 'b', rootElement: names }, { type: 'Relationship', spdxId: 'r', from: 'b', to: [...names, 'b'], relationshipType: 'contains' }] });
@@ -87,6 +105,83 @@ describe('the kernel gives what the code of today gives', () => {
   for (const { name, text } of documents().filter(({ name }) => /^(rare-order|hub)-/.test(name))) it(`for ${name}`, () => compareDocument(name, text));
 
   for (const name of ['minimum-elements.spdx.json', 'incomplete-sample.spdx.json']) it(`after random edits of ${name}`, () => compareEdits(name, fixture(name), { steps: 60, every: 20, seed: 1 }));
+
+  it('after random edits of small documents whose elements refer to each other in every way', () => {
+    for (let seed = 1; seed <= 30; seed++) compareEdits(`tangled ${seed}`, tangled(seed), { steps: 15, every: 100, seed });
+  });
+});
+
+describe('the edits of the graph on the kernel', () => {
+  const pack = (spdxId: string, more: object = {}): object => ({ type: 'software_Package', spdxId, ...more }), relation = (spdxId: string, from: Json, to: Json, relationshipType = 'contains', type = 'Relationship'): object => ({ type, spdxId, from, to, relationshipType });
+  const graph = [
+    pack('a', { creationInfo: '_:c' }), pack('b'), pack('c', { suppliedBy: { type: 'Person', spdxId: 'inside' } }), { type: 'security_Vulnerability', spdxId: 'v' }, { type: 'software_File', spdxId: 'f' },
+    { type: 'CreationInfo', '@id': '_:c', createdUsing: ['_:t'] }, { type: 'Tool', '@id': '_:t', comment: '_:u' }, { type: 'Tool', '@id': '_:u' }, { type: 'Tool', spdxId: '', '@id': '_:u' },
+    relation('one', 'a', ['b', 'gone']), relation('two', ['b', 'a'], ['f'], 'dependsOn', 'LifecycleScopedRelationship'), relation('three', 'a', [['c']]), relation('four', [['c']], { '@id': 'b' }), relation('five', 'c', 'c', 'dependsOn'),
+    { type: 'SpdxDocument', spdxId: 'https://example.org/d', element: ['a'], profileConformance: ['core'] },
+  ];
+  const text = JSON.stringify({ '@context': 'x', '@graph': graph }), doc = parseDocument(text), places = graph.map((_, at) => at);
+  const pairs = places.flatMap((one) => places.map((other) => [one, other] as const));
+
+  it('copy the elements with the relationships between them and the blank nodes that they need', () => {
+    const side = openText(text);
+    for (const chosen of [...pairs, places, []]) assert.deepEqual(copiedOf(side, chosen), copyFragment(doc, chosen));
+  });
+
+  it('offer the types that no relationship between the two has', () => {
+    const side = openText(text);
+    for (const [source, target] of pairs) assert.deepEqual([legalTypesOf(side, source, target), legalClassesOf(side, source, target)], [legalRelationshipTypes(doc, source, target), legalRelationshipClasses(doc, source, target)], `${source} to ${target}`);
+  });
+
+  it('skip in an assignment what is joined already, and make no version if nothing is left', () => {
+    const side = openText(text), edits = editingOf(side);
+    for (const target of places) for (const direction of ['in', 'out'] as const) for (const relationshipType of ['contains', 'dependsOn']) {
+      const request = { selected: [...places, 0], target, relationshipType, direction }, { document, ...counts } = withKnownIds(1, () => assignRelationships(doc, request)), { version } = side.facts();
+      assert.deepEqual(withKnownIds(1, () => edits.assign(request)), counts);
+      assert.deepEqual([exported(side), side.facts().version !== version], [indented(document), counts.created > 0], `${target} ${direction} ${relationshipType}`);
+      if (counts.created > 0) side.step(false);
+    }
+  });
+
+  it('import what a new relationship names and no element has, and refuse one without an end', () => {
+    const side = openText(text), edits = editingOf(side), input = { from: 'a', to: ['inside', 'gone', 'f', 'f'], relationshipType: 'contains' }, { version } = side.facts();
+    for (const refused of [{ ...input, from: ' ' }, { ...input, to: [] }, { ...input, relationshipType: '' }]) assert.throws(() => edits.relate(refused), { name: 'EditError' });
+    assert.equal(side.facts().version, version);
+    assert.equal(withKnownIds(1, () => edits.relate(input)), graph.length);
+    assert.equal(exported(side), indented(withKnownIds(1, () => createRelationship(doc, input))));
+  });
+
+  it('paste in one version, and refuse what today is refused with the same reason', () => {
+    const side = openText(text), edits = editingOf(side), { text: copied } = copyFragment(doc, places), { versions } = side.facts();
+    const marked = (elements: readonly object[]): string => JSON.stringify({ '@graph': elements, spdx3tohtmlClipboard: { version: 1 } });
+    for (const [reason, refused] of [['format', 'no JSON'], ['format', text], ['format', copied.replace('"version": 1', '"version": 2')], ['empty', marked([])], ['empty', marked([pack('x', { from: 'gone' }), relation('r', 'gone 2', ['x'])].slice(1))], ['readonly', marked([graph[3]!])], ['number', marked([pack('x', { size: 0 })]).replace('"size":0', '"size":12345678901234567890')]]) {
+      const today = pasteFragment(doc, refused!);
+      assert.equal('refused' in today && today.refused, reason);
+      assert.deepEqual(edits.paste(refused!), today);
+    }
+    assert.deepEqual(side.facts().versions, versions);
+    const today = withKnownIds(1, () => pasteFragment(doc, copied));
+    assert.ok(!('refused' in today));
+    const { document, ...counts } = today;
+    assert.deepEqual(withKnownIds(1, () => edits.paste(copied)), counts);
+    assert.equal(exported(side), indented(document));
+    side.step(false);
+    assert.equal(exported(side), indented(doc));
+  });
+
+  it('list new elements in an SpdxDocument that lists its elements, and sort them with the equal ones', () => {
+    const packages = ['z', 'a'].map((id) => pack(id, { software_packageUrl: 'pkg:x' })), more = pack('own', { software_packageUrl: 'pkg:x', x_own: { suppliedBy: 'a' } });
+    const text = JSON.stringify({ '@graph': [...packages, { type: 'SpdxDocument', spdxId: 'd', element: ['z', { '@id': 'a' }], rootElement: ['z'] }] }), side = openText(text), edits = editingOf(side);
+    const { text: copied } = copyFragment(parseDocument(JSON.stringify({ '@graph': [more] })), [0]), today = withKnownIds(1, () => pasteFragment(parseDocument(text), copied));
+    withKnownIds(1, () => edits.paste(copied));
+    assert.ok('document' in today);
+    assert.equal(exported(side), indented(today.document));
+    compareViews('pasted', today.document, answersOf(side));
+  });
+
+  it('refuse another id for an element if a read-only element inside names the former one', () => {
+    const side = openText(JSON.stringify({ '@graph': [pack('p', { x_own: { type: 'security_Vulnerability', createdBy: 'p' } })] }));
+    assert.equal(editingOf(side).set({ index: 0, key: 'spdxId' }, 'q'), false);
+  });
 });
 
 describe('the kernel refuses, by the rules of the library, what the code of today reads', () => {

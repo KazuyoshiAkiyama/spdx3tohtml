@@ -2,7 +2,6 @@
 import type { DeleteImpact } from '../model/edit.ts';
 import { documentIndex } from '../model/index.ts';
 import { elementId, graphOf, parseDocument, refIds } from '../model/document.ts';
-import { copyFragment } from '../model/fragment.ts';
 import { isNode } from '../model/json.ts';
 import type { Inspected } from '../model/inspect.ts';
 import { listedText, type LicenseTexts } from '../model/license-texts.ts';
@@ -61,26 +60,16 @@ export function popupOf(side: Kernel, node: number): PopupModel {
   return { ...model, relations: elementId(element) === '' ? [] : relations };
 }
 
-// deleteImpact of src/model/edit.ts.
-export function impactOf({ calls }: Kernel, node: number): DeleteImpact {
-  calls.call('impact', node);
-  const [removed, changed, properties, listed] = calls.words() as unknown as [number, number, number, number];
+// `Cascade::impact` of kernel/src/edits.rs.
+export function impactIn(words: Uint32Array): DeleteImpact {
+  const [removed, changed, properties, listed] = words as unknown as [number, number, number, number];
   return { removed, changed, properties, listed };
 }
 
-// copyFragment needs only these parts of the document: the element, its loops, the blank nodes in use and the context.
-export function copyOf(side: Kernel, node: number, loops: readonly number[]): string {
-  const nodes = [...new Set([node, ...loops])];
-  for (const next of nodes) {
-    JSON.parse(elementsJson(side, [next]), (_, value: unknown) => {
-      if (typeof value === 'string' && value.startsWith('_:')) nodes.push(...[...defined(side, value).nodes].filter((found) => !nodes.includes(found)));
-      return value;
-    });
-  }
-  nodes.sort((a, b) => a - b);
-  side.calls.call('context');
-  const context = side.calls.text();
-  return copyFragment(parseDocument(`{${context && `"@context":${context},`}"@graph":${elementsJson(side, nodes)}}`), [nodes.indexOf(node)], false).text;
+// deleteImpact of src/model/edit.ts.
+export function impactOf({ calls }: Kernel, node: number): DeleteImpact {
+  calls.call('impact', node);
+  return impactIn(calls.words());
 }
 
 const isIdentity = (key: string): boolean => key === 'spdxId' || key === '@id';
