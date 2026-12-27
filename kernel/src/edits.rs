@@ -4,7 +4,7 @@ use crate::argument::Argument;
 use crate::state::{with, words_of};
 use crate::tabs::{Property, Tabs};
 use crate::whole::references;
-use spdx3_rs::{Change, Key, LinkKey, Node, NodeId, Object, Text, Value};
+use spdx3_rs::{Change, Key, Link, LinkKey, Node, NodeId, Object, Text, Value};
 use std::collections::BTreeSet;
 
 const ENDS: [Property; 2] = [Property::From, Property::To];
@@ -215,7 +215,7 @@ impl Tabs {
                     continue;
                 }
                 keys.push(key);
-                references += self.refers(link.from, key, id) as usize;
+                references += self.refers(link, key, id) as usize;
             }
         }
         [
@@ -228,20 +228,14 @@ impl Tabs {
     }
 
     /// Whether `references` of whole.rs has the reference too, because `Node::referrers` can give more.
-    fn refers(&self, node: Node, key: Key, id: Text) -> bool {
-        let object = node.object();
-        let Some(name) = self
-            .document
-            .key_name(key)
-            .filter(|name| !matches!(*name, "from" | "to"))
-        else {
+    fn refers(&self, link: Link, key: Key, id: Text) -> bool {
+        if ENDS.iter().any(|&end| self.key(end) == Some(key)) {
             return false;
-        };
-        // The quick test first, because every element of a document can refer to one id.
-        let mut is_found = matches!(object.value(key), Some(Value::Text(value)) if value.id() == id.id() || value == id);
+        }
+        let mut is_found = !link.is_inside;
         if !is_found {
-            references(object, &mut |other, named| {
-                is_found |= other == name && named == id
+            references(link.from.object(), &mut |name, named| {
+                is_found |= self.document.key(name) == Some(key) && named == id
             });
         }
         is_found
