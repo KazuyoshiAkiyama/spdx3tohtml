@@ -7,17 +7,20 @@ use crate::whole::references;
 use spdx3_rs::{Change, Key, LinkKey, Node, NodeId, Object, Text, Value};
 use std::collections::BTreeSet;
 
-const ENDS: [Property; 2] = [Property::From, Property::To];
-
-/// The members of a collection: MEMBER_KEYS of src/model/integrity.ts.
-const MEMBERS: [Property; 2] = [Property::Element, Property::RootElement];
+/// The ends of a relationship, and the members of a collection: MEMBER_KEYS of src/model/integrity.ts.
+const LISTS: [Property; 4] = [
+    Property::From,
+    Property::To,
+    Property::Element,
+    Property::RootElement,
+];
 
 /// What the removal of a node removes and changes.
 struct Cascade<'a> {
     /// The node, and the relationships that have no `from` or no `to` left.
     removed: BTreeSet<u32>,
-    /// The other relationships and the collections that can name a removed node, with the property.
-    changed: Vec<(u32, Property)>,
+    /// The other relationships and the collections that name an id of `gone`, with the place of the property in `LISTS`, once for each id, sorted.
+    changed: Vec<(u32, u32)>,
     /// The ids that no node has any more.
     gone: BTreeSet<Text<'a>>,
     /// How many references to `gone` the properties of the other nodes have, as `references` of whole.rs gives them, without repeats in a property.
@@ -93,10 +96,10 @@ impl Tabs {
     /// What removeElementCascade of src/model/edit.ts removes and changes when `withReferrers` is false. If another node has its id too, only the node goes.
     fn cascade(&self, node: u32) -> Cascade<'_> {
         let mut removed = BTreeSet::from([node]);
-        let mut changed = BTreeSet::new();
+        let mut changed = Vec::new();
         let mut gone: BTreeSet<Text> = BTreeSet::new();
         let mut queue = vec![node];
-        let (ends, members) = (ENDS.map(|of| self.key(of)), MEMBERS.map(|of| self.key(of)));
+        let lists = LISTS.map(|of| self.key(of));
         let mut references_left = 0;
         while let Some(node) = queue.pop() {
             let node = self.node(node);
@@ -104,6 +107,7 @@ impl Tabs {
                 continue;
             };
             gone.insert(id);
+            let start = changed.len();
             // Several references of an element come in a row.
             let (mut last, mut keys) = (None, Vec::new());
             for link in node.referrers() {
@@ -111,36 +115,35 @@ impl Tabs {
                 if last.replace(from) != Some(from) {
                     keys.clear();
                 }
-                if keys.contains(&link.key) {
-                    continue;
-                }
-                keys.push(link.key);
-                let is_end = match link.key {
+                let list = match link.key {
+                    LinkKey::From => 0,
+                    LinkKey::To => 1,
                     LinkKey::Property(key) => {
-                        // `Node::referrers` gives more of those in an object inside of a node.
-                        let is_counted = !link.is_inside || self.has_inside(link.from, key, id);
-                        references_left += (is_counted && !ends.contains(&Some(key))) as usize;
-                        if !members.contains(&Some(key)) {
-                            continue;
+                        let list = lists.iter().position(|&of| of == Some(key));
+                        if !keys.contains(&key) {
+                            keys.push(key);
+                            // `Node::referrers` gives more of those in an object inside of a node.
+                            let is_counted = !link.is_inside || self.has_inside(link.from, key, id);
+                            references_left +=
+                                (is_counted && list.is_none_or(|at| at > 1)) as usize;
                         }
-                        false
+                        match list {
+                            Some(at @ 2..) => at,
+                            _ => continue,
+                        }
                     }
-                    _ => true,
+                    _ => continue,
                 };
-                if removed.contains(&from) {
+                let this = (from, list as u32);
+                if changed[start..].last() == Some(&this) || removed.contains(&from) {
                     continue;
                 }
-                let object = link.from.object();
-                if is_end
-                    && ENDS
-                        .iter()
-                        .any(|&end| self.without(object, end, &gone).next().is_none())
-                {
+                if list < 2 && !self.has_ends_left(link.from.object(), &gone) {
                     removed.insert(from);
                     queue.push(from);
-                    continue;
+                } else if !link.is_inside {
+                    changed.push(this);
                 }
-                changed.insert(from);
             }
         }
         // Those of the removed nodes were counted too.
@@ -153,14 +156,8 @@ impl Tabs {
             });
             references_left -= own.len();
         }
-        let changed = changed.into_iter().filter(|from| !removed.contains(from));
-        let changed = changed.flat_map(|from| {
-            let ends = ENDS
-                .into_iter()
-                .filter(move |_| self.kind(from).is_relationship);
-            ends.chain(MEMBERS).map(move |property| (from, property))
-        });
-        let changed = changed.collect();
+        changed.retain(|(from, _)| !removed.contains(from));
+        changed.sort_unstable();
         Cascade {
             removed,
             changed,
@@ -173,24 +170,24 @@ impl Tabs {
     pub fn removal(&self, node: u32) -> Change {
         let Cascade {
             removed,
-            changed,
+            mut changed,
             gone,
             ..
         } = self.cascade(node);
+        changed.dedup();
         let mut change = Change::new();
-        for (from, property) in changed {
-            let object = self.node(from).object();
+        for (from, list) in changed {
+            let (object, property) = (self.node(from).object(), LISTS[list as usize]);
             let rest: Vec<String> = self
-                .without(object, property, &gone)
+                .items(object, property)
+                .filter(|&item| !is_gone(item, &gone))
                 .map(|item| item.to_string())
                 .collect();
-            if rest.len() < self.items(object, property).count() {
-                change.set(
-                    NodeId::from(from),
-                    property.name(),
-                    &format!("[{}]", rest.join(",")),
-                );
-            }
+            change.set(
+                NodeId::from(from),
+                property.name(),
+                &format!("[{}]", rest.join(",")),
+            );
         }
         for node in removed {
             change.remove(NodeId::from(node));
@@ -203,30 +200,21 @@ impl Tabs {
         let Cascade {
             removed,
             changed,
-            gone,
             references_left,
+            ..
         } = self.cascade(node);
-        // The relationships and the collections that lose a reference, and how many the collections lose.
-        let (mut relationships, mut collections, mut lost) = (BTreeSet::new(), BTreeSet::new(), 0);
-        for (from, property) in changed {
-            let ids = self.items(self.node(from).object(), property);
-            let mut going = BTreeSet::new();
-            for id in ids
-                .filter_map(Value::as_text)
-                .filter(|id| gone.contains(id))
-            {
-                going.insert(id);
-            }
-            if going.is_empty() {
-                continue;
-            }
-            if ENDS.contains(&property) {
-                relationships.insert(from);
+        // The properties of a node come in a row.
+        let (mut relationships, mut collections, mut lost) = (Vec::new(), Vec::new(), 0);
+        for (from, list) in changed {
+            if list < 2 {
+                relationships.push(from);
             } else {
-                collections.insert(from);
-                lost += going.len();
+                collections.push(from);
+                lost += 1;
             }
         }
+        relationships.dedup();
+        collections.dedup();
         [
             removed.len() - 1,
             relationships.len(),
@@ -245,15 +233,19 @@ impl Tabs {
         is_found
     }
 
-    fn without<'a>(
-        &self,
-        object: Object<'a>,
-        property: Property,
-        gone: &BTreeSet<Text>,
-    ) -> impl Iterator<Item = Value<'a>> {
-        self.items(object, property)
-            .filter(|item| !item.as_text().is_some_and(|id| gone.contains(&id)))
+    /// Whether both ends of a relationship have more than ids of `gone`.
+    fn has_ends_left(&self, relationship: Object, gone: &BTreeSet<Text>) -> bool {
+        [Property::From, Property::To]
+            .into_iter()
+            .all(|end| match self.value(relationship, end) {
+                Some(Value::Array(items)) => items.iter().any(|item| !is_gone(item, gone)),
+                value => value.is_some_and(|value| !is_gone(value, gone)),
+            })
     }
+}
+
+fn is_gone(item: Value, gone: &BTreeSet<Text>) -> bool {
+    item.as_text().is_some_and(|id| gone.contains(&id))
 }
 
 /// The input is nodes. The answer is the JSON of a list of them.
