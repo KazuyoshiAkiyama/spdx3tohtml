@@ -170,9 +170,11 @@ export function mount({ root, side, findings, title, notices, lang, mode = 'view
     afterPaint?.(prepare);
   }
 
-  // Makes what the first use of the details panel and of the tables of licenses and relationships would wait for, in three tasks.
+  // Makes what the first use of the details panel and of the tables of licenses and relationships would wait for, in short tasks.
   async function prepare(): Promise<void> {
-    prepareReferences(side);
+    prepareReferences(side, 0);
+    await turn();
+    prepareReferences(side, 1);
     await turn();
     prepareUsers(side);
     await turn();

@@ -121,12 +121,16 @@ impl Tabs {
     }
 }
 
-/// Makes the index of the references, which the library builds when they are first asked for.
+/// Makes the first or the second half of the index of the references, which else the first question about a node makes.
 #[unsafe(no_mangle)]
-extern "C" fn prepare_references() {
+extern "C" fn prepare_references(second: u32) {
     with(|state| {
-        let mut nodes = state.made().tabs.document.nodes();
-        nodes.find_map(|node| node.referrers().next());
+        let document = &state.made().tabs.document;
+        if second == 0 {
+            document.prepare_referrers();
+        } else {
+            document.nodes().find_map(|node| node.referrers().next());
+        }
     })
 }
 
