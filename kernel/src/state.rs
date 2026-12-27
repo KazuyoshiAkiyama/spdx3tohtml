@@ -10,7 +10,7 @@ use spdx3_rs::{
     set_hash_seed,
 };
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher, DefaultHasher, Hasher};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -26,6 +26,7 @@ pub struct Version {
     /// No other version has it.
     pub number: u32,
     pub given: Rc<Given>,
+    pub renames: Rc<Renames>,
     pub made: Option<Made>,
 }
 
@@ -37,19 +38,11 @@ pub struct Made {
     pub view: View,
 }
 
+/// The first id of each id that edits gave in place of another one, as `renames` of src/model/edit.ts.
+pub type Renames = BTreeMap<String, String>;
+
 /// The `spdxId` and the `@id` of a node.
-pub type Ids = [Option<String>; 2];
-
-/// The ids of a node that an edit was for.
-#[derive(Default)]
-pub struct EditedIds {
-    /// The first ones that it had, as it was read or from an edit.
-    pub first: Ids,
-    /// When it was removed. An undo leaves them, and another removal sets them again.
-    pub last: Ids,
-}
-
-pub fn ids_in(document: &Document, node: NodeId) -> Ids {
+pub fn ids_in(document: &Document, node: NodeId) -> [Option<String>; 2] {
     ["spdxId", "@id"].map(|key| Some(document.node(node)?.object().text(key)?.to_string()))
 }
 
@@ -66,8 +59,8 @@ pub struct State {
     pub result: [u32; 4],
     /// As it was read.
     pub first: Document,
-    /// By node, for all edits, also those that were taken back: no other node gets the number.
-    pub edited: BTreeMap<NodeId, EditedIds>,
+    /// The nodes that edits were for, also those that were taken back: no other node gets the number.
+    pub edited: BTreeSet<NodeId>,
     /// The version that is shown, without an index, which only the copies in `Made` have.
     pub document: Document,
     /// The tabs of the first version while they are made.
@@ -151,7 +144,8 @@ impl State {
     pub fn apply(&mut self, change: Change) -> u32 {
         match self.document.apply(change) {
             Ok(undo) => {
-                self.note_ids(undo.changed());
+                let renames = self.renames_after(undo.changed());
+                self.edited.extend(undo.changed());
                 self.answer(
                     [undo.changed().iter().map(|&node| node.into()).collect()],
                     [],
@@ -160,7 +154,7 @@ impl State {
                 self.undos.push(undo);
                 let given = self.versions[self.now].given.clone();
                 self.versions.truncate(self.now + 1);
-                self.add_version(given);
+                self.add_version(given, renames);
                 0
             }
             Err(error) => {
@@ -170,28 +164,35 @@ impl State {
         }
     }
 
-    /// Before the version of the edit is made.
-    fn note_ids(&mut self, changed: &[NodeId]) {
+    /// The rule of renameElement of src/model/edit.ts, before the version of the edit is made.
+    fn renames_after(&self, changed: &[NodeId]) -> Rc<Renames> {
+        let Version { made, renames, .. } = &self.versions[self.now];
+        let before = &made.as_ref().expect("`show` made it").tabs.document;
+        let mut renames = renames.clone();
         for &node in changed {
-            let ids = self.edited.entry(node).or_default();
-            let known = [&self.first, &self.document].map(|document| ids_in(document, node));
-            for given in known {
-                for (first, id) in ids.first.iter_mut().zip(given) {
-                    *first = first.take().or(id);
+            let ids = ids_in(before, node)
+                .into_iter()
+                .zip(ids_in(&self.document, node));
+            for (former, id) in ids.filter_map(|(former, id)| former.zip(id)) {
+                if former == id {
+                    continue;
+                }
+                let renames = Rc::make_mut(&mut renames);
+                let first = renames.remove(&former).unwrap_or(former);
+                if first != id {
+                    renames.insert(id, first);
                 }
             }
-            if self.document.node(node).is_none() {
-                let before = self.versions[self.now].made.as_ref();
-                ids.last = ids_in(&before.expect("`show` made it").tabs.document, node);
-            }
         }
+        renames
     }
 
-    pub fn add_version(&mut self, given: Rc<Given>) {
+    pub fn add_version(&mut self, given: Rc<Given>, renames: Rc<Renames>) {
         self.version_count += 1;
         self.versions.push(Version {
             number: self.version_count,
             given,
+            renames,
             made: None,
         });
         let oldest = self.versions.len().saturating_sub(HISTORY + 1);

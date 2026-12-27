@@ -60,7 +60,7 @@ extern "C" fn open_tabs() -> u32 {
         {
             return 1;
         }
-        state.add_version(Rc::default());
+        state.add_version(Rc::default(), Rc::default());
         let columns = TABS.map(|columns| {
             columns
                 .iter()

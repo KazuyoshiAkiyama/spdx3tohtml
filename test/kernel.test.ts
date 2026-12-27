@@ -196,6 +196,34 @@ describe('an export of an edited document on the kernel', () => {
     assert.equal(page.exported()?.references, 1);
   });
 
+  it('knows nothing of an id that was taken back', () => {
+    const named = open({ type: 'SpdxDocument', '@id': '_:d', creationInfo: '_:info' }, pack('p')), noId = { type: 'software_Package', name: 'no id' }, page = open(pack('p'), noId);
+    named.set(1, 'spdxId', 'urn:typo');
+    named.undo();
+    named.set(1, 'spdxId', 'urn:right');
+    assert.match(String(commentOf(named.exported()?.text)), /Original document: urn:right$/);
+    page.remove(1);
+    page.set(1, 'spdxId', 'p');
+    page.undo();
+    page.set(1, 'spdxId', 'new');
+    page.add('software_File', 'x', 'made');
+    page.set(2, 'suppliedBy', 'new');
+    const exported = page.exported();
+    assert.deepEqual([exported?.newInfo, exported?.references], ['created', 0]);
+  });
+
+  it('counts no reference to an id that went from a removed element to another one twice', () => {
+    const page = open(pack('p'), pack('q'), pack('u'));
+    page.set(1, 'spdxId', 'x');
+    page.remove(1);
+    page.set(1, 'spdxId', 'x');
+    page.set(1, 'spdxId', 'z');
+    page.set(2, 'suppliedBy', 'x');
+    page.set(2, 'originatedBy', ['z']);
+    // The other one is createdBy of INFO.
+    assert.equal(page.exported()?.references, 2);
+  });
+
   it('gives elements with one id one new id, and takes no id that is there', () => {
     const bom = (spdxId: string): object => ({ type: 'software_Sbom', spdxId, creationInfo: '_:info', rootElement: ['p'] });
     const page = open(bom('b.edited'), doc({ element: ['p'] }), bom('b'), bom('d'), pack('b'), pack('p'), pack('d.edited-2'));

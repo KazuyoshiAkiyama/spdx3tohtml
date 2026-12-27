@@ -15,7 +15,7 @@ export function newCreationInfo(kernel: Kernel, clock: ExportClock): { operation
   const formerId = document === null ? null : idOfNode(kernel, document), holder = shortElement(kernel, document ?? info), fresh = new Set<string>();
   const { names, documentId, infoId, added, listed } = exportedParts({
     formerId,
-    firstId: firstId ?? formerId,
+    firstId,
     renamed: document === null ? [] : [...named].flatMap((node) => idOfNode(kernel, node) ?? []),
     specVersion: specVersionIn(holder, (id) => [...nodesOfId(kernel, id)].map((node) => elementAt(kernel, node)).find((element) => element['@id'] === id)),
     taken: { has: (id) => fresh.has(id) || nodesOfId(kernel, id).length > 0, add: (id) => fresh.add(id) },
