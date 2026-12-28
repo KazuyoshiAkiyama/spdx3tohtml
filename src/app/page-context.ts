@@ -44,6 +44,10 @@ export interface PageContext {
   reveal(node: number, focus?: boolean): void;
   showView(view: ViewName, popup?: PopupContent): void;
   popupOfSelection(): PopupContent;
+  // Does the package tree offer the element?
+  isPackage(node: number | null): boolean;
+  // Shows the card of an element in the tree.
+  showInPackages(node: number | null): void;
   editSelected(): void;
   // What the toolbar of the graph says of the last action.
   report(report: Report | null): void;

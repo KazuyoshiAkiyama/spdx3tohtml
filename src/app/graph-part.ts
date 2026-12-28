@@ -15,7 +15,7 @@ import { isReadOnly, primaryType } from '../model/classify.ts';
 import { collapseAt, expandMore, NO_EXPANSION, startLimitOf, withoutFadingNodes, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { draws, type GraphElements, type GraphStyle } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
-import { displayName, gridTabFor, nodeLabel, type TabId } from '../model/tabs.ts';
+import { displayName, nodeLabel, type TabId } from '../model/tabs.ts';
 import { askGraph, detailsOf, drawsElement, elementAt, inlineObjectsOf, matchesOf, neighborsOf, pinsFor, popupOf, type DrawnGraph } from '../kernel/index.ts';
 
 // The way back to the table from the graph of a package, and the graph that was behind that table.
@@ -175,7 +175,7 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
       close: drawing(closePopup),
       openNeighbors: ifCurrent(drawing(openNeighbors)),
       ...(page.screen().views === 'both' && { table: user(showInTable) }),
-      ...(page.screen().views === 'both' && isElement && gridTabFor(elementAt(side, selected)) === 'packages' && { packages: user(() => page.showView('packages')) }),
+      ...(page.screen().views === 'both' && isElement && page.isPackage(selected) && { packages: user(() => page.showInPackages(selected)) }),
       expand: drawing(expand),
       collapse: drawing(collapse),
       related: ifCurrent(page.goTo),

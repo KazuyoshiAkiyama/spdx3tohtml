@@ -209,6 +209,13 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     send({ type: 'page', page: view });
   }
 
+  function showInPackages(node: number | null): void {
+    // A search shows no tree.
+    if (state.view().query !== '') state.change({ query: '' });
+    if (node !== state.view().selected) state.select(node);
+    showView('packages');
+  }
+
   function goTo(node: number, field: string | null = null): void {
     const focus = (): void => { if (field !== null) afterDrawing.push(() => details?.focusField(field)); };
     flush();
@@ -393,7 +400,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     show(view) {
       if (view === 'table') user(() => graph?.showInTable())();
       else if (view === 'graph') graph?.showInGraph(state.view().selected);
-      else user(() => showView(view))();
+      else user(() => showInPackages(state.view().selected))();
     },
     back: drawing(() => graph?.back()),
     zoom: (kind) => graph?.zoom(kind),
@@ -415,7 +422,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     // The value is read here: a typed search that user() applies first redraws the options.
     types.addEventListener('change', () => user((type: string) => state.change({ type }))(types.value));
     const page: PageContext = {
-      side, older, edits, state, layout, searchDelay, copies, send, render, drawing, user, allowEdit, showView, popupOfSelection, editSelected, drawLater: redraw, lang: () => lang, screen: () => screen, notify: clip.notify,
+      side, older, edits, state, layout, searchDelay, copies, send, render, drawing, user, allowEdit, showView, popupOfSelection, isPackage, showInPackages, editSelected, drawLater: redraw, lang: () => lang, screen: () => screen, notify: clip.notify,
       afterDrawing: (work) => { afterDrawing.push(work); },
       inspect({ index, key }) {
         send({ type: 'panelCollapsed', collapsed: false });

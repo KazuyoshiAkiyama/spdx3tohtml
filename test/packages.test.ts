@@ -232,6 +232,21 @@ describe('Show in package tree', () => {
     assert.deepEqual([page.shown(), page.chosen()], ['packages', ['app']]);
   });
 
+  it('ends a search, which would hide the tree', () => {
+    for (const [hash, button] of [['#el=urn%3Aapp', 'show-packages'], ['#page=graph&el=urn%3Aapp', 'popup-packages']] as const) {
+      const page = open(SAMPLE, hash);
+      page.search('ap');
+      page.click(`button[data-role="${button}"]`);
+      assert.deepEqual([page.tree(), page.chosen()], [['image', '>app', '>ssl', 'Packages not in the tree 1'], ['app']], button);
+      assert.equal(page.find<HTMLInputElement>('input[data-role="search"]').value, '');
+    }
+    const page = open(SAMPLE, '');
+    page.search('libssl');
+    page.fire(rowOf(page, 'libssl3'), 'contextmenu');
+    page.click('button[data-role="menu-show-packages"]');
+    assert.deepEqual([page.tree().length, page.chosen()], [4, ['ssl']]);
+  });
+
   it('leads from the popup of a package in the graph, and no other element offers it', () => {
     const page = open(SAMPLE, '#page=graph&el=urn%3Aapp');
     page.click('.popup-host button[data-role="popup-packages"]');

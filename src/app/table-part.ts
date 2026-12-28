@@ -127,10 +127,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
     ...(graph && {
       packageGraph: user(graph.openPackageGraph),
       showInGraph: graph.showInGraph,
-      showInPackages: user((node: number) => {
-        state.select(node);
-        page.showView('packages');
-      }),
+      showInPackages: user(page.showInPackages),
     }),
     add: user(editor.addForTab),
     clearColumn: drawing((column, sources) => editor.clearValues(column, sources)),
