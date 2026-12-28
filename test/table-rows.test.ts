@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { mount, type MountOptions } from '../src/app/mount.ts';
-import { shownRows, viewRows } from '../src/model/table-view.ts';
+import { mount, type MountOptions } from './support/mount.ts';
+import { shownRows, viewRows } from './today/table-view.ts';
 import { tabRows } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
@@ -820,7 +820,7 @@ describe('the shown rows of a tab', () => {
     assert.equal(first.length + other.length, 2);
     assert.equal(viewRows(doc, packages, view).rows, first);
     assert.equal(viewRows(doc, files, view).rows, other);
-    const exported = Object.entries(await import('../src/model/table-view.ts'));
+    const exported = Object.entries(await import('./today/table-view.ts'));
     assert.deepEqual(exported.filter(([, value]) => typeof value !== 'function').map(([name]) => name), []);
   });
 });

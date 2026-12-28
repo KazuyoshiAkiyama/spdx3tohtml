@@ -1,12 +1,23 @@
 import { readFileSync } from 'node:fs';
-import type { PackedKernel } from '../../src/app/kernel-page.ts';
-import type { Mounted, MountOptions } from '../../src/app/mount.ts';
-import { mount as mountPage } from '../../src/app/page.ts';
+import type { PackedKernel } from '../../src/app/exported-files.ts';
+import type { ClipboardApi } from '../../src/app/clipboard.ts';
+import { mount as mountPage, type PageOptions } from '../../src/app/page.ts';
+import type { ViewName } from '../../src/app/screen.ts';
 import { exportPieces, perVersion, readFindings, type Kernel } from '../../src/kernel/index.ts';
 import { newInstance, openText, runThrough } from '../../src/kernel/node.ts';
 import { parseDocument, type SpdxDocument } from '../../src/model/document.ts';
+import type { DiffBase } from '../../src/model/diff-rows.ts';
+import type { VexStatement } from '../../src/model/vex.ts';
 import { indented, repoPath } from '../fixture.ts';
 import { compareWith } from './kernel-older.ts';
+
+export interface MountOptions extends Pick<PageOptions, 'root' | 'parts' | 'attachGraph' | 'loadValidator' | 'grid'>, Partial<Pick<PageOptions, 'lang' | 'mode' | 'layout' | 'licenseTexts' | 'host' | 'now' | 'searchDelay' | 'schedule' | 'nav'>> {
+  document: SpdxDocument;
+  vex?: readonly VexStatement[];
+  diff?: DiffBase;
+  clipboard?: ClipboardApi | null;
+  page?: ViewName;
+}
 
 let page: ReturnType<typeof mountPage> | undefined;
 
@@ -14,8 +25,7 @@ export const PACKED_KERNEL: PackedKernel = { packed: readFileSync(repoPath('dist
 
 const exported = (side: Kernel): SpdxDocument => parseDocument(Buffer.concat([...exportPieces(side)]).toString());
 
-// Stands in for src/app/mount.ts with PAGE=kernel.
-export function mount({ root, document, parts, lang = 'en', mode = 'view', vex, grid, clipboard, host, now, searchDelay, layout, licenseTexts, nav, page: start, diff, attachGraph, loadValidator, schedule }: MountOptions): Mounted {
+export function mount({ root, document, parts, lang = 'en', mode = 'view', vex, grid, clipboard, host, now, searchDelay, layout, licenseTexts, nav, page: start, diff, attachGraph, loadValidator, schedule }: MountOptions): { getDocument(): SpdxDocument } {
   page?.unmount();
   const side = openText(indented(document)), findings = runThrough(readFindings(side, vex)), read = perVersion<SpdxDocument>(side);
   const older = diff && { name: diff.name, given: compareWith(side, indented(diff.doc), vex) };

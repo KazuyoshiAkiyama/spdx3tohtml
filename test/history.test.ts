@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { mount } from '../src/app/mount.ts';
+import { mount } from './support/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';

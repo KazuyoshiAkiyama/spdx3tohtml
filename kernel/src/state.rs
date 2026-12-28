@@ -18,7 +18,7 @@ use std::hash::{BuildHasher, DefaultHasher, Hasher};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// The states that can be taken back, as HISTORY_LIMIT of src/app/page-commands.ts.
+/// The states that can be taken back, as HISTORY_LIMIT of src/app/page-state.ts.
 const HISTORY: usize = 100;
 
 /// About how many nodes the versions on each side of the shown one can have together and keep what was made of them. The nearest one always keeps it.

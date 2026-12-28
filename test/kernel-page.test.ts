@@ -4,7 +4,7 @@ import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/page.ts';
 import { loadAssets } from '../src/assets.ts';
 import { DATA_END } from '../src/html/documents.ts';
-import { kernelPageStart, pageTail } from '../src/html/page.ts';
+import { pageStart, pageTail } from '../src/html/page.ts';
 import { readFindings } from '../src/kernel/index.ts';
 import { openText, runThrough } from '../src/kernel/node.ts';
 import { parseDocument } from '../src/model/document.ts';
@@ -12,13 +12,13 @@ import { embeddedJson, indented, repoPath } from './fixture.ts';
 import { runCli } from './support/cli.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { fakeHistory } from './support/fake-history.ts';
-import { PACKED_KERNEL } from './support/kernel-mount.ts';
+import { PACKED_KERNEL } from './support/mount.ts';
 import { finder, freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { loadValidator } from './support/validation.ts';
 import { docOf, open, openEditor, SAMPLE, shownCellTexts, stored, undoDisabled } from './support/table-page.ts';
 
-describe('the page that npm test mounts, and that npm run test:kernel mounts', () => {
+describe('the page', () => {
   it('shows packages, takes a new version of one, and gives the old one back', () => {
     const page = open(undefined, { mode: 'edit' }), versions = (): string[][] => shownCellTexts(page.root, ['name', 'version']);
     const before = [['firmware', ''], ['library', ''], ['tool', '']];
@@ -90,8 +90,8 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     assert.deepEqual([label(), page.find<HTMLInputElement>('input[data-role="search"]').value], ['library · software_Package', 'tool']);
   });
 
-  // Today's page lists the related elements only beside a graph.
-  it('lists the related elements in a page that the command writes with --view table, and a click shows the row of one', { skip: process.env['PAGE'] !== 'kernel' }, async () => {
+  // The page before 0.14.0 lists the related elements only beside a graph.
+  it('lists the related elements in a page that the command writes with --view table, and a click shows the row of one', async () => {
     const { out: html } = await runCli(['--view', 'table', '-o', '-'], loadAssets(repoPath('dist')), { stdin: [SAMPLE] });
     assert.match(html, /<div id="app" data-view="table">/);
     const page = open(await embeddedJson(html));
@@ -126,8 +126,8 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     assert.equal(isHidden(), true);
   });
 
-  // Today's page keeps the halves until the export.
-  it('says how many halves of characters an edit of a field had', { skip: process.env['PAGE'] !== 'kernel' }, () => {
+  // The page before 0.14.0 keeps the halves until the export.
+  it('says how many halves of characters an edit of a field had', () => {
     const page = open(undefined, { mode: 'edit' });
     page.fire(page.row('library'), 'click');
     const field = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]');
@@ -184,7 +184,7 @@ describe('the page that npm test mounts, and that npm run test:kernel mounts', (
     const texts = await Promise.all(blobs.map((blob) => blob.text())), html = texts.find((text) => text.startsWith('<!DOCTYPE'))!, json = texts.find((text) => text !== html)!;
     assert.equal(json, indented(parseDocument(pack('read'))));
     assert.equal(await embeddedJson(html), json);
-    assert.equal(html.replace(/(<script type="text\/plain" id="image">)[^<]*/, '$1'), kernelPageStart({ ...parts, lang: 'ja' }, PACKED_KERNEL.packed) + DATA_END + pageTail(parts));
+    assert.equal(html.replace(/(<script type="text\/plain" id="image">)[^<]*/, '$1'), pageStart({ ...parts, lang: 'ja' }, PACKED_KERNEL.packed) + DATA_END + pageTail(parts));
     assert.equal(find('[data-role="not-exported"]').hidden, false);
     page.unmount();
   });

@@ -6,7 +6,7 @@ import { changeCounts, detailLines, diffCounts, diffRows, type DiffBase } from '
 import { diffDocuments, diffLineText, type DocumentDiff } from '../src/model/diff.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
-import { searchRows } from '../src/model/table-view.ts';
+import { searchRows } from './today/table-view.ts';
 import { cellText, layoutPropertyKeys, scopeIndex } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { NO_VEX, vexFindings } from '../src/model/vex.ts';

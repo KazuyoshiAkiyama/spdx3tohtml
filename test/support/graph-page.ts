@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { parseDocument } from '../../src/model/document.ts';
-import { mount } from '../../src/app/mount.ts';
+import { mount } from './mount.ts';
 import type { GraphElements, GraphNodeData } from '../../src/model/presentation.ts';
 import { fixture } from '../fixture.ts';
 import { fakeGraph } from './fake-graph.ts';

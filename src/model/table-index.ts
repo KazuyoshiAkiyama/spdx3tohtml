@@ -1,6 +1,5 @@
 import { isKindOf, primaryType } from './classify.ts';
-import { relationshipRowsOf } from './part-index.ts';
-import { elementId, refIds, type SpdxDocument } from './document.ts';
+import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex, type NodeLookup } from './index.ts';
 import type { JsonObject } from './json.ts';
 import { eachEnd, FROM, TO, type NamedLinks } from './links.ts';
@@ -195,4 +194,10 @@ export function licenseUsers(lookup: NodeLookup, { links }: TableIndex, at: numb
   }
   users.delete(license);
   return users.size;
+}
+
+function relationshipRowsOf(obj: JsonObject): number {
+  if (!isRelationship(obj)) return 0;
+  const ends = endpoints(obj);
+  return Math.max(1, ends.from.length) * Math.max(1, ends.to.length);
 }

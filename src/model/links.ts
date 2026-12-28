@@ -1,5 +1,5 @@
 import { elementId, endpoints, isRelationship } from './document.ts';
-import type { ElementSource } from './index.ts';
+import type { DocumentIndex } from './index.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 
@@ -16,7 +16,7 @@ interface PropertyRef {
 }
 
 // The edges of the element at p are start[p] to start[p + 1] - 1, the relationship ends first and then the property references.
-export interface Edges {
+interface Edges {
   readonly start: Uint32Array;
   readonly target: Uint32Array;
   readonly code: Uint8Array;
@@ -52,7 +52,7 @@ export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<strin
 }
 
 // resolve gives each id its target, a different one for each id.
-export function edgesOf(elements: readonly JsonObject[], resolve: (id: string) => number): Edges {
+function edgesOf(elements: readonly JsonObject[], resolve: (id: string) => number): Edges {
   const start = new Uint32Array(elements.length + 1);
   const target: number[] = [];
   const code: number[] = [];
@@ -83,7 +83,7 @@ export function edgesOf(elements: readonly JsonObject[], resolve: (id: string) =
   return { start, target: Uint32Array.from(target), code: Uint8Array.from(code) };
 }
 
-export function withIncoming({ start, target, code }: Edges, targets: number): Links {
+function withIncoming({ start, target, code }: Edges, targets: number): Links {
   const incomingStart = new Uint32Array(targets + 2);
   for (const at of target) incomingStart[at + 1]!++;
   for (let at = 1; at < incomingStart.length; at++) incomingStart[at]! += incomingStart[at - 1]!;
@@ -108,12 +108,12 @@ export function edgesFrom(links: Links, position: number): { start: number; end:
 }
 
 // The last target, which no edge enters, stands for an id that nothing names.
-function targetOf({ first, links }: ElementSource, id: string): number {
-  return first(id) ?? links.unknownAt?.get(id) ?? links.incomingStart.length - 2;
+function targetOf({ first, links }: Pick<DocumentIndex, 'first' | 'links'>, id: string): number {
+  return first(id) ?? links.unknownAt.get(id) ?? links.incomingStart.length - 2;
 }
 
 // incoming is in document order, so the edges of a relationship that names id several times are next to each other.
-export function relationshipsOf(source: ElementSource, id: string): number[] {
+export function relationshipsOf(source: Pick<DocumentIndex, 'first' | 'links'>, id: string): number[] {
   const { links } = source;
   const target = targetOf(source, id);
   const found: number[] = [];
@@ -125,7 +125,7 @@ export function relationshipsOf(source: ElementSource, id: string): number[] {
 
 // The property references to id, one for each element and key, in document order and then in the order of propertyRefs.
 // A visit and not a list, because every element of a document may refer to one id.
-export function eachReferrer(source: ElementSource, id: string, visit: (at: number, key: string) => void): void {
+export function eachReferrer(source: Pick<DocumentIndex, 'first' | 'links'>, id: string, visit: (at: number, key: string) => void): void {
   const { links } = source;
   const target = targetOf(source, id);
   for (let at = links.incomingStart[target]!; at < links.incomingStart[target + 1]!; at++) {

@@ -1,36 +1,84 @@
-import { checkedElementCount, openStore, partPool, readParts, type FoundParts, type PartsInDocument } from '../parts/index.ts';
-import workerSource from 'virtual:part-worker';
-import { parseDocument, rehydrateObject, withGraph, type SpdxDocument, type StoredDocument } from '../model/document.ts';
-import type { PartIndex } from '../model/part-index.ts';
-import { elementColumnsBuilder, unlinkedBuffers, type IdLookupAndLinks, type UnresolvedEdges } from '../model/element-columns.ts';
-import type { IndexTask } from './worker-entry.ts';
+// Opens the kernel that the page contains, in tasks that end soon.
+import type { PackedKernel } from './exported-files.ts';
+import type { OlderDocument } from './page-context.ts';
+import { IMAGE_ID, KERNEL_ID } from '../html/documents.ts';
+import { comparison, opening, openingOlder, readFindings, seedHashes, type Findings, type Kernel } from '../kernel/index.ts';
+import type { VexStatement } from '../model/vex.ts';
+import { base64Bytes } from './base64.ts';
 
-export async function readWholeDocument(found: FoundParts, onPart: () => void): Promise<SpdxDocument> {
-  const { root, elements } = await readParts(found, rehydrateObject, onPart);
-  return withGraph(parseDocument(root), elements);
+function take(id: string): HTMLElement | null {
+  const script = document.getElementById(id);
+  script?.remove();
+  return script;
+}
+const takeText = (id: string): string => take(id)!.textContent;
+
+// The last four bytes of gzip are the length of what it holds. Deflate makes nothing more than 1032 times smaller, so a larger number is that of a damaged text.
+export function lengthInside(gzipText: string): number {
+  const end = base64Bytes(gzipText.slice(-8)), length = new DataView(end.buffer).getUint32(end.length - 4, true);
+  if (length > gzipText.length * 1032) throw new Error('The length of the data of the page is damaged');
+  return length;
 }
 
-export async function openDocument(found: PartsInDocument, cacheCharacters: number, onPart: () => void): Promise<StoredDocument> {
-  const builder = elementColumnsBuilder(checkedElementCount(found));
-  const pool = partPool<IndexTask, PartIndex, UnresolvedEdges, IdLookupAndLinks>(workerSource, poolSize(found.partCount, navigator.hardwareConcurrency || 1));
-  const { root, store } = await openStore({
-    found,
-    pool,
-    task: { kind: 'index' },
-    asElement: rehydrateObject,
-    cacheCharacters,
-    onPart(part, read) {
-      builder.add(part, read.keys, read.result);
-      onPart();
-    },
-  });
-  const { columns, unlinked } = builder.done();
-  try {
-    return { root: parseDocument(root).root, store, columns: { ...columns, ...(await pool.finish(unlinked, unlinkedBuffers(unlinked))) } };
-  } catch (error) {
-    pool.close();
-    throw error;
+export function messageOf(error: unknown): 'noWebAssembly' | 'stopped' | 'unreadable' {
+  // A content security policy without 'wasm-unsafe-eval', and a browser that does not know it, refuse the module as a CompileError.
+  if (typeof WebAssembly === 'undefined' || error instanceof WebAssembly.CompileError) return 'noWebAssembly';
+  return error instanceof WebAssembly.RuntimeError ? 'stopped' : 'unreadable';
+}
+
+// Ends the task, so that the browser can draw and answer. A timer in a long chain of timers waits at least 4 ms.
+export const turn = (): Promise<void> => new Promise((done) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); done(); };
+  port2.postMessage(null);
+});
+
+async function inTurns<T>(steps: Generator<void, T>): Promise<T> {
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+    await turn();
   }
 }
 
-const poolSize = (parts: number, cores: number): number => Math.max(1, Math.min(8, cores - 1, parts));
+// The bytes of a base64 text, in pieces with a turn between them.
+export function fromBase64(text: string): ReadableStream<Uint8Array<ArrayBuffer>> {
+  const PIECE = 1 << 18;
+  let at = 0;
+  return new ReadableStream({
+    async pull(controller) {
+      await turn();
+      if (at >= text.length) controller.close();
+      else controller.enqueue(base64Bytes(text.slice(at, at += PIECE)));
+    },
+  });
+}
+
+async function filled<T>(image: { add(chunk: Uint8Array): void; steps(): Generator<void, T> }, gzipText: string): Promise<Generator<void, T>> {
+  const reader = fromBase64(gzipText).pipeThrough(new DecompressionStream('gzip')).getReader();
+  for (let read; !(read = await reader.read()).done;) image.add(read.value);
+  await turn();
+  return image.steps();
+}
+
+async function openOlder(side: Kernel, statements: readonly VexStatement[]): Promise<OlderDocument | undefined> {
+  const script = take(IMAGE_ID.base);
+  if (!script) return undefined;
+  const text = script.textContent;
+  await inTurns(await filled(openingOlder(side, lengthInside(text)), text));
+  await turn();
+  const { given } = await inTurns(readFindings(side, statements, 'before'));
+  await turn();
+  await inTurns(comparison(side, statements));
+  return { name: script.dataset['name'] ?? '', given };
+}
+
+export async function openKernel(statements: readonly VexStatement[], onTrap: (error: unknown) => void): Promise<{ side: Kernel; findings: Findings; older: OlderDocument | undefined; kernel: PackedKernel }> {
+  const packed = takeText(KERNEL_ID), { instance, module } = await WebAssembly.instantiate(await new Response(new Blob([base64Bytes(packed)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), text = takeText(IMAGE_ID.main);
+  seedHashes(instance);
+  const side = await inTurns(await filled(opening(instance, lengthInside(text), onTrap), text));
+  await turn();
+  const findings = await inTurns(readFindings(side, statements));
+  await turn();
+  return { side, findings, older: await openOlder(side, statements), kernel: { packed, start: () => WebAssembly.instantiate(module) } };
+}

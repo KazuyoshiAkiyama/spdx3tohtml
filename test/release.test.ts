@@ -3,9 +3,10 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { repoPath } from './fixture.ts';
-import { documentWriter, gzipBase64Pack, type JsonObject, type Pack } from '../src/parts/index.ts';
-import { gzipBase64PackLevel9 } from '../src/parts/node.ts';
+import { DATA_END, dataStart, IMAGE_ID } from '../src/html/documents.ts';
+import { encode } from '../src/kernel/node.ts';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
 import type { MeasureLimit } from '../scripts/check-measure-limits.mjs';
 import { tempDir } from './support/temp.ts';
@@ -159,18 +160,10 @@ describe('scripts/compare-pages.mjs', () => {
     }
   });
 
-  it('compares the documents as the elements of their parts, whichever compressor wrote them', async () => {
-    const holding = async (elements: JsonObject[], pack: Pack): Promise<string> => {
-      let scripts = '';
-      const writer = documentWriter({ doc: 'main', rootId: 'spdx-root', groupOf: () => 'all', pack, put: (text) => { scripts += text; } });
-      for (const element of elements) await writer.add(element);
-      await writer.end({ '@graph': elements });
-      return scripts;
-    };
-    const one = { name: 'a</script>\u2028&' };
-    const two = { name: 'b' };
-    assert.equal(compare(page('', '', await holding([one, two], gzipBase64Pack)), page('', '', await holding([one, two], gzipBase64PackLevel9))).status, 0);
-    const differ = compare(page('', '', await holding([one, two], gzipBase64Pack)), page('', '', await holding([two, one], gzipBase64Pack)));
+  it('compares the documents as their JSON, whichever compressor wrote them', () => {
+    const holding = (name: string, level: number): string => page('', '', `${dataStart(IMAGE_ID.main)}${gzipSync(encode([Buffer.from(JSON.stringify({ '@graph': [{ name }] }))]).image, { level }).toString('base64')}${DATA_END}`);
+    assert.equal(compare(holding('a</script>\u2028&', 1), holding('a</script>\u2028&', 9)).status, 0);
+    const differ = compare(holding('a', 6), holding('b', 6));
     assert.equal(differ.status, 1);
     assert.match(differ.stdout, /differ/);
   });

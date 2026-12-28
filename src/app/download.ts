@@ -21,12 +21,6 @@ export function blobWriter(type: string) {
   };
 }
 
-export function blobInBatches(pieces: Iterable<string>, type: string): Blob {
-  const blob = blobWriter(type);
-  for (const piece of pieces) blob.put(piece);
-  return blob.end();
-}
-
 export function download(owner: Document, filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = el(owner, 'a');

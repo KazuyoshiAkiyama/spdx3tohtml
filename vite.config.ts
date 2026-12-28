@@ -4,12 +4,10 @@ import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import { bundle, noticeFiles, slashed } from './scripts/bundle.ts';
-import { PART_WORKER_FILE, PART_WORKER_MODULE } from './src/app/part-worker-asset.ts';
 import { IMAGE_ID, KERNEL_ID } from './src/html/documents.ts';
 import { escapeEmbeddedSource } from './src/html/escape.ts';
 import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from './src/html/page.ts';
 import { collectNotices } from './src/notice/collect.ts';
-import { withoutParts } from './src/parts/index.ts';
 
 interface Iife {
   text: string;
@@ -46,25 +44,6 @@ function noticesPlugin(textInputs: readonly string[]): Plugin {
   };
 }
 
-// dist/part-worker.js is a copy for the size limit and the tests.
-function inlinePartWorkerPlugin(): Plugin {
-  let code = '';
-  return {
-    name: 'spdx3tohtml-inline-part-worker',
-    resolveId: (id) => (id === PART_WORKER_MODULE ? `\0${PART_WORKER_MODULE}` : undefined),
-    load(id) {
-      if (id !== `\0${PART_WORKER_MODULE}`) return undefined;
-      const built = buildIife('src/app/worker-entry.ts');
-      code = built.text;
-      for (const input of built.inputs) this.addWatchFile(resolve(input));
-      return `export default ${JSON.stringify(code)};`;
-    },
-    generateBundle() {
-      if (code !== '') this.emitFile({ type: 'asset', fileName: PART_WORKER_FILE, source: code });
-    },
-  };
-}
-
 function textScriptsPlugin(built: ReturnType<typeof buildTextScripts>): Plugin {
   return {
     name: 'spdx3tohtml-text-scripts',
@@ -76,31 +55,27 @@ function textScriptsPlugin(built: ReturnType<typeof buildTextScripts>): Plugin {
   };
 }
 
-// Only the dev server has an index.html. It makes the data of the page on the kernel again for each request.
+// Only the dev server has an index.html. It makes the data of the page again for each request.
 function kernelPagePlugin(): Plugin {
   return {
     name: 'spdx3tohtml-kernel-page',
-    async transformIndexHtml(html) {
+    async transformIndexHtml() {
       const { encode } = await import('./src/kernel/node.ts');
       const data = { [KERNEL_ID]: gzipSync(readFileSync('kernel/kernel.wasm')), [IMAGE_ID.main]: gzipSync(encode([readFileSync('fixtures/minimum-elements.spdx.json')]).image) };
-      const tags = Object.entries(data).map(([id, bytes]) => ({ tag: 'script', attrs: { type: 'text/plain', id }, children: bytes.toString('base64'), injectTo: 'body-prepend' as const }));
-      return { html: withoutParts(html).replace('/src/app/main.ts', '/src/app/start.ts'), tags };
+      return Object.entries(data).map(([id, bytes]) => ({ tag: 'script', attrs: { type: 'text/plain', id }, children: bytes.toString('base64'), injectTo: 'body-prepend' as const }));
     },
   };
 }
 
-// PAGE=kernel builds or serves the page on the kernel, into the folder of the command that writes it.
-const ON_KERNEL = process.env['PAGE'] === 'kernel';
-
 export default defineConfig(({ command }) => {
   const textScripts = buildTextScripts();
-  const plugins = [vue(), textScriptsPlugin(textScripts), noticesPlugin(textScripts.flatMap(({ inputs }) => inputs)), inlinePartWorkerPlugin()];
+  const plugins = [vue(), textScriptsPlugin(textScripts), noticesPlugin(textScripts.flatMap(({ inputs }) => inputs))];
   const define = {
     'process.env.NODE_ENV': JSON.stringify(command === 'serve' ? 'development' : 'production'),
   };
   if (command === 'serve') {
     return {
-      plugins: ON_KERNEL ? [...plugins, kernelPagePlugin()] : plugins,
+      plugins: [...plugins, kernelPagePlugin()],
       define,
       server: { host: '127.0.0.1' },
     };
@@ -110,13 +85,13 @@ export default defineConfig(({ command }) => {
     define,
     build: {
       target: 'es2022',
-      outDir: ON_KERNEL ? 'dist-kernel' : 'dist',
-      emptyOutDir: !ON_KERNEL,
+      outDir: 'dist',
+      emptyOutDir: true,
       sourcemap: false,
       cssCodeSplit: false,
       modulePreload: false,
       lib: {
-        entry: resolve(ON_KERNEL ? 'src/app/start.ts' : 'src/app/main.ts'),
+        entry: resolve('src/app/main.ts'),
         name: 'Spdx3ToHtmlApp',
         formats: ['iife'],
         fileName: () => 'app.js',

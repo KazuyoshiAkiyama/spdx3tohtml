@@ -1,18 +1,15 @@
+// Computes package verification codes again.
 import { createHash } from 'node:crypto';
 import type { Assets } from '../assets.ts';
-import { readDocument, writing, type ChunkSource, type InputProblems } from '../convert/input.ts';
+import type { ChunkSource, InputProblems } from '../convert/input.ts';
+import { paced, read, refusing } from '../convert/stream.ts';
+import { elementJson, type Operation } from '../kernel/index.ts';
 import { isKindOf, primaryType } from '../model/classify.ts';
-import { elementId, endpoints, graphOf, indentedPieces, withGraph, type SpdxDocument } from '../model/document.ts';
-import { documentIndex, firstById, inlineOrReferencedNodes, referenceOf, type DocumentIndex } from '../model/index.ts';
-import { bareObject, isNode, type Json, type JsonObject } from '../model/json.ts';
-import { relationshipsOf } from '../model/links.ts';
+import { elementId } from '../model/document.ts';
+import { inlineOrReferencedNodes, referenceOf, type NodeLookup } from '../model/index.ts';
+import { isNode, type Json, type JsonObject } from '../model/json.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import type { Output } from './output.ts';
-
-function verificationCode(fileSha1: readonly string[]): string {
-  const sorted = fileSha1.map((value) => value.toLowerCase()).sort();
-  return createHash('sha1').update(sorted.join(''), 'ascii').digest('hex');
-}
 
 export interface Rehashed {
   problems: InputProblems;
@@ -22,107 +19,92 @@ export interface Rehashed {
   write(put: Output['put']): Promise<void>;
 }
 
-export async function rehash(source: ChunkSource, _assets: Pick<Assets, 'kernel'>): Promise<Rehashed> {
-  const { document: read, problems } = await readDocument(source), { document, ...found } = recomputeVerificationCodes(read);
-  return {
-    problems,
-    ...found,
-    write: (put) => writing('An item of @graph or the root without @graph', (async () => {
-      for (const piece of indentedPieces(document)) await put(piece);
-    })()),
-  };
+const plainName = (name: string): string => (name.startsWith('./') ? name.slice(2) : name);
+
+const READ = ['type', 'spdxId', '@id', 'name', 'verifiedUsing', 'algorithm', 'hashValue'];
+
+interface CountedFile {
+  label: string;
+  name: string | undefined;
+  sha1: string | undefined;
 }
 
-function sha1Of(index: DocumentIndex, file: JsonObject): string | null {
-  for (const method of inlineOrReferencedNodes(index, file['verifiedUsing'])) {
-    if (method['type'] !== 'Hash' || method['algorithm'] !== 'sha1') continue;
-    const value = method['hashValue'];
-    if (typeof value === 'string' && /^[0-9a-fA-F]{40}$/.test(value)) return value;
-  }
-  return null;
+function sha1Of(lookup: NodeLookup, file: JsonObject): string | undefined {
+  return inlineOrReferencedNodes(lookup, file['verifiedUsing'])
+    .filter((method) => method['type'] === 'Hash' && method['algorithm'] === 'sha1')
+    .map((method) => method['hashValue'])
+    .find((value): value is string => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value))?.toLowerCase();
 }
 
-function verificationCodeFiles(index: DocumentIndex, packageId: string): JsonObject[] {
-  const seen = new Set<string>();
-  const files: JsonObject[] = [];
-  const holders = [packageId];
-  for (let next = 0; next < holders.length; next += 1) {
-    const holder = holders[next] ?? '';
-    for (const at of relationshipsOf(index, holder)) {
-      const relationship = index.graph[at];
-      if (relationship?.['relationshipType'] !== 'contains' || !endpoints(relationship).from.includes(holder)) continue;
-      for (const id of endpoints(relationship).to) {
-        const target = firstById(index, id);
-        if (seen.has(id) || !target || !isKindOf(primaryType(target), 'software_File')) continue;
-        seen.add(id);
-        if (target['software_fileKind'] === 'directory') holders.push(id);
-        else files.push(target);
+// The method with its new code, itself if the code is right, or why there is none.
+function computed(method: Json, files: readonly CountedFile[]): JsonObject | string {
+  const reference = referenceOf(method);
+  if (reference !== undefined || !isNode(method)) return `the code is a reference to ${reference}, and only a code written in the package is computed`;
+  if (method['algorithm'] !== 'sha1') return `the code uses ${String(method['algorithm'])}, and only a sha1 code is computed`;
+  const names = method['packageVerificationCodeExcludedFile'];
+  const excluded = new Set((Array.isArray(names) ? names : []).filter((name) => typeof name === 'string').map(plainName));
+  const counted = files.filter(({ name }) => name === undefined || !excluded.has(plainName(name)));
+  if (counted.length === 0) return 'the package contains no file to compute the code from';
+  const lacking = counted.filter(({ sha1 }) => sha1 === undefined);
+  if (lacking.length > 0) return `${lacking.length} of ${counted.length} files have no SHA-1 hash, the first is ${lacking[0]!.label}`;
+  const hashValue = createHash('sha1').update(counted.map(({ sha1 }) => sha1).sort().join(''), 'ascii').digest('hex');
+  return method['hashValue'] === hashValue ? method : { ...method, hashValue };
+}
+
+export async function rehash(source: ChunkSource, assets: Pick<Assets, 'kernel'>): Promise<Rehashed> {
+  const instance = assets.kernel().start();
+  return refusing('', async () => {
+    const { reading, problems } = await read(source, instance), operations: Operation[] = [], skipped: string[] = [];
+    let recomputed = 0, changed = 0;
+
+    // What the items of verifiedUsing refer to. Each node crosses once, because many files can name a long one.
+    const named: JsonObject[] = [], places = new Map<string | undefined, number>();
+    const lookup: NodeLookup = { at: (place) => named[place], first: (id) => places.get(id) };
+    async function* elementsOf(type: string) {
+      for await (const { nodes, elements } of paced(reading.elements(type, READ))) {
+        const references = elements.flatMap(({ verifiedUsing = [] }) => verifiedUsing).map(referenceOf);
+        for (const node of reading.named(new Set(references.filter((id) => id !== undefined && !places.has(id)) as string[]))) places.set(elementId(node), named.push(node) - 1);
+        yield elements.map((element, i) => ({ node: nodes[i]!, element }));
       }
     }
-  }
-  return files;
-}
 
-function plainName(name: string): string {
-  return name.startsWith('./') ? name.slice(2) : name;
-}
-
-function recomputeVerificationCodes(doc: SpdxDocument): Omit<Rehashed, 'problems' | 'write'> & { document: SpdxDocument } {
-  const index = documentIndex(doc);
-  const graph = graphOf(doc);
-  const skipped: string[] = [];
-  let recomputed = 0;
-  let changed = 0;
-  const next = graph.map((obj) => {
-    const methods = obj['verifiedUsing'];
-    if (!isKindOf(primaryType(obj), 'software_Package') || !inlineOrReferencedNodes(index, methods).some((method) => method['type'] === 'PackageVerificationCode')) return obj;
-    const label = nodeLabel(obj);
-    const id = elementId(obj);
-    const files = id === undefined ? [] : verificationCodeFiles(index, id);
-    let touched = false;
-    const rewritten = (Array.isArray(methods) ? methods : [methods ?? null]).map((method): Json => {
-      const reference = referenceOf(method);
-      if (reference !== undefined) {
-        if (inlineOrReferencedNodes(index, method)[0]?.['type'] === 'PackageVerificationCode') skipped.push(`${label}: the code is a reference to ${reference}, and only a code written in the package is computed`);
-        return method;
+    const packages: { node: number; element: JsonObject; methods: Json[]; codes: number[] }[] = [];
+    for await (const elements of elementsOf('software_Package')) {
+      for (const { node, element } of elements) {
+        const { verifiedUsing = [] } = element, methods = Array.isArray(verifiedUsing) ? verifiedUsing : [verifiedUsing];
+        const codes = [...methods.keys()].filter((at) => inlineOrReferencedNodes(lookup, [methods[at]!])[0]?.['type'] === 'PackageVerificationCode');
+        if (codes.length > 0 && isKindOf(primaryType(element), 'software_Package')) packages.push({ node, element, methods, codes });
       }
-      if (!isNode(method) || method['type'] !== 'PackageVerificationCode') return method;
-      if (method['algorithm'] !== 'sha1') {
-        skipped.push(`${label}: the code uses ${String(method['algorithm'])}, and only a sha1 code is computed`);
-        return method;
-      }
-      const excluded = method['packageVerificationCodeExcludedFile'];
-      const left = new Set((Array.isArray(excluded) ? excluded : []).filter((name): name is string => typeof name === 'string').map(plainName));
-      const counted = files.filter((file) => typeof file['name'] !== 'string' || !left.has(plainName(file['name'])));
-      if (counted.length === 0) {
-        skipped.push(`${label}: the package contains no file to compute the code from`);
-        return method;
-      }
-      const lacking = counted.filter((file) => sha1Of(index, file) === null);
-      if (lacking.length > 0) {
-        skipped.push(`${label}: ${lacking.length} of ${counted.length} files have no SHA-1 hash, the first is ${nodeLabel(lacking[0] ?? obj)}`);
-        return method;
-      }
-      const value = verificationCode(counted.map((file) => sha1Of(index, file) ?? ''));
-      recomputed += 1;
-      if (method['hashValue'] === value) return method;
-      changed += 1;
-      touched = true;
-      const copy = bareObject();
-      for (const key of Object.keys(method)) {
-        const held = method[key];
-        if (held !== undefined) copy[key] = held;
-      }
-      copy['hashValue'] = value;
-      return copy;
-    });
-    if (!touched) return obj;
-    const copy = bareObject();
-    for (const key of Object.keys(obj)) {
-      const held = obj[key];
-      if (held !== undefined) copy[key] = key !== 'verifiedUsing' ? held : Array.isArray(methods) ? rewritten : rewritten[0] ?? held;
     }
-    return copy;
+    const files = new Map<number, CountedFile>();
+    if (packages.length > 0) {
+      for await (const elements of elementsOf('software_File')) {
+        for (const { node, element } of elements) {
+          const { name } = element;
+          files.set(node, { label: nodeLabel(element), name: typeof name === 'string' ? name : undefined, sha1: sha1Of(lookup, element) });
+        }
+      }
+    }
+    for await (const { node, element, methods, codes } of paced(packages)) {
+      const contained = Array.from(reading.files(node), (file) => files.get(file)!), before = changed;
+      for await (const at of paced(codes)) {
+        const method = methods[at]!, code = computed(method, contained);
+        if (typeof code === 'string') {
+          skipped.push(`${nodeLabel(element)}: ${code}`);
+          continue;
+        }
+        recomputed += 1;
+        if (code === method) continue;
+        changed += 1;
+        methods[at] = code;
+      }
+      if (changed > before) operations.push({ do: 'set', node, key: 'verifiedUsing', text: elementJson(Array.isArray(element['verifiedUsing']) ? methods : methods[0]!) });
+    }
+    return {
+      problems, recomputed, changed, skipped,
+      write: (put) => refusing('', async () => {
+        for await (const piece of paced(reading.json(operations))) await put(piece);
+      }),
+    };
   });
-  return { document: changed > 0 ? withGraph(doc, next) : doc, recomputed, changed, skipped };
 }

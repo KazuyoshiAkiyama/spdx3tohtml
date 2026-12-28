@@ -4,12 +4,10 @@ import { activeColumns, type ColumnId } from '../model/tables.ts';
 import type { GridTab } from '../model/tabs.ts';
 import { CHANGE_LABEL } from './cells.ts';
 import { action, el } from './dom.ts';
-import { text, type CopyKey } from './i18n.ts';
+import { text } from './i18n.ts';
 import { iconButton } from './icons.ts';
-import { pageCount, type PageRows, type TablePager } from './table-pager.ts';
+import { pageCount, type TablePager } from './table-pager.ts';
 import type { TablePageHandlers, TablePageModel } from './table-page.ts';
-
-const READ_NOTE = { reading: 'readingRows', failed: 'pageFailed' } as const satisfies Record<Extract<PageRows, string>, CopyKey>;
 
 const CHANGE_ROLE = { added: 'show-added', removed: 'show-removed', changed: 'show-changed' } as const satisfies Record<MarkedChange, string>;
 
@@ -31,7 +29,7 @@ interface ColumnControls {
 
 interface TableStatus {
   readonly element: HTMLElement;
-  draw(next: TablePageModel, read: PageRows): void;
+  draw(next: TablePageModel): void;
 }
 
 export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<TablePageHandlers, 'search' | 'searchNow' | 'clearScope' | 'clearFilters' | 'filter' | 'add' | 'editing'>, columns: ColumnControls): TableStatus {
@@ -61,7 +59,7 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<T
   });
   status.append(statusLead, search, statusBreadcrumb);
 
-  function draw(next: TablePageModel, read: PageRows): void {
+  function draw(next: TablePageModel): void {
     statusLead.replaceChildren();
     statusBreadcrumb.replaceChildren();
     search.hidden = next.tab === 'document';
@@ -77,10 +75,6 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<T
     pager.draw(next.lang, next.rows);
     const shown = el(owner, 'p', { dataRole: 'table-shown', text: text(next.lang, 'showing', { shown: next.rows.length, total: next.total }) });
     statusLead.append(shown);
-    if (typeof read === 'string') {
-      const note = el(owner, 'span', { dataRole: `table-${read}`, text: text(next.lang, READ_NOTE[read]) });
-      statusLead.append(note);
-    }
     if (next.diff !== null) statusLead.append(changeSwitch(next, next.diff));
     if (activeColumns(next.filters).length > 0) {
       statusLead.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));

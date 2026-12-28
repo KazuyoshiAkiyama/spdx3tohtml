@@ -54,7 +54,7 @@ function exportNow(side: Kernel): (ExportedEdits & { text: string }) | null {
   return edited && { ...edited.edits, text: Buffer.concat([...exportPieces(side, edited.operations)]).toString() };
 }
 
-// editCell and setValue of src/app/edit-commands.ts. Null if the value is refused.
+// The edit of a cell and of a value in the page before 0.14.0. Null if the value is refused.
 function setToday(state: Renamed, index: number, key: string, value: Json): Renamed | null {
   const { document, renames } = state;
   if (PROTECTED.has(key) && typeof value === 'string' && (value.trim() === '' || idsOf(document, value).some((at) => at !== index))) return null;

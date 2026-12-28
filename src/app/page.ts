@@ -1,4 +1,3 @@
-// The page on the kernel, in the shell of src/app/mount.ts.
 import type { ValidateFunction } from 'ajv';
 import { createApp } from 'vue';
 import App from './App.vue';
@@ -12,7 +11,7 @@ import { text } from './i18n.ts';
 import type { GraphAttach } from './graph-binding.ts';
 import { fillTypeFilter } from './graph-chrome.ts';
 import { graphPart } from './graph-part.ts';
-import { jsonBlob, kernelPageBlob, type PackedKernel } from './kernel-page.ts';
+import { jsonBlob, pageBlob, type PackedKernel } from './exported-files.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { NO_NODE_ACTIONS } from './node-actions.ts';
@@ -117,7 +116,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
         return {
           edits: edited?.edits ?? null,
           json: (done, failed) => questions(turn).ask(jsonBlob(json()), done, failed),
-          page: () => kernelPageBlob({ ...parts, lang }, json(), kernel, turn),
+          page: () => pageBlob({ ...parts, lang }, json(), kernel, turn),
         };
       },
     },

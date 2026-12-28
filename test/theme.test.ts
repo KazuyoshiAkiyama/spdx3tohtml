@@ -3,7 +3,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { loadAssets } from '../src/assets.ts';
-import { mount } from '../src/app/mount.ts';
+import { mount } from './support/mount.ts';
 import { nodeColor } from '../src/app/theme.ts';
 import { THEME_NAMES, themeCss, themeVariables } from '../src/html/themes.ts';
 import { parseDocument } from '../src/model/document.ts';

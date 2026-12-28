@@ -8,16 +8,15 @@ import { describe, it } from 'node:test';
 import { loadAssets } from '../src/assets.ts';
 import { Script } from 'node:vm';
 import { text } from '../src/app/i18n.ts';
-import { relatedFor } from '../src/app/node-actions.ts';
 import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
 import { CONTENT_SECURITY_POLICY, GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
-import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
 import { eachReferrer, relationshipsOf } from '../src/model/links.ts';
-import { NEIGHBOR_SIDE_LIMIT, neighborElements, neighborGraph } from '../src/model/neighbor-graph.ts';
+import { NEIGHBOR_SIDE_LIMIT, neighborElements, neighborGraph } from './today/neighbor-graph.ts';
 import { popupModel, relatedOf, type RelatedKind } from '../src/model/popup.ts';
 import { DEFAULT_EDGE_COLOR, edgeColor, graphElements, legendEntries } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
@@ -62,20 +61,6 @@ describe('related elements', () => {
     const { listed, total } = relatedOf(documentIndex(doc), 0, 'referencedBy');
     assert.equal(total, 60);
     assert.deepEqual(listed.map(({ name }) => name), [7, ...[...notes.keys()].filter((at) => at !== 7)].slice(0, 50).map((at) => `urn:note${at}`));
-  });
-
-  it('builds the lists of an element once for a document and again for an edited one', () => {
-    const doc = documentOf([
-      { type: 'software_Package', spdxId: 'urn:a', name: 'a' },
-      { type: 'software_Package', spdxId: 'urn:b', name: 'b' },
-      { type: 'Relationship', spdxId: 'urn:r1', relationshipType: 'contains', from: 'urn:a', to: ['urn:b'] },
-    ]);
-    const first = relatedFor(doc, 0);
-    assert.equal(relatedFor(doc, 0).references, first.references);
-    assert.equal(relatedFor(doc, 0).referencedBy, first.referencedBy);
-    const edited = withGraph(doc, [...graphOf(doc), { type: 'Relationship', spdxId: 'urn:r2', relationshipType: 'dependsOn', from: 'urn:a', to: ['urn:b'] }]);
-    assert.deepEqual(relatedFor(edited, 0).references.listed.map((relative) => relative.type), ['contains', 'dependsOn']);
-    assert.deepEqual(first.references.listed.map((relative) => relative.type), ['contains']);
   });
 });
 

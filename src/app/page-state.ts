@@ -1,4 +1,4 @@
-// What the page on the kernel shows beside the document, and the steps of undo over both.
+// What the page shows beside the document, and the steps of undo over both.
 import { elementAt, firstNodeOfId, idOfNode, Refused, SCOPE_TABS, type Kernel } from '../kernel/index.ts';
 import { NO_EXPANSION, type Expansion } from '../model/depth.ts';
 import type { GraphStyle } from '../model/presentation.ts';

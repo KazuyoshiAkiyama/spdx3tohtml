@@ -5,7 +5,7 @@ import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { popupModel } from '../src/model/popup.ts';
 import { cellSource, cellText, propertyColumnId, scopeIndex, tabCounts, tabRows, wholeText, type Row } from '../src/model/tables.ts';
-import { filterRows, shownRows } from '../src/model/table-view.ts';
+import { filterRows, shownRows } from './today/table-view.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
 import type { Cell } from '../src/model/cell.ts';
 import { NO_VEX } from '../src/model/vex.ts';

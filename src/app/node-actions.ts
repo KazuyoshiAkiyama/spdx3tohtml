@@ -1,13 +1,9 @@
 import { EXPANSION_LIMIT, type CollapsedLink, type ExpansionLink } from '../model/depth.ts';
-import type { SpdxDocument } from '../model/document.ts';
-import { documentIndex } from '../model/index.ts';
-import type { JsonObject } from '../model/json.ts';
-import { relatedOf, type RelatedKind, type RelatedList } from '../model/popup.ts';
+import type { RelatedKind, RelatedList } from '../model/popup.ts';
 import type { Lang } from '../html/page.ts';
 import { button, el } from './dom.ts';
 import { text } from './i18n.ts';
 import { iconButton } from './icons.ts';
-import type { Screen } from './screen.ts';
 
 export type RelatedElements = Readonly<Record<RelatedKind, RelatedList>>;
 
@@ -23,49 +19,7 @@ export function nodeActionsKey(actions: NodeActions): { badge: number; links: st
   return { badge: actions.count, expanded: actions.expanded, links: actions.links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n') };
 }
 
-export interface RedrawKey {
-  root: SpdxDocument['root'];
-  selected: number | null;
-  lang: Lang;
-  popup: boolean;
-  externalId: string | null;
-  badge: number;
-  links: string;
-  expanded: boolean;
-  mode: Screen['mode']['kind'];
-}
-
-export function sameRedrawKey(left: RedrawKey | null, right: RedrawKey): boolean {
-  return left !== null
-    && left.root === right.root
-    && left.selected === right.selected
-    && left.lang === right.lang
-    && left.popup === right.popup
-    && left.externalId === right.externalId
-    && left.links === right.links
-    && left.badge === right.badge
-    && left.expanded === right.expanded
-    && left.mode === right.mode;
-}
-
-const relatedByRoot = new WeakMap<JsonObject, Map<string, RelatedList>>();
-
 export const NO_RELATED: RelatedElements = { referencedBy: { listed: [], total: 0 }, references: { listed: [], total: 0 } };
-
-export function relatedFor(doc: SpdxDocument, index: number | null): RelatedElements {
-  if (index === null) return NO_RELATED;
-  const cache = relatedByRoot.get(doc.root) ?? new Map<string, RelatedList>();
-  relatedByRoot.set(doc.root, cache);
-  const list = (kind: RelatedKind): RelatedList => {
-    const key = `${kind} ${index}`;
-    const cached = cache.get(key);
-    if (cached) return cached;
-    const made = relatedOf(documentIndex(doc), index, kind);
-    cache.set(key, made);
-    return made;
-  };
-  return { referencedBy: list('referencedBy'), references: list('references') };
-}
 
 export interface NodeHandlers {
   expand(index: number, link: ExpansionLink | null): void;

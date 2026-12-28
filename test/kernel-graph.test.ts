@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { ancestorsIn, askGraph, drawsElement, matchesOf, neighborsOf, pinsFor, removeNode, type GraphAsk } from '../src/kernel/index.ts';
 import { openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { elementsToDraw } from '../src/model/drawn-graph.ts';
+import { elementsToDraw } from './today/drawn-graph.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { makeRandom } from './random-edits.ts';
 import { documents } from './support/expected.ts';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ClipboardApi } from '../src/app/clipboard.ts';
 import type { ConnectHooks } from '../src/app/graph-binding.ts';
-import { mount } from '../src/app/mount.ts';
+import { mount } from './support/mount.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';

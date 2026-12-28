@@ -83,7 +83,7 @@ export interface GridHandlers<R extends GridRow> {
 export interface GridModel<R extends GridRow> {
   rows: readonly R[];
   // The texts of a column in the rows of all pages, or null if not all of them are there.
-  wholeColumn: ((column: string) => readonly string[]) | null;
+  wholeColumn(column: string): readonly string[];
   // The rows answer the same question as the ones before, so an edit or its undo changed them.
   keepsPlace: boolean;
   selected: number | null;
@@ -478,7 +478,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const id = field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : '';
       if (shownColumns.has(id)) ids.push(id);
     }
-    if (wholeColumn && pending?.wholeColumn && ids[0] !== undefined) return pending.wholeColumn(ids[0]).map((text) => [text]);
+    if (wholeColumn && pending && ids[0] !== undefined) return pending.wholeColumn(ids[0]).map((text) => [text]);
     const lines = range.getRows().flatMap((row) => rowOf(row) ?? []).map((source) => ids.map((id) => handlers.text(source, id)));
     return ids.length === 0 || lines.length === 0 ? null : lines;
   }

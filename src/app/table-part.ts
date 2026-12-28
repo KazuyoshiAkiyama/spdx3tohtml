@@ -1,11 +1,11 @@
-// The tables of the page on the kernel: their questions, what the user does in them, and how the page shows a row.
+// The tables of the page: their questions, what the user does in them, and how the page shows a row.
 import type { EditsPart } from './edits-part.ts';
 import { kernelRows, type Question } from './kernel-rows.ts';
 import type { PageContext } from './page-context.ts';
 import { searchField } from './search-field.ts';
 import { createTablePage, type TablePage } from './table-page.ts';
-import { PAGE_ROWS } from './table-pager.ts';
-import type { Grid, GridMount, SelectHow } from './table.ts';
+import { NO_ROWS } from './table-pager.ts';
+import type { GridMount, SelectHow } from './table.ts';
 import { PROTECTED } from '../model/cell-edit.ts';
 import { activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableSort } from '../model/tables.ts';
 import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
@@ -17,7 +17,6 @@ type ByTab<T> = Partial<Record<TabId, T>>;
 export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageContext, editor: EditsPart, graph: { openPackageGraph(node: number): void; showInGraph(node: number): void } | null) {
   const { side, older, edits, state, layout, drawing, user } = page;
   let sorts: ByTab<TableSort> = {}, filters: ByTab<ColumnFilters> = {}, within: ByTab<string> = {};
-  let grid: Pick<Grid<Row>, 'scrollToElement'> | null = null;
   const field = searchField(page.searchDelay), shownRows = kernelRows(side, edits.given, older?.given);
   // The page builds the panel again for another object.
   let panel: { version: number; sections: ReturnType<typeof documentTab> } | null = null;
@@ -36,19 +35,11 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
   };
   const rowIn = (asked: Question, wanted: Wanted) => tableView(side, asked).find(wanted);
 
-  // Turns the table to a row. The pager finds no row in PagedRows, so the page is turned with its field, which a table of one page does not have.
   function showRow(wanted: Wanted, focus: boolean): void {
     const { tab } = page.screen(), row = tab === 'document' ? null : rowIn(question(tab), wanted);
-    if (!row) return;
-    const number = host.querySelector<HTMLInputElement>('[data-role="page-number"]'), wantedPage = String(Math.floor(row.at / PAGE_ROWS) + 1);
-    if (number && number.value !== wantedPage) {
-      number.value = wantedPage;
-      number.dispatchEvent(new Event('change'));
-    }
-    grid?.scrollToElement(row.key, focus);
+    if (row) table.showRow(row, focus);
   }
 
-  // As clearFiltersThatHide of page-commands.ts.
   function clearFiltersThatHide(tab: GridTab, wanted: Wanted): void {
     const isIn = (more: Partial<Question>): boolean => rowIn({ ...everyRow(tab), ...more }, wanted) !== null;
     if (state.scope() !== null && !isIn({})) state.setScope(null);
@@ -102,7 +93,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
   const isEditing = (): boolean => page.screen().mode.kind === 'edit';
   // Moving over rows with the keys makes no steps in the browser.
   const chosen = <T>(select: (what: T) => void) => (what: T, how?: SelectHow): void => (how === 'arrow-key' ? drawing : user)(select)(what);
-  const table: TablePage = createTablePage(host, (...args) => (grid = mountGrid(...args)), layout, {
+  const table: TablePage = createTablePage(host, mountGrid, layout, {
     tab: user((tab: TabId) => page.send({ type: 'tab', tab })),
     select: chosen<number>(state.select),
     selectRow: chosen<Row>(selectRow),
@@ -166,7 +157,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
       const asked = tab === 'document' ? null : question(tab, scope), shown = asked && shownRows(asked);
       table.update({
         lang: page.lang(), tab, counts, sort: asked?.sort ?? null, filters: asked?.filters ?? NO_FILTERS, selected,
-        rows: shown?.rows ?? [],
+        rows: shown?.rows ?? NO_ROWS,
         total: asked ? counts[tab] : 0,
         search: asked ? field.pending() ?? asked.within : '',
         facets: (column) => shown?.facets(column) ?? [],

@@ -1,6 +1,6 @@
 import { registerHooks } from 'node:module';
 import './assert-dom.mjs';
-import { load, resolve } from './vue-loader.mjs';
+import { load } from './vue-loader.mjs';
 
 // linkedom enters every element, attribute and text into one WeakMap. A test file makes millions of them, and V8 then spends a quarter
 // of the run in that table, or tens of seconds when a collection leaves it mostly empty. The maps made while linkedom loads, its own
@@ -77,4 +77,4 @@ globalThis.setTimeout = (task, delay, ...args) => {
 };
 
 // Hooks in this thread: a loader thread costs each test file its start and a round trip per import.
-registerHooks({ load, resolve });
+registerHooks({ load });

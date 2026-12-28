@@ -2,7 +2,7 @@ import { classProperties, SUPPORTED_CLASSES, PROFILE_TITLE } from './catalog.ts'
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { diffLineText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type ElementSource, type NodeLookup } from './index.ts';
+import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
 import { relationshipsOf } from './links.ts';
 import { individualLabel } from './presentation.ts';
@@ -205,7 +205,7 @@ export interface LicenseNote {
   comment: string;
 }
 
-export function licenseNotes(source: ElementSource, obj: JsonObject): readonly LicenseNote[] {
+export function licenseNotes(source: DocumentIndex, obj: JsonObject): readonly LicenseNote[] {
   const id = elementId(obj);
   if (id === undefined) return [];
   const notes: LicenseNote[] = [];

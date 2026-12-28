@@ -5,9 +5,8 @@
 //   graph                   the element that contains the graph code as text, which the page does not run at load
 //   validator               from before the graph element to after the app script, with 0, 1 and 2 copies of the validator text
 //   lcp | fcp               largest contentful paint; whether the app script ends before first contentful paint
-//   inline-pad1 | inline-pad2 | inline-code | worker   sweeps across memory and cache boundaries
+//   inline-pad1 | inline-pad2 | inline-code   sweeps across memory and cache boundaries
 //   split                   a script near 1 MiB placed before and after the 1 MiB offset of the file
-// WDENSE=1 sweeps the worker around 256,000 and 2 MiB.
 // app, app4x, style, graph and validator also time a fixed 1 MiB synthetic script after each run: compare it with docs/size-limits.md
 // before trusting a cost. Run `npm run build` first. Prints one JSON line per point to stdout. Not part of the test suite.
 import { execFileSync } from 'node:child_process';
@@ -43,13 +42,6 @@ function inlineBody(size, kind) {
   // pad2 adds one U+3042, which makes the whole source two-byte
   const pad = size - 12 - (kind === 'pad2' ? 1 : 0);
   return 'var r=1;/*' + (kind === 'pad2' ? '\u3042' : '') + 'x'.repeat(Math.max(0, pad)) + '*/';
-}
-function workerPage(size) {
-  const code = 'postMessage(0);/*' + 'x'.repeat(Math.max(0, size - 19)) + '*/';
-  return `<!DOCTYPE html><meta charset="utf-8"><body><script>
-const code=${JSON.stringify(code)};
-window.go=()=>new Promise(r=>{const t=performance.now();const b=new Blob([code],{type:'text/javascript'});const u=URL.createObjectURL(b);const w=new Worker(u);w.onmessage=()=>{r(performance.now()-t);w.terminate();URL.revokeObjectURL(u)}});
-</script>`;
 }
 const sorted = (a) => [...a].sort((x, y) => x - y);
 const median = (a) => { const s = sorted(a); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -92,21 +84,6 @@ const textScript = ({ id, file }) => [`<script type="text/plain" id="${id}">`, '
 try {
   if (mode?.startsWith('inline-')) {
     await sweep(mode, sizes, (size) => head + '<script>' + inlineBody(size, mode.slice(7)) + '</script>' + tail);
-  } else if (mode === 'worker') {
-    const wsizes = process.env.WDENSE
-      ? [...Array.from({ length: 17 }, (_, i) => 240000 + i * 2000), ...Array.from({ length: 17 }, (_, i) => 2080768 + i * 2048)]
-      : sorted([...sizes.filter((s) => s <= 4 * MiB), 1 * KiB, 2 * KiB, 4 * KiB, 8 * KiB]);
-    for (const size of wsizes) {
-      const file = join(dir, `worker-${size}.html`);
-      writeFileSync(file, workerPage(size));
-      const ctx = await browser.newContext(); const page = await ctx.newPage();
-      await page.goto(pathToFileURL(file).href);
-      await page.evaluate(() => window.go());
-      const ts = [];
-      for (let i = 0; i < RUNS; i++) ts.push(await page.evaluate(() => window.go()));
-      await ctx.close();
-      print({ size, ...stats(ts) });
-    }
   } else if (mode === 'split') {
     const script = (size) => 'var r=1;/*' + 'x'.repeat(size - 12) + '*/';
     // script length, length of an HTML comment before the timed script
@@ -189,7 +166,7 @@ try {
     }
     print(stats(ts));
   } else {
-    console.error('usage: node scripts/size-cost.mjs <app|app4x|style|graph|validator|lcp|fcp|inline-pad1|inline-pad2|inline-code|worker|split> [runs]');
+    console.error('usage: node scripts/size-cost.mjs <app|app4x|style|graph|validator|lcp|fcp|inline-pad1|inline-pad2|inline-code|split> [runs]');
     process.exitCode = 2;
   }
 } finally {

@@ -1,4 +1,4 @@
-// The details panel of the page on the kernel: what it asks for the selected element, and the edits of its fields.
+// The details panel of the page: what it asks for the selected element, and the edits of its fields.
 import { consequenceText } from './delete-dialog.ts';
 import { focusField, renderDetails } from './details-panel.ts';
 import { rememberFocusTarget, tabStopsOf } from './focus.ts';

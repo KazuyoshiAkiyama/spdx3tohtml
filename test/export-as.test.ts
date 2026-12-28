@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { renameElement, setProperty } from '../src/model/edit.ts';
 import { withNewCreationInfo } from '../src/model/edited-export.ts';
-import { mount, type MountOptions } from '../src/app/mount.ts';
+import { mount, type MountOptions } from './support/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';

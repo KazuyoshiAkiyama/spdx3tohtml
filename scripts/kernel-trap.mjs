@@ -1,5 +1,5 @@
 // Stops the kernel in a later click, and where WebAssembly is off at the start, and makes an edit that it refuses, and checks that the page says so. Also checks that the hashes get their random number first, and that a page of --serve opens.
-// usage: node scripts/kernel-trap.mjs <kernel.html>
+// usage: node scripts/kernel-trap.mjs <page.html>, of the command with --view table
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -66,7 +66,7 @@ const appText = (page) => page.locator('#app').innerText();
 }
 {
   const page = await browser.newPage(), fromRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
-  const command = spawn(process.execPath, [fromRoot('dist-kernel/cli.js'), fromRoot('fixtures/rich-sample.spdx.json'), '-o', `${resolve(process.argv[2])}.served.html`, '--serve', '-p', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const command = spawn(process.execPath, [fromRoot('dist/cli.js'), fromRoot('fixtures/rich-sample.spdx.json'), '-o', `${resolve(process.argv[2])}.served.html`, '--serve', '-p', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
   const [served] = await once(command.stdout, 'data');
   await page.goto(String(served).trim());
   await page.waitForFunction(() => document.querySelector('.tabulator-row') || document.querySelector('#app').innerText.startsWith('This page needs'));

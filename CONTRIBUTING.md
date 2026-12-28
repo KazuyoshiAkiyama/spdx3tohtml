@@ -52,7 +52,7 @@ Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replace
 1. Download the artifact `kernel.wasm` of the job `kernel` from the last [CI run of `main`](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml?query=branch%3Amain), and unpack it to `kernel/kernel.wasm`. The download needs a login to GitHub, and GitHub deletes an artifact after 90 days.
 2. Run `npm run build:page` in place of `npm run build`, and `node scripts/tests.mjs` in place of `npm test`.
 
-**Move a part of the page or the command.** `npm run test:kernel` runs the light tests of the page against the page on the kernel. Run `npm run build` first. `test/support/replaced.ts` lists the modules that the tests get in another form. A module of the command goes there too: the script then also runs the tests of the command and of `convert()`, against a build in `dist-kernel/`. `test/support/not-yet.ts` lists the answers that wait for a later step, and `test/support/not-yet.txt` the cases that fail until then. Another failure is an error, and so is a listed case that passes. `npm run test:kernel -- --write` writes the list again: look at its diff before you commit it, because each new line is a case that broke. To run some files, use `npm run test:kernel -- test/<name>.test.ts`. `node dist-kernel/cli.js` then writes the page on the kernel of any document, and `PAGE=kernel npm run dev` serves that of `fixtures/minimum-elements.spdx.json`.
+**Change a rule of the kernel.** `test/today/` contains the rules of the tables, the graph and `rehash` in TypeScript, as they were before 0.14.0. No page and no command contains them. The tests ask them and the kernel the same questions and compare the answers. When you change a rule, change it on both sides. `test/support/kernel-documents.ts` lists the documents for which the two differ on purpose.
 
 **Change Rust or spdx3-rs.** The module contains code of the Rust standard library and of other packages. When you change the version of Rust or of spdx3-rs, write their notices again:
 
@@ -64,7 +64,7 @@ npm run generate-third-party
 node scripts/gen-examples.mjs
 ```
 
-**Check.** In `kernel/`, `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked` pass. `npm test` and `npm run test:kernel` pass.
+**Check.** In `kernel/`, `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked` pass. `npm test` passes.
 
 ## Run the tests
 
@@ -195,7 +195,7 @@ node scripts/gen-examples.mjs
 
 [docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top, including `validated`, the time until the validation section shows its result (`data-state="done"`). Close other programs first, because they change the times.
 
-To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --lang --option ja`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the stylesheet and the text of the app script, the graph code and the validator. A page that has none of one of these texts differs from a page that has it. It compares each document as the objects that its parts contain, so the parts that the command compresses compare with the parts that the page compresses.
+To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --lang --option ja`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the stylesheet and the text of the app script, the graph code and the validator. A page that has none of one of these texts differs from a page that has it. It compares each document as its JSON, so the data that the command compresses compares with the data that the page compresses.
 
 1. Run these commands. The second one writes the document of 10,000 objects, the third one writes an older version of it for `--diff`, and the fourth one fetches the real documents.
 
@@ -302,16 +302,11 @@ The project uses these words with one meaning each, in the page, the code, and t
 | Derived column | A built-in column whose value the page computes, such as the number of files. No SPDX property stores it. |
 | Element, object | An object is a JSON object with an SPDX type, usually a member of `@graph`. An element is an object of the SPDX class Element or of a class below it, so a CreationInfo is an object and not an element. |
 | Finding | One pair of a vulnerability and a product with every claim about it, or a vulnerability without a product. It is one row of the Vulnerabilities tab. |
-| Group | A name that the writer of a page gives to a set of objects so that they share parts. In spdx3tohtml it is the table tab of the objects. |
-| Heap limit | The JavaScript memory that the browser gives the page. A document over the heap limit opens without the features that need the whole document in memory. |
 | Heavy test | A test that alone takes 2 s or more, uses 1 GiB or more, or reads a fetched sample. It runs before a release. Every other test is a light test. |
 | Image | The bytes in which spdx3-rs stores a document that was read. The kernel opens them without JSON. |
 | Level | How much a missing value of a column matters in an SBOM: required, recommended, or optional. The color of the heading shows it. |
 | Model issue | A property with fewer or more values than the SPDX 3.0.1 model allows, which the JSON Schema does not report. |
 | New identity | The new CreationInfo, and the new identifiers of the SpdxDocument and its SBOMs, that an export gives to an edited document. |
-| Part | One script element of the page that contains a batch of objects as gzip and base64. [The parts format](docs/parts-format.md) describes it. |
-| Part store | The code that keeps the parts of a document over the heap limit compressed in memory, and decodes a part when the page needs it. |
-| Pool | The Web Workers that decode the parts of a document over the heap limit. |
 | Property column | A column that a configuration adds for an SPDX property without a built-in column. |
 | Rich sample | `fixtures/rich-sample.spdx.json`, a document that `scripts/gen-rich-sample.mjs` writes with at least one element of each supported class. |
 | Schema issue | A place where the document does not match the SPDX 3.0.1 JSON Schema. |

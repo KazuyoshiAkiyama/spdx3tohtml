@@ -1,7 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, isRelationship, type SpdxDocument } from './document.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
-import { buildLinks, type Links, type NamedLinks } from './links.ts';
+import { buildLinks, type NamedLinks } from './links.ts';
 
 export interface NodeLookup {
   at(position: number): JsonObject | undefined;
@@ -13,17 +13,7 @@ export function firstNode(lookup: NodeLookup, id: string): JsonObject | undefine
   return position === undefined ? undefined : lookup.at(position);
 }
 
-// Without unknownAt, the links of an id that no element has read as none.
-export interface ElementSource extends NodeLookup {
-  readonly links: Links & Partial<Pick<NamedLinks, 'unknownAt'>>;
-}
-
-// links is null for a document whose links did not fit in memory (see ElementColumns.links).
-export type StoredSource = NodeLookup & { readonly links: ElementSource['links'] | null };
-
-export const hasLinks = (source: StoredSource): source is ElementSource => source.links !== null;
-
-export interface DocumentIndex extends ElementSource {
+export interface DocumentIndex extends NodeLookup {
   readonly links: NamedLinks;
   graph: JsonObject[];
   byId: ReadonlyMap<string, readonly number[]>;

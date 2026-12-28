@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict';
-import { readDocument, StreamError } from '../../src/convert/input.ts';
 import { changesReadOnly, assignRelationships, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
 import { readOnlyAt } from '../../src/model/classify.ts';
 import { ancestorsOf } from '../../src/model/depth.ts';
 import { diffCounts, diffRows, elementChange } from '../../src/model/diff-rows.ts';
-import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
-import { elementsToDraw, scopeDepth } from '../../src/model/drawn-graph.ts';
+import { DocumentError, elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
+import { elementsToDraw, scopeDepth } from '../today/drawn-graph.ts';
 import { withNewCreationInfo, type Renames } from '../../src/model/edited-export.ts';
 import { copyFragment, pasteFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
-import { inspect } from '../../src/model/inspect.ts';
+import { inspect } from '../today/inspect.ts';
 import { parseOpenVex } from '../../src/model/openvex.ts';
 import { popupModel, relatedOf } from '../../src/model/popup.ts';
 import { propertyCandidates } from '../../src/model/suggest.ts';
-import { columnFacets, filterRows, viewRows } from '../../src/model/table-view.ts';
+import { columnFacets, filterRows, viewRows } from '../today/table-view.ts';
 import { documentTabSections, NO_FILTERS, scopeIndex, tabCounts, tabRows, wholeText, type PropertyKeys } from '../../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../../src/model/tabs.ts';
 import { NO_VEX, unmatchedProducts, type VexStatement } from '../../src/model/vex.ts';
@@ -146,9 +145,10 @@ export function answersOf(first: SpdxDocument, extra: Extra = {}): Today {
 
 export const openToday: Open = async (text, extra) => {
   try {
-    return answersOf((await readDocument([text])).document, extra);
+    return answersOf(parseDocument(text), extra);
   } catch (error) {
-    if (error instanceof StreamError) return null;
+    // A document that is nested too deep overflows the stack here, and the kernel refuses it.
+    if (error instanceof DocumentError || error instanceof RangeError) return null;
     throw error;
   }
 };

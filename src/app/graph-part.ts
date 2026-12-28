@@ -1,4 +1,4 @@
-// The graph of the page on the kernel: its questions, what the user does in it, and what stands around it. What a step of undo keeps is in View of page-state.ts.
+// The graph of the page: its questions, what the user does in it, and what stands around it. What a step of undo keeps is in View of page-state.ts.
 import { depthSlider } from './depth-control.ts';
 import type { GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import { renderBreadcrumb, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, type EmptyReason } from './graph-chrome.ts';

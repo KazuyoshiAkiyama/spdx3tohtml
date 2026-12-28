@@ -4,7 +4,7 @@ import { parseOpenVex } from '../src/model/openvex.ts';
 import { resolveLayout } from '../src/config/columns.ts';
 import { parseDocument } from '../src/model/document.ts';
 import type { VexStatement } from '../src/model/vex.ts';
-import { mount, type MountOptions } from '../src/app/mount.ts';
+import { mount, type MountOptions } from './support/mount.ts';
 import { fixture, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';

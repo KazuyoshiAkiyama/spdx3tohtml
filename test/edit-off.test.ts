@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import type { ConnectHooks, GraphSelect } from '../src/app/graph-binding.ts';
-import { mount, type MountOptions } from '../src/app/mount.ts';
+import { mount, type MountOptions } from './support/mount.ts';
 import { embeddedJson, compressionsSettled, indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
@@ -126,7 +126,7 @@ function choose(page: Opened, name: string): void {
   page.row(name).dispatchEvent(new page.view.Event('click', { bubbles: true }));
 }
 
-function embedded(html: string | undefined): Promise<string> {
+function embedded(html: string | undefined): string {
   return embeddedJson(html ?? '');
 }
 

@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mount, type MountOptions } from '../src/app/mount.ts';
+import { mount, type MountOptions } from './support/mount.ts';
 import { START_NODE_LIMIT } from '../src/model/depth.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { documentElements } from '../src/model/drawn-graph.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
@@ -229,14 +228,6 @@ describe('going from a validation issue to its node', () => {
       assert.equal(page.page(), 'graph');
     });
   }
-
-  it('keeps the graph of the shown view when it asks whether the other view draws an element', () => {
-    const page = open(INCOMPLETE, { page: 'graph' });
-    const shown = documentElements(page.doc, 'simplified');
-    page.issue("/@graph/20 must have required property 'to'");
-    assert.match(page.status(), /does not draw this Relationship/);
-    assert.equal(documentElements(page.doc, 'simplified'), shown);
-  });
 
   it('brings back an element that a search or a neighbor graph hides', () => {
     const page = open(INCOMPLETE, { page: 'graph' });

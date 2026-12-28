@@ -26,8 +26,8 @@ export function shownKeys(view: TableView, nameOf = (node: number): number => no
   });
 }
 
-function notYet(): never {
-  throw new Error('The kernel does not answer this yet');
+function comparedElsewhere(): never {
+  throw new Error('Another test compares this');
 }
 
 interface Places {
@@ -79,19 +79,19 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
     facets: (tab, asked, column) => viewOf(tab, asked).facets(column),
     texts: (tab, asked, column) => viewOf(tab, asked).texts(column),
     documentTab: () => placed(documentTab(side)),
-    details: notYet,
-    suggestions: notYet,
+    details: comparedElsewhere,
+    suggestions: comparedElsewhere,
     graph: ({ center, expanded = {}, pinned = [], ...asked }) => placedGraph((center !== undefined ? neighborsOf(side, center) : runThrough(askGraph(side, { ...asked, expansion: { counts: new Map(Object.entries(expanded).map(([node, count]) => [`n${node}`, count])), pinned: new Set(pinned.map((node) => `n${node}`)) } }))).elements, placeOf),
     ancestors: (node, scope) => runThrough(ancestorsIn(side, scope, node)).map((id) => placedId(id, placeOf)),
     issues: () => runThrough(findingsInChunks(validationSource(side), 64, loadValidator)),
-    unmatchedProducts: notYet,
+    unmatchedProducts: comparedElsewhere,
     exported: () => Buffer.concat([...exportPieces(side)]).toString(),
     editedExport(now, version) {
       const edited = newCreationInfo(side, { now, version });
       return edited && Buffer.concat([...exportPieces(side, edited.operations)]).toString();
     },
-    copy: notYet,
-    edit: notYet,
+    copy: comparedElsewhere,
+    edit: comparedElsewhere,
     undo: () => side.step(false),
     redo: () => side.step(true),
   };

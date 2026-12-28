@@ -198,12 +198,6 @@ interface TypeLegendEntry {
   total?: number;
 }
 
-export function typeTotals(elements: GraphElements): Map<string, number> {
-  const totals = new Map<string, number>();
-  for (const { data: { type } } of elements.nodes) if (type !== undefined) totals.set(type, (totals.get(type) ?? 0) + 1);
-  return totals;
-}
-
 export function typeLegend(elements: GraphElements, totals?: ReadonlyMap<string, number>): TypeLegendEntry[] {
   const found = new Map<string, TypeLegendEntry>();
   for (const node of elements.nodes) {

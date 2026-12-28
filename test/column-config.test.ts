@@ -10,7 +10,8 @@ import type { ColumnConfig } from '../src/config/schema.ts';
 import { classProperties, SUPPORTED_CLASSES } from '../src/model/catalog.ts';
 import { COLUMN_PROPERTY, type TableLayout } from '../src/model/tables.ts';
 import { GRID_TABS, tabOfClass } from '../src/model/tabs.ts';
-import { pageHead, pageTail } from '../src/html/page.ts';
+import { DATA_END } from '../src/html/documents.ts';
+import { pageStart, pageTail } from '../src/html/page.ts';
 import { run } from '../src/cli/run.ts';
 import { defaultConfigText, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
@@ -221,19 +222,21 @@ describe('--print-default-config', () => {
 describe('the page template', () => {
   it('is the same as before for a page without a column configuration', () => {
     const input = { title: 'T', css: 'c{}', js: 'j();', graph: 'g();', validator: 'v();', notices: '{"n":1}' };
-    const html = `${pageHead(input)}PARTS${pageTail(input)}`;
+    const html = `${pageStart(input, 'KERNEL')}IMAGE${DATA_END}${pageTail(input)}`;
     assert.equal(html, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>T</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <style>c{}</style>
 </head>
 <body>
 <div id="app"><p role="status">Loading the document…</p></div>
-PARTS
+<script type="text/plain" id="kernel">KERNEL</script>
+<script type="text/plain" id="image">IMAGE</script>
+
 <script type="application/json" id="license-notices">{"n":1}</script>
 <script type="text/plain" id="graph-script">g();</script>
 <script type="text/plain" id="validator-script">v();</script>

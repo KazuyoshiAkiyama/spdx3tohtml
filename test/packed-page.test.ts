@@ -2,21 +2,17 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInThisContext } from 'node:vm';
-import { gunzipSync } from 'node:zlib';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { streamPage } from '../src/convert/stream.ts';
-import { mount } from '../src/app/mount.ts';
-import { tabCounts } from '../src/model/tables.ts';
-import { exportedPage, GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
-import { partsInHtml } from '../src/parts/index.ts';
-import { ROOT_ID } from '../src/html/documents.ts';
+import { mount } from './support/mount.ts';
+import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
+import { dataStart, IMAGE_ID, KERNEL_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { withNewCreationInfo } from '../src/model/edited-export.ts';
 import { loadAssets } from '../src/assets.ts';
 import { embeddedJson, fixture, indented, repoPath } from './fixture.ts';
-import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
@@ -26,13 +22,8 @@ import { loadValidator } from './support/validation.ts';
 
 const assets = loadAssets(repoPath('dist'));
 const RICH = fixture('rich-sample.spdx.json');
-const RICH_PACKAGES = tabCounts(parseDocument(RICH), null).packages;
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
-const partsOf = (html: string): { doc: string; group: string | undefined; data: string }[] =>
-  (['main', 'base'] as const).flatMap((doc) => partsInHtml(html, doc, ROOT_ID[doc]).parts.map(({ group, data }) => ({ doc, group, data })));
-const decompressed = (html: string): Promise<string[]> => Promise.all(partsOf(html).map(async ({ doc, group, data }) => `${doc} ${group} ${gunzipSync(Buffer.from(data, 'base64')).toString()}`));
-
 let cwd = '';
 before(() => {
   cwd = tempDir('spdx3-packed-');
@@ -76,97 +67,68 @@ async function downloads(act: () => void, count: number): Promise<string[]> {
   return Promise.all(blobs.map((blob) => blob.text()));
 }
 
-async function written(json: string, options: { partCharacters?: number; lang?: 'ja' } = {}): Promise<string> {
+async function written(json: string, options: { lang?: 'ja' } = {}): Promise<string> {
   let out = '';
-  await streamPage({ source: [json], page: pageParts({ title: 'rich', ...(options.lang ? { lang: options.lang } : {}) }), assets, licenseTexts: false, vex: [], put: (text) => { out += text; }, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
+  await streamPage({ source: [json], page: pageParts({ title: 'rich', ...(options.lang ? { lang: options.lang } : {}) }), assets, licenseTexts: false, vex: [], put: (text) => { out += text; } });
   return out;
 }
 
-async function opened(html: string, name: string, worker: unknown = InProcessBlobWorker): Promise<{ app: HTMLElement | null; shown: string[]; status: Element | null }> {
+async function opened(html: string, name: string): Promise<HTMLElement> {
   const parsed = parseHTML(html).document;
   document.documentElement.lang = parsed.documentElement.lang;
   document.body.innerHTML = parsed.body.innerHTML.replace(/<script id="app-script">[\s\S]*?<\/script>/, '');
-  const shown: string[] = [];
   const status = document.querySelector('#app [role="status"]');
-  if (status) Object.defineProperty(status, 'textContent', { set: (value: string) => void shown.push(value), get: () => shown.at(-1) ?? '' });
   // main.ts imports the graph, whose library reads WebGL constants when it loads.
-  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker, requestAnimationFrame: () => 0, cancelAnimationFrame: () => undefined });
+  Object.assign(globalThis, { WebGL2RenderingContext: {}, requestAnimationFrame: () => 0, cancelAnimationFrame: () => undefined });
   await import(`../src/app/main.ts?${name}`);
-  const app = document.getElementById('app');
   await until(() => !status?.isConnected);
   document.documentElement.lang = '';
-  return { app, shown, status };
+  return document.getElementById('app')!;
 }
 
 describe('the page', () => {
-  it('holds the document in parts of gzip in base64, one group of each tab', async () => {
-    const page = await convert(['rich.json']);
-    assert.deepEqual(new Set(partsOf(page).map((part) => part.doc)), new Set(['main']));
-    assert.equal(page.includes('id="spdx-data"'), false);
-    assert.equal(await embeddedJson(page), indented(parseDocument(RICH)));
-  });
-
-  it('holds the JSON of the parts that the page writes for the same document', async () => {
-    const page = await convert(['rich.json']);
-    const exported = (await exportedPage(pageParts({ title: 'rich', notices: '' }), parseDocument(RICH))).join('');
-    assert.deepEqual(await decompressed(page), await decompressed(exported));
-  });
-
-  it('holds the older document of --diff in parts too, and its file name intact', async () => {
+  it('holds the document, the older one of --diff, and its file name intact', async () => {
     const page = await convert(['new.json', '--diff', 'old &"<>.json']);
-    assert.deepEqual(new Set(partsOf(page).map((part) => part.doc)), new Set(['main', 'base']));
-    assert.deepEqual([await embeddedJson(page), await embeddedJson(page, 'base')], [indented(parseDocument(AFTER)), indented(parseDocument(BEFORE))]);
-    const { app } = await opened(page, 'diff');
-    assert.ok(app?.textContent?.includes('old &"<>.json'), app?.textContent ?? '');
+    assert.deepEqual([embeddedJson(page), embeddedJson(page, 'base')], [indented(parseDocument(AFTER)), indented(parseDocument(BEFORE))]);
+    const app = await opened(page, 'diff');
+    assert.ok(app.textContent.includes('old &"<>.json'), app.textContent);
   });
 
-  it('says that it is loading, then which part it reads, until the document is read, in the language of the page', async () => {
-    const english = await written(RICH, { partCharacters: 4000 });
-    const japanese = await written(RICH, { partCharacters: 4000, lang: 'ja' });
-    const status = (html: string): string | undefined => parseHTML(html).document.querySelector('#app [role="status"]')?.textContent;
-    assert.deepEqual([status(english), status(japanese)], ['Loading the document…', '文書を読み込んでいます…']);
-    const parts = english.match(/class="jsonld-part"/g)?.length ?? 0;
-    assert.ok(parts > 10);
-    const numbers = Array.from({ length: parts }, (_, at) => at + 1);
-    for (const [html, lang, line] of [[english, 'en', (k: number) => `Reading the document… (${k} of ${parts} parts)`], [japanese, 'ja', (k: number) => `文書を読み込んでいます… (${k}/${parts})`]] as const) {
-      const { app, shown, status: shownStatus } = await opened(html, `status-${lang}`);
-      assert.deepEqual(shown, numbers.map(line));
-      assert.ok(app?.querySelector('header'), app?.textContent ?? '');
-      assert.equal(shownStatus?.isConnected, false);
+  it('says that it is loading until the document is read, in the language of the page', async () => {
+    for (const [html, line] of [[await written(RICH), 'Loading the document…'], [await written(RICH, { lang: 'ja' }), '文書を読み込んでいます…']] as const) {
+      assert.equal(parseHTML(html).document.querySelector('#app [role="status"]')?.textContent, line);
+      const app = await opened(html, `status-${line}`);
+      assert.ok(app.querySelector('header'), app.textContent);
     }
   });
 
-  it('reads parts of each tab, removes them, and Export JSON-LD and Export HTML write the document in input order', async () => {
-    const html = await written(RICH, { partCharacters: 4000 });
-    const groups = partsOf(html).map((part) => part.group);
-    assert.ok(groups.length > 10 && new Set(groups).size >= 5, groups.join(' '));
-    const { app } = await opened(html, 'order');
-    assert.ok(app?.querySelector('header'), app?.textContent ?? '');
-    assert.equal(document.querySelectorAll('script.jsonld-part').length, 0);
-    const click = (role: string): void => void app?.querySelector(`header button[data-role="${role}"]`)?.dispatchEvent(new Event('click', { bubbles: true }));
+  it('removes its data, and Export JSON-LD and Export HTML write the document in input order', async () => {
+    const app = await opened(await written(RICH), 'order');
+    assert.equal(document.querySelectorAll(`#${KERNEL_ID}, #${IMAGE_ID.main}`).length, 0);
+    const click = (role: string): void => void app.querySelector(`header button[data-role="${role}"]`)?.dispatchEvent(new Event('click', { bubbles: true }));
     const [json, exported] = await downloads(() => {
       click('export-json');
       click('export-html');
     }, 2);
     assert.equal(json, indented(parseDocument(RICH)));
     assert.match(exported ?? '', /<p role="status">/);
-    assert.equal(await embeddedJson(exported ?? ''), json);
+    assert.equal(embeddedJson(exported ?? ''), json);
   });
 
   it('validates the document by the validator in its text, also when the browser draws no frame', async (t) => {
     const page = await convert(['rich.json']);
     // linkedom runs no script element.
     t.mock.method(document.head, 'append', (script: HTMLScriptElement) => void runInThisContext(script.textContent ?? ''));
-    const { app } = await opened(page, 'no-frames');
-    const section = app?.querySelector<HTMLElement>('#validation');
+    const app = await opened(page, 'no-frames');
+    const section = app.querySelector<HTMLElement>('#validation');
     await until(() => section?.dataset['state'] !== 'pending');
     assert.equal(section?.dataset['state'], 'done');
   });
 
   it('writes the graph code and the validator into the page of Export HTML', async () => {
     const page = await convert(['rich.json']);
-    const { app } = await opened(page, 'code-texts');
-    const [exported] = await downloads(() => void app?.querySelector('header button[data-role="export-html"]')?.dispatchEvent(new Event('click', { bubbles: true })), 1);
+    const app = await opened(page, 'code-texts');
+    const [exported] = await downloads(() => void app.querySelector('header button[data-role="export-html"]')?.dispatchEvent(new Event('click', { bubbles: true })), 1);
     for (const { id } of [GRAPH_SCRIPT, VALIDATOR_SCRIPT]) {
       const code = (html: string): string => parseHTML(html).document.getElementById(id)?.textContent ?? '';
       assert.ok(code(page).length > 0);
@@ -174,70 +136,15 @@ describe('the page', () => {
     }
   });
 
-  it('says that it cannot read a document that lost a part, as a page saved from the browser after it read its parts', async () => {
-    const html = await written(RICH, { partCharacters: 4000 });
-    const { app } = await opened(html.replace(/<script type="application\/octet-stream" class="jsonld-part"[^>]*>[^<]*<\/script>\n/, ''), 'lost');
-    assert.equal(app?.textContent, 'Cannot read the input: The parts of the document are incomplete or damaged');
-  });
-
-  it('says that it cannot read parts of another version', async () => {
-    const { app } = await opened((await written(RICH)).replace('data-version="1"', 'data-version="2"'), 'version');
-    assert.equal(app?.textContent, 'Cannot read the input: The document has parts of version 2, and this reader reads version 1');
-  });
-
-  it('says that a part is damaged or has an encoding that it cannot read', async () => {
-    const page = await convert(['rich.json']);
-    const first = /(<script type="application\/octet-stream" class="jsonld-part"[^>]*) data-encoding="gzip\+base64">([^<]*)</.exec(page);
-    const replaced = (encoding: string, data: string): string => page.replace(first?.[0] ?? '', `${first?.[1]} data-encoding="${encoding}">${data}<`);
+  it('says that it cannot read a document whose data is lost or damaged', async (t) => {
+    const logged = t.mock.method(console, 'error', () => undefined);
+    const page = await written(RICH), start = dataStart(IMAGE_ID.main), at = page.indexOf(start) + start.length, end = page.indexOf('<', at);
     const shown: string[] = [];
-    for (const [name, encoding, data] of [['damaged', 'gzip+base64', 'not*base64'], ['truncated', 'gzip+base64', (first?.[2] ?? '').slice(0, 200)], ['brotli', 'br', '']] as const) {
-      shown.push((await opened(replaced(encoding, data), name)).app?.textContent ?? '');
+    for (const [name, data] of [['empty', ''], ['not base64', 'not*base64'], ['truncated', page.slice(at, at + 200)], ['another byte', `${page.slice(at, at + 400)}AAAA${page.slice(at + 404, end)}`]] as const) {
+      shown.push((await opened(page.slice(0, at) + data + page.slice(end), `damaged-${name}`)).textContent);
     }
-    assert.deepEqual(shown, [
-      'Cannot read the input: A part is not valid gzip+base64',
-      'Cannot read the input: A part is not valid gzip+base64',
-      'Cannot read the input: A part has an unknown encoding: br',
-    ]);
-  });
-
-  it('opens a document that needs more memory than the browser gives a page without its whole model, with the count of each tab', async () => {
-    Object.defineProperty(performance, 'memory', { configurable: true, value: { jsHeapSizeLimit: 1_000_000 } });
-    try {
-      const { app } = await opened(await written(RICH), 'heap');
-      assert.equal(app?.querySelector('#tab-packages .tab-count')?.textContent, String(RICH_PACKAGES));
-    } finally {
-      Reflect.deleteProperty(performance, 'memory');
-    }
-  });
-
-  it('reads only the newer document of a --diff page past the memory of the page, and says that the comparison is not available yet', async () => {
-    Object.defineProperty(performance, 'memory', { configurable: true, value: { jsHeapSizeLimit: 1_000 } });
-    try {
-      const page = await convert(['new.json', '--diff', 'old &"<>.json']);
-      const { app, shown } = await opened(page, 'heap-diff');
-      const parts = partsOf(page).filter((part) => part.doc === 'main').length;
-      assert.deepEqual(shown, Array.from({ length: parts }, (_, at) => `Reading the document… (${at + 1} of ${parts} parts)`));
-      assert.match(app?.querySelector('.large-notice')?.textContent ?? '', /^The comparison with the older document is not available for a document of this size/);
-    } finally {
-      Reflect.deleteProperty(performance, 'memory');
-    }
-  });
-
-  it('names the workers as the cause when a page past the memory of the page cannot start them', async () => {
-    Object.defineProperty(performance, 'memory', { configurable: true, value: { jsHeapSizeLimit: 1_000 } });
-    class BlockedWorker {
-      constructor() {
-        throw new Error('Refused to create a worker');
-      }
-    }
-    try {
-      for (const lang of ['en', 'ja'] as const) {
-        const { app } = await opened(await written(RICH, lang === 'ja' ? { lang } : {}), `heap-blocked-${lang}`, BlockedWorker);
-        assert.match(app?.textContent ?? '', lang === 'en' ? /^This page cannot start the background threads \(Web Workers\).*: Refused to create a worker\./ : /^この大きさの文書を読むバックグラウンドのスレッド.*: Refused to create a worker。/);
-      }
-    } finally {
-      Reflect.deleteProperty(performance, 'memory');
-    }
+    assert.deepEqual(shown, Array.from({ length: 4 }, () => 'Cannot read the input'));
+    assert.equal(logged.mock.callCount(), 4);
   });
 
   it('says that it needs a newer browser in a browser without DecompressionStream or CompressionStream', async () => {
@@ -245,8 +152,8 @@ describe('the page', () => {
       const stream = globalThis[name];
       Reflect.deleteProperty(globalThis, name);
       try {
-        const { app } = await opened(await written(RICH), `old-browser-${name}`);
-        assert.equal(app?.textContent, 'This browser cannot open or export this page. Open it in a newer browser', name);
+        const app = await opened(await written(RICH), `old-browser-${name}`);
+        assert.equal(app.textContent, 'This browser cannot open or export this page. Open it in a newer browser', name);
       } finally {
         Object.assign(globalThis, { [name]: stream });
       }

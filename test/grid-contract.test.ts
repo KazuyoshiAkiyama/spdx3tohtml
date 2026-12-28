@@ -19,7 +19,7 @@ const ROWS: readonly GridRow[] = [
 
 const MODEL: GridModel<GridRow> = {
   rows: ROWS,
-  wholeColumn: null,
+  wholeColumn: () => [],
   keepsPlace: false,
   selected: 1,
   selectedRowKey: null,

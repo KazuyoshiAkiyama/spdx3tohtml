@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
-import { mount, type MountOptions } from '../src/app/mount.ts';
+import { mount, type MountOptions } from './support/mount.ts';
 import { shortcutsText } from '../src/app/i18n.ts';
 import { compressionsSettled } from './fixture.ts';
 import { fakeHistory } from './support/fake-history.ts';

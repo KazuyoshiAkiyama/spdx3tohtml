@@ -1,8 +1,6 @@
-import type { SpdxDocument } from '../model/document.ts';
 import { isReadOnly, primaryType, typeFamily } from '../model/classify.ts';
-import { documentIndex } from '../model/index.ts';
 import { parseNumber, PROTECTED } from '../model/cell-edit.ts';
-import { hasPropertyCandidates, propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
+import { propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import type { Inspected } from '../model/inspect.ts';
 import { parseExactJson, type Json } from '../model/json.ts';
 import { nodeShape } from '../model/presentation.ts';
@@ -21,10 +19,8 @@ import { goToControl, nodeControls, type NodeActions, type NodeHandlers, type Re
 import { emptyValue, profileFields, type ClassProperty } from '../model/catalog.ts';
 import { shapeIcon } from './shapes.ts';
 import type { Screen } from './screen.ts';
-import { referenceWarning } from './delete-dialog.ts';
 import { diffLine, webLink } from './cells.ts';
 import { webAddress } from '../model/web-address.ts';
-import { copyFragment } from '../model/fragment.ts';
 
 const TEXT_COLUMNS = 16;
 
@@ -50,16 +46,6 @@ interface DetailsExtras {
   candidates(typeName: string, key: string, value: Json): (() => readonly Candidate[]) | undefined;
 }
 
-export function documentExtras(doc: SpdxDocument, changes: readonly DiffLine[], lang: Lang): DetailsExtras {
-  return {
-    changes,
-    copyOf: (index) => copyFragment(doc, [index], false).text,
-    warning: (index) => referenceWarning(doc, index, lang),
-    taken: (id, index) => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index),
-    candidates: (typeName, key, value) => (typeof value === 'string' && hasPropertyCandidates(doc, typeName, key, value) ? () => propertyCandidates(doc, typeName, key) : undefined),
-  };
-}
-
 export function renderDetails(
   section: HTMLElement,
   shown: Inspected | null,
@@ -82,7 +68,7 @@ export function renderDetails(
     section.append(el(owner, 'p', { text: text(lang, 'noneSelected') }));
     return;
   }
-  const { index, element: obj, linked, listed } = shown;
+  const { index, element: obj, linked: { relations, licenses }, listed } = shown;
   const typeName = primaryType(obj);
   const badge = el(owner, 'p', { className: 'details-type', dataRole: 'details-type' });
   badge.append(shapeIcon(owner, nodeShape(typeName), familyColor(owner, typeFamily(typeName))), el(owner, 'span', { text: typeName }));
@@ -100,8 +86,6 @@ export function renderDetails(
   }
   if (handlers.related) copyRow.append(...goToControl(owner, lang, 'details', related, handlers.related));
   section.append(copyRow);
-  if (linked === null) section.append(el(owner, 'p', { text: text(lang, 'relationshipsUnavailable'), dataRole: 'relationships-unavailable' }));
-  const { relations, licenses } = linked ?? { relations: [], licenses: [] };
   if (relations.length > 0) {
     const list = el(owner, 'ul', { className: 'details-relationships', dataRole: 'details-relationships' });
     for (const relation of relations) list.append(el(owner, 'li', { text: relation.text }));

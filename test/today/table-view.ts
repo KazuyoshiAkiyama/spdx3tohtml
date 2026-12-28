@@ -1,9 +1,9 @@
-import type { SpdxDocument } from './document.ts';
-import { documentIndex } from './index.ts';
-import type { JsonObject } from './json.ts';
-import { needleOf, objectMatches, type Filter } from './query.ts';
-import type { Cell } from './cell.ts';
-import { activeColumns, cellText, showsIdentifier, type ColumnFilters, type ColumnId, type Facet, type Row, type TableSort } from './tables.ts';
+import type { SpdxDocument } from '../../src/model/document.ts';
+import { documentIndex } from '../../src/model/index.ts';
+import type { JsonObject } from '../../src/model/json.ts';
+import { needleOf, objectMatches, type Filter } from '../../src/model/query.ts';
+import type { Cell } from '../../src/model/cell.ts';
+import { activeColumns, cellText, showsIdentifier, type ColumnFilters, type ColumnId, type Facet, type Row, type TableSort } from '../../src/model/tables.ts';
 
 const CELL_ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 

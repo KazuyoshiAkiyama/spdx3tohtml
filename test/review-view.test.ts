@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
-import { mount, type Mounted, type MountOptions } from '../src/app/mount.ts';
+import { mount, type MountOptions } from './support/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
@@ -17,7 +17,7 @@ type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
 interface Page {
   document: Document;
   root: HTMLElement;
-  mounted: Mounted;
+  mounted: ReturnType<typeof mount>;
   seen: GraphElements[];
   shown: number[][];
   selectNode: SelectNode;

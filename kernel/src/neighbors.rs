@@ -1,4 +1,4 @@
-//! An element and up to 50 nodes at each side of it: neighborGraph of src/model/neighbor-graph.ts.
+//! An element and up to 50 nodes at each side of it: neighborGraph of test/today/neighbor-graph.ts.
 
 use crate::graph::{Edge, Graph, NONE};
 use crate::labels::{CREATION_INFO, Labels};

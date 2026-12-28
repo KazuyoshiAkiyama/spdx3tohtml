@@ -1,4 +1,4 @@
-//! The rows that a tab shows: scope, type, search of the document, order, search of the table, filters, as tabRows of src/model/tables.ts and viewRows of src/model/table-view.ts.
+//! The rows that a tab shows: scope, type, search of the document, order, search of the table, filters, as tabRows of src/model/tables.ts and viewRows of test/today/table-view.ts.
 
 use crate::argument::Argument;
 use crate::cells::{Batch, Cell, Cells, Given, Needle, TextKind, string};

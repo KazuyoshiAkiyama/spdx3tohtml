@@ -1,5 +1,4 @@
-import { deleteImpact, type DeleteImpact, type RootCandidate } from '../model/edit.ts';
-import type { SpdxDocument } from '../model/document.ts';
+import type { DeleteImpact, RootCandidate } from '../model/edit.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { push, type Question } from './question-dialog.ts';
@@ -222,9 +221,3 @@ export function consequenceText(impact: DeleteImpact, lang: Lang): string {
   return parts.join(' ');
 }
 
-export function referenceWarning(doc: SpdxDocument, index: number, lang: Lang): string {
-  const impact = deleteImpact(doc, index);
-  const parts = [consequenceText(impact, lang)];
-  if (impact.properties > 0) parts.push(text(lang, 'propertiesAsk', { properties: impact.properties }));
-  return parts.filter((part) => part !== '').join(' ');
-}

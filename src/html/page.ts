@@ -1,14 +1,7 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
-import { documentWriter, gzipBase64Pack, type DocumentWriter, type Pack } from '../parts/index.ts';
-import { graphOf, type SpdxDocument } from '../model/document.ts';
-import { gridTabFor } from '../model/tabs.ts';
-import { DATA_END, dataStart, IMAGE_ID, KERNEL_ID, ROOT_ID, type DocumentRole } from './documents.ts';
+import { DATA_END, dataStart, IMAGE_ID, KERNEL_ID } from './documents.ts';
 
 export const CONTENT_SECURITY_POLICY =
-  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
-
-// The page on the kernel compiles a module, and has no workers.
-export const KERNEL_SECURITY_POLICY =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 export const GRAPH_SCRIPT = { file: 'graph.js', global: 'Spdx3ToHtmlGraph', id: 'graph-script' } as const;
@@ -32,15 +25,12 @@ export interface PageInput {
   columns?: string;
   vex?: string;
   licenseTexts?: string;
-  policy?: string;
 }
 
 const LOADING: Record<Lang, string> = { en: 'Loading the document…', ja: '文書を読み込んでいます…' };
 
-export const spdxWriter = (role: DocumentRole, pack: Pack, put: (text: string) => unknown, partCharacters?: number): DocumentWriter =>
-  documentWriter({ doc: role, rootId: ROOT_ID[role], groupOf: gridTabFor, pack, put, partCharacters });
-
-export function pageHead(input: PageInput): string {
+// The page until the image of its document. `kernel` is the module as gzip in base64.
+export function pageStart(input: PageInput, kernel: string): string {
   const lang = input.lang ?? 'en';
   return `<!DOCTYPE html>
 <html lang="${lang}">
@@ -48,12 +38,12 @@ export function pageHead(input: PageInput): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtmlText(input.title)}</title>${input.icon ? `\n<link rel="icon" href="${escapeHtmlText(input.icon)}">` : ''}
-<meta http-equiv="Content-Security-Policy" content="${input.policy ?? CONTENT_SECURITY_POLICY}">
+<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
 <style>${escapeEmbeddedSource(input.css)}</style>
 </head>
 <body>
 <div id="app"${input.edit === false ? ' data-edit="off"' : ''}${input.view === 'table' || input.view === 'graph' ? ` data-view="${input.view}"` : ''}><p role="status">${LOADING[lang]}</p></div>
-`;
+${dataStart(KERNEL_ID)}${kernel}${DATA_END}${dataStart(IMAGE_ID.main)}`;
 }
 
 export function pageTail(input: PageInput): string {
@@ -65,16 +55,4 @@ export function pageTail(input: PageInput): string {
 </body>
 </html>
 `;
-}
-
-// The page on the kernel until its image. `kernel` is the module as gzip in base64.
-export const kernelPageStart = (input: PageInput, kernel: string): string =>
-  pageHead({ ...input, policy: KERNEL_SECURITY_POLICY }) + dataStart(KERNEL_ID) + kernel + DATA_END + dataStart(IMAGE_ID.main);
-
-export async function exportedPage(input: PageInput, exported: SpdxDocument): Promise<string[]> {
-  const scripts: string[] = [];
-  const writer = spdxWriter('main', gzipBase64Pack, (text) => scripts.push(text));
-  for (const element of graphOf(exported)) await writer.add(element);
-  await writer.end(exported.root);
-  return [pageHead(input), ...scripts, pageTail(input)];
 }

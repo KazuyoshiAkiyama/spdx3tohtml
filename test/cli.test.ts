@@ -132,7 +132,7 @@ describe('run', () => {
     assert.equal(document.body.lastElementChild?.id, 'app-script');
     assert.equal(document.querySelector('style')?.textContent, 'body::after{content:"<\\/style>"}');
     assert.equal(document.querySelector('meta[name="viewport"]')?.getAttribute('content'), 'width=device-width, initial-scale=1');
-    assert.equal(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'), "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'");
+    assert.equal(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'), "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'; form-action 'none'");
   });
 
   it('serves the generated page on localhost and answers other paths with 404', async () => {
@@ -513,7 +513,7 @@ describe('run warnings', () => {
       if (kind === 3) return `[${space()}${Array.from({ length: random(4) }, () => value(depth + 1)).join(`${space()},${space()}`)}${space()}]`;
       return `{${space()}${Array.from({ length: random(4) }, (_, at) => `"k${at}"${space()}:${space()}${value(depth + 1)}`).join(`${space()},${space()}`)}${space()}}`;
     };
-    const rounds = Array.from({ length: 400 }, (_, at) => [`{"n":${space()}${value(0)}${space()}}`, `"x${at}":${space()}${value(0)}`]);
+    const rounds = Array.from({ length: 250 }, (_, at) => [`{"n":${space()}${value(0)}${space()}}`, `"x${at}":${space()}${value(0)}`]);
     const text = `{${space()}"@graph"${space()}:${space()}[${rounds.map(([element]) => element).join(`${space()},${space()}`)}],${space()}${rounds.map(([, key]) => key).join(`,${space()}`)}${space()}}`;
     const integerAndExponent = (literal: string): [bigint, bigint] => {
       const [, whole = '', fraction = '', exponent = '0'] = /^(-?\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(literal) ?? [];

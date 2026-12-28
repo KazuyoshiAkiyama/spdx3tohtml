@@ -1,4 +1,4 @@
-//! What the page draws of a graph, and its other questions about it: elementsToDraw of src/model/drawn-graph.ts.
+//! What the page draws of a graph, and its other questions about it: elementsToDraw of test/today/drawn-graph.ts.
 
 use crate::argument::Argument;
 use crate::depth::{Depth, Limit, Limited};
@@ -238,7 +238,7 @@ impl Graphs {
         (graph, depth, self.limited(tabs, graph, depth))
     }
 
-    /// What pinElement of src/app/page-commands.ts pins to show an element: itself, or the ends of the relationship, and all above, as far as it is not drawn.
+    /// The nodes to pin to show an element: itself, or the ends of the relationship, and all above, as far as it is not drawn.
     fn pins(&self, tabs: &Tabs, node: u32) -> Vec<u32> {
         if tabs.document.node(node.into()).is_none() {
             return Vec::new();

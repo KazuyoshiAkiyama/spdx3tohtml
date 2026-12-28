@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
-import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, createWriteStream, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { after, before, describe, it, type TestContext } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import { loadAssets } from '../src/assets.ts';
-import { readDocument } from '../src/convert/input.ts';
+import { encode } from '../src/kernel/node.ts';
 import { parseJsonText } from '../src/model/json.ts';
 import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
@@ -37,7 +36,6 @@ async function page(bytes: Buffer, how: 'file' | 'one-byte chunks', argv: string
 const DOC = (graph: string, before = '', after = ''): string => `{${before}"@graph":${graph}${after}}`;
 const EDGES = {
   'a byte order mark': Buffer.concat([BOM, bytesOf(fixture('minimum-elements.spdx.json'))]),
-  'two byte order marks': Buffer.concat([BOM, BOM, bytesOf(fixture('minimum-elements.spdx.json'))]),
   'invalid UTF-8 in a string': Buffer.concat([bytesOf('{"@graph":[{"name":"a'), Buffer.from([0xff, 0xe2, 0x82]), bytesOf('b"}]}')]),
   'an incomplete sequence at a quote': Buffer.concat([bytesOf('{"@graph":[{"name":"a'), Buffer.from([0xe2, 0x82]), bytesOf('"}]}')]),
   'the character U+FFFD': bytesOf(DOC('[{"name":"a\u{fffd}b"}]')),
@@ -50,9 +48,12 @@ const EDGES = {
   'a compact document': bytesOf(DOC('[{"a":"{}[]\\"\\\\","b":[{"c":{}}]},{}]')),
   'strings with brackets, quotes, backslashes, and multi-byte characters': bytesOf(DOC('[{"s":"{ } [ ] \\" \\\\ \\\\\\" 日本語 \u{1f600} \\u00e9 \\ud83d\\ude00","}":"]"},{"k":"\\\\"}]')),
   'CRLF and tabs': bytesOf('{\r\n\t"@context" : "c" ,\r\n\t"@graph" : [\r\n\t\t{ "a" : 1 } ,\r\n\t\t{ "b" : [ true , false , null ] }\r\n\t]\r\n}\r\n'),
-  'repeated keys, __proto__ and whole-number keys inside an element': bytesOf(DOC('[{"a":1,"b":2,"a":3,"__proto__":{"x":1},"2":"n","1":"m","c":{"d":1,"d":[2]}}]', '"k":1,"__proto__":{"p":1},')),
+  '__proto__ and whole-number keys inside an element': bytesOf(DOC('[{"a":1,"b":2,"__proto__":{"x":1},"2":"n","1":"m","c":{"d":[2]}}]', '"k":1,"__proto__":{"p":1},')),
   'whole-number root keys first, in ascending order': bytesOf(DOC('[{"a":1}]', '"1":"a","2":{"b":2},"@context":"c",', ',"4294967295":"not an array index"')),
   'a whole-number root key that is already first': bytesOf(DOC('[]', '"5":1,')),
+  'a whole-number root key before @graph, after another key': bytesOf('{"@context":"c","5":1,"@graph":[]}'),
+  'a whole-number root key after @graph': bytesOf('{"@graph":[{"a":1}],"5":1}'),
+  'whole-number root keys in descending order': bytesOf('{"2":1,"1":1,"@graph":[]}'),
   'a large element': bytesOf(DOC(`[{"name":"${'x'.repeat(300_000)}","list":[${Array.from({ length: 5000 }, (_, at) => `{"i":${at}}`).join(',')}]}]`)),
   'licenses of the SPDX License List': bytesOf(DOC('[{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"MIT"},{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"Apache-2.0"},{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"mit"}]')),
 } satisfies Record<string, Buffer>;
@@ -101,53 +102,54 @@ describe('the count of numbers that a double does not represent exactly, whereve
       parseJsonText(text, { onInexactNumber: () => { parsed += 1; } });
       assert.equal(parsed, count, 'parseJsonText');
       for (let cut = 0; cut <= text.length; cut += 1) {
-        const { problems } = await readDocument([text.slice(0, cut), text.slice(cut)]);
-        assert.equal(problems.inexactNumbers, count, `cut at ${cut}`);
+        const { report } = encode([text.slice(0, cut), text.slice(cut)].map(bytesOf));
+        assert.equal(report.inexactNumbers, count, `cut at ${cut}`);
       }
     });
   }
 });
 
-const NOT_JSON = 'The input is not JSON\n';
+const NOT_JSON = (at: number): string => `The input is not JSON, at byte ${at}. Correct it there, or write the file again if it is not complete\n`;
 const NOT_OBJECT_ROOT = 'The root must be an object\n';
 const NOT_ARRAY = '@graph must be an array\n';
-const NOT_OBJECTS = 'Each item of @graph must be an object\n';
-const TOO_DEEP = 'A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read\n';
+const NOT_AN_OBJECT = (item: number): string => `Each item of @graph must be an object, and item ${item} is not\n`;
+const REPEATED = (at: number): string => `The input is refused: an object has a property twice, at byte ${at}. Keep only one of the two\n`;
+const TOO_DEEP = (at: number): string => `The input is refused: more than 64 objects and arrays inside each other, at byte ${at}. No SBOM needs this much, so report it to the maker of the program that wrote the input\n`;
 const ERRORS: Record<string, [string, string]> = {
-  'an empty input': ['', NOT_JSON],
-  'white space only': [' \n', NOT_JSON],
-  'text that is not JSON': ['not json', NOT_JSON],
-  'a truncated document': ['{"@graph":[{"a":1},{"b":', NOT_JSON],
-  'a truncated string': ['{"@graph":[{"a":"b', NOT_JSON],
-  'a missing closing brace': ['{"@graph":[{"a":1}]', NOT_JSON],
-  'garbage after the root': ['{"@graph":[]} x', NOT_JSON],
-  'a second root': ['{"@graph":[]}{"@graph":[]}', NOT_JSON],
-  'a trailing comma in the graph': ['{"@graph":[{},]}', NOT_JSON],
-  'a trailing comma in the root': ['{"@graph":[],}', NOT_JSON],
-  'a missing comma': ['{"@graph":[{}{}]}', NOT_JSON],
-  'a missing colon': ['{"@graph" []}', NOT_JSON],
-  'a key that is not a string': ['{1:[]}', NOT_JSON],
-  'a bad escape in an element': ['{"@graph":[{"a":"\\q"}]}', NOT_JSON],
-  'a raw newline in a string': ['{"@graph":[{"a":"b\nc"}]}', NOT_JSON],
-  'a mismatched bracket': ['{"@graph":[{"a":1]}', NOT_JSON],
+  'an empty input': ['', NOT_JSON(0)],
+  'white space only': [' \n', NOT_JSON(2)],
+  'text that is not JSON': ['not json', NOT_JSON(0)],
+  'a truncated document': ['{"@graph":[{"a":1},{"b":', NOT_JSON(24)],
+  'a truncated string': ['{"@graph":[{"a":"b', NOT_JSON(18)],
+  'a missing closing brace': ['{"@graph":[{"a":1}]', NOT_JSON(19)],
+  'garbage after the root': ['{"@graph":[]} x', NOT_JSON(14)],
+  'a second root': ['{"@graph":[]}{"@graph":[]}', NOT_JSON(13)],
+  'a trailing comma in the graph': ['{"@graph":[{},]}', NOT_JSON(14)],
+  'a trailing comma in the root': ['{"@graph":[],}', NOT_JSON(13)],
+  'a missing comma': ['{"@graph":[{}{}]}', NOT_JSON(13)],
+  'a missing colon': ['{"@graph" []}', NOT_JSON(10)],
+  'a key that is not a string': ['{1:[]}', NOT_JSON(1)],
+  'a bad escape in an element': ['{"@graph":[{"a":"\\q"}]}', NOT_JSON(17)],
+  'a raw newline in a string': ['{"@graph":[{"a":"b\nc"}]}', NOT_JSON(18)],
+  'a mismatched bracket': ['{"@graph":[{"a":1]}', NOT_JSON(17)],
   'an array as the root': ['[]', NOT_OBJECT_ROOT],
   'a string as the root': ['"x"', NOT_OBJECT_ROOT],
   'a number as the root': ['5', NOT_OBJECT_ROOT],
-  'a root that is not JSON and not an object': ['[1,', NOT_JSON],
+  'a root that is not JSON and not an object': ['[1,', NOT_OBJECT_ROOT],
   'an empty root': ['{}', NOT_ARRAY],
   'a root without @graph': ['{"a":1}', NOT_ARRAY],
   'an object as @graph': ['{"@graph":{}}', NOT_ARRAY],
   'a number as @graph': ['{"@graph":5}', NOT_ARRAY],
   'null as @graph': ['{"@graph":null}', NOT_ARRAY],
-  'an element that is a number': ['{"@graph":[1]}', NOT_OBJECTS],
-  'an element that is null': ['{"@graph":[{},null]}', NOT_OBJECTS],
-  'an element that is an array': ['{"@graph":[[]]}', NOT_OBJECTS],
-  'a syntax error after a structure error in the graph': ['{"@graph":[1,{"a":1}],"x":}', NOT_JSON],
-  'a syntax error after a non-array @graph': ['{"@graph":5,"x":[}', NOT_JSON],
-  'a syntax error in an element after a non-object element': ['{"@graph":[1,{"a":}]}', NOT_JSON],
-  'a syntax error after a repeated root key': ['{"a":1,"a":2,"@graph":[],"x":}', NOT_JSON],
-  'a value too deep for JavaScript in a repeated root key after @graph': [`{"a":1,"@graph":[],"a":${'['.repeat(20000)}${']'.repeat(20000)}}`, TOO_DEEP],
-  'a value too deep for JavaScript in a whole-number root key after @graph': [`{"@graph":[],"5":${'['.repeat(20000)}${']'.repeat(20000)}}`, TOO_DEEP],
+  'an element that is a number': ['{"@graph":[1]}', NOT_AN_OBJECT(1)],
+  'an element that is null': ['{"@graph":[{},null]}', NOT_AN_OBJECT(2)],
+  'an element that is an array': ['{"@graph":[[]]}', NOT_AN_OBJECT(1)],
+  'a syntax error after a structure error in the graph': ['{"@graph":[1,{"a":1}],"x":}', NOT_AN_OBJECT(1)],
+  'a syntax error after a non-array @graph': ['{"@graph":5,"x":[}', NOT_ARRAY],
+  'a syntax error in an element after a non-object element': ['{"@graph":[1,{"a":}]}', NOT_AN_OBJECT(1)],
+  'a syntax error after a repeated root key': ['{"a":1,"a":2,"@graph":[],"x":}', REPEATED(7)],
+  'a value too deep for JavaScript in a repeated root key after @graph': [`{"a":1,"@graph":[],"a":${'['.repeat(20000)}${']'.repeat(20000)}}`, REPEATED(19)],
+  'a value too deep for JavaScript in a whole-number root key after @graph': [`{"@graph":[],"5":${'['.repeat(20000)}${']'.repeat(20000)}}`, TOO_DEEP(80)],
 };
 
 describe('an input that is wrong', () => {
@@ -162,31 +164,26 @@ describe('an input that is wrong', () => {
   }
 });
 
-const REPEATED = (key: string): string => `The key ${JSON.stringify(key)} appears more than once in the root. Each key of the root must appear once\n`;
-const MOVED = (key: string, before: string): string => `The key ${JSON.stringify(key)} of the root is a whole number, so JavaScript lists it before ${JSON.stringify(before)}. Put the whole-number keys of the root first, in ascending order\n`;
 const STRICT: Record<string, { text: string; err: string }> = {
-  'a repeated root key, repeated before @graph': { text: '{"a":1,"a":2,"@graph":[]}', err: REPEATED('a') },
-  'a repeated root key, repeated after @graph': { text: '{"a":1,"@graph":[{"b":1}],"a":2}', err: REPEATED('a') },
-  'a repeated root key with the same value': { text: '{"a":1,"@graph":[],"a":1}', err: REPEATED('a') },
-  '@graph twice': { text: '{"@graph":[{"a":1}],"@graph":[]}', err: REPEATED('@graph') },
-  '@graph three times': { text: '{"@graph":[],"@graph":[],"@graph":[]}', err: REPEATED('@graph') },
-  '@graph twice, the first not an array': { text: '{"@graph":5,"@graph":[]}', err: REPEATED('@graph') },
-  '@graph twice, the last not an array': { text: '{"@graph":[],"@graph":5}', err: REPEATED('@graph') },
-  '@graph twice, the first with an element that is not an object': { text: '{"@graph":[1],"@graph":[{}]}', err: REPEATED('@graph') },
-  'a repeated root key and no @graph': { text: '{"a":1,"a":2}', err: REPEATED('a') },
-  'a repeated root key after root values with brackets, quotes, and backslashes': { text: '{"a":"}{[,\\"\\\\","b":["]",{"a":1}],"a":2,"@graph":[]}', err: REPEATED('a') },
-  'a root key repeated in another spelling': { text: '{"a":1,"\\u0061":2,"@graph":[]}', err: REPEATED('a') },
-  '__proto__ twice in the root': { text: '{"__proto__":{},"@graph":[],"__proto__":{}}', err: REPEATED('__proto__') },
-  'an inexact number that a repeated root key replaces': { text: '{"x":12345678901234567890,"x":1,"@graph":[]}', err: REPEATED('x') },
-  'an exact number that a repeated root key replaces with an inexact one': { text: '{"x":1,"x":12345678901234567890,"@graph":[]}', err: REPEATED('x') },
-  'a whole-number root key before @graph, after another key': { text: '{"@context":"c","5":1,"@graph":[]}', err: MOVED('5', '@context') },
-  'a whole-number root key after @graph': { text: '{"@graph":[{"a":1}],"5":1}', err: MOVED('5', '@graph') },
-  'whole-number root keys in descending order': { text: '{"2":1,"1":1,"@graph":[]}', err: MOVED('1', '2') },
-  'a repeated key and a whole-number key out of order': { text: '{"a":1,"5":1,"a":2,"@graph":[]}', err: REPEATED('a') },
-  'a repeated root key that holds control characters': { text: '{"a\u007f\u0085\u009bb":1,"@graph":[],"a\u007f\u0085\u009bb":2}', err: 'The key "a\\u007f\\u0085\\u009bb" appears more than once in the root. Each key of the root must appear once\n' },
+  'a repeated root key, repeated before @graph': { text: '{"a":1,"a":2,"@graph":[]}', err: REPEATED(7) },
+  'a repeated root key, repeated after @graph': { text: '{"a":1,"@graph":[{"b":1}],"a":2}', err: REPEATED(26) },
+  'a repeated root key with the same value': { text: '{"a":1,"@graph":[],"a":1}', err: REPEATED(19) },
+  '@graph twice': { text: '{"@graph":[{"a":1}],"@graph":[]}', err: REPEATED(20) },
+  '@graph three times': { text: '{"@graph":[],"@graph":[],"@graph":[]}', err: REPEATED(13) },
+  '@graph twice, the first not an array': { text: '{"@graph":5,"@graph":[]}', err: NOT_ARRAY },
+  '@graph twice, the last not an array': { text: '{"@graph":[],"@graph":5}', err: REPEATED(13) },
+  '@graph twice, the first with an element that is not an object': { text: '{"@graph":[1],"@graph":[{}]}', err: NOT_AN_OBJECT(1) },
+  'a repeated root key and no @graph': { text: '{"a":1,"a":2}', err: REPEATED(7) },
+  'a repeated root key after root values with brackets, quotes, and backslashes': { text: '{"a":"}{[,\\"\\\\","b":["]",{"a":1}],"a":2,"@graph":[]}', err: REPEATED(34) },
+  'a root key repeated in another spelling': { text: '{"a":1,"\\u0061":2,"@graph":[]}', err: REPEATED(7) },
+  '__proto__ twice in the root': { text: '{"__proto__":{},"@graph":[],"__proto__":{}}', err: REPEATED(28) },
+  'an inexact number that a repeated root key replaces': { text: '{"x":12345678901234567890,"x":1,"@graph":[]}', err: REPEATED(26) },
+  'an exact number that a repeated root key replaces with an inexact one': { text: '{"x":1,"x":12345678901234567890,"@graph":[]}', err: REPEATED(7) },
+  'a repeated key and a whole-number key out of order': { text: '{"a":1,"5":1,"a":2,"@graph":[]}', err: REPEATED(13) },
+  'a repeated root key that holds control characters': { text: '{"a\u007f\u0085\u009bb":1,"@graph":[],"a\u007f\u0085\u009bb":2}', err: REPEATED(25) },
 };
 
-describe('the strict root: a repeated root key and a root key that JavaScript would move are refused', () => {
+describe('the strict root: a repeated root key is refused', () => {
   for (const [name, { text, err }] of Object.entries(STRICT)) {
     it(`${name}: exit code 2, the message, and no output file`, async () => {
       const input = write(bytesOf(text));
@@ -201,10 +198,10 @@ describe('the strict root: a repeated root key and a root key that JavaScript wo
     const bad = write(bytesOf(STRICT['@graph twice']?.text ?? ''));
     const good = write(Buffer.from(fixture('diff/before.spdx.json')));
     for (const [argv, err] of [
-      [['rehash', bad], REPEATED('@graph')],
-      [[bad, '--serve', '-p', '0', '-o', join(cwd, 'never-served.html')], REPEATED('@graph')],
-      [[bad, '--diff', good, '-o', '-'], REPEATED('@graph')],
-      [[good, '--diff', bad, '-o', '-'], `${bad.split('/').at(-1)}: ${REPEATED('@graph')}`],
+      [['rehash', bad], REPEATED(20)],
+      [[bad, '--serve', '-p', '0', '-o', join(cwd, 'never-served.html')], REPEATED(20)],
+      [[bad, '--diff', good, '-o', '-'], REPEATED(20)],
+      [[good, '--diff', bad, '-o', '-'], `${bad.split('/').at(-1)}: ${REPEATED(20)}`],
     ] as const) {
       const result = await convert([...argv]);
       assert.deepEqual([result.code, result.out, result.err], [2, '', err], argv.join(' '));
@@ -216,19 +213,21 @@ describe('the strict root: a repeated root key and a root key that JavaScript wo
 const WRONG: Record<string, string | Buffer> = {
   ...Object.fromEntries(Object.entries(ERRORS).map(([name, [text]]) => [name, text])),
   ...Object.fromEntries(Object.entries(STRICT).map(([name, { text }]) => [name, text])),
+  'two byte order marks before a document': Buffer.concat([BOM, BOM, bytesOf(DOC('[]'))]),
+  'a repeated key inside an element': DOC('[{"a":1,"a":3}]'),
   'a byte order mark before a truncated document': Buffer.concat([BOM, bytesOf('{"@graph":[')]),
   'three byte order marks before a document': Buffer.concat([BOM, BOM, BOM, bytesOf(DOC('[]'))]),
   'invalid UTF-8 outside a string': Buffer.concat([bytesOf('{"@graph":['), Buffer.from([0xff]), bytesOf(']}')]),
   'invalid UTF-8 in a key of the root, which repeats': Buffer.concat([bytesOf('{"a'), Buffer.from([0xff]), bytesOf('":1,"a\u{fffd}":2,"@graph":[]}')]),
-  'a value nested 2001 levels in an element': DOC(`[{"x":${'['.repeat(1998)}1${']'.repeat(1998)}}]`),
-  'a value nested 2001 levels in a root value': DOC('[]', '', `,"x":${'['.repeat(2000)}1${']'.repeat(2000)}`),
-  'a value nested 2001 levels after a syntax error': `{"@graph":[}],"x":${'['.repeat(2001)}${']'.repeat(2001)}}`,
-  'a value nested 2001 levels in a root that is an array': `${'['.repeat(2001)}${']'.repeat(2001)}`,
-  'a value nested 2001 levels in a second @graph': `{"@graph":[],"@graph":[${'['.repeat(2001)}${']'.repeat(2001)}]}`,
-  'a value nested 2001 levels after an element that is not an object': `{"@graph":[1,{"x":${'['.repeat(2001)}${']'.repeat(2001)}}]}`,
-  'a number at the root before a value nested 2001 levels': `5 ${'['.repeat(2001)}${']'.repeat(2001)}`,
-  'trailing bytes nested 2001 levels after the root': `{"@graph":[]}${'['.repeat(2001)}${']'.repeat(2001)}`,
-  'a truncated element before a value nested 2001 levels': `{"@graph":[{"a":,"x":${'['.repeat(2001)}`,
+  'a value nested 65 levels in an element': DOC(`[{"x":${'['.repeat(62)}1${']'.repeat(62)}}]`),
+  'a value nested 65 levels in a root value': DOC('[]', '', `,"x":${'['.repeat(64)}1${']'.repeat(64)}`),
+  'a value nested 65 levels after a syntax error': `{"@graph":[}],"x":${'['.repeat(65)}${']'.repeat(65)}}`,
+  'a value nested 65 levels in a root that is an array': `${'['.repeat(65)}${']'.repeat(65)}`,
+  'a value nested 65 levels in a second @graph': `{"@graph":[],"@graph":[${'['.repeat(65)}${']'.repeat(65)}]}`,
+  'a value nested 65 levels after an element that is not an object': `{"@graph":[1,{"x":${'['.repeat(65)}${']'.repeat(65)}}]}`,
+  'a number at the root before a value nested 65 levels': `5 ${'['.repeat(65)}${']'.repeat(65)}`,
+  'trailing bytes nested 65 levels after the root': `{"@graph":[]}${'['.repeat(65)}${']'.repeat(65)}`,
+  'a truncated element before a value nested 65 levels': `{"@graph":[{"a":,"x":${'['.repeat(65)}`,
   'a repeated root key before a syntax error': '{"a":1,"a":2,"@graph":[}',
   'a repeated root key in a root that is not JSON at its end': '{"a":1,"a":2,"@graph":[]',
   'a whole-number root key out of order and an element that is not an object': '{"x":1,"5":1,"@graph":[1]}',
@@ -262,7 +261,7 @@ describe('one input, read by the conversion, by rehash, and as the older documen
     });
   }
 
-  for (const name of ['a byte order mark', 'two byte order marks', 'invalid UTF-8 in a string', 'an incomplete sequence at a quote', 'inexact numbers', 'repeated keys, __proto__ and whole-number keys inside an element', 'whole-number root keys first, in ascending order', 'root keys and values with brackets, quotes, escapes, and the keys of the root'] as const) {
+  for (const name of ['a byte order mark', 'invalid UTF-8 in a string', 'an incomplete sequence at a quote', 'inexact numbers', '__proto__ and whole-number keys inside an element', 'whole-number root keys in descending order', 'whole-number root keys first, in ascending order', 'root keys and values with brackets, quotes, escapes, and the keys of the root'] as const) {
     it(`${name}: rehash writes the JSON.parse form, and all three warn alike`, async () => {
       const input = write(EDGES[name]);
       const conversion = await convert([input, '-o', join(cwd, 'page.html')]);
@@ -282,18 +281,18 @@ describe('a value nested deeper than a page opens', () => {
   const inElement = (levels: number): Buffer => bytesOf(DOC(`[{"x":${'['.repeat(levels - ROOT_GRAPH_AND_ELEMENT)}1${']'.repeat(levels - ROOT_GRAPH_AND_ELEMENT)}}]`));
   const inRootValue = (levels: number): Buffer => bytesOf(DOC('[]', '', `,"x":${'['.repeat(levels - ROOT)}1${']'.repeat(levels - ROOT)}`));
 
-  it('reads 2000 levels and refuses 2001 with exit code 2 in the conversion, rehash, and --diff', async () => {
+  it('reads 64 levels and refuses 65 with exit code 2 in the conversion, rehash, and --diff', async () => {
     const good = write(Buffer.from(fixture('diff/before.spdx.json')));
     for (const nested of [inElement, inRootValue]) {
-      const most = write(nested(2000));
-      const deep = write(nested(2001));
+      const most = write(nested(64));
+      const deep = write(nested(65)), tooDeep = TOO_DEEP(nested(65).lastIndexOf('['));
       for (const [argv, code, err] of [
         [[most, '-o', '-'], 0, ''],
         [['rehash', most], 0, 'Recomputed 0 package verification codes, 0 changed, 0 skipped\n'],
         [[good, '--diff', most, '-o', '-'], 0, ''],
-        [[deep, '-o', '-'], 2, TOO_DEEP],
-        [['rehash', deep], 2, TOO_DEEP],
-        [[good, '--diff', deep, '-o', '-'], 2, `${deep.split('/').at(-1)}: ${TOO_DEEP}`],
+        [[deep, '-o', '-'], 2, tooDeep],
+        [['rehash', deep], 2, tooDeep],
+        [[good, '--diff', deep, '-o', '-'], 2, `${deep.split('/').at(-1)}: ${tooDeep}`],
       ] as const) {
         const result = await convert([...argv]);
         assert.deepEqual([result.code, result.err], [code, err], `${nested.name} ${argv.join(' ')}`);
@@ -304,51 +303,6 @@ describe('a value nested deeper than a page opens', () => {
   it('does not count brackets inside a string, after an escaped quote or backslash', async () => {
     const text = write(bytesOf(DOC(`[{"x":"\\\\","y":"\\"${'['.repeat(3000)}"}]`)));
     for (const argv of [[text, '-o', '-'], ['rehash', text]]) assert.equal((await convert(argv)).code, 0, argv.join(' '));
-  });
-});
-
-describe('a document with an element whose indented JSON one string cannot hold', () => {
-  const NEW = Buffer.from(fixture('diff/after.spdx.json'));
-  const OLD = Buffer.from(fixture('diff/before.spdx.json'));
-  const TOO_LARGE = `An item of @graph or the root without @graph is too large to write as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`;
-
-  function overflowIndentedJsonWith(t: TestContext, marker: string): void {
-    const stringify = JSON.stringify;
-    t.mock.method(JSON, 'stringify', (value: unknown, replacer?: (this: unknown, key: string, value: unknown) => unknown, space?: number) => {
-      const text = stringify(value, replacer, space);
-      if (space === 2 && text.includes(marker)) throw new RangeError('Invalid string length');
-      return text;
-    });
-  }
-
-  it('exits rehash with code 2 and writes nothing, to standard output or to a file', async (t) => {
-    overflowIndentedJsonWith(t, '/diff/after/');
-    const input = write(NEW);
-    const before = readdirSync(cwd).sort();
-    for (const argv of [['rehash', input], ['rehash', input, '-o', join(cwd, 'never.json')]]) {
-      const result = await convert(argv);
-      assert.deepEqual([result.code, result.out, result.err], [2, '', TOO_LARGE], argv.join(' '));
-    }
-    assert.deepEqual(readdirSync(cwd).sort(), before);
-  });
-
-  it('reports a root that the page cannot hold before a repeated key of the root', async (t) => {
-    const stringify = JSON.stringify;
-    t.mock.method(JSON, 'stringify', (value: unknown, replacer?: (this: unknown, key: string, value: unknown) => unknown, space?: number) => {
-      const text = stringify(value, replacer, space);
-      if (text.includes('large root')) throw new RangeError('Invalid string length');
-      return text;
-    });
-    const result = await convert([write(bytesOf('{"x":"large root","@graph":[{"a":1}],"x":2,"y":"large root"}')), '-o', '-']);
-    assert.deepEqual([result.code, result.out, result.err], [2, '', `The root without @graph is too large to write as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`]);
-  });
-
-  it('does not bound the older document of --diff, which the page holds in parts', async (t) => {
-    overflowIndentedJsonWith(t, '/diff/before/');
-    const old = join(cwd, 'older-large.json');
-    writeFileSync(old, OLD);
-    const result = await convert([write(NEW), '--diff', old, '-o', '-']);
-    assert.deepEqual([result.code, result.err], [0, '']);
   });
 });
 
@@ -626,7 +580,7 @@ describe('--vex: one warning for each product that matches no package, in statem
     const vex = vexOf(['CVE-2026-0001', 'pkg:npm/missing@1']);
     const bytes = bytesOf(`{"@graph":[{"type":"software_Package","externalIdentifier":[{"identifier":${'['.repeat(20000)}${']'.repeat(20000)}}]}]}`);
     const result = await page(bytes, 'file', ['--vex', vex]);
-    assert.deepEqual([result.code, result.err], [2, TOO_DEEP]);
+    assert.deepEqual([result.code, result.err], [2, TOO_DEEP(bytes.indexOf('[[') + 59)]);
   });
 
   it('matches a product to a package by the purl key, case and qualifiers included, whatever comes between', async () => {

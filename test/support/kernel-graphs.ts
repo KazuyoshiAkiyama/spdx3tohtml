@@ -2,7 +2,7 @@ import { ancestorsIn, askGraph, drawsElement, inlineObjectsOf, matchesOf, neighb
 import { runThrough } from '../../src/kernel/node.ts';
 import { ancestorsOf, drawnAt, NO_EXPANSION, type Expansion } from '../../src/model/depth.ts';
 import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
-import { depthElements, elementsToDraw, scopeDepth, scopedElements } from '../../src/model/drawn-graph.ts';
+import { depthElements, elementsToDraw, scopeDepth, scopedElements } from '../today/drawn-graph.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { draws, typeLegend, type GraphElements } from '../../src/model/presentation.ts';
 import { objectMatches } from '../../src/model/query.ts';
@@ -18,7 +18,7 @@ const mapped = (expansion: Expansion, id: (id: string) => string): Expansion => 
   pinned: new Set(Array.from(expansion.pinned, id)),
 });
 
-// The nodes that pinElement of src/app/page-commands.ts pins.
+// The nodes that the page before 0.14.0 pinned to show an element.
 function expectedPins(doc: SpdxDocument, scope: number | null, limit: number, expansion: Expansion, index: number): string[] {
   const info = scopeDepth(doc, scope, 'simplified'), whole = depthElements(doc, scope, 'simplified'), shown = drawnAt(whole, info, limit, expansion);
   const links = info.depth.has(`n${index}`) ? [] : whole.edges.filter((edge) => edge.data.index === index).map((edge) => [edge.data.source, edge.data.target]);

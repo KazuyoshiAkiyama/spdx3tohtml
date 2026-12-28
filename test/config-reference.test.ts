@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { parseColumnConfig } from '../src/config/yaml.ts';
 import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveColumnName, resolveLayout } from '../src/config/columns.ts';
 import { COLUMN_CONFIG_SCHEMA } from '../src/config/schema.ts';
-import { type TableLayout } from '../src/model/tables.ts';
+import type { TableLayout } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { renderConfigReference, renderLayoutGolden } from '../scripts/columns-source.mjs';
 import { assertGolden, UPDATE_GOLDENS } from './golden.ts';

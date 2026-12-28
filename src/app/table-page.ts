@@ -15,7 +15,7 @@ import type { Grid, GridColumn, GridMount, GridPoint, SelectHow } from './table.
 import { clipOf, type Clip } from '../model/tsv.ts';
 import type { Filter } from '../model/query.ts';
 import { action, el } from './dom.ts';
-import { columnTexts, tablePager, type PageRows, type RowList } from './table-pager.ts';
+import { tablePager, type PagedRows } from './table-pager.ts';
 import { tableStatus } from './table-status.ts';
 
 export const TAB_LABEL = {
@@ -121,7 +121,7 @@ export interface TablePageModel {
   lang: Lang;
   tab: TabId;
   counts: TabCounts;
-  rows: RowList;
+  rows: PagedRows;
   total: number;
   filters: ColumnFilters;
   search: string;
@@ -168,8 +168,7 @@ export interface TablePageHandlers {
 
 export interface TablePage {
   update(model: TablePageModel): void;
-  scrollToElement(index: number): void;
-  showRow(key: string): void;
+  showRow(row: { at: number; key: string }, focus: boolean): void;
   focusRoot(field: string): void;
   focusIsFree(): boolean;
   redraw(): void;
@@ -266,9 +265,9 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
   let arrowTurnEdge: { step: 1 | -1; column: string | undefined } | null = null;
-  const pager = tablePager(owner, (why) => {
+  const pager = tablePager(owner, () => {
     if (!model) return;
-    if (why === 'turn') dismiss();
+    dismiss();
     draw(model);
   });
   const page = el(owner, 'div', { className: 'table-page' });
@@ -698,12 +697,11 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     });
   }
 
-  const readPage = (next: TablePageModel): PageRows => (next.tab === 'document' ? [] : pager.rows(next.rows));
+  const readPage = (next: TablePageModel): readonly Row[] => (next.tab === 'document' ? [] : pager.rows(next.rows));
 
   function draw(next: TablePageModel): void {
-    const read = readPage(next);
-    status.draw(next, read);
-    drawGrid(next, read);
+    status.draw(next);
+    drawGrid(next, readPage(next));
   }
 
   function openStatus(row: Row, status: VexStatus): void {
@@ -784,7 +782,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     return made;
   }
 
-  function drawGrid(next: TablePageModel, read: PageRows, keepsPlace = false): void {
+  function drawGrid(next: TablePageModel, rows: readonly Row[], keepsPlace = false): void {
     if (next.tab === 'document') return;
     const titles: Record<string, string> = {};
     const hints: Record<string, string> = {};
@@ -797,11 +795,10 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       filterTitles[column.id] = text(next.lang, 'filterColumn', { column: title });
       stripTitles[column.id] = text(next.lang, 'columnShow', { column: title });
     }
-    const rows = typeof read === 'string' ? [] : read;
     const made = gridFor(next.tab);
     made.update({
       rows,
-      wholeColumn: columnTexts(next.rows),
+      wholeColumn: next.rows.texts,
       keepsPlace,
       selected: next.selected,
       selectedRowKey: next.selectedRowKey,
@@ -813,7 +810,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       stripTitles,
       menuLabel: text(next.lang, 'rowMenu'),
     });
-    if (read === 'reading' || !arrowTurnEdge) return;
+    if (!arrowTurnEdge) return;
     const { step, column } = arrowTurnEdge;
     arrowTurnEdge = null;
     const target = step === 1 ? rows[0] : rows.at(-1);
@@ -832,8 +829,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       if (isReset) pager.reset();
       model = next;
       tabs.draw(next.lang, next.tab, next.counts);
-      const read = readPage(next);
-      status.draw(next, read);
+      status.draw(next);
       if (grid && (relabeled || next.tab === 'document')) {
         grid.grid.destroy();
         grid = null;
@@ -843,14 +839,11 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         body.replaceChildren(panelView(owner, next.lang, next.panel, next.document, handlers.select));
         return;
       }
-      drawGrid(next, read, !isReset);
+      drawGrid(next, readPage(next), !isReset);
     },
-    scrollToElement(index) {
-      const row = model && pager.turnToRow(model.rows, (row) => row.index === index);
-      if (row) grid?.grid.scrollToElement(row.key);
-    },
-    showRow(key) {
-      if (model && pager.turnToRow(model.rows, (row) => row.key === key)) grid?.grid.scrollToElement(key, true);
+    showRow({ at, key }, focus) {
+      if (model) pager.turnToRow(model.rows, at);
+      grid?.grid.scrollToElement(key, focus);
     },
     focusRoot(field) {
       [...body.querySelectorAll<HTMLElement>('[data-root-property]')].find((pair) => pair.dataset['rootProperty'] === field)?.focus();

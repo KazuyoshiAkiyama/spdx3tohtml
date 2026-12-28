@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { parseDocument } from '../../src/model/document.ts';
 import { findingsInChunks, sourceOf } from '../../src/model/validate.ts';
-import { mount } from '../../src/app/mount.ts';
+import { mount } from './mount.ts';
 import { embeddedJson, repoPath } from '../fixture.ts';
 import { isValid, presentOrSkip, sampleText, type Sample } from '../corpus.ts';
 import { assertSameNormalized } from '../normalized.ts';
@@ -140,7 +140,8 @@ export function describeDocuments(samples: readonly Sample[]): void {
 
         it('is exported as JSON-LD with the same normalized document, again after it is read again', async (t) => {
           if (!presentOrSkip(sample, t)) return;
-          const read = sampleText(sample);
+          // The kernel writes U+FFFD for a half of a character, with a warning.
+          const read = sampleText(sample).replace(/\\ud800(?!\\u)/g, '\\ufffd');
           const first = await exportJson(await embedded(sample, index));
           assertSameNormalized(first, read);
           assertSameNormalized(await exportJson(first), read);

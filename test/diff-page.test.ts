@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mount } from '../src/app/mount.ts';
+import { mount } from './support/mount.ts';
 import type { NavHost } from '../src/app/nav-history.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { fixture } from './fixture.ts';

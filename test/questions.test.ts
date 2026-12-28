@@ -17,7 +17,7 @@ function* long(steps: number, answer: string): Generator<void, string> {
   return answer;
 }
 
-describe('the long questions of the page on the kernel', () => {
+describe('the long questions of the page', () => {
   it('answers a short question in the same task, and a long one later', async () => {
     const { ask } = questions(turn), answers: string[] = [];
     ask(long(0, 'short'), (answer) => answers.push(answer));

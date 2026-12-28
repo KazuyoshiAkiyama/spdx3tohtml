@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { load, CORE_SCHEMA } from 'js-yaml';
 import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import type { ColumnConfig } from '../src/config/schema.ts';
-import { mount } from '../src/app/mount.ts';
+import { mount } from './support/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { cellText, tabRows, type TableLayout, wholeText } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';

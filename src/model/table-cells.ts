@@ -17,11 +17,6 @@ const CACHED_ROW_LIMIT = 1_000_000;
 // Weak, so the tables of a replaced document go with it; their rows still count until the next eviction, which then comes early.
 let cached: WeakRef<TableCells>[] = [];
 let cachedRows = 0;
-let beforeCells = (): void => {};
-
-export function beforeCellsBuild(run: () => void): void {
-  beforeCells = run;
-}
 
 export class TableCells {
   private cells: (Cells | undefined)[] | null = null;
@@ -51,7 +46,6 @@ export class TableCells {
   }
 
   private startCache(): (Cells | undefined)[] {
-    beforeCells();
     cachedRows += this.rows.length;
     if (cachedRows > CACHED_ROW_LIMIT) {
       for (const table of cached) {

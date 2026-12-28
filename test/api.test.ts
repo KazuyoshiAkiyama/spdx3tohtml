@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -204,16 +203,6 @@ describe('convert', () => {
       const rejected = await convert([SBOM], () => { if ((calls += 1) === failing) throw undefined; }).then(() => false, (error: unknown) => error === undefined);
       assert.deepEqual([rejected, calls], [true, failing]);
     }
-  });
-
-  it('refuses a root that one string cannot hold', async (t) => {
-    const stringify = JSON.stringify;
-    t.mock.method(JSON, 'stringify', (value: unknown, replacer?: (this: unknown, key: string, value: unknown) => unknown, space?: number) => {
-      const text = stringify(value, replacer, space);
-      if (text.includes('large root')) throw new RangeError('Invalid string length');
-      return text;
-    });
-    assert.equal(await refusal(Buffer.from('{"x":"large root","@graph":[{"a":1}]}'), {}), `The root without @graph is too large to write as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`);
   });
 
   it('reads a Node.js Readable, a web ReadableStream and pieces of one byte as it reads one buffer', async () => {

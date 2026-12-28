@@ -4,7 +4,8 @@ import { elementId, graphOf, parseDocument, type SpdxDocument } from '../../src/
 import { deleteImpact, deleteReferrers, removeElementCascade, rootCandidates } from '../../src/model/edit.ts';
 import { copyFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
-import { inspect, type Inspected } from '../../src/model/inspect.ts';
+import type { Inspected } from '../../src/model/inspect.ts';
+import { inspect } from '../today/inspect.ts';
 import { popupModel, relatedOf, type RelatedList } from '../../src/model/popup.ts';
 import { hasPropertyCandidates, propertyCandidates } from '../../src/model/suggest.ts';
 import { nodeLabel } from '../../src/model/tabs.ts';

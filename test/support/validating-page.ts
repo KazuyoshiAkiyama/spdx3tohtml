@@ -1,5 +1,5 @@
 import type { TestContext } from 'node:test';
-import { mount, type MountOptions } from '../../src/app/mount.ts';
+import { mount, type MountOptions } from './mount.ts';
 import { parseDocument } from '../../src/model/document.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { finder, freshRoot, pageParts } from './page.ts';

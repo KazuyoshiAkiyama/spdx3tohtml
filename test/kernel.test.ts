@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { kernelRows, type Question } from '../src/app/kernel-rows.ts';
-import { fromBase64, lengthInside } from '../src/app/open-kernel.ts';
+import { fromBase64, lengthInside } from '../src/app/open.ts';
 import { change, copiedOf, detailsOf, editing, encoding, exportPieces, giveCells, impactOf, legalClassesOf, legalTypesOf, opening, perVersion, readFindings, removalOf, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
@@ -387,7 +387,7 @@ describe('the kernel', () => {
     assert.deepEqual(shownNodes(tableView(side, { tab: 'files', sort: { column: 'id', direction: 'asc' } })), Array.from({ length: count }, (_, i) => count - 1 - i));
   });
 
-  // Table sort in src/model/table-view.ts compares a number with a text as two texts. The kernel puts numbers first.
+  // Table sort in test/today/table-view.ts compares a number with a text as two texts. The kernel puts numbers first.
   it('sorts the numbers of a column by their value before its texts, and rows without a value last', () => {
     const key = 'security_score', column = propertyColumnId(key), values = ['b', 10, '1', undefined, 9, 'a'];
     const side = openText(JSON.stringify({ '@graph': values.map((value, i) => ({ type: 'security_CvssV3VulnAssessmentRelationship', spdxId: `r${i}`, from: 'v', to: ['p'], [key]: value })) }));
@@ -590,9 +590,9 @@ it('gives cells that are read late to the right rows, and none to the rows of a 
   const side = openText(JSON.stringify({ '@graph': Array.from({ length: 200 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:p${i}`, name: `p${i}` })) }));
   const edits = editingOf(side), shown = kernelRows(side, edits.given);
   const question: Question = { tab: 'packages', scope: null, type: '', sort: null, query: '', within: '', filters: NO_FILTERS };
-  const rowsOf = (asked: Question): readonly Row[] => shown(asked).rows.slice(0, 200, () => {}) as readonly Row[];
+  const rowsOf = (asked: Question): readonly Row[] => shown(asked).rows.slice(0, 200);
   // The pages of two tables that take turns.
-  const [all, found] = [question, { ...question, query: 'p7' }].map((asked) => shown(asked).rows), names = (from: number): string[] => [all!, found!].map((rows) => cellText((rows.slice(from, 1000, () => {}) as readonly Row[])[0]!.cells().name));
+  const [all, found] = [question, { ...question, query: 'p7' }].map((asked) => shown(asked).rows), names = (from: number): string[] => [all!, found!].map((rows) => cellText(rows.slice(from, 1000)[0]!.cells().name));
   assert.deepEqual([names(0), names(1)], [['p0', 'p7'], ['p1', 'p70']]);
   const rows = rowsOf(question), name = (at: number): string => cellText(rows[at]!.cells().name);
   rowsOf({ ...question, query: 'p7' });
@@ -609,7 +609,7 @@ it('shares the cells of properties between the rows of a relationship that names
   const side = openText(JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Relationship', spdxId: 'r', from: 'p', to, relationshipType: 'contains' }] }));
   const edits = editingOf(side), shown = kernelRows(side, edits.given), start = performance.now();
   showProperties(side, { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: ['to'], other: [] });
-  const rows = shown({ tab: 'relationships', scope: null, type: '', sort: { column: propertyColumnId('to'), direction: 'asc' }, query: 'f/7', within: '', filters: NO_FILTERS }).rows.slice(0, 1000, () => {}) as readonly Row[];
+  const rows = shown({ tab: 'relationships', scope: null, type: '', sort: { column: propertyColumnId('to'), direction: 'asc' }, query: 'f/7', within: '', filters: NO_FILTERS }).rows.slice(0, 1000);
   assert.deepEqual([...new Set(rows.slice(0, 100).map((row) => cellText(row.cells()[propertyColumnId('to')]).split(', ').length))], [20_000]);
   assert.ok(performance.now() - start < 2000);
 });

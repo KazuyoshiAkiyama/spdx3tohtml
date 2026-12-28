@@ -1,5 +1,5 @@
 import { COLUMN_PROPERTY, type KnownColumnId } from '../model/tables.ts';
-import { type GridTab } from '../model/tabs.ts';
+import type { GridTab } from '../model/tabs.ts';
 
 const COLUMN_DESCRIPTION = {
   name: 'The name of the element, or its identifier when it has none.',

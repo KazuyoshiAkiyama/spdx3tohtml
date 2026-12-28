@@ -1,9 +1,9 @@
-// The files that the page on the kernel exports, whose pieces go to a Blob, because one string cannot hold those of a large document.
+// The files that the page exports, whose pieces go to a Blob, because one string cannot hold those of a large document.
 import { blobWriter } from './download.ts';
 import { DATA_END } from '../html/documents.ts';
-import { kernelPageStart, pageTail, type PageInput } from '../html/page.ts';
+import { pageStart, pageTail, type PageInput } from '../html/page.ts';
 import { encoding, seedHashes, type Bytes } from '../kernel/index.ts';
-import { bytesBase64 } from '../parts/index.ts';
+import { bytesBase64 } from './base64.ts';
 
 export interface PackedKernel {
   // The module as gzip in base64, as the page contains it.
@@ -46,9 +46,9 @@ const streamOf = (pieces: AsyncGenerator<Bytes>): ReadableStream<Bytes> => new R
   },
 });
 
-export async function kernelPageBlob(input: PageInput, json: Iterable<Bytes>, kernel: PackedKernel, turn: Turn): Promise<Blob> {
+export async function pageBlob(input: PageInput, json: Iterable<Bytes>, kernel: PackedKernel, turn: Turn): Promise<Blob> {
   const blob = blobWriter('text/html'), reader = streamOf(imageOf(json, kernel, turn)).pipeThrough(new CompressionStream('gzip')).getReader();
-  blob.put(kernelPageStart(input, kernel.packed));
+  blob.put(pageStart(input, kernel.packed));
   // Base64 joins only after whole groups of three bytes.
   let rest = new Uint8Array(0);
   for (let read; !(read = await reader.read()).done;) {

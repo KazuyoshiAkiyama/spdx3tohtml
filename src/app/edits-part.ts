@@ -1,4 +1,4 @@
-// What the user edits on the page on the kernel beyond one field: the dialogs, the connection of two elements, the palette, the removal, and copy and paste.
+// What the user edits on the page beyond one field: the dialogs, the connection of two elements, the palette, the removal, and copy and paste.
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
 import { clipCommands, nodesToCopy, type ClipboardApi, type ClipStatus } from './clipboard.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, deleteQuestion } from './delete-dialog.ts';

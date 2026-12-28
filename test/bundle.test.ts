@@ -5,7 +5,6 @@ import { describe, it } from 'node:test';
 import { createContext, runInContext } from 'node:vm';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
 import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
-import { PART_WORKER_FILE } from '../src/app/part-worker-asset.ts';
 import { repoPath } from './fixture.ts';
 
 describe('app bundle', () => {
@@ -44,7 +43,7 @@ describe('app bundle', () => {
     const css = await readFile(repoPath('dist/app.css'), 'utf8');
     assert.match(css, /\.tabulator-row\b/);
     const names = (await readdir(repoPath('dist'))).sort((left, right) => left.localeCompare(right, 'en'));
-    assert.deepEqual(names, ['app.css', 'app.js', 'cli.js', 'command-notices.json', 'default-columns.yaml', GRAPH_SCRIPT.file, 'index.d.ts', 'index.js', 'kernel.wasm.gz', 'license-texts.json.br', 'notices.json', PART_WORKER_FILE, VALIDATOR_SCRIPT.file]);
+    assert.deepEqual(names, ['app.css', 'app.js', 'cli.js', 'command-notices.json', 'default-columns.yaml', GRAPH_SCRIPT.file, 'index.d.ts', 'index.js', 'kernel.wasm.gz', 'license-texts.json.br', 'notices.json', VALIDATOR_SCRIPT.file]);
   });
 
   it('loads esbuild only in scripts/bundle.ts, which leaves no esbuild process behind', () => {

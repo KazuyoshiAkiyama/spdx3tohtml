@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ROOT_LIST_LIMIT } from '../src/app/delete-dialog.ts';
-import { mount } from '../src/app/mount.ts';
+import { mount } from './support/mount.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
@@ -162,8 +162,8 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.equal(page.undo.disabled, true);
   });
 
-  // Today's page overwrites the inline element.
-  it('refuses the roots of a collection that keeps an inline read-only one, and says so', { skip: process.env['PAGE'] !== 'kernel' }, () => {
+  // The page before 0.14.0 overwrites the inline element.
+  it('refuses the roots of a collection that keeps an inline read-only one, and says so', () => {
     const inline = { type: 'security_Vulnerability', name: 'CVE-2026-0001' };
     const page = open(documentOf([{ type: 'Bundle', spdxId: 'urn:bundle', name: 'bundle', element: ['urn:a', 'urn:b'], rootElement: ['urn:a', inline] }, FILE('urn:a', 'alpha'), FILE('urn:b', 'beta')]));
     const source = page.written();
@@ -180,7 +180,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.equal(page.undo.disabled, true);
   });
 
-  it('says so in the table view too, which hides the toolbar of the graph', { skip: process.env['PAGE'] !== 'kernel' }, () => {
+  it('says so in the table view too, which hides the toolbar of the graph', () => {
     const inline = { type: 'security_Vulnerability', name: 'CVE-2026-0001' };
     const page = open(documentOf([{ type: 'Bundle', spdxId: 'urn:bundle', name: 'bundle', element: ['urn:a', 'urn:b'], rootElement: ['urn:a', inline] }, FILE('urn:a', 'alpha'), FILE('urn:b', 'beta')]));
     page.remove('urn:a');

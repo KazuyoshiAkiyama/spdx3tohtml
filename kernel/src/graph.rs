@@ -109,7 +109,7 @@ impl Graph {
         tabs.node_end() + self.outsides.len()
     }
 
-    /// scopeElements of src/model/scope.ts.
+    /// scopeElements of test/today/scope.ts.
     pub fn within(&self, tabs: &Tabs, scope: u32) -> Graph {
         let mut is_inside = tabs.scope_members(scope);
         let joins = |key: u32| {

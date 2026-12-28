@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { attachCombobox } from '../src/app/combobox.ts';
-import { mount } from '../src/app/mount.ts';
+import { mount } from './support/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
 import { filterCandidates, propertyCandidates, propertyVocabulary } from '../src/model/suggest.ts';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { loadAssets } from '../src/assets.ts';
-import { mount } from '../src/app/mount.ts';
+import { mount } from './support/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';

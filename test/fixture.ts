@@ -1,9 +1,8 @@
 import { brotliDecompressSync } from 'node:zlib';
 import type { LicenseTexts } from '../src/model/license-texts.ts';
-import { partsInHtml, readParts } from '../src/parts/index.ts';
 import { jsonInPage } from './support/page-json.ts';
-import { IMAGE_ID, ROOT_ID, type DocumentRole } from '../src/html/documents.ts';
-import { indentedPieces, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../src/model/document.ts';
+import { IMAGE_ID } from '../src/html/documents.ts';
+import { indentedPieces, type SpdxDocument } from '../src/model/document.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,9 +13,8 @@ export function fixture(name: string): string {
   return readFileSync(join(root, 'fixtures', name), 'utf8');
 }
 
-// With PAGE=kernel, dist/ is the build that scripts/kernel-tests.mjs makes.
 export function repoPath(...parts: string[]): string {
-  return join(root, process.env['PAGE'] === 'kernel' ? join(...parts).replace(/^dist\b/, 'dist-kernel') : join(...parts));
+  return join(root, ...parts);
 }
 
 export function noticesJson(): string {
@@ -37,11 +35,10 @@ export const indented = (doc: SpdxDocument): string => [...indentedPieces(doc)].
 
 export const indentedByJsonParse = (bytes: Uint8Array): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
-export async function embeddedJson(html: string, role: DocumentRole = 'main'): Promise<string> {
-  const onKernel = jsonInPage(html, IMAGE_ID[role]);
-  if (onKernel !== null) return onKernel;
-  const read = await readParts(partsInHtml(html, role, ROOT_ID[role]), rehydrateObject);
-  return indented(withGraph(parseDocument(read.root), read.elements));
+export function embeddedJson(html: string, role: keyof typeof IMAGE_ID = 'main'): string {
+  const json = jsonInPage(html, IMAGE_ID[role]);
+  if (json === null) throw new Error(`the page has no script ${IMAGE_ID[role]}`);
+  return json;
 }
 
 let compressing = 0;

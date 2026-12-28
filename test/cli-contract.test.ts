@@ -143,8 +143,8 @@ describe('-o -', () => {
     assert.equal(cli(['in.json', '-o', 'in.html'], { cwd, env }).status, 0);
     const piped = cli(['in.json', '-o', '-'], { cwd, env });
     assert.deepEqual([piped.status, piped.stderr, piped.stdout === readFileSync(join(cwd, 'in.html'), 'utf8')], [0, '', true]);
-    const broken = cli(['-o', '-'], { cwd, env, input: `${SOURCE.slice(0, -1)},"x":}` });
-    assert.deepEqual([broken.status, broken.stdout, broken.stderr], [EXIT.input, '', 'The input is not JSON\n']);
+    const wrong = `${SOURCE.slice(0, -1)},"x":}`, broken = cli(['-o', '-'], { cwd, env, input: wrong });
+    assert.deepEqual([broken.status, broken.stdout, broken.stderr], [EXIT.input, '', `The input is not JSON, at byte ${Buffer.byteLength(wrong) - 1}. Correct it there, or write the file again if it is not complete\n`]);
     assert.deepEqual([readdirSync(cwd).sort(), readdirSync(temporary)], [['in.html', 'in.json'], []]);
   });
 

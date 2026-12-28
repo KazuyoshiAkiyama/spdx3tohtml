@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
-import { mount, type MountOptions } from '../src/app/mount.ts';
+import { mount, type MountOptions } from './support/mount.ts';
 import { copyClip, type ClipboardApi } from '../src/app/clipboard.ts';
 import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
@@ -486,8 +486,8 @@ describe('graph copy and paste', () => {
     assert.equal(await paste(clip([lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other', x_n: 'NUMBER' }])), 'Pasted 1 elements and 0 relationships with new identifiers. 1 items were left out: read-only elements, SpdxDocument elements, or objects that need an element that this document does not contain.');
   });
 
-  // Today's page keeps the half.
-  it('says after a paste that a half of a character was replaced', { skip: process.env['PAGE'] !== 'kernel' }, async () => {
+  // The page before 0.14.0 keeps the half.
+  it('says after a paste that a half of a character was replaced', async () => {
     const page = open('edit', 'graph', { read: clip([{ type: 'software_Package', spdxId: 'urn:half', name: 'half \ud800' }]) });
     await page.click('[data-role="graph-paste"]');
     assert.match(page.status(), /lone surrogates.*: 1$/);

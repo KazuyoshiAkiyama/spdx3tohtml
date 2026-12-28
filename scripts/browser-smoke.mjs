@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { partsInHtml, readParts } from '../src/parts/index.ts';
-import { IMAGE_ID, ROOT_ID } from '../src/html/documents.ts';
+import { IMAGE_ID } from '../src/html/documents.ts';
+import { jsonInPage } from '../test/support/page-json.ts';
 import { DEADLINE, trackPending, waitForRender } from './wait-for-render.mjs';
 
 let chromium;
@@ -25,9 +25,7 @@ if (!target) {
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const mode = process.argv[4] ?? '';
-// With PAGE=kernel the file is one of dist-kernel/cli.js, and the parts of the run that ask for !onKernel are left out.
-const onKernel = process.env.PAGE === 'kernel';
-const COMMAND = fileURLToPath(new URL(onKernel ? '../dist-kernel/cli.js' : '../dist/cli.js', import.meta.url));
+const COMMAND = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 if (!['', 'interact', 'jump', 'keyboard', 'diff', 'vex'].includes(mode)) {
   console.error(`unknown mode: ${mode}`);
   process.exit(2);
@@ -55,11 +53,7 @@ function fakeSavePicker() {
   };
 }
 
-async function documentInFile(html = readFileSync(target, 'utf8')) {
-  if (onKernel) return JSON.parse((await import('../test/support/page-json.ts')).jsonInPage(html, IMAGE_ID.main));
-  const read = await readParts(partsInHtml(html, 'main', ROOT_ID.main), (value) => value);
-  return { ...JSON.parse(read.root), '@graph': read.elements };
-}
+const documentInFile = (html = readFileSync(target, 'utf8')) => JSON.parse(jsonInPage(html, IMAGE_ID.main));
 
 async function answer(page, reply) {
   const asking = page.locator('dialog[data-role="confirm-dialog"][open]');
@@ -3326,13 +3320,10 @@ async function largeDetails(page, fail) {
   await page.click('[data-role="details-go-to"]');
   await page.waitForFunction(() => document.querySelector('[data-role="details-type"]')?.textContent === 'software_Package', null, { timeout: 10_000 }).catch(() => {});
   const relative = await shown();
-  // Today's page of a large document stays on its tab, which has no row of the package.
-  if (relative.type !== 'software_Package' || relative.marked.length !== (onKernel ? 1 : 0)) fail(`the referencing element of ${clicked} shows ${JSON.stringify(relative)}`);
+  if (relative.type !== 'software_Package' || relative.marked.length !== 1) fail(`the referencing element of ${clicked} shows ${JSON.stringify(relative)}`);
   if (await page.evaluate(() => document.activeElement === document.body)) fail('the focus is lost after going to a related element');
-  if (onKernel) {
-    await page.goBack();
-    await waitForRender(page);
-  }
+  await page.goBack();
+  await waitForRender(page);
   await page.evaluate(() => {
     for (const at of [1, 2]) document.querySelectorAll('.tabulator-row')[at].querySelector('[tabulator-field="c-name"]').click();
   });
@@ -3374,17 +3365,12 @@ async function largeQuestions(page, fail) {
 
 async function largeView(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] largeView: ${message}`);
-  const errors = problems.length;
   const source = `${shotPrefix}-large.json`;
   const html = `${shotPrefix}-large.html`;
   execFileSync(process.execPath, [fileURLToPath(new URL('./gen-large-fixture.mjs', import.meta.url)), source], { stdio: 'inherit' });
   execFileSync(process.execPath, [COMMAND, source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
-  // The page reads the limit when it opens.
-  if (!onKernel) await page.addInitScript(() => Object.defineProperty(performance, 'memory', { get: () => ({ jsHeapSizeLimit: 1 }) }));
   await page.goto(pathToFileURL(html).href);
   await waitForRender(page);
-  if (!onKernel && (await page.locator('.large-view').count()) !== 1) return fail('a document past the heap limit did not open the view of a large document');
-  const notice = async () => (onKernel ? '' : page.textContent('.large-notice'));
   const firstRow = () => page.evaluate(() => document.querySelector('.tabulator-row')?.dataset.key ?? null);
   const rowsOfPage = (number, not) => page.waitForFunction(([wanted, old]) => {
     const key = document.querySelector('.tabulator-row')?.dataset.key;
@@ -3398,8 +3384,6 @@ async function largeView(page, name, shotPrefix) {
   if (trip.top !== 0 || trip.moves < 50) fail(`the round trip through the rows did not run: ${JSON.stringify(trip)}`);
   if (trip.left === 0 || trip.leftAfter !== trip.left) fail(`the round trip moved the table sideways: ${JSON.stringify(trip)}`);
   if (trip.worst > 1) fail(`rows of unequal height left ${trip.worst}px of the table blank on the way down and back up`);
-  const standing = await notice();
-  if (!onKernel && !standing.includes('are not available for a document of this size')) fail(`the Files tab says "${standing}" and not what a document of this size lacks`);
   const first = await firstRow();
   await page.click('[data-role="page-next"]');
   if (!(await rowsOfPage('2', first))) fail('the next page button did not show other rows as page 2');
@@ -3418,23 +3402,9 @@ async function largeView(page, name, shotPrefix) {
     await page.context().clearPermissions();
   }
 
-  if (onKernel) {
-    const details = await largeDetails(page, fail);
-    await largeQuestions(page, fail);
-    console.log(name, 'largeView:', JSON.stringify({ trip, first, second: await firstRow(), wanted, details }));
-    return;
-  }
   const details = await largeDetails(page, fail);
-
-  const rows = await page.locator('.tabulator-row').count();
-  await page.fill('[data-role="table-search"]', 'zzzz');
-  await page.keyboard.press('Enter');
-  const refused = await page.waitForFunction(() => document.querySelector('.large-notice').textContent === 'This is not available for a document of this size.', null, { timeout: 5000 }).then(() => true, () => false);
-  await waitForRender(page);
-  if (!refused) fail(`a search says "${await notice()}" and not that it is not available yet`);
-  if ((await page.locator('.tabulator-row').count()) !== rows) fail('a search that is not available changed the rows');
-  console.log(name, 'largeView:', JSON.stringify({ standing, trip, first, second: await firstRow(), wanted, details }));
-  if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-large-failed.png` });
+  await largeQuestions(page, fail);
+  console.log(name, 'largeView:', JSON.stringify({ trip, first, second: await firstRow(), wanted, details }));
 }
 
 const problems = [];

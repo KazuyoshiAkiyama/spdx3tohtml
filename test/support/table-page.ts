@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { graphOf, parseDocument } from '../../src/model/document.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
-import { mount, type MountOptions } from '../../src/app/mount.ts';
+import { mount, type MountOptions } from './mount.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { freshRoot, pageParts, finder } from './page.ts';
 import { mountPlainGrid } from './plain-grid.ts';

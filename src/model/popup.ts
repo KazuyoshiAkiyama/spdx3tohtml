@@ -1,7 +1,7 @@
 import { profileFields } from './catalog.ts';
 import { primaryType, typeFamily, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, firstById, referenceOf, valueNode, type DocumentIndex, type ElementSource } from './index.ts';
+import { documentIndex, firstById, referenceOf, valueNode, type DocumentIndex } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
 import { eachReferrer, relationshipsOf } from './links.ts';
 import { individualLabel } from './presentation.ts';
@@ -310,7 +310,7 @@ function creationLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   return lines;
 }
 
-export function relationLines(source: ElementSource, obj: JsonObject): PopupRelationship[] {
+export function relationLines(source: DocumentIndex, obj: JsonObject): PopupRelationship[] {
   const id = elementId(obj);
   if (!id) return [];
   const outgoing = new Map<string, number>();
@@ -333,7 +333,7 @@ export function relationLines(source: ElementSource, obj: JsonObject): PopupRela
   return relations;
 }
 
-function relationsOf(source: ElementSource, id: string): { type: string; from: string[]; to: string[] }[] {
+function relationsOf(source: DocumentIndex, id: string): { type: string; from: string[]; to: string[] }[] {
   return relationshipsOf(source, id).flatMap((position) => {
     const item = source.at(position);
     const type = item?.['relationshipType'];
@@ -356,7 +356,7 @@ export interface RelatedList {
 
 export type RelatedKind = 'referencedBy' | 'references';
 
-export function relatedOf(source: ElementSource, position: number, kind: RelatedKind): RelatedList {
+export function relatedOf(source: DocumentIndex, position: number, kind: RelatedKind): RelatedList {
   const listed: RelatedElement[] = [];
   let total = 0;
   const obj = source.at(position);
