@@ -1,4 +1,4 @@
-import { arrowKeyStops, focusIsFree } from './focus.ts';
+import { arrowKeyStops, focusIsFree, isRestoringFocus, restoreFocus } from './focus.ts';
 import { clipOf } from '../model/tsv.ts';
 import { icon } from './icons.ts';
 import {
@@ -273,7 +273,7 @@ export function wireRow<R extends GridRow>(element: HTMLElement, current: () => 
   };
   onLongPress(element, (at, target) => openMenu(at, columnOf(target)));
   element.addEventListener('click', choose);
-  element.addEventListener('focus', choose);
+  element.addEventListener('focus', () => { if (!isRestoringFocus()) choose(); });
   element.addEventListener('keydown', (event) => {
     if (event.target !== event.currentTarget) return;
     if (event.key === 'Enter' || event.key === ' ') {
@@ -779,6 +779,17 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     ready = true;
     write();
     if (headToFocus !== null) focusHead(headToFocus);
+  });
+
+  // A redraw takes all rows out of the page, and the focus with them. Tabulator does one by itself when its box gets another size, and when it sees that a hidden table is shown.
+  let focused: HTMLElement | null = null;
+  table.on('renderStarted', () => {
+    const active = owner.activeElement;
+    focused = active instanceof HTMLElement && active.matches('.tabulator-row') && host.contains(active) ? active : null;
+  });
+  table.on('renderComplete', () => {
+    if (focused?.isConnected) restoreFocus(focused, { preventScroll: true });
+    focused = null;
   });
 
   // Tabulator pads by an average row height, so rows of unequal height can end up outside the view and stay there.

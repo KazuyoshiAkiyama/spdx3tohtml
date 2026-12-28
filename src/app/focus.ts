@@ -35,9 +35,9 @@ export function rememberFocusTarget(node: HTMLElement): () => HTMLElement | null
   };
 }
 
-export function restoreFocus(node: HTMLElement | null): void {
+export function restoreFocus(node: HTMLElement | null, options?: FocusOptions): void {
   restoringFocus = true;
-  node?.focus();
+  node?.focus(options);
   restoringFocus = false;
 }
 

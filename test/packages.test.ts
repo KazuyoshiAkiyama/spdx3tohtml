@@ -203,6 +203,20 @@ describe('the details of a card', () => {
   });
 });
 
+describe('the table behind the package tree', () => {
+  it('is made only when it is shown, because Tabulator loses the place of a hidden one', () => {
+    let count = 0;
+    const page = open(SAMPLE, '#page=packages&el=urn%3Assl', { grid: (...args) => {
+      count += 1;
+      return mountPlainGrid(...args);
+    } });
+    assert.equal(count, 0);
+    page.click('button[data-role="card-member-row"]');
+    assert.equal(count, 1);
+    assert.equal(page.root.querySelector(`${ROW}[aria-selected="true"] ${cellSelector('name')}`)?.textContent, 'libssl3');
+  });
+});
+
 describe('the search in the package tree', () => {
   it('gives a flat list with the names of joined elements, and opens the way to the chosen card', () => {
     const page = open();

@@ -2555,10 +2555,18 @@ async function packageTree(page, name, shotPrefix) {
   if (chosen.chosen !== wanted || chosen.details !== wanted) fail(`a click on ${wanted} does not show its details: ${JSON.stringify(chosen)}`);
   await audit(page, name, 'details of a card');
   await page.screenshot({ path: `${shotPrefix}-${name}-packages.png` });
-  await page.locator('[data-role="card-member-row"]').first().click();
+  await page.locator('[data-role="card-member-row"]').first().focus();
+  await page.keyboard.press('Enter');
   await waitForRender(page);
-  const table = await page.evaluate(() => ({ view: document.querySelector('.shell').dataset.shownView, details: document.querySelector('#details-panel [data-key="name"]')?.value }));
-  if (table.view !== 'table' || !table.details) fail(`a member does not lead to its row: ${JSON.stringify(table)}`);
+  // The grid draws its rows again when its observer sees that it is shown, which is before this later one does.
+  await page.evaluate(() => new Promise((done) => {
+    new IntersectionObserver((entries, own) => {
+      own.disconnect();
+      done();
+    }).observe(document.querySelector('.tabulator'));
+  }));
+  const table = await page.evaluate(() => ({ view: document.querySelector('.shell').dataset.shownView, details: document.querySelector('#details-panel [data-key="name"]')?.value, isOnRow: document.activeElement.matches('.tabulator-row[aria-selected="true"]') }));
+  if (table.view !== 'table' || !table.details || !table.isOnRow) fail(`Enter on a member does not lead to its row with the focus: ${JSON.stringify(table)}`);
   await page.goBack();
   await waitForRender(page);
   const back = await facts();

@@ -14,6 +14,7 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 - To open the menu of a column heading on a touch screen, touch and hold the heading for half a second. The menu needed a right click before, and iOS Safari sends none.
 - Two fingers that zoom the page open no menu. The menu of a row could open when the second finger touched another row.
 - When a long press opens the menu of a row under the finger, lifting the finger chooses nothing. Near an edge of the screen it could choose the item under the finger.
+- The focus stays on the row of a table when the window or the panel changes its size.
 
 ## 0.14.0 - 2026-12-28
 

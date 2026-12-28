@@ -117,6 +117,7 @@ function inView(at: number, room: number, size: number): number {
 export type TabCounts = Readonly<Record<Exclude<TabId, 'vulnerabilities'>, number> & { vulnerabilities: number | null }>;
 
 export interface TablePageModel {
+  isShown: boolean;
   lang: Lang;
   tab: TabId;
   counts: TabCounts;
@@ -866,6 +867,8 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
 
   return {
     update(next) {
+      // Tabulator moves a table that was made while hidden back to its top after it is shown.
+      if (!next.isShown) return tabs.draw(next.lang, next.tab, next.counts);
       const before = model;
       const relabeled = before?.lang !== next.lang;
       if (before?.tab !== next.tab || before.rows !== next.rows || relabeled) {

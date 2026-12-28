@@ -158,7 +158,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
       const counts = scope === null ? all : { ...all, vulnerabilities: countIn(side, 'vulnerabilities', scope), files: countIn(side, 'files', scope), relationships: countIn(side, 'relationships', scope) };
       const asked = tab === 'document' ? null : question(tab, scope), shown = asked && shownRows(asked);
       table.update({
-        lang: page.lang(), tab, counts, sort: asked?.sort ?? null, filters: asked?.filters ?? NO_FILTERS, selected,
+        isShown: page.screen().page.kind === 'table', lang: page.lang(), tab, counts, sort: asked?.sort ?? null, filters: asked?.filters ?? NO_FILTERS, selected,
         rows: shown?.rows ?? NO_ROWS,
         total: asked ? counts[tab] : 0,
         search: asked ? field.pending() ?? asked.within : '',
