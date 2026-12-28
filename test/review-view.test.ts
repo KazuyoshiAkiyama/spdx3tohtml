@@ -397,8 +397,8 @@ describe('interface language', () => {
     assert.deepEqual(headings().slice(0, 5), ['name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy']);
     assert.deepEqual(headings().slice(-4), ['ファイル数', '依存数', '依存先', '脆弱性']);
     assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'ファイル0');
-    assert.equal(find(page.root, 'select[data-role="relationship-from"]').getAttribute('aria-label'), '起点');
-    assert.equal(find(page.root, 'select[data-role="relationship-to"]').getAttribute('aria-label'), '終点');
+    const nameOf = (role: string): string | null | undefined => page.root.querySelector(`label[for="${find(page.root, `select[data-role="${role}"]`).id}"]`)?.textContent;
+    assert.deepEqual(['relationship-from', 'relationship-to', 'relationship-type', 'bulk-type', 'bulk-target', 'bulk-direction'].map(nameOf), ['起点', '終点', '関係の種類', '関係の種類', '対象', '向き']);
   });
 });
 

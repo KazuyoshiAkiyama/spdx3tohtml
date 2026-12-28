@@ -142,6 +142,7 @@ export function buildBulkDialog(
   });
   dialog.addEventListener('close', () => showError(null));
   menu.append(cancel, applyButton);
+  for (const [label, control] of [[typeLabel, relationshipType], [targetLabel, target], [directionLabel, direction]] as const) nameBy(label, control);
   dialog.append(heading, typeLabel, relationshipType, targetLabel, search, target, directionLabel, direction, error, menu);
 
   return {
@@ -214,6 +215,7 @@ export function buildRelationshipDialog(
   });
   dialog.addEventListener('close', () => showError(null));
   menu.append(cancel, create);
+  for (const [label, control] of [[fromLabel, from], [toLabel, to], [relationshipLabel, relationshipType]] as const) nameBy(label, control);
   dialog.append(heading, search, fromLabel, from, toLabel, to, relationshipLabel, relationshipType, error, menu);
 
   return {
@@ -228,16 +230,18 @@ export function buildRelationshipDialog(
       search.placeholder = text(lang(), 'bulkTargetSearch');
       search.setAttribute('aria-label', text(lang(), 'bulkTargetSearch'));
       fromLabel.textContent = text(lang(), 'relationshipFrom');
-      from.setAttribute('aria-label', text(lang(), 'relationshipFrom'));
       toLabel.textContent = text(lang(), 'relationshipTo');
-      to.setAttribute('aria-label', text(lang(), 'relationshipTo'));
       relationshipLabel.textContent = text(lang(), 'bulkType');
-      relationshipType.setAttribute('aria-label', text(lang(), 'bulkType'));
       cancel.textContent = text(lang(), 'close');
       create.textContent = text(lang(), 'add');
       retranslateError();
     },
   };
+}
+
+function nameBy(label: HTMLLabelElement, control: HTMLSelectElement): void {
+  control.id = control.dataset['role']!;
+  label.setAttribute('for', control.id);
 }
 
 function relationshipTypeSelect(owner: Document, role: string): HTMLSelectElement {
