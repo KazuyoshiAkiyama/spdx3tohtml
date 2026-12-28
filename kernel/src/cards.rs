@@ -451,7 +451,6 @@ impl Cards {
             .flat_map(|collection| tabs.first_named(collection, Property::RootElement))
             .collect();
         roots.retain(|&root| is_package[root as usize]);
-        roots.sort_unstable();
         let (roles, guesses) = Roles::new(tabs, &mut links, &packages, &roots);
 
         let (mut members, names) = gather(tabs, &links, &roles);

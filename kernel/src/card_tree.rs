@@ -40,7 +40,7 @@ fn tops(mut cards: Vec<u32>, next: &dyn Fn(u32) -> Vec<u32>) -> Vec<u32> {
 }
 
 impl Tree {
-    /// `roots` are packages, sorted.
+    /// `roots` are packages.
     pub fn new(tabs: &Tabs, links: &Links, roots: &[u32], cards: &[Card], card_of: &[u32]) -> Tree {
         // Two cards and a package of the first one that causes the dependency.
         let mut causes = Vec::new();
@@ -68,7 +68,6 @@ impl Tree {
             is_child[child as usize] = true;
         }
 
-        let is_root = |node| roots.binary_search(&node).is_ok();
         let mut in_cards: Pairs = roots
             .iter()
             .map(|&root| (card_of[root as usize], root))
@@ -78,15 +77,12 @@ impl Tree {
         for of_card in in_cards.chunk_by(|a, b| a.0 == b.0) {
             let card = of_card[0].0;
             tops_of_roots.push(card);
-            // Another root has its contents below itself.
-            let contained = |node: u32| match is_root(node) && card_of[node as usize] != card {
-                true => Vec::new(),
-                false => nodes_of(tabs.joined(node, Fact::Contains)).collect(),
-            };
             let of_card: Vec<u32> = of_card.iter().map(|&(_, root)| root).collect();
             let mut held = BTreeSet::new();
             for &root in &of_card {
-                walk(root, &mut held, &contained);
+                walk(root, &mut held, &|node| {
+                    nodes_of(tabs.joined(node, Fact::Contains)).collect()
+                });
             }
             let inputs = links.inputs(&of_card).into_iter();
             held.extend(inputs.filter(|&input| links.is_product(tabs, input)));
