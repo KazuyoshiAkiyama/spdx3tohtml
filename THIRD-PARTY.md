@@ -88,7 +88,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/reactivity 3.5.47
+### @vue/reactivity 3.5.48
 
 License: MIT. The generated page bundles this package.
 
@@ -120,13 +120,13 @@ The source of this package also holds these legal notices:
 
 ```text
 /**
-* @vue/reactivity v3.5.47
+* @vue/reactivity v3.5.48
 * (c) 2018-present Yuxi (Evan) You and Vue contributors
 * @license MIT
 **/
 ```
 
-### @vue/runtime-core 3.5.47
+### @vue/runtime-core 3.5.48
 
 License: MIT. The generated page bundles this package.
 
@@ -158,13 +158,13 @@ The source of this package also holds these legal notices:
 
 ```text
 /**
-* @vue/runtime-core v3.5.47
+* @vue/runtime-core v3.5.48
 * (c) 2018-present Yuxi (Evan) You and Vue contributors
 * @license MIT
 **/
 ```
 
-### @vue/runtime-dom 3.5.47
+### @vue/runtime-dom 3.5.48
 
 License: MIT. The generated page bundles this package.
 
@@ -196,13 +196,13 @@ The source of this package also holds these legal notices:
 
 ```text
 /**
-* @vue/runtime-dom v3.5.47
+* @vue/runtime-dom v3.5.48
 * (c) 2018-present Yuxi (Evan) You and Vue contributors
 * @license MIT
 **/
 ```
 
-### @vue/shared 3.5.47
+### @vue/shared 3.5.48
 
 License: MIT. The generated page bundles this package.
 
@@ -234,7 +234,7 @@ The source of this package also holds these legal notices:
 
 ```text
 /**
-* @vue/shared v3.5.47
+* @vue/shared v3.5.48
 * (c) 2018-present Yuxi (Evan) You and Vue contributors
 * @license MIT
 **/
@@ -575,7 +575,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### vue 3.5.47
+### vue 3.5.48
 
 License: MIT. The generated page bundles this package.
 
@@ -607,7 +607,7 @@ The source of this package also holds these legal notices:
 
 ```text
 /**
-* vue v3.5.47
+* vue v3.5.48
 * (c) 2018-present Yuxi (Evan) You and Vue contributors
 * @license MIT
 **/
@@ -617,7 +617,7 @@ The source of this package also holds these legal notices:
 
 The command line tool, `dist/cli.js`, bundles these packages. The generated page does not.
 
-### js-yaml 5.6.0
+### js-yaml 5.6.1
 
 License: MIT. The command line tool bundles this package.
 
@@ -648,7 +648,7 @@ THE SOFTWARE.
 The source of this package also holds these legal notices:
 
 ```text
-/*! js-yaml 5.6.0 https://github.com/nodeca/js-yaml @license MIT */
+/*! js-yaml 5.6.1 https://github.com/nodeca/js-yaml @license MIT */
 ```
 
 ## Licenses of the dependencies

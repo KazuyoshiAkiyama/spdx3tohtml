@@ -3337,6 +3337,8 @@ async function largeDetails(page, fail) {
   if (file.type !== 'software_File' || !file.relations.includes('← contains 1') || file.marked.join() !== await keyOf(0)) fail(`a click on the row of ${clicked} shows ${JSON.stringify(file)}`);
   await page.click('[data-role="details-go-to"]');
   await page.waitForFunction(() => document.querySelector('[data-role="details-type"]')?.textContent === 'software_Package', null, { timeout: 10_000 }).catch(() => {});
+  // The row is marked after the details are drawn.
+  await waitForRender(page);
   const relative = await shown();
   if (relative.type !== 'software_Package' || relative.marked.length !== 1) fail(`the referencing element of ${clicked} shows ${JSON.stringify(relative)}`);
   if (await page.evaluate(() => document.activeElement === document.body)) fail('the focus is lost after going to a related element');

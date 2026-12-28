@@ -48,19 +48,19 @@
   "devDependencies": {
     "@dagrejs/dagre": "^3.0.0",
     "@types/node": "^26.6.11",
-    "@vitejs/plugin-vue": "^6.1.1",
-    "@vue/compiler-sfc": "^3.5.47",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/compiler-sfc": "^3.5.48",
     "ajv": "^8.20.0",
     "esbuild": "^0.28.2",
     "graphology": "^0.26.0",
     "graphology-types": "^0.24.8",
-    "js-yaml": "^5.6.0",
+    "js-yaml": "^5.6.1",
     "linkedom": "^0.18.15",
     "sigma": "^4.0.6",
     "tabulator-tables": "^6.7.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2",
-    "vue": "^3.5.47"
+    "vite": "^8.4.6",
+    "vue": "^3.5.48"
   },
   "overrides": {
     "htmlparser2": {
