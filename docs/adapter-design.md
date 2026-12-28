@@ -21,12 +21,12 @@ The design changes the behavior in this table. Each row names the file that hold
 
 | Behavior at 0.6.0 | Where |
 | --- | --- |
-| The command embeds the document as JSON in `<script type="application/ld+json" id="spdx-data">`. Since 2026-12-22 it embeds the document in parts, which [the parts format](parts-format.md) describes. | `spdxWriter` in `src/html/page.ts` |
+| The command embeds the document as JSON in `<script type="application/ld+json" id="spdx-data">`. Since 0.14.0 it embeds the document as an image of the kernel. | `streamPage` in `src/convert/stream.ts` |
 | The page reads that element once and gives the text to `parseDocument`. A failure replaces the page with one line of text. | `src/app/main.ts` |
 | `parseDocument` calls `JSON.parse` and copies the result into objects that have no prototype. | `src/model/document.ts`, `bareObject` in `src/model/json.ts` |
 | The page saves through **Save as**, **Save JSON-LD**, and **Save HTML**. Each one writes a file through the browser. | `exportAs`, `exportJson`, and `exportHtml` in `src/app/export-as.ts` |
 | A save of an edited document first gives the document a new identity. | `written` in `src/app/export-as.ts`, `withNewCreationInfo` in `src/model/edited-export.ts` |
-| The page shows a **Not exported** mark, and `beforeunload` warns while the mark is set. | `notExported` in `src/app/export-as.ts`, `onBeforeUnload` in `src/app/mount.ts` |
+| The page shows a **Not exported** mark, and `beforeunload` warns while the mark is set. | `notExported` in `src/app/export-as.ts`, `onBeforeUnload` in `src/app/page.ts` |
 | The validation panel shows the schema issues and the model issues of the open document. An invalid document still opens. | `schemaIssuesInChunks` in `src/model/validate.ts`, `modelIssuesInChunks` in `src/model/conformance.ts` |
 | The Content Security Policy of the page is one constant. It has `connect-src 'none'`, so the page can reach no server. | `CONTENT_SECURITY_POLICY` in `src/html/page.ts` |
 | The source under `src/` never assigns `innerHTML`, and the bundle holds no `eval(` and no `new Function(`. | `test/view.test.ts`, `test/bundle.test.ts` |
@@ -188,7 +188,7 @@ The rule of the design is that no path leads from a document to a script. Each p
 | Loaded text runs | The text goes to `JSON.parse` through `parseDocument` and to nothing else before it is parsed. | The tests of 0.6.0 that forbid `innerHTML`, `eval(`, and `new Function(` stay. A loaded document full of `</script><script>` adds no script element. |
 | Loaded text changes a prototype | `parseDocument` copies every object into one without a prototype. | A loaded document with a `__proto__` key leaves `Object.prototype` unchanged. |
 | An error message or a title runs | The page writes both through `textContent` and `document.title`. | A rejection whose message holds markup shows the markup as text. |
-| A loaded document reaches a saved page | **Save HTML** and **Save as** write the document into its part scripts and its root script through `documentWriter` of `src/parts/`, as they do for an embedded document since 2026-12-22. The root script is escaped for a script element, and the parts are base64. | A loaded document full of `</script><script>` gives a saved page with the script elements of 0.6.0 and no other. |
+| A loaded document reaches a saved page | **Save HTML** and **Save as** write the document as an image of the kernel, in base64, as they do for an embedded document since 0.14.0. | A loaded document full of `</script><script>` gives a saved page with the script elements of 0.6.0 and no other. |
 | A loaded title reaches a saved page | At 0.6.0 the title comes from the operator. With an adapter it can come from a server. **Save HTML** and **Save as** write it through `escapeHtmlText` in `pageHead`. | A loaded title that holds `</title><script>` gives a saved page with no added script element. |
 | The adapter spreads through a saved page | **Save HTML** and **Save as** write a page without the adapter. See [Saved pages](#a-saved-page-is-a-standalone-copy). | A page saved from an adapter page has no `adapter-script` element and has the policy of 0.6.0. |
 

@@ -75,7 +75,7 @@ When `convert` rejects, `write` may have received part of a page. The command wr
 
 ## Memory and streaming
 
-`convert` reads the input in parts and writes the parts of the page while it reads, as the command does. It does not hold the input or the page as one string, and [Convert a large input](cli.md#convert-a-large-input) gives the limits. The older document of `diff` is read in parts too, before the page starts, and it is kept whole in memory.
+`convert` reads the input in pieces, as the command does. It does not hold the input or the page as one string, and [Convert a large input](cli.md#convert-a-large-input) gives the limits. It runs in WebAssembly, so Node.js must not have `--jitless`.
 
 When the module loads, it reads about 1.9 MB of scripts and stylesheet from `dist`. It keeps them for every call. With `licenseTexts` on, a call reads and decompresses the texts of the SPDX License List when the first license identifier of the input appears, about 390 kB of compressed data.
 
@@ -158,7 +158,7 @@ The table gives what Chromium did with a page of `fixtures/rich-sample.spdx.json
 | Attributes | What works | What does not work |
 | --- | --- | --- |
 | `sandbox=""` | Nothing. | The frame shows "Loading the document…", because the browser blocks the scripts. |
-| `sandbox="allow-scripts"` | The tables, the graph, Edit mode with the question before a delete, Copy, and the paste dialog. A document over the heap limit of the page shows its tabs and its Document tab without an error. | Export JSON-LD, Export HTML, and Export as write no file. The browser does not warn before the frame closes with changes that are not exported. Open after Export as does nothing. |
+| `sandbox="allow-scripts"` | The tables, the graph, Edit mode with the question before a delete, Copy, and the paste dialog. | Export JSON-LD, Export HTML, and Export as write no file. The browser does not warn before the frame closes with changes that are not exported. Open after Export as does nothing. |
 | `+ allow-downloads` | Export JSON-LD, Export HTML, and Export as download the file. Export as cannot show the file picker in the frame, so it downloads the file. The Not exported mark stays, as described below. | The warning before closing, and Open, as above. |
 | `+ allow-modals` | The browser warns before the frame closes with changes that are not exported. | Open, as above. |
 | `+ allow-popups` | Open after Export as opens the exported page in a new tab. | |
@@ -180,7 +180,7 @@ The page keeps one document per frame. It does not talk to the parent page, and 
 
 ### How this was checked
 
-A script drove headless Chromium with Playwright. It served the host page and the page from one `node:http` server on `127.0.0.1`, clicked each control in the frame, and recorded downloads, dialogs, new tabs, the console, and the uncaught errors of the frame. To make the page read its parts in workers, the script made `performance.memory.jsHeapSizeLimit` report 1 byte in the frame before the page started. The browser profile had the clipboard permissions granted.
+A script drove headless Chromium with Playwright. It served the host page and the page from one `node:http` server on `127.0.0.1`, clicked each control in the frame, and recorded downloads, dialogs, new tabs, the console, and the uncaught errors of the frame. The browser profile had the clipboard permissions granted.
 
 Not checked:
 

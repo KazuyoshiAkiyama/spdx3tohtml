@@ -593,7 +593,7 @@ Risks:
 
 0.12.0 delivers these parts of that goal:
 
-- Every page holds its documents in parts, as [the parts format](parts-format.md) describes, and every conversion streams its input.
+- Every page holds its documents in parts and every conversion streams its input.
 - The page reads a document within the heap guard as before, with every view. It reads a larger document in background threads and shows its tables and the Document tab. [Convert a large input](cli.md#convert-a-large-input) gives the limits and the measurements.
 - Every table shows 1,000 rows a page.
 - 13 of the 14 defects of the bug hunt of 2026-12-21 have fixes. The owner accepted the last one, an edited text that gets LF line breaks, as it is.

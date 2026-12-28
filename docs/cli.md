@@ -14,7 +14,7 @@ spdx3tohtml input.spdx3.json -o sbom.html -t "My SBOM" --icon logo.png --theme n
 
 Without an input file the command reads standard input.
 
-The input is a JSON object, the root, with an array `@graph` of objects. Each key of the root appears once. A root key that is a whole number from 0 to 4294967294 without a leading zero, such as `"5"`, must come before the other keys, in ascending order, because JavaScript lists such a key there. A repeated root key, a second `@graph` included, or such a key in another place is an error with exit code 2. The error names the key. Inside an element and inside any other value, a key can repeat, and the last value counts, as in `JSON.parse`.
+The input is a JSON object, the root, with an array `@graph` of objects. Each key of the root appears once. A root key that is a whole number, such as `"5"`, goes before the other keys in the page and in each export, in ascending order, as in `JSON.parse`. A repeated key, a second `@graph` included, is an error with exit code 2. This holds in every object, not only in the root.
 
 | Option | What it does | Default |
 | --- | --- | --- |
@@ -203,53 +203,43 @@ The option removes the other view from the page. It does not remove data. The pa
 
 ## The page is compressed
 
-The page stores the document, and the older document of `--diff`, in parts. A part contains objects of one table tab, compressed with gzip and written in base64. Each part but the last of its tab contains at least 3.3 million characters of JSON. [The parts format](parts-format.md) describes them. When it opens, the page reads the parts and shows `Reading the document… (3 of 40 parts)` while it reads. It then puts the objects back in the order of the input.
+The page contains a WebAssembly module, the kernel, that holds the document and answers the questions of the tables, the graph, and the details panel. The document, and the older document of `--diff`, are in the page as gzip in base64, in the form in which the kernel holds them. That form is internal and can change with each version. To get the JSON out of a page, use Export JSON-LD.
 
-The heap limit is the JavaScript memory that the browser gives the page. A document within the heap limit is read on the main thread. A document over the heap limit is read in background threads of the browser (Web Workers), one fewer than the computer has cores and at most 8. [Convert a large input](#convert-a-large-input) says what the page shows of such a document. The page starts the workers from its own script, so its Content Security Policy allows `worker-src blob:`. The page still makes no network request.
+The Content Security Policy of the page allows `'wasm-unsafe-eval'`, which a browser needs to compile the module. The page makes no network request. When WebAssembly is not available, the page says `This page needs WebAssembly, and it is not available here` and what to do. If a server sends its own `Content-Security-Policy` header with the page, that header must allow `'wasm-unsafe-eval'` too.
 
-Export HTML and Export as write the parts again. Their parts contain the same JSON as the command's, but the browser compresses them with its own gzip, so an exported page is not byte-identical to the page that the command wrote, also without an edit. Export JSON-LD writes the document as indented JSON, the same bytes as earlier versions, in pieces, so it needs no string as long as the document.
+Export HTML and Export as compress the document again. An exported page contains the same document as the command's, but the browser compresses it with its own gzip, so an exported page is not byte-identical to the page that the command wrote, also without an edit. Export JSON-LD writes the document as indented JSON, in pieces, so it needs no string as long as the document.
 
-The page removes each part once it has read it, to save memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has no parts and shows `Cannot read the input: The parts of the document are incomplete or damaged`. Use Export HTML or Export as.
+The page removes its data once it has read it, to save memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has no document and shows `Cannot read the input`. Use Export HTML or Export as.
 
-A large document gets much smaller: the image SBOM of Automotive Grade Linux (AGL), with 107,566 objects, makes a page of 11 MB in place of 98 MB.
+A large document gets much smaller: a generated document of 300,000 objects, 85 MB, makes a page of 4.4 MB.
 
 The page needs Chrome 100, Edge 100, Firefox 113, Safari 16.4, or newer. A browser that lacks `DecompressionStream` or `CompressionStream` shows `This browser cannot open or export this page. Open it in a newer browser` in place of the page.
 
 ## Convert a large input
 
-The command reads the input in parts and writes the parts of the page while it reads, so no step keeps the document or the page as one string. A file and standard input take the same path, and there is no option.
+The command reads the input in pieces, and no step keeps the document or the page as one string. A file and standard input take the same path, and there is no option.
 
-The page reads the document part by part, so its size is not bound by the longest string of the browser, 536,870,888 characters in Chromium, as it was in earlier versions. There the page of an AGL input of 466 MB did not open. In Chromium 160, the page of 14 copies of the AGL image SBOM (1,505,912 objects, a page of 125 MB) showed its first rows in 15 s, with a peak of 2.6 GB of JS heap.
+The page opens a document of any size with every feature, as long as the kernel holds it in memory. The memory of WebAssembly is at most 4 GB, and undo steps and a comparison need memory too. When the memory is full, the page says `The page stopped because of a fault or because the memory was full. Reload it to go on. Changes that were not exported are lost`.
 
-Before it reads the parts, the page estimates the memory of the whole document at 3 bytes for each character of JSON. Chromium tells a page its heap limit. A document within the heap limit opens as before, with every view. Firefox and Safari tell a page no heap limit, so there every document counts as within it.
+These are the times and the peak memory of the command for two documents that `scripts/gen-large-fixture.mjs` writes, for version 0.13.0 and for version 0.14.0. Each is the median of 5 runs, with the two versions run in turn, on an AMD Ryzen 7 PRO 4750G under Linux with Node.js 26.15.1. The `rehash` row is one run.
 
-A document over the heap limit opens without the whole document in the JS heap. Its tabs show their rows, except the Vulnerabilities tab, and the Document tab shows the document. A page of rows reads only the parts that contain its rows and the elements that they refer to. The columns that need the relationships of the whole document, such as the files of a package and its licenses, are left out.
-
-A click on a row shows the details of the element: its properties, its relationships, its license relationships, the text of a listed license, and its related elements. A related element is one that refers to the element or that the element refers to. When you go to a related element, the panel shows its details, but the table does not go to the page of its row. The details panel has no copy of the whole element, no reference warning, and no neighbor graph.
-
-When the details of an element need more than 64 parts of the document, the panel says that the relationships are not available and shows the rest. The parts are those of the element, of its relationships, of the elements at their other ends, of the root elements that it refers to, and of the elements that refer to it as their root element or annotate it. This can happen to a license that very many packages share.
-
-Sort, filter, search, the graph, and the comparison of `--diff` are not available for such a document, and the page says so.
-
-In Chromium 160, 223 copies of the AGL image SBOM (23,986,552 objects, 18.5 GB of JSON, a page of 1.9 GB) opened in 45 to 55 s, with a peak of 5.6 GB of memory for the tab and 3.4 GB after the read, almost all of it outside the JS heap. A computer without that much free memory cannot open such a page: the tab crashes.
-
-These are the times and the peak memory of the command for some inputs, for version 0.12.0 as published, built from its tag, and for version 0.13.0. Each is the median of 8 runs, and of 2 runs for the input of 337 MB, with the two versions run in turn in one session. They were measured on an Intel Core i7-12700K with 15 GiB of memory, under WSL2, with Node.js 22.24.0.
-
-| Input | 0.12.0 | 0.13.0 |
+| Input | 0.13.0 | 0.14.0 |
 | --- | --- | --- |
-| `fixtures/agl-base-files.spdx.json`, 17 kB | 87 ms, 79 MiB | 71 ms, 71 MiB |
-| A generated document of 10,000 objects, 2.8 MB | 245 ms, 144 MiB | 185 ms, 132 MiB |
-| The AGL image SBOM, 83 MB | 1.99 s, 305 MiB | 1.32 s, 286 MiB |
-| 4 copies of the AGL image SBOM by `scripts/gen-repeated-document.mjs`, 337 MB, from standard input | 7.4 s, 423 MiB | 4.6 s, 405 MiB |
+| 10,000 objects, 2.8 MB | 220 ms, 128 MiB | 220 ms, 114 MiB |
+| 300,000 objects, 85 MB | 1.86 s, 328 MiB | 2.49 s, 186 MiB |
+| `rehash` of the 300,000 objects | 2.24 s, 369 MiB | 1.03 s, 212 MiB |
 
-The AGL image SBOM and the input of 337 MB take about two thirds of the time of 0.12.0, because the command compresses up to four parts at once while it reads the input. The memory is about the same. The command writes each object again as compact JSON for its part and compresses the parts at gzip level 9. The level makes the page about 5 % smaller, 10.9 MB in place of 11.4 MB for the AGL image SBOM.
+Node.js needs address space for the kernel: with a limit of the address space (`ulimit -v`), allow about 12 GB for each conversion that runs at once. The command does not run with `--jitless`, which turns WebAssembly off.
 
 The conversion has these limits:
 
-- One object of `@graph` must fit in one string. A larger object is an error with exit code 2.
-- The root without `@graph` must fit in one string. A larger root is an error with exit code 2 and `The root without @graph is too large to write as one string. A string holds at most 536870888 characters`. For the older document of `--diff`, the error starts with its file name and a colon, as in `old.json: The root without @graph is too large to write as one string`. The file name is printed on one line: a control character in it is written as `\u` and four hexadecimal digits.
+- One property has at most 4 MiB of text, and the properties of one object of `@graph` have at most 512 MB together.
+- An object has at most 256 properties and 100 types, an id has at most 32 KiB, and a number has at most 64 characters. A property name has at most 1,024 bytes, and a document has at most 4,096 different names.
+- Objects and arrays are at most 64 levels deep, with the root object as level 1.
 - It writes its warnings after the page. When a check or the write fails, it writes no warning.
-- It reads a value nested up to 2,000 levels deep, with the root object as level 1. A deeper value is an error with exit code 2 and `A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read`. In Chromium, the deepest page that opened had 2,613 to 2,903 levels, and 2,498 to 2,517 with `--diff`, so the limit leaves a margin of about 500 levels.
+- A document beyond a limit is an error with exit code 2, and so is a second byte order mark. The error says which limit and at which byte, as in `The input is refused: more than 64 objects and arrays inside each other, at byte 80`.
+- Text that is not JSON is an error with exit code 2 and the byte where it stops being JSON.
+- Half of a character that JSON writes as two escapes, such as `\ud800` alone, becomes U+FFFD, with a warning.
 - When more than one thing is wrong, it reports the first error that it meets. The order of the checks can change between versions.
 
 A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no new file, and an old output file stays as it was.
@@ -272,13 +262,7 @@ When the output path is a folder, the command ends with exit code 3 and `Cannot 
 
 A named pipe or a process substitution as the input file, such as `<(zcat big.json.gz)`, has no size. The command reads it like standard input.
 
-`rehash` and the older document of `--diff` are read in parts by the reader of the conversion. So they have the same checks of the input, the same limits for reading it, and the same error messages and exit codes for a wrong input. An error in the older document of `--diff` starts with its file name and a colon. The warnings come at another time. `rehash` and the older document of `--diff` write their warnings when the input is read, before the output, so the warnings stay on standard error when a later step fails. The conversion writes its warnings after the page, and none when a check or the write fails. `--serve` and the input of `--diff` are converted like any other input. `--serve` keeps the page in memory and serves a page smaller than 2 GiB. With a page of 2 GiB or more, it writes the output file and ends with exit code 3 and `Serving failed`.
-
-`rehash` and the older document of `--diff` keep the whole document in memory. For 7 copies of the AGL image SBOM by `scripts/gen-repeated-document.mjs`, 591 MB, `rehash` took 11.4 s with a peak of 1,465 MiB in one run, measured on the computer of the table above with Node.js 22.24.0. When the heap limit of Node.js is lower than the memory that a document needs, the process aborts with exit code 134 and the error `JavaScript heap out of memory`. To raise the limit, give its size in MiB in `NODE_OPTIONS`:
-
-```sh
-NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o output.spdx3.json
-```
+`rehash` and the older document of `--diff` are read by the reader of the conversion. So they have the same checks of the input, the same limits for reading it, and the same error messages and exit codes for a wrong input. An error in the older document of `--diff` starts with its file name and a colon. The warnings come at another time. `rehash` and the older document of `--diff` write their warnings when the input is read, before the output, so the warnings stay on standard error when a later step fails. The conversion writes its warnings after the page, and none when a check or the write fails. `--serve` and the input of `--diff` are converted like any other input. `--serve` keeps the page in memory and serves a page smaller than 2 GiB. With a page of 2 GiB or more, it writes the output file and ends with exit code 3 and `Serving failed`.
 
 `rehash` writes its output in pieces to a temporary file, as the conversion writes the page, so the effects that this section lists apply to `rehash` too. Version 0.12.0 wrote the output of `rehash` in place, so these effects are new for `rehash`:
 
@@ -288,7 +272,7 @@ NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o ou
 - The new file belongs to the user who runs the command. It keeps the mode of the file that it replaces, but not the owner, the ACL, or the extended attributes.
 - With standard output, `rehash` writes its summary line on standard error before the JSON, not after it. With a file output, the summary still comes after the file is written.
 
-`rehash` checks the output after it has read the input and computed the codes, not before it reads the input as the conversion does. So its warnings about the input come before an error about the output. One object of `@graph`, and the root without `@graph`, must each fit in one string when indented. A larger one ends with exit code 2, no output, and `An item of @graph or the root without @graph is too large to write as one string. A string holds at most 536870888 characters`.
+`rehash` checks the output after it has read the input and computed the codes, not before it reads the input as the conversion does. So its warnings about the input come before an error about the output.
 
 ## Recompute the package verification codes
 

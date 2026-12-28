@@ -132,7 +132,7 @@ An adversarial review of the change found two defects. Both were reproduced befo
 
 The round ran every browser check in Chromium. Safari and WebKit were not available, so nothing in this report was measured on them.
 
-`scripts/browser-smoke.mjs` decodes `#spdx-data` in the page, so it drives every page, and every page is compressed. Since 2026-12-22 a page holds its document in parts ([the parts format](parts-format.md)), and the script reads them through `readParts` of `src/parts/`.
+`scripts/browser-smoke.mjs` decodes `#spdx-data` in the page, so it drives every page, and every page is compressed. Since 2026-12-22 a page holds its document in parts (a format that 0.14.0 removed), and the script reads them through `readParts`.
 
 ## Open questions
 

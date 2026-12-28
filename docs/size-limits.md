@@ -11,7 +11,6 @@ Labels in this page: **cited** means a primary source that the [sources](#source
 | `app.js`, `app.css`, `graph.js`, `validator.js` | k(js) × S(app.js) + k(css) × S(app.css) + k(graph) × S(graph.js) + k(validator) × S(validator.js) + t(fixed) ≤ 50,000,000 ns | the 50 ms long task, S9 |
 | `app.js`, `graph.js`, `validator.js` | every byte is ASCII | the costs k(js), k(graph) and k(validator) were measured on one-byte text |
 | `license-texts.json.br` | the page tail with every license text has at most 536,870,888 characters | the V8 string length, S1 |
-| `part-worker.js` | the worker bundle leaves out the table, catalog and validator modules | none binds on its size |
 
 S(file) is the size of `dist/<file>` in bytes. k is the measured main-thread time per byte. t(fixed) is the measured time that does not depend on the length of the validator.
 
@@ -37,7 +36,7 @@ The page runs the app script and its style on the main thread before the first p
 
 The graph code is sigma, graphology, dagre and the modules that draw the graph. It is not in the app script. The page contains it as `dist/graph.js` in a `<script type="text/plain" id="graph-script">` element, which the parser reads as text and does not run. The page runs that text in a new script element when the graph is first drawn: on the first opening of the Graph view, on a move from the table to the graph, or at load on a page written with `--view graph` or opened with `#page=graph`.
 
-At load the parser reads the text of the graph code, which costs k(graph). On a page that opens on the graph, the page also compiles and runs the graph code during load, but in a later task than the app script, because `start()` in `src/app/main.ts` waits for the parts first. That task falls outside the task that the check bounds.
+At load the parser reads the text of the graph code, which costs k(graph). On a page that opens on the graph, the page also compiles and runs the graph code during load, but in a later task than the app script, because `start()` in `src/app/main.ts` waits for the document first. That task falls outside the task that the check bounds.
 
 The validator is the function that ajv generates from the SPDX JSON Schema. The page contains it as `dist/validator.js` in a `<script type="text/plain" id="validator-script">` element, and runs that text for the first validation. The first validation waits for two frames, by which the table has painted its rows, or for 500 ms in place of a frame that does not come. So its cost falls outside the task that the check bounds.
 
@@ -161,9 +160,9 @@ The two-byte build of 5d7989e took 62.6 ms, and the same script escaped by hand 
 | V8 large object, V8 page | 131,072 and 262,144 bytes | S2 | cited | no | no step was measured. `inline-pad1` at 131,008, 131,072 and 131,136 bytes took 0.8, 0.7 and 0.8 ms; at 262,080, 262,144 and 262,208 bytes, 1.4, 1.5 and 1.6 ms, with an interquartile range of 0.1 ms |
 | OS page | 4,096 bytes | `getconf PAGESIZE` | measured | no | no step: 4,032 and 4,160 bytes both took 0.1 ms |
 | L2 per core, L3 | 1,310,720 and 26,214,400 bytes | `lscpu` | measured | no | no step at L2 (1,308,672, 1,310,656, 1,310,784 and 1,312,768 bytes took 9.6, 9.9, 10.0 and 9.6 ms). L3 was not swept, because the sweep stops at 5.9 MiB. A cache size belongs to one machine and is not a specification |
-| Script that crosses the 1 MiB offset of the file | +2.0 ms once | `size-cost.mjs split` | measured | no | the offset depends on the document parts before the app script, so the size of a bundle cannot avoid it |
+| Script that crosses the 1 MiB offset of the file | +2.0 ms once | `size-cost.mjs split` | measured | no | the offset depends on the kernel and the document before the app script, so the size of a bundle cannot avoid it |
 | Code cache minimum, streaming | 1,024 bytes | S3, S4, S5 | cited | no | not on the load path of an inline script |
-| Deflate window and stored block | 32,768 and 65,535 bytes | S12 | cited | no | the bundles are inline text. Only the document parts are gzip and base64 |
+| Deflate window and stored block | 32,768 and 65,535 bytes | S12 | cited | no | the bundles are inline text. Only the kernel and the document are gzip and base64 |
 | Disk cache entry | 5 MiB or more | S8 | cited | no | the bundle is inside one `file:` page and has no cache entry of its own |
 | `file:` loader pipe | 65,536 bytes | S14 | cited | no | no step at 64 KiB was measured |
 | JavaScript heap | 4.6 MB used of a limit of 3.76 GB | `Runtime.getHeapUsage`, `performance.memory` | measured | no | 0.12% of the limit |
@@ -172,21 +171,6 @@ The two-byte build of 5d7989e took 62.6 ms, and the same script escaped by hand 
 | Lighthouse total byte weight | 2,731,008 bytes, p10 | S10 | cited | no | a score for network transfer, and a `file:` page transfers nothing |
 
 The style has no limit of its own. The cited threshold covers the main-thread time before the first paint, and no source splits that time between the style and the script. Whether the style shares the task of the app script was not established. The joint inequality needs no split.
-
-## part-worker.js
-
-The bytes of the worker are inside `app.js` as a JSON string, so the check of `app.js` counts them already. The worker evaluates the code on its own thread, where the long task does not apply.
-
-| Constraint | Value | Source or method | Label | Adopted | Reason |
-|---|---|---|---|---|---|
-| Long task | 50 ms | S9 | cited | no | the worker runs off the main thread |
-| Blob in memory | 2 GiB | S7 | cited | no | 211,013 times the worker of 10,177 bytes |
-| Blob embedded in the registration message | 256,000 bytes | S6, `size-cost.mjs worker` with `WDENSE=1` | cited, measured | no | a step exists: 254,000 bytes took 4.2 ms, exactly 256,000 bytes 6.8 ms, and 258,000 bytes 3.7 ms, n = 31. Above the threshold the start is faster, so the threshold is no reason to stay below it |
-| Step above 2 MiB | +1.4 ms | `size-cost.mjs worker` with `WDENSE=1` | measured | no | 2,097,152 bytes took 10.3 ms and 2,099,200 bytes 11.7 ms. The mechanism was not identified |
-| Pages from 4 KiB to 128 KiB | | `size-cost.mjs worker` | measured | no | the start stays between 3.0 and 4.4 ms up to 131,136 bytes |
-| V8 string length | 536,870,888 | S1 | cited | no | 52,753 times the worker |
-
-The check that remains keeps the table, catalog and validator modules out of the worker bundle.
 
 ## license-texts.json.br
 
@@ -206,9 +190,9 @@ The columns and the VEX statements of a run share that string. They come from th
 
 - **The share of start-up code.** The conversion assumes that the cost grows in proportion to the bytes. The split of `graph.js` tested this. The proportional model gave 53.82 × 1,309,726 / 1,810,217 = 38.94 ms for the new `app.js`, and the measurement gave 40.80 ms, 4.8% more. So the bytes that left cost less than the average byte, or part of the start-up does not shrink with the bytes. The measurement cannot tell the two apart. Because k(js) is measured again on each build that moves code out, the check uses the measured figure and not the model. A future split must measure k(js) again in the same way. For the split of `validator.js` the model gave 25.43 ms and the measurement 27.08 ms. The two are not comparable, because it was not measured whether the figure before that split contains the fixed part.
 - **The style and the script in one task.** No source says whether Chromium parses the style in the task of the app script. The joint inequality is the stricter reading.
-- **The fixed part on other pages.** It was measured only on the page of `fixtures/minimum-elements.spdx.json`, where the document parts before the scripts are small.
+- **The fixed part on other pages.** It was measured only on the page of `fixtures/minimum-elements.spdx.json`, where the document before the scripts is small.
 - **The state of the machine.** The reference state rests on one probe figure, 31.0 ms, measured at 5d7989e. The machine was not in that state at any time between 10:58 and 11:56 UTC on 2026-12-23, so the costs come from the ratio, not from a direct run in the reference state. If a later run in the reference state gives a different cost, that run replaces these figures. A slower state never does.
-- **The content of the bytes.** A byte of a string literal, for example the worker bundle inside `app.js`, costs less than a byte of code. The check counts bytes, so moving code into a string does not show as a saving, even when the measured time falls.
+- **The content of the bytes.** A byte of a string literal costs less than a byte of code. The check counts bytes, so moving code into a string does not show as a saving, even when the measured time falls.
 
 ## Measure the costs again
 
@@ -233,9 +217,9 @@ Measure again only when the build changes how Chromium stores the script, for ex
 4. Divide the `median` of each line by its `probe` median. Run `validator`, `app` and `graph` one after the other at least 7 times. Take the median ratio of `app`. For the growth of the validator, take half of the ratio of 2 copies less that of 0 copies. For the fixed part, take the ratio of 0 copies less those of `app` and `graph`. Take the median of each over the runs. Run `style` once and take the ratio of that run. If a bundle has not changed since its last measurement, keep the larger of the old and the new ratio, because the larger ratio gives the stricter limit.
 5. Write each ratio, the size of the bundle that it was measured on, and the commit of that build into `COST` of `test/size-limit.test.ts`, and the ratio of the fixed part into `FIXED_NS`. The test multiplies each ratio by `REFERENCE_PROBE_NS`, 31.0 ms, the probe in the reference state. Write the new figures into this page.
 
-The other modes measure the sweeps of this page: `inline-pad1`, `inline-pad2`, `inline-code`, `worker` and `split`, and `app4x`, `lcp` and `fcp` for the readings that were not adopted. `scripts/size-cost.mjs` lists them at the top. The normal test suite does not run the script.
+The other modes measure the sweeps of this page: `inline-pad1`, `inline-pad2`, `inline-code` and `split`, and `app4x`, `lcp` and `fcp` for the readings that were not adopted. `scripts/size-cost.mjs` lists them at the top. The normal test suite does not run the script.
 
-The sweeps in the tables above were measured at commit 5d7989e on 2026-12-23. They use synthetic pages and do not depend on the build. The sweep sizes are a √2 log grid from 2 KiB to 5.9 MiB, plus points at -2 KiB, -64 bytes, +64 bytes and +2 KiB around each boundary. Each point has 15 runs, and the dense worker points have 31.
+The sweeps in the tables above were measured at commit 5d7989e on 2026-12-23. They use synthetic pages and do not depend on the build. The sweep sizes are a √2 log grid from 2 KiB to 5.9 MiB, plus points at -2 KiB, -64 bytes, +64 bytes and +2 KiB around each boundary. Each point has 15 runs.
 
 ## Sources
 
@@ -248,8 +232,6 @@ All sources were fetched on 2026-12-23 from the main branch. V8 was at 68b3fd703
 | S3 | No code cache for inline scripts | blink `bindings/core/v8/script_streamer.cc`: "We don't generate code caches for inline scripts". `common/features.cc`: `BASE_FEATURE(kInlineScriptCache, base::FEATURE_DISABLED_BY_DEFAULT)` |
 | S4 | No compilation of inline scripts off the main thread | blink `common/features.cc`: `BASE_FEATURE(kPrecompileInlineScripts, base::FEATURE_DISABLED_BY_DEFAULT)` |
 | S5 | Code cache minimum for other scripts | blink `bindings/core/v8/v8_code_cache.cc`: `kMinimalCodeLengthForNonInlineScript = 1024` |
-| S6 | Blob embedded in the registration message | blink `public/mojom/blob/data_element.mojom`: `const uint64 kMaximumEmbeddedDataSize = 256000;` |
-| S7 | Blob limits | `storage/browser/blob/blob_memory_controller.cc`: `limits.max_blob_in_memory_space = base::GiB(2).InBytes();` on 64-bit desktop |
 | S8 | Disk cache entry | `net/disk_cache/simple/simple_backend_impl.cc`: `kMaxFileRatio = 8`, `kMinFileSizeLimit = 5 * 1024 * 1024` |
 | S9 | Long task | Long Tasks API, editor's draft of 2026-11-23: "Long task refers to any of the following occurrences whose duration exceeds 50ms" |
 | S10 | Lighthouse | `core/audits/bootup-time.js`: `p10: 1282, median: 3500`. `total-byte-weight.js`: `p10: 2667 * 1024`. `docs/throttling.md`: "a constant 4x CPU multiplier" |
