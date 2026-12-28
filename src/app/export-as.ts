@@ -2,7 +2,7 @@ import { htmlStem, locationFileName, editedStem } from '../model/export-name.ts'
 import { TOOL_NAME, type ExportClock, type ExportedEdits } from '../model/edited-export.ts';
 import { TOOL_VERSION } from '../model/version.ts';
 import type { Lang } from '../html/page.ts';
-import { text } from './i18n.ts';
+import { text, type CopyKey } from './i18n.ts';
 import { download } from './download.ts';
 import { buildQuestionDialog, type Question, type QuestionDialog } from './question-dialog.ts';
 
@@ -85,7 +85,7 @@ function exportedQuestion(kind: 'other' | 'same', name: string, open: () => void
 interface Writing {
   // Null if the document has the content that was read.
   edits: ExportedEdits | null;
-  json(done: (content: Blob) => void): void;
+  json(done: (content: Blob) => void, failed: (error: unknown) => void): void;
   page(): Promise<Blob>;
 }
 
@@ -111,6 +111,14 @@ export interface ExportNotice {
   unconfirmed: boolean;
 }
 
+interface Problem {
+  key: Extract<CopyKey, 'exportFailed' | 'exportNotWritten'>;
+  name: string;
+  reason: string;
+}
+
+const problemOf = (key: Problem['key'], name: string, error: unknown): Problem => ({ key, name, reason: error instanceof Error ? error.message : String(error) });
+
 interface ExportCommands {
   dialog: QuestionDialog;
   notExported(): boolean;
@@ -129,6 +137,7 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
   let lastExport: ExportedEdits | null = null;
   let exportedUnvalidated = false;
   let unconfirmed: string | null = null;
+  let problem: Problem | null = null;
   let noticeVersion = exportedVersion;
 
   const write = (): Writing => source.write({ now: now(), version: TOOL_VERSION });
@@ -137,51 +146,90 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
     lastExport = null;
     exportedUnvalidated = false;
     unconfirmed = null;
+    problem = null;
   }
 
-  function noteExported(version: unknown, edits: ExportedEdits | null, unsure: string | null = null): void {
+  function failed(name: string, error: unknown): void {
+    forget();
+    problem = problemOf('exportFailed', name, error);
+    noticeVersion = source.version();
+    render();
+  }
+
+  function noteExported(version: unknown, edits: ExportedEdits | null, unsure: string | null = null, unwritten: Problem | null = null): void {
     if (unsure === null) exportedVersion = version;
     noticeVersion = version;
     unconfirmed = unsure;
+    problem = unwritten;
     exportedUnvalidated = !validated();
     lastExport = edits;
     render();
   }
 
   // A frame cannot see whether its embedding page blocked the download, so there an edited document stays not exported.
-  function delivered(name: string, content: Blob, version: unknown, edits: ExportedEdits | null): boolean {
+  function delivered(name: string, content: Blob, version: unknown, edits: ExportedEdits | null, unwritten: Problem | null = null): boolean {
     download(owner, name, content);
     const counted = !host.framed || version === exportedVersion;
-    noteExported(version, edits, counted ? null : name);
+    noteExported(version, edits, counted ? null : name, unwritten);
     return counted;
   }
 
   async function exportAs(): Promise<void> {
-    const version = source.version();
-    const written = write(), { edits } = written;
-    // The picker opens before the compression ends, while the click still counts as a user activation.
-    const page = written.page();
-    const current = locationFileName(host.location.pathname);
-    const name = `${editedStem(htmlStem(current) ?? fileStem(title), edits !== null)}.html`;
-    let chosen = name;
-    let picked = false;
-    if (host.pick) {
-      try {
-        const target = await host.pick(name);
-        if (!target) return;
-        await target.write(await page);
-        chosen = target.name;
-        picked = true;
-      } catch {}
+    const current = locationFileName(host.location.pathname), stem = htmlStem(current) ?? fileStem(title);
+    let name = `${stem}.html`;
+    try {
+      const version = source.version();
+      const written = write(), { edits } = written;
+      // The picker opens before the compression ends, while the click still counts as a user activation.
+      const page = written.page();
+      // The page is awaited after the picker, and an error before that is no unhandled one.
+      page.catch(() => {});
+      name = `${editedStem(stem, edits !== null)}.html`;
+      let chosen = name;
+      let picked = false;
+      let unwritten: Problem | null = null;
+      const target = await host.pick?.(name).catch(() => undefined);
+      if (target === null) return;
+      const html = await page;
+      if (target) {
+        try {
+          await target.write(html);
+          chosen = target.name;
+          picked = true;
+        } catch (error) {
+          unwritten = problemOf('exportNotWritten', target.name, error);
+        }
+      }
+      if (picked) noteExported(version, edits);
+      else if (!delivered(name, html, version, edits, unwritten)) return;
+      const same = picked && chosen === current;
+      dialog.ask(exportedQuestion(same ? 'same' : 'other', chosen, () => {
+        if (same && host.location.protocol === 'file:') host.location.reload();
+        else host.open(URL.createObjectURL(html));
+      }));
+    } catch (error) {
+      failed(name, error);
     }
-    if (picked) noteExported(version, edits);
-    else if (!delivered(name, await page, version, edits)) return;
-    const html = await page;
-    const same = picked && chosen === current;
-    dialog.ask(exportedQuestion(same ? 'same' : 'other', chosen, () => {
-      if (same && host.location.protocol === 'file:') host.location.reload();
-      else host.open(URL.createObjectURL(html));
-    }));
+  }
+
+  function exportJson(): void {
+    const name = `${fileStem(title)}.json`;
+    try {
+      const version = source.version(), { edits, json } = write();
+      json((content) => delivered(name, content, version, edits), (error) => failed(name, error));
+    } catch (error) {
+      failed(name, error);
+    }
+  }
+
+  async function exportHtml(): Promise<void> {
+    const name = `${fileStem(title)}.html`;
+    try {
+      const version = source.version(), { edits, page } = write();
+      delivered(name, await page(), version, edits);
+    } catch (error) {
+      failed(name, error);
+    }
   }
 
   return {
@@ -189,7 +237,8 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
     notExported: () => source.version() !== exportedVersion,
     notice() {
       if (source.version() !== noticeVersion) return { text: '', unconfirmed: false };
-      const parts = unconfirmed === null ? [] : [text(lang(), 'exportUnconfirmed', { name: unconfirmed, button: text(lang(), 'exportReceived') })];
+      const parts = problem === null ? [] : [text(lang(), problem.key, { name: problem.name, reason: problem.reason })];
+      if (unconfirmed !== null) parts.push(text(lang(), 'exportUnconfirmed', { name: unconfirmed, button: text(lang(), 'exportReceived') }));
       if (lastExport) {
         if (lastExport.newInfo === 'none') parts.push(text(lang(), 'exportedWithoutNewCreationInfo'));
         else {
@@ -212,14 +261,8 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
     },
     forget,
     exportAs,
-    exportJson() {
-      const version = source.version(), { edits, json } = write();
-      json((content) => delivered(`${fileStem(title)}.json`, content, version, edits));
-    },
-    exportHtml() {
-      const version = source.version(), { edits, page } = write();
-      void page().then((content) => delivered(`${fileStem(title)}.html`, content, version, edits));
-    },
+    exportJson,
+    exportHtml: () => void exportHtml(),
   };
 }
 

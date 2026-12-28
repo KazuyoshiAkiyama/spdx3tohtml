@@ -155,6 +155,7 @@ The page, the command, and the documents use one plain word for each thing, in E
 - **Copy cell** on the page of a document over the heap limit says that the cell was copied, or that the browser did not allow the copy.
 - A relationship with very many licenses no longer slows the tables. One with 50,000 declared licenses took 3.7 s.
 - When you choose the root elements of a collection after a delete, the page no longer replaces a `rootElement` that has a read-only element written inside it. The page keeps the value and says that elements of the Security profile are read-only. In 0.13.0 the page replaced the value, and that element was lost without a message.
+- An export that fails says so, with the reason. Before, nothing happened on the page. When the chosen file cannot be written, the page also says that the browser was asked to download the page instead.
 - The table stays at its place when an edit or its Undo changes the rows. Before, a table went back to its first row when the focus was outside it, such as after a click on **Undo**.
 
 ## 0.13.0 - 2026-12-25

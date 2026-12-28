@@ -113,7 +113,7 @@ export function mount({ root, side, findings, kernel, parts, lang, mode = 'view'
         const edited = newCreationInfo(side, clock), json = () => exportPieces(side, edited?.operations);
         return {
           edits: edited?.edits ?? null,
-          json: (done) => questions(turn).ask(jsonBlob(json()), done),
+          json: (done, failed) => questions(turn).ask(jsonBlob(json()), done, failed),
           page: () => kernelPageBlob({ ...parts, lang }, json(), kernel, turn),
         };
       },

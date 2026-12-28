@@ -5,12 +5,17 @@ export function questions(turn?: () => Promise<void>) {
   let last = 0;
   return {
     drop(): void { last += 1; },
-    ask<T>(steps: Generator<void, T>, done: (answer: T) => void): void {
+    ask<T>(steps: Generator<void, T>, done: (answer: T) => void, failed: (error: unknown) => void = (error) => { throw error; }): void {
       const own = ++last;
       const go = (): void => {
         const start = performance.now();
         for (;;) {
-          const step = steps.next();
+          let step;
+          try {
+            step = steps.next();
+          } catch (error) {
+            return failed(error);
+          }
           if (step.done) return done(step.value);
           if (turn && performance.now() - start > TASK_MS) return void turn().then(() => { if (own === last) go(); });
         }

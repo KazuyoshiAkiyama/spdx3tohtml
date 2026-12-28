@@ -28,7 +28,7 @@ interface Picked {
   written: string | null;
 }
 
-function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null, title = 'spdx3tohtml', source = SOURCE, framed = false) {
+function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null, title = 'spdx3tohtml', source = SOURCE, framed = false, writeError?: Error) {
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
@@ -44,6 +44,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
       pick: async (proposed) => {
         const pick: Picked = { proposed, written: null };
         picks.push(pick);
+        if (writeError) return { name: 'mine.html', write: () => Promise.reject(writeError) };
         const name = choose(proposed);
         return name === null ? null : { name, write: async (content) => { pick.written = await content.text(); } };
       },
@@ -100,6 +101,8 @@ type Root = { '@graph': Record<string, unknown>[]; [key: string]: unknown };
 async function embedded(html: string | null | undefined): Promise<Root> {
   return JSON.parse(await embeddedJson(html ?? ''));
 }
+
+const notice = (find: ReturnType<typeof open>['find']): string | null => (find('[data-role="export-notice"]').hidden ? null : find('[data-role="export-notice-text"]').textContent);
 
 function downloads(owner: Document): { names: string[]; restore(): void } {
   const names: string[] = [];
@@ -686,6 +689,57 @@ describe('Export as', () => {
     assert.equal(find('[data-role="not-exported"]').hidden, false);
   });
 
+  it('says why it exported nothing, keeps the mark, and says it no longer after an export that works', async () => {
+    const { click, edit, settle, dialog, find } = open('/work/report.html', 'file:');
+    const seen = downloads(globalThis.document), { CompressionStream: packs, Blob: blobs } = globalThis;
+    const broken = class { constructor() { throw new RangeError('Out of space'); } };
+    const failing = async (kind: string): Promise<string> => {
+      Object.assign(globalThis, kind === 'export-json' ? { Blob: broken } : { CompressionStream: broken });
+      try {
+        click(`header button[data-role="${kind}"]`);
+        await settle();
+      } finally {
+        Object.assign(globalThis, { CompressionStream: packs, Blob: blobs });
+      }
+      return notice(find) ?? '';
+    };
+    try {
+      edit('2.0');
+      for (const [kind, name] of [['export-json', 'spdx3tohtml.json'], ['export-html', 'spdx3tohtml.html'], ['export-as', 'report.edited.html']] as const) {
+        assert.equal(await failing(kind), `Nothing was exported to ${name}, because of an error: Out of space`);
+        assert.equal(find('[data-role="export-notice"]').hidden, false);
+        assert.equal(find('button[data-role="export-notice-received"]').hidden, true);
+        assert.equal(find('[data-role="not-exported"]').hidden, false);
+      }
+      assert.deepEqual(seen.names, []);
+      assert.equal(dialog.hasAttribute('open'), false);
+      click('button[data-lang="ja"]');
+      assert.equal(notice(find), 'エラーのため、report.edited.html には何もエクスポートしていません: Out of space');
+      click('button[data-lang="en"]');
+      click('header button[data-role="export-json"]');
+      await settle();
+      assert.doesNotMatch(notice(find) ?? '', /error/);
+      assert.equal(find('[data-role="not-exported"]').hidden, true);
+    } finally {
+      seen.restore();
+    }
+  });
+
+  it('says that the chosen file could not be written when it downloads instead', async () => {
+    const { click, edit, settle, dialog, find } = open('/work/report.html', 'file:', (name) => name, undefined, undefined, false, new Error('The disk is full'));
+    const seen = downloads(globalThis.document);
+    try {
+      edit('2.0');
+      click('header button[data-role="export-as"]');
+      await settle();
+      assert.deepEqual(seen.names, ['report.edited.html']);
+      assert.match(notice(find) ?? '', /^mine\.html could not be written, because of an error: The disk is full\. The browser was asked to download the page instead\./);
+      assert.equal(dialog.dataset['kind'], 'other');
+    } finally {
+      seen.restore();
+    }
+  });
+
   it('downloads under the same proposed name where the browser has no save picker', async () => {
     const { click, edit, key, settle, dialog, opened, reloads } = open('/work/report.html', 'file:');
     const seen = downloads(globalThis.document);
@@ -778,7 +832,6 @@ describe('Export as', () => {
 describe('exporting from a page in a frame', () => {
   // An embedding page that sandboxes the frame without allow-downloads blocks the download, and the page sees no sign of it.
   const framed = (choose?: (proposed: string) => string | null) => open('/sbom.html', 'http:', choose, 'sbom', SOURCE, true);
-  const notice = (find: ReturnType<typeof open>['find']): string | null => (find('[data-role="export-notice"]').hidden ? null : find('[data-role="export-notice-text"]').textContent);
 
   const EXPORTED = 'The file is an edited document with a new CreationInfo, which spdx3tohtml created during the export. The document identifier is now urn:doc.edited. The hashes and each PackageVerificationCode are written as they were read, and may no longer match the edited content. The command spdx3tohtml rehash computes each PackageVerificationCode again.';
 
