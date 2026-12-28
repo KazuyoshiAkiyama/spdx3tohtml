@@ -142,6 +142,13 @@ describe('the name of a card', () => {
     assert.equal(doc.card('zstd').node, doc.node('a'));
   });
 
+  it('is that of the first package if the Build has no name before a colon', () => {
+    for (const name of [undefined, ':do_x']) {
+      const doc = opened({ ...build('https://a.example/build'), name }, installs('b', 'a'), joins('https://a.example/build', 'hasOutput', 'a', 'b'));
+      assert.deepEqual(doc.cards(), ['a']);
+    }
+  });
+
   it('is that of the package if there is only one', () => {
     assert.deepEqual(opened(recipe('r'), installs('a'), joins('r', 'generates', 'a')).cards(), ['a']);
   });

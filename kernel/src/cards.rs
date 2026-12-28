@@ -340,6 +340,7 @@ fn name_card(members: &[Member], names: &[Cow<str>], ranks: &[u32], roles: &Role
     for member in of_section(BUILD) {
         match roles.0[member.node as usize] {
             Some(_) => of_recipes.push(member.name),
+            None if names[member.name as usize + 1].is_empty() => {}
             None => of_builds.push(member.name + 1),
         }
     }
@@ -393,8 +394,12 @@ fn gather<'a>(tabs: &'a Tabs, links: &Links, roles: &Roles) -> (Vec<Member>, Vec
                 let label = tabs.node_label(node).map(|label| label.to_str());
                 let label = label.unwrap_or_default();
                 let is_build = section == BUILD && roles.0[node as usize].is_none();
-                let of_recipe =
-                    is_build.then(|| label.split(':').next().unwrap_or_default().to_string());
+                // Without a name it is empty.
+                let of_recipe = is_build.then(|| {
+                    let name = tabs.text(tabs.node(node).object(), Property::Name);
+                    let name = name.map_or(String::new(), |name| name.to_string());
+                    name.split(':').next().unwrap_or_default().to_string()
+                });
                 members.push(Member {
                     card,
                     section,
