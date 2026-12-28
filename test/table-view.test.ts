@@ -359,6 +359,35 @@ describe('table pages', () => {
     assert.equal(names()[0], 'p0000');
   });
 
+  it('goes to the top on a new sort', async (t) => {
+    // Tabulator warns once of the pinned column.
+    t.mock.method(console, 'warn', () => {});
+    const { names, find, click } = open(docOf(['b', 'a'].map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name }))), { grid: mountTabulator });
+    const drawn = async (first: string): Promise<void> => {
+      for (let turn = 0; turn < 200 && names()[0] !== first; turn += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+      // The table takes its place in the turn after its rows.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.equal(names()[0], first);
+    };
+    await drawn('b');
+    const holder = find('.tabulator-tableholder');
+    holder.scrollTop = 40;
+    click('.tabulator-header button[data-column="name"]');
+    await drawn('a');
+    assert.notEqual(holder.scrollTop, 40);
+  });
+
+  it('closes the menu of a row when the page turns, as after a long press that leaves the page field', () => {
+    const { find, click, names, root } = open(MANY, UNCHECKED);
+    const field = find<HTMLInputElement>('input[data-role="page-number"]');
+    field.value = '2';
+    click(`${ROW} button[data-role="row-menu-open"]`);
+    assert.ok(root.querySelector('[data-role="row-menu"]'));
+    fire(field, 'change');
+    assert.equal(names()[0], 'p1000');
+    assert.equal(root.querySelector('[data-role="row-menu"]'), null);
+  });
+
   it('shows no page field on a tab of at most 1,000 rows', () => {
     const { root } = open();
     assert.equal(root.querySelector('[data-role="table-pager"]'), null);

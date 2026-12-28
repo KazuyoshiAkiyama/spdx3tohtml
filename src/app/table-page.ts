@@ -814,7 +814,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     const { step, column } = arrowTurnEdge;
     arrowTurnEdge = null;
     const target = step === 1 ? rows[0] : rows.at(-1);
-    if (target && focusIsFree(body)) made.scrollToElement(target.key, true, column);
+    if (target) made.scrollToElement(target.key, true, column);
   }
 
   return {
