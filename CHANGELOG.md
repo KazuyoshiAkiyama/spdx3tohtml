@@ -18,7 +18,7 @@ The page has a third view, the package tree. It shows which packages belong toge
 - When a long press opens the menu of a row under the finger, lifting the finger chooses nothing. Near an edge of the screen it could choose the item under the finger.
 - A second right click on a heading keeps the menu of the page. Near the right edge, the menu of the browser could open over it.
 - The focus stays on the row of a table when the window or the panel changes its size.
-- In a browser on WebKit, as Safari, a copy of a hidden column alone leaves the clipboard as it is. It emptied the clipboard.
+- In Firefox and Safari, a copy of a hidden column alone leaves the clipboard as it is. It could empty the clipboard.
 
 ### Known limits
 
