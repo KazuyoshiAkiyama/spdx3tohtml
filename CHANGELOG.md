@@ -23,7 +23,7 @@ The page has a third view, the package tree. It shows which packages belong toge
 ### Known limits
 
 - While a filter with many thousand values is set, a step takes longer than in 0.14.0, because the page stores the whole filter with each step. With 78,000 values, a click on a row takes 0.17 s in place of 0.04 s.
-- The package tree opens slowly for a document whose root packages contain each other in a long chain, because each of them lists everything below it. A chain of 1,000 packages takes 0.3 s, and one of 3,000 takes 2.6 s. None of the 64 real documents that were tried has such a chain.
+- If thousands of root packages contain each other, the package tree shows the contents of an inner root only below that root, not also below the outer ones. Listing them everywhere would stop the page. A chain of 1,000 root packages is still listed in full. None of the 62 real documents that were tried has such roots.
 - Safari itself, and a real phone, were not tried. The page was checked in Chromium, in Firefox 162, and in WebKit 27.2, the engine of Safari, all on Linux.
 
 ## 0.14.0 - 2026-12-28

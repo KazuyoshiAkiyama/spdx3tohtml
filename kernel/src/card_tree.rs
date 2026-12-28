@@ -8,6 +8,9 @@ use crate::tabs::{Fact, Property, Tabs, join, seconds};
 use spdx3_rs::json_string;
 use std::collections::BTreeSet;
 
+/// How many more nodes than the document has the search for the contents of the roots can visit.
+const MOST_REPEATED: usize = 1_000_000;
+
 pub struct Tree {
     /// A card and one below it.
     children: Pairs,
@@ -73,17 +76,36 @@ impl Tree {
             .map(|&root| (card_of[root as usize], root))
             .collect();
         in_cards.sort_unstable();
+        let is_root: BTreeSet<u32> = roots.iter().copied().collect();
+        let most = card_of.len() + MOST_REPEATED;
+        // Below each card with a root, what its roots contain. None if that visits more than `most` nodes.
+        let contents = |most: usize, stops_at_roots: bool| {
+            let mut visited = 0;
+            let of_cards = in_cards.chunk_by(|a, b| a.0 == b.0).map(|of_card| {
+                let card = of_card[0].0;
+                let mut held = BTreeSet::new();
+                for &(_, root) in of_card {
+                    walk(root, &mut held, &|node| {
+                        let is_other = card_of[node as usize] != card && is_root.contains(&node);
+                        match stops_at_roots && is_other {
+                            true => Vec::new(),
+                            false => nodes_of(tabs.joined(node, Fact::Contains)).collect(),
+                        }
+                    });
+                }
+                visited += held.len();
+                (visited <= most).then_some((of_card, held))
+            });
+            of_cards.collect::<Option<Vec<_>>>()
+        };
+        let contents = contents(most, false)
+            .or_else(|| contents(usize::MAX, true))
+            .expect("the second search has no limit");
         let mut tops_of_roots = Vec::new();
-        for of_card in in_cards.chunk_by(|a, b| a.0 == b.0) {
+        for (of_card, mut held) in contents {
             let card = of_card[0].0;
             tops_of_roots.push(card);
             let of_card: Vec<u32> = of_card.iter().map(|&(_, root)| root).collect();
-            let mut held = BTreeSet::new();
-            for &root in &of_card {
-                walk(root, &mut held, &|node| {
-                    nodes_of(tabs.joined(node, Fact::Contains)).collect()
-                });
-            }
             let inputs = links.inputs(&of_card).into_iter();
             held.extend(inputs.filter(|&input| links.is_product(tabs, input)));
             let mut contents: BTreeSet<u32> = held

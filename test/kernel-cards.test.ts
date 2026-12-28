@@ -341,6 +341,22 @@ describe('the tree', () => {
     }
   });
 
+  it('has the contents of an inner root only below it if thousands of roots contain each other', () => {
+    const ids = (count: number, name: string) => Array.from({ length: count }, (_, at) => `${name}${at}`);
+    const nested = (roots: string[], parts: string[], ...contains: Item[][]) => opened(root(...roots), installs(...roots, ...parts), ...contains);
+    const chain = (count: number) => { const all = ids(count, 'd'); return nested(all, [], all.slice(1).map((id, at) => joins(all[at]!, 'contains', id))); };
+    assert.equal(chain(1000).below('d0').length, 999);
+    const tops = ids(1000, 't'), parts = ids(10_000, 'p');
+    const large = [chain(17_000), nested(['box', ...tops], parts, [joins('box', 'contains', ...parts), ...tops.map((id) => joins(id, 'contains', 'box'))])];
+    for (const [at, first, inner] of [[0, 'd0', 'd1'], [1, 't0', 'box']] as const) {
+      const doc = large[at]!, start = performance.now();
+      assert.equal(cardFacts(doc.kernel).outside, 0);
+      // 0.1 s. Without a limit, the chain ends in a trap and the other takes 4 s.
+      assert.ok(performance.now() - start < 2000, first);
+      assert.deepEqual(doc.names(childrenOf(doc.kernel, cardOf(doc.kernel, doc.node(first))!, 0, 5)), [inner]);
+    }
+  });
+
   it('can be 50,000 cards deep', () => {
     const ids = Array.from({ length: 50_000 }, (_, at) => `d${at}`), chain = (type: string) => ids.slice(1).map((id, at) => joins(ids[at]!, type, id));
     for (const type of ['dependsOn', 'contains']) {
