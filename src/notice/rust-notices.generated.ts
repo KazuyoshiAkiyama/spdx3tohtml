@@ -4,7 +4,7 @@ import type { PackageNotice } from './notices.ts';
 export const RUST_NOTICES: readonly PackageNotice[] = [
   {
     "name": "spdx3-rs",
-    "version": "0.0.2",
+    "version": "0.1.0",
     "license": "MIT OR Apache-2.0",
     "basis": {
       "kind": "compiled"

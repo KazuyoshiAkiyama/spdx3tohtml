@@ -54,7 +54,7 @@ Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replace
 
 `kernel/` is a Rust crate that reads an SPDX document and answers the questions of the page. Its build is the WebAssembly module `kernel/kernel.wasm`, which `dist/kernel.wasm.gz` holds compressed. `src/kernel/` holds the TypeScript that calls it. The page and the command both run on it.
 
-`npm run build` and `npm test` build the kernel first. They need [rustup](https://rustup.rs), which installs the version of Rust that `kernel/rust-toolchain.toml` names, with its WebAssembly target. The first build fetches [spdx3-rs](https://github.com/KazuyoshiAkiyama/spdx3-rs) at the commit that `kernel/Cargo.toml` names. An install of spdx3tohtml from its git repository runs this build too, so it needs rustup. An install from npm does not.
+`npm run build` and `npm test` build the kernel first. They need [rustup](https://rustup.rs), which installs the version of Rust that `kernel/rust-toolchain.toml` names, with its WebAssembly target. The first build fetches [spdx3-rs](https://crates.io/crates/spdx3-rs) from crates.io, in the version that `kernel/Cargo.toml` names. An install of spdx3tohtml from its git repository runs this build too, so it needs rustup. An install from npm does not.
 
 **Without Rust.** You can change and test everything except `kernel/` in these steps.
 

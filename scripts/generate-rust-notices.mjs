@@ -26,6 +26,7 @@ function ofCrate(id) {
   return notice(id.slice(0, at), id.slice(at + 1), plain(license), plain(text));
 }
 const named = new Set([...readFileSync(new URL('kernel/kernel.wasm', root), 'latin1').matchAll(/\/([\w-]+-\d+\.\d+\.\d+)\/src\//g)].map(([, id]) => id));
+named.delete(`spdx3-rs-${library}`); // It has its own notice below.
 
 const notices = [
   notice('spdx3-rs', library, 'MIT OR Apache-2.0', mit('2026 Kazuyoshi Akiyama')),

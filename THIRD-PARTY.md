@@ -531,7 +531,7 @@ The source of this package also holds these legal notices:
 /*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */
 ```
 
-### spdx3-rs 0.0.2
+### spdx3-rs 0.1.0
 
 License: MIT OR Apache-2.0. The WebAssembly module of spdx3tohtml, dist/kernel.wasm.gz, contains code of this package.
 
