@@ -119,6 +119,13 @@ describe('what has no card', () => {
     }
   });
 
+  it('but a product that is an input, and a maker or a source of what has no card itself, has one', () => {
+    for (const type of ['generates', 'packagedBy']) {
+      const doc = opened(root('app'), installs('app', 'lib', 'mid', 'end'), build('b'), joins('b', 'hasOutput', 'app'), joins('b', 'hasInput', 'lib'), joins('lib', type, 'mid'), joins('mid', type, 'end'));
+      assert.deepEqual([doc.cards(), doc.below('app'), cardFacts(doc.kernel).unusedSources], [['app', 'end', 'lib'], ['lib'], 0], type);
+    }
+  });
+
   it('a relationship of a package with itself changes nothing', () => {
     const doc = opened(packages('a', 'b'), ['dependsOn', 'contains', 'generates', 'packagedBy'].map((type) => joins('a', type, 'a')));
     assert.deepEqual([doc.cards(), doc.below('a')], [['a', 'b'], []]);

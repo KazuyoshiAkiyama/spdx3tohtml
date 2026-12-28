@@ -275,11 +275,11 @@ impl Roles {
         for &root in roots {
             roles.set(root, Role::Main);
         }
-        roles.give_places(links);
+        roles.give_places(tabs, links);
         (roles, guesses)
     }
     /// Gives a card to each recipe and source that would be on none, except the sources that only the Builds of idle recipes use. Such a Build has no output, and nothing else tells whose it is.
-    fn give_places(&mut self, links: &Links) {
+    fn give_places(&mut self, tabs: &Tabs, links: &Links) {
         self.keep_dependencies(links);
         let mut has_output = vec![false; self.0.len()];
         for &(_, build) in &links.outputs {
@@ -298,7 +298,9 @@ impl Roles {
                 .flat_map(move |&package| seconds(pairs, package))
         };
         let placed = on_cards(&links.recipes).chain(on_cards(&links.packaged));
-        for node in placed.chain(links.inputs(&main)) {
+        // A card does not list its inputs that are products.
+        let inputs = links.inputs(&main).into_iter();
+        for node in placed.chain(inputs.filter(|&input| !links.is_product(tabs, input))) {
             needs_place[node as usize] = false;
         }
         for role in [Role::Recipe, Role::Source] {
