@@ -260,6 +260,14 @@ describe('the facts of a package', () => {
     assert.equal(globalThis.document.activeElement!.textContent, whole);
   });
 
+  it('have a line for each CPE, and cut none in two', () => {
+    const cpes = Array.from({ length: 5 }, (_, at) => `cpe:2.3:a:maker:${'x'.repeat(80)}:${at}`);
+    const page = factsOf({ externalIdentifier: cpes.map((identifier) => ({ type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier })) });
+    assert.equal(page.lines()['CPE'], `${cpes.slice(0, 3).join('\n')}Show the whole text`);
+    page.click('button[data-role="card-fact-whole"]');
+    assert.equal(page.lines()['CPE'], cpes.join('\n'));
+  });
+
   it('lead from a license to its row', () => {
     const page = factsOf({}, others);
     page.click('[data-fact="declared"] button');

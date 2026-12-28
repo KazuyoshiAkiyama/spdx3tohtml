@@ -13,6 +13,9 @@ const COLUMNS = ['supplier', 'originator', 'declared', 'concluded', 'homePage', 
 const ADDRESSES: readonly string[] = ['homePage', 'download'];
 // At most this many characters of a text show at first. It cuts no character in two.
 const START = /^.{0,200}/su;
+// These have a line for each identifier, which holds no space, and show at most this many lines at first.
+const IDENTIFIERS: readonly string[] = ['purl', 'cpe'];
+const LINES = 3;
 
 // `cells` are those of the package in the table.
 export function packageFacts(owner: Document, lang: Lang, element: JsonObject, cells: Cells, goTo: (node: number) => void): HTMLElement {
@@ -27,10 +30,17 @@ export function packageFacts(owner: Document, lang: Lang, element: JsonObject, c
   }
   function addText(id: string, label: string, whole: string): void {
     if (whole === '' || whole === 'NOASSERTION') return;
-    const href = ADDRESSES.includes(id) ? webAddress(whole) : null, start = START.exec(whole)![0];
+    if (IDENTIFIERS.includes(id)) {
+      const lines = whole.split(', ');
+      return addStart(id, label, lines.join('\n'), lines.slice(0, LINES).join('\n'), '');
+    }
+    const href = ADDRESSES.includes(id) ? webAddress(whole) : null;
     if (href !== null) return add(id, label, webLink(owner, href, whole));
+    addStart(id, label, whole, START.exec(whole)![0], '…');
+  }
+  function addStart(id: string, label: string, whole: string, start: string, mark: string): void {
     if (start === whole) return add(id, label, whole);
-    const content = el(owner, 'span', { text: `${start}…` });
+    const content = el(owner, 'span', { text: `${start}${mark}` });
     content.tabIndex = -1;
     content.append(action(owner, 'card-fact-whole', text(lang, 'factWhole'), () => {
       content.textContent = whole;
