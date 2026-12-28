@@ -988,6 +988,8 @@ header input[type="search"] {
 
 .card-member-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
+.card-member-note { display: block; color: var(--muted); font-size: 0.85em; white-space: pre-line; }
+
 .card-member-kind { max-width: 45%; overflow-wrap: anywhere; text-align: right; }
 
 .view-notice {

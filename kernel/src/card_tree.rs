@@ -4,7 +4,7 @@ use crate::cards::{
     Card, Cards, DEPENDENCIES, INSTALLED, Links, Member, Pairs, SECTIONS, joined_to, ranked,
 };
 use crate::graph::NONE;
-use crate::packages::nodes_of;
+use crate::packages::{Seen, nodes_of};
 use crate::scope::referrers;
 use crate::state::{weights_of, with, words_of};
 use crate::tabs::{End, Fact, Property, Tabs, join};
@@ -395,14 +395,21 @@ impl Cards {
         format!("[{}]", ties.collect::<Vec<_>>().join(","))
     }
 
-    fn sections(&self, card: u32) -> String {
+    fn sections(&self, tabs: &Tabs, card: u32) -> String {
         let members = self.members_of(card);
+        let mut seen = Seen::new(tabs);
         let sections = (0..).zip(SECTIONS).map(|(section, name)| {
             let members = members.iter().filter(|member| member.section == section);
             let members = members.map(
                 |&Member {
                      node, is_inferred, ..
-                 }| { format!(r#"{{"node":{node},"isInferred":{is_inferred}}}"#) },
+                 }| {
+                    let files = match section {
+                        INSTALLED => tabs.file_count(node, &mut seen),
+                        _ => 0,
+                    };
+                    format!(r#"{{"node":{node},"isInferred":{is_inferred},"files":{files}}}"#)
+                },
             );
             format!(r#""{name}":[{}]"#, members.collect::<Vec<_>>().join(","))
         });
@@ -507,7 +514,7 @@ extern "C" fn path_to_card(card: u32) {
 
 #[unsafe(no_mangle)]
 extern "C" fn card_sections(card: u32) {
-    answer(|cards, _| cards.sections(card))
+    answer(|cards, tabs| cards.sections(tabs, card))
 }
 
 /// With 1 the cards that depend on the card, else those that it depends on.

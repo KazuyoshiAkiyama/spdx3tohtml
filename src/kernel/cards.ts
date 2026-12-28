@@ -14,7 +14,8 @@ export interface CardList<T> { items: T[]; total: number }
 export interface CardFacts { cards: number; outside: number; idleRecipes: number; unusedSources: number }
 // Another card that a card depends on, or that depends on it, with the relationships between them. `scope` is '' for one without a scope, and `via` is as in `Child`.
 export interface Tie { node: number; name: string; version: string; via: string | null; kinds: { type: string; scope: string }[] }
-export interface Member { node: number; isInferred: boolean }
+// `files` is how many files an installed package contains, and 0 in the other sections.
+export interface Member { node: number; isInferred: boolean; files: number }
 
 // The first question about a version makes its cards.
 function ask<T>(kernel: Kernel, name: string, args: readonly number[] = [], input?: string): T {

@@ -5,6 +5,7 @@ import { text, type CopyKey } from './i18n.ts';
 import { packageFacts } from './package-facts.ts';
 import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
+import { str, type JsonObject } from '../model/json.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
 import { VEX_STATUSES, type VexStatus } from '../model/vex.ts';
 import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
@@ -242,19 +243,29 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     page.showView('table');
   });
 
-  function memberRow({ node, isInferred }: Member): HTMLElement {
+  // What a member has beside its name: its files, the type, the times and the parameters of a Build, or where a source comes from.
+  function memberNote(section: Section, element: JsonObject, files: number): string {
+    const parameters = element['build_parameter'], count = Array.isArray(parameters) ? parameters.length : 0, location = section === 'sources' ? str(element, 'software_downloadLocation') : '';
+    const times = [str(element, 'build_buildStartTime'), str(element, 'build_buildEndTime')].filter((time) => time !== '').join(' – ');
+    return [files > 0 ? say('memberFiles', { count: files }) : '', str(element, 'build_buildType'), times, count > 0 ? say('memberParameters', { count }) : '', location === 'NOASSERTION' ? '' : location].filter((part) => part !== '').join('\n');
+  }
+
+  const memberRow = (section: Section) => ({ node, isInferred, files }: Member): HTMLElement => {
     const element = elementAt(side, node), version = element['software_packageVersion'], purpose = element['software_primaryPurpose'], name = nodeLabel(element);
     const made = el(owner, 'li', { dataRole: 'card-member' }), go = action(owner, 'card-member-row', say('memberRow'), () => showRow(node), 'link');
     if (isInferred) made.dataset['inferred'] = 'true';
     go.dataset['node'] = String(node);
     go.setAttribute('aria-label', `${say('memberRow')}: ${name}`);
+    const what = el(owner, 'span', { className: 'card-member-name', text: typeof version === 'string' ? `${name} ${version}` : name });
+    const note = memberNote(section, element, files);
+    if (note !== '') what.append(el(owner, 'span', { className: 'card-member-note', text: note }));
     made.append(
-      el(owner, 'span', { className: 'card-member-name', text: typeof version === 'string' ? `${name} ${version}` : name }),
+      what,
       el(owner, 'span', { className: 'card-member-kind', text: typeof purpose === 'string' ? purpose : primaryType(element).replace(/^.*_/, '') }),
       go,
     );
     return made;
-  }
+  };
 
   const showCard = user((node: number) => {
     page.showInPackages(node);
@@ -330,7 +341,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       ...part('needs', 'sectionNeeds', ties.needs, tieRow),
       ...part('neededBy', 'sectionNeededBy', ties.neededBy, tieRow),
       ...part('vulnerabilities', 'tabVulnerabilities', vulnerabilities(members), vulnerabilityRow),
-      ...SECTIONS.flatMap((section) => part(section, SECTION_LABEL[section], members[section], memberRow)),
+      ...SECTIONS.flatMap((section) => part(section, SECTION_LABEL[section], members[section], memberRow(section))),
     );
   }
 

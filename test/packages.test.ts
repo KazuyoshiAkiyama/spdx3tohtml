@@ -214,6 +214,16 @@ describe('the details of a card', () => {
     assert.equal(globalThis.document.activeElement, page.root.querySelectorAll('button[data-role="card-tie-card"]')[5]);
   });
 
+  it('say how many files a package has, what a Build is, and where a source comes from', () => {
+    const page = open(documentOf([
+      packaged('a', { software_downloadLocation: 'https://a.example/a' }), packaged('a-dev'), packaged('src', { software_primaryPurpose: 'source', software_downloadLocation: 'https://a.example/a.tar' }), packaged('src2', { software_primaryPurpose: 'source', software_downloadLocation: 'NOASSERTION' }),
+      { type: 'software_File', spdxId: 'urn:f1', name: 'f1' }, { type: 'software_File', spdxId: 'urn:f2', name: 'f2' }, joins('a', 'contains', 'f1', 'f2'),
+      { type: 'build_Build', spdxId: 'urn:b', name: 'b', build_buildType: 'urn:make', build_buildStartTime: '2026-01-01T00:00:00Z', build_parameter: [{ type: 'DictionaryEntry', key: 'k', value: 'v' }] }, joins('b', 'hasOutput', 'a', 'a-dev'), joins('b', 'hasInput', 'src', 'src2'),
+    ]), '#page=packages&el=urn%3Aa');
+    const notes = Object.fromEntries([...page.root.querySelectorAll('[data-role="card-member"]')].map((line) => [line.querySelector('.card-member-name')!.firstChild!.textContent, line.querySelector('.card-member-note')?.textContent ?? null]));
+    assert.deepEqual(notes, { a: 'Files: 2', 'a-dev': null, b: 'urn:make\n2026-01-01T00:00:00Z\nParameters: 1', src: 'https://a.example/a.tar', src2: null });
+  });
+
   it('change without new rows in the tree', () => {
     const page = open(), before = page.rows();
     page.choose('app');

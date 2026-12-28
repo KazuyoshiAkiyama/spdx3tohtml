@@ -419,14 +419,7 @@ impl Cells {
                     FILE
                 });
             }
-            Reads::FileCount => {
-                return Cell::Number(
-                    tabs.contents(row, seen)
-                        .iter()
-                        .filter(|&&member| tabs.kind(member).tab == FILES)
-                        .count() as u32,
-                );
-            }
+            Reads::FileCount => return Cell::Number(tabs.file_count(row, seen)),
             Reads::DependencyCount => return Cell::Number(tabs.dependencies(row).len() as u32),
             Reads::Given | Reads::Product | Reads::Change => {
                 unreachable!("these cells need no object")
