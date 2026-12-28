@@ -186,7 +186,7 @@ describe('the diff of the fixture pair', () => {
 
 describe('the diff of a document with itself', () => {
   it('is empty after every spdxId and the order changed, without a fetched sample', () => {
-    for (const name of ['rich-sample.spdx.json', 'vex/sbom.spdx.json', 'agl-base-files.spdx.json', 'diff/after.spdx.json']) {
+    for (const name of ['yocto-like-sample.spdx.json', 'vex/sbom.spdx.json', 'agl-base-files.spdx.json', 'diff/after.spdx.json']) {
       const text = fixture(name);
       assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(withNewIdsReversed(text)), NO_VEX)), 0, name);
     }
@@ -197,7 +197,7 @@ describe('the diff of a document with itself', () => {
       if (Array.isArray(value)) return value.map(turned).reverse();
       return typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).reverse().map(([key, held]) => [key, held === undefined ? null : turned(held)])) : value;
     };
-    const text = fixture('rich-sample.spdx.json');
+    const text = fixture('yocto-like-sample.spdx.json');
     assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(JSON.stringify(turned(JSON.parse(text) as Json))), NO_VEX)), 0);
   });
 });

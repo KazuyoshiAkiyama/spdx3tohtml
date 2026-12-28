@@ -153,7 +153,7 @@ Do not add `allow-same-origin` when the page comes from the origin of your appli
 
 ### What works with which tokens
 
-The table gives what Chromium did with a page of `fixtures/rich-sample.spdx.json` in a frame served over HTTP from `127.0.0.1`, for each value of the `sandbox` attribute. Each row adds its tokens to the row above it.
+The table gives what Chromium did with a page of `fixtures/yocto-like-sample.spdx.json` in a frame served over HTTP from `127.0.0.1`, for each value of the `sandbox` attribute. Each row adds its tokens to the row above it.
 
 | Attributes | What works | What does not work |
 | --- | --- | --- |

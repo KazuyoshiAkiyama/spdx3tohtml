@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { olderEdition } from '../scripts/gen-rich-sample-old.mjs';
+import { olderEdition } from '../scripts/gen-yocto-like-sample-old.mjs';
 import { change, removeNode } from '../src/kernel/index.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { parseOpenVex } from '../src/model/openvex.ts';
@@ -64,10 +64,10 @@ describe('the kernel compares two documents as the code of today does', () => {
     for (const [before, after] of [[one, other], [other, one]] as const) for (const statements of [[], vex]) compare(`${before} > ${after}`, { before: fixture(before), after: fixture(after), vex: statements });
   });
 
-  it('for the rich sample and its older edition, in both orders', () => {
-    const rich = fixture('rich-sample.spdx.json'), old = JSON.stringify(olderEdition(JSON.parse(rich)));
-    compare('old > rich', { before: old, after: rich, vex: [] });
-    compare('rich > old', { before: rich, after: old, vex: [] });
+  it('for the Yocto-like sample and its older edition, in both orders', () => {
+    const sample = fixture('yocto-like-sample.spdx.json'), old = JSON.stringify(olderEdition(JSON.parse(sample)));
+    compare('old > sample', { before: old, after: sample, vex: [] });
+    compare('sample > old', { before: sample, after: old, vex: [] });
   });
 
   it('for random edits of each fixture', () => {

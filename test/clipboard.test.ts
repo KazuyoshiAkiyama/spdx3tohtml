@@ -726,10 +726,10 @@ describe('graph copy and paste', () => {
   });
 
   it('leaves out each element that loses a reference it requires, keeps one that loses only optional ones, and pastes a valid document', async () => {
-    const rich = open('view', 'graph', { source: fixture('rich-sample.spdx.json') });
-    const graph = graphOf(rich.mounted.getDocument());
+    const sample = open('view', 'graph', { source: fixture('yocto-like-sample.spdx.json') });
+    const graph = graphOf(sample.mounted.getDocument());
     const first = ([type, key]: readonly [string, string]): string => String(elementId(graph.find((obj) => obj['type'] === type && obj[key] !== undefined) ?? {}));
-    rich.pick(...([
+    sample.pick(...([
       ['Annotation', 'subject'],
       ['software_Snippet', 'software_snippetFromFile'],
       ['expandedlicensing_OrLaterOperator', 'expandedlicensing_subjectLicense'],
@@ -741,9 +741,9 @@ describe('graph copy and paste', () => {
       ['Person', 'name'],
       ['software_Package', 'suppliedBy'],
     ] as const).map(first));
-    await rich.click('[data-role="graph-copy"]');
-    assert.equal(rich.status(), 'Copied 10 elements and 1 relationships.');
-    const page = open('edit', 'graph', { source: fixture('agl-base-files.spdx.json'), read: rich.board.written[0] ?? '' });
+    await sample.click('[data-role="graph-copy"]');
+    assert.equal(sample.status(), 'Copied 10 elements and 1 relationships.');
+    const page = open('edit', 'graph', { source: fixture('agl-base-files.spdx.json'), read: sample.board.written[0] ?? '' });
     await page.click('[data-role="graph-paste"]');
     assert.equal(page.status(), 'Pasted 2 elements and 0 relationships with new identifiers. 2 references to elements that this document does not contain were removed. 9 items were left out: read-only elements, SpdxDocument elements, or objects that need an element that this document does not contain.');
     const saved = parseDocument(indented(page.mounted.getDocument()));

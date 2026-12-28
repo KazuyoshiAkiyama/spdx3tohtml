@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
-const INPUT = repoPath('fixtures', 'rich-sample.spdx.json');
+const INPUT = repoPath('fixtures', 'yocto-like-sample.spdx.json');
 const LATER = `data:text/javascript,${encodeURIComponent(`
 const RealDate = Date;
 const year = 365 * 24 * 3600 * 1000;

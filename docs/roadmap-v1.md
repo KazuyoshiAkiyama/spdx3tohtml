@@ -113,7 +113,7 @@ The parts run in this order.
 
 These items are in scope.
 
-- Make `scripts/browser-smoke.mjs` deterministic. Replace each fixed `waitForTimeout` with a wait on a state of the page. The property card check on the rich sample fails under load today, and `docs/decisions.tsv` records that the cause is not found. Find the cause and remove it.
+- Make `scripts/browser-smoke.mjs` deterministic. Replace each fixed `waitForTimeout` with a wait on a state of the page. The property card check on the Yocto-like sample fails under load today, and `docs/decisions.tsv` records that the cause is not found. Find the cause and remove it.
 - Run the browser smoke in CI. `.github/workflows/ci.yml` runs only the build and `npm test` today.
 - CLI contract tests. A table drives every combination of `--edit`, `--view`, and `--lang` with each theme. Each invalid value exits with a code other than 0. A snapshot pins the text of `--help` and of `rehash --help`.
 - Reproducibility test. The same input with the same options gives a byte-identical HTML file.
@@ -126,7 +126,7 @@ These items are out of scope.
 
 These are the exit criteria.
 
-- The browser smoke contains no fixed-time wait and passes 20 consecutive runs on the rich sample while the machine is loaded.
+- The browser smoke contains no fixed-time wait and passes 20 consecutive runs on the Yocto-like sample while the machine is loaded.
 - CI runs the browser smoke, the contract table, the `--help` snapshots, the reproducibility test, and the size budget on every pull request.
 - The row of `docs/decisions.tsv` about the property card failure is closed with the cause.
 
@@ -470,7 +470,7 @@ These are the risks.
 
 The measurements, the candidates, and the recommendation for 0.11.0 are in [the exploration report of 0.10.0](exploration-0100.md).
 
-**Status.** Complete. Every ceiling of 0.9.0 passed on the development machine for the source of the release commit, and CI judges them again. The pages of rich-sample, incomplete-sample, agl-base-files, and a diff page of 10,000 elements are identical to those of 0.9.0 outside the program, the stylesheet, the encoding of the documents, and the version in the notices. The report gives the command of each number that `scripts/measure.mjs` measured. The comparisons of the compression formats, of the sorts, and of WebAssembly ran scripts that are not in the repository, so the report names the measurements but not a command that repeats them.
+**Status.** Complete. Every ceiling of 0.9.0 passed on the development machine for the source of the release commit, and CI judges them again. The pages of yocto-like-sample, incomplete-sample, agl-base-files, and a diff page of 10,000 elements are identical to those of 0.9.0 outside the program, the stylesheet, the encoding of the documents, and the version in the notices. The report gives the command of each number that `scripts/measure.mjs` measured. The comparisons of the compression formats, of the sorts, and of WebAssembly ran scripts that are not in the repository, so the report names the measurements but not a command that repeats them.
 
 0.10.0 also ships work that came in during the round, ahead of its plan: the fixes of two defects that users reported, copy and paste of cells, properties, and parts of the graph, and more tests of the edit screen. [CHANGELOG.md](../CHANGELOG.md) lists them.
 
@@ -690,7 +690,7 @@ The owner has not decided these points, except the ones that say "Decided". Each
 ### Questions of the checks
 
 18. On which Node.js versions does CI run? The promise names Node.js 22. **Decided on 2026-12-14:** Node.js 22 and 24.
-19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine? **Decided on 2026-12-14:** across operating systems, and across Node.js 22 and 24. CI runs on Linux only, and the owner decided on 2026-12-14 that no job for macOS or Windows is added. **Changed on 2026-12-18:** the owner approved a smaller test suite, so `test/examples.test.ts` compares only the page `rich-sample.en.html` with a committed checksum. The other example pages are no longer compared byte for byte across the two Node.js versions.
+19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine? **Decided on 2026-12-14:** across operating systems, and across Node.js 22 and 24. CI runs on Linux only, and the owner decided on 2026-12-14 that no job for macOS or Windows is added. **Changed on 2026-12-18:** the owner approved a smaller test suite, so `test/examples.test.ts` compares only the page `yocto-like-sample.en.html` with a committed checksum. The other example pages are no longer compared byte for byte across the two Node.js versions.
 20. Which real-world SBOMs enter the corpus? Are they committed or fetched, and which licenses are accepted? **Decided on 2026-12-14:** a small document whose license permits redistribution is committed, and any other one is fetched by URL and SHA-256. [sample-sources.md](sample-sources.md) lists them.
 21. Which revision of the official SPDX examples is pinned? **Decided on 2026-12-14:** commit `08a3552c7a53` of spdx-examples, which has no tag, and tag `3.0.1` of spdx-spec and spdx-3-model. A revision changes only by a decision.
 22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency. **Decided on 2026-12-14:** by hand, in `test/random-edits.ts`. The question opens again only if the fuzzing of 0.11.0 outgrows it.

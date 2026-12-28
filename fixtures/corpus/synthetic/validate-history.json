@@ -3,7 +3,7 @@
   "@graph": [
     {
       "type": "security_Vulnerability",
-      "spdxId": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "creationInfo": "_:creationinfo-security",
       "name": "SYN-2026-0001",
       "externalIdentifier": [
@@ -33,7 +33,7 @@
     },
     {
       "type": "security_Vulnerability",
-      "spdxId": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "creationInfo": "_:creationinfo-security",
       "name": "SYN-2026-0002",
       "externalIdentifier": [
@@ -62,7 +62,7 @@
     },
     {
       "type": "security_Vulnerability",
-      "spdxId": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "creationInfo": "_:creationinfo-security",
       "name": "SYN-2026-0003",
       "externalIdentifier": [
@@ -93,7 +93,7 @@
     {},
     {
       "type": "security_Vulnerability",
-      "spdxId": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0005",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0005",
       "creationInfo": "_:creationinfo-security",
       "name": "SYN-2026-0005",
       "externalIdentifier": [
@@ -123,62 +123,62 @@
     {},
     {
       "type": "Bogus",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/228-doesNotAffect",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/228-doesNotAffect",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "doesNotAffect",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-configd",
-        "https://example.org/spdx/rich-sample/package/aurora-netd"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-configd",
+        "https://example.org/spdx/yocto-like-sample/package/aurora-netd"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/rich-sample/package/aurora-edge-gateway-firmware",
+      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "security_vexVersion": "1.0.0",
       "security_justificationType": "vulnerableCodeNotInExecutePath",
       "security_impactStatementTime": "2026-12-01T12:00:00Z"
     },
     {
       "type": "security_VexAffectedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/229-affects",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/229-affects",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "affects",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-json",
-        "https://example.org/spdx/rich-sample/snippet/json-number-parser"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-json",
+        "https://example.org/spdx/yocto-like-sample/snippet/json-number-parser"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/rich-sample/package/libaurora-http",
+      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "security_vexVersion": "1.0.0",
       "security_actionStatement": "Update libaurora-json to 4.2.1."
     },
     {
       "type": "security_VexFixedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/230-fixedIn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/230-fixedIn",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-drv-can",
-        "https://example.org/spdx/rich-sample/package/aurora-edge-gateway-firmware"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can",
+        "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/rich-sample/package/aurora-edge-gateway-firmware",
+      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "security_vexVersion": "1.0.0",
       "security_statusNotes": "Fixed by the backported patch 0001-can-fix-frame-length-check."
     },
     {},
     {
       "type": "security_CvssV3VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/232-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/232-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-tls"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-tls"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 7.5,
       "security_severity": "high",
@@ -186,14 +186,14 @@
     },
     {
       "type": "security_CvssV4VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/233-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/233-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-tls"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-tls"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 8.7,
       "security_severity": "high",
@@ -201,14 +201,14 @@
     },
     {
       "type": "security_CvssV3VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/234-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/234-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-json"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-json"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 5.3,
       "security_severity": "medium",
@@ -216,28 +216,28 @@
     },
     {
       "type": "security_CvssV2VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/235-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/235-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-drv-can"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 6.8,
       "security_vectorString": "AV:A/AC:H/Au:N/C:C/I:C/A:C"
     },
     {
       "type": "security_CvssV3VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/236-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/236-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-drv-can"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 9,
       "security_severity": "critical",
@@ -245,14 +245,14 @@
     },
     {
       "type": "security_EpssVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/237-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/237-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-tls"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-tls"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_probability": 0.0412,
       "security_percentile": 0.871
@@ -262,14 +262,14 @@
     },
     {
       "type": "security_SsvcVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/239-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/239-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-edge-gateway-firmware"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_decisionType": "attend"
     },
@@ -277,100 +277,100 @@
     {},
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/242-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/242-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/package/libaurora-json",
+      "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-json",
       "relationshipType": {
         "type": "Bogus",
         "x": 1
       },
       "to": [
-        "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002"
+        "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002"
       ]
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/243-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/243-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/package/aurora-drv-can",
+      "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can",
       "relationshipType": "hasAssociatedVulnerability",
       "to": [
-        "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003"
+        "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003"
       ],
       "extraProp": 1
     },
     {},
     {
       "type": 42,
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/245-foundBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/245-foundBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "foundBy",
       "to": 42
     },
     {
       "type": "Bogus",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/246-reportedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/246-reportedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "reportedBy",
       "to": [
-        "https://example.org/spdx/rich-sample/agent/riley-placeholder"
+        "https://example.org/spdx/yocto-like-sample/agent/riley-placeholder"
       ],
       "extraProp": 1
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/247-coordinatedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/247-coordinatedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "coordinatedBy"
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/248-publishedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/248-publishedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "publishedBy",
       "to": [
-        "https://example.org/spdx/rich-sample/agent/aurora-psirt"
+        "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt"
       ]
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/249-foundBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/249-foundBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "foundBy",
       "to": [
-        "https://example.org/spdx/rich-sample/agent/aurora-ci-bot"
+        "https://example.org/spdx/yocto-like-sample/agent/aurora-ci-bot"
       ],
       "comment": "Found by fuzzing in CI."
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/250-publishedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/250-publishedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "publishedBy",
       "to": [
-        "https://example.org/spdx/rich-sample/agent/aurora-psirt"
+        "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt"
       ]
     },
     {},
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/252-fixedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/252-fixedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": 42,
       "to": [
-        "https://example.org/spdx/rich-sample/agent/northwind-embedded"
+        "https://example.org/spdx/yocto-like-sample/agent/northwind-embedded"
       ]
     },
     {
       "type": "security_Vulnerability",
-      "spdxId": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "creationInfo": "_:creationinfo-security",
       "name": "SYN-2026-0001",
       "externalIdentifier": [
@@ -400,7 +400,7 @@
     },
     {
       "type": "security_Vulnerability",
-      "spdxId": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "creationInfo": "_:creationinfo-security",
       "name": "SYN-2026-0002",
       "externalIdentifier": [
@@ -429,7 +429,7 @@
     },
     {
       "type": "security_Vulnerability",
-      "spdxId": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "creationInfo": "_:creationinfo-security",
       "name": "SYN-2026-0003",
       "externalIdentifier": [
@@ -460,7 +460,7 @@
     {},
     {
       "type": "security_Vulnerability",
-      "spdxId": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0005",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0005",
       "creationInfo": "_:creationinfo-security",
       "name": "SYN-2026-0005",
       "externalIdentifier": [
@@ -490,62 +490,62 @@
     {},
     {
       "type": "Bogus",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/228-doesNotAffect",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/228-doesNotAffect",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "doesNotAffect",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-configd",
-        "https://example.org/spdx/rich-sample/package/aurora-netd"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-configd",
+        "https://example.org/spdx/yocto-like-sample/package/aurora-netd"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/rich-sample/package/aurora-edge-gateway-firmware",
+      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "security_vexVersion": "1.0.0",
       "security_justificationType": "vulnerableCodeNotInExecutePath",
       "security_impactStatementTime": "2026-12-01T12:00:00Z"
     },
     {
       "type": "security_VexAffectedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/229-affects",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/229-affects",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "affects",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-json",
-        "https://example.org/spdx/rich-sample/snippet/json-number-parser"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-json",
+        "https://example.org/spdx/yocto-like-sample/snippet/json-number-parser"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/rich-sample/package/libaurora-http",
+      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "security_vexVersion": "1.0.0",
       "security_actionStatement": "Update libaurora-json to 4.2.1."
     },
     {
       "type": "security_VexFixedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/230-fixedIn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/230-fixedIn",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-drv-can",
-        "https://example.org/spdx/rich-sample/package/aurora-edge-gateway-firmware"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can",
+        "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/rich-sample/package/aurora-edge-gateway-firmware",
+      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "security_vexVersion": "1.0.0",
       "security_statusNotes": "Fixed by the backported patch 0001-can-fix-frame-length-check."
     },
     {},
     {
       "type": "security_CvssV3VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/232-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/232-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-tls"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-tls"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 7.5,
       "security_severity": "high",
@@ -553,14 +553,14 @@
     },
     {
       "type": "security_CvssV4VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/233-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/233-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-tls"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-tls"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 8.7,
       "security_severity": "high",
@@ -568,14 +568,14 @@
     },
     {
       "type": "security_CvssV3VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/234-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/234-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-json"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-json"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 5.3,
       "security_severity": "medium",
@@ -583,28 +583,28 @@
     },
     {
       "type": "security_CvssV2VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/235-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/235-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-drv-can"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 6.8,
       "security_vectorString": "AV:A/AC:H/Au:N/C:C/I:C/A:C"
     },
     {
       "type": "security_CvssV3VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/236-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/236-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-drv-can"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_score": 9,
       "security_severity": "critical",
@@ -612,14 +612,14 @@
     },
     {
       "type": "security_EpssVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/237-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/237-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/libaurora-tls"
+        "https://example.org/spdx/yocto-like-sample/package/libaurora-tls"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_probability": 0.0412,
       "security_percentile": 0.871
@@ -629,14 +629,14 @@
     },
     {
       "type": "security_SsvcVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/239-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/239-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
       "to": [
-        "https://example.org/spdx/rich-sample/package/aurora-edge-gateway-firmware"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware"
       ],
-      "suppliedBy": "https://example.org/spdx/rich-sample/agent/aurora-psirt",
+      "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
       "security_decisionType": "attend"
     },
@@ -644,95 +644,95 @@
     {},
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/242-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/242-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/package/libaurora-json",
+      "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-json",
       "relationshipType": {
         "type": "Bogus",
         "x": 1
       },
       "to": [
-        "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002"
+        "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002"
       ]
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/243-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/243-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/package/aurora-drv-can",
+      "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can",
       "relationshipType": "hasAssociatedVulnerability",
       "to": [
-        "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003"
+        "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003"
       ],
       "extraProp": 1
     },
     {},
     {
       "type": 42,
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/245-foundBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/245-foundBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "foundBy",
       "to": 42
     },
     {
       "type": "Bogus",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/246-reportedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/246-reportedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "reportedBy",
       "to": [
-        "https://example.org/spdx/rich-sample/agent/riley-placeholder"
+        "https://example.org/spdx/yocto-like-sample/agent/riley-placeholder"
       ],
       "extraProp": 1
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/247-coordinatedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/247-coordinatedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "coordinatedBy"
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/248-publishedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/248-publishedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0001",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "publishedBy",
       "to": [
-        "https://example.org/spdx/rich-sample/agent/aurora-psirt"
+        "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt"
       ]
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/249-foundBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/249-foundBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "foundBy",
       "to": [
-        "https://example.org/spdx/rich-sample/agent/aurora-ci-bot"
+        "https://example.org/spdx/yocto-like-sample/agent/aurora-ci-bot"
       ],
       "comment": "Found by fuzzing in CI."
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/250-publishedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/250-publishedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0002",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "publishedBy",
       "to": [
-        "https://example.org/spdx/rich-sample/agent/aurora-psirt"
+        "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt"
       ]
     },
     {},
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/rich-sample/relationship/252-fixedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/252-fixedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/rich-sample/vulnerability/SYN-2026-0003",
+      "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": 42,
       "to": [
-        "https://example.org/spdx/rich-sample/agent/northwind-embedded"
+        "https://example.org/spdx/yocto-like-sample/agent/northwind-embedded"
       ]
     }
   ],

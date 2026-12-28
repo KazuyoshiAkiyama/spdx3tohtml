@@ -27,11 +27,11 @@ A page of `--view table` or `--view graph` has none of these.
 These are the preconditions.
 
 - `.claude/skills/verify/doctor.sh` exits 0.
-- `VERIFY_DIR/rich.html` is freshly loaded in Chromium at 1280 by 800, and `[data-role="packages-view"]` was clicked.
+- `VERIFY_DIR/sample.html` is freshly loaded in Chromium at 1280 by 800, and `[data-role="packages-view"]` was clicked.
 
 Handles: `[data-role="card-tree"]`, `[data-role="card-row"]` with `data-path`, `aria-level`, `aria-expanded`, and `aria-selected`, `[data-role="cards-unused"]`, `[data-role="cards-to-table"]`, `[data-role="cards-empty"]`, `[data-role="card-details"]`, `[data-role="card-facts"]` with `data-fact` on each line, `[data-role="card-fact-whole"]`, `[data-role="card-member"]`, `[data-role="card-member-row"]`, `[data-role="card-members-more"]`, `[data-role="card-none"]`, `[data-role="menu-packages-view"]`, `[data-role="menu-show-packages"]`, `[data-role="show-packages"]`, `[data-role="popup-packages"]`.
 
-- **All steps in one command.** Run `node scripts/browser-smoke.mjs "$VERIFY_DIR/rich.html" "$VERIFY_DIR/smoke"`. Its `packageTree` check works on both viewports. It moves with the keys, opens and closes a card, chooses one, goes to a row and back, and searches.
+- **All steps in one command.** Run `node scripts/browser-smoke.mjs "$VERIFY_DIR/sample.html" "$VERIFY_DIR/smoke"`. Its `packageTree` check works on both viewports. It moves with the keys, opens and closes a card, chooses one, goes to a row and back, and searches.
 - **A shared card.** Open two cards that depend on the same card. It appears below each one with another `data-path`.
 - **A guessed member.** Convert a document with a package and a recipe (`software_primaryPurpose` is `specification`) of the same name and version, and no relationship between them. The card and the recipe in its details have a dashed border.
 

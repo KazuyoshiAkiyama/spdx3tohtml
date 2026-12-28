@@ -632,7 +632,7 @@ describe('Export as', () => {
       ['/work/100%.html', '100%.edited.html'],
       ['/work/page.HTM', 'page.edited.html'],
       ['/work/My%20SBOM.edited.html', 'My SBOM.edited-2.html'],
-      ['/work/rich-sample.en.html', 'rich-sample.en.edited.html'],
+      ['/work/yocto-like-sample.en.html', 'yocto-like-sample.en.edited.html'],
       ['/work/edited.html', 'edited.edited.html'],
       ['/work/report.edited.final.html', 'report.edited.final.edited.html'],
       ['/work/report.edited-9.html', 'report.edited-10.html'],

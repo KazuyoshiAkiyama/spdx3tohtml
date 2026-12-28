@@ -282,7 +282,7 @@ describe('a failure that takes the built message', () => {
   });
 
   it('shows a change at the deepest value of an SPDX document', () => {
-    const document = JSON.parse(fixture('rich-sample.spdx.json'));
+    const document = JSON.parse(fixture('yocto-like-sample.spdx.json'));
     const changed = structuredClone(document);
     let deepest = { depth: 0, holder: changed, key: '' };
     const find = (value: Record<string, unknown>, depth: number) => {

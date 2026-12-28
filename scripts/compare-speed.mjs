@@ -27,7 +27,7 @@ const documents = positionals.length > 0 ? positionals.map((path) => resolve(pat
   external('yocto/core-image-minimal-qemux86-64.rootfs-20261115011236.spdx.json'),
   external('syft/ubuntu-24.04-linux-amd64.spdx3.jsonld'),
   external('agl/agl-ivi-demo-flutter-qemux86-64-20261213034422.spdx.json'),
-  join(root, 'fixtures', 'rich-sample.spdx.json'),
+  join(root, 'fixtures', 'yocto-like-sample.spdx.json'),
   large,
 ];
 const builds = { base: join(resolve(values.base), 'dist', 'cli.js'), branch: join(root, 'dist', 'cli.js') };

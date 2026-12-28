@@ -22,13 +22,13 @@ import { removeElementCascade } from './today/edit.ts';
 import { withNewCreationInfo } from './today/edited-export.ts';
 
 const assets = loadAssets(repoPath('dist'));
-const RICH = fixture('rich-sample.spdx.json');
+const SAMPLE = fixture('yocto-like-sample.spdx.json');
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
 let cwd = '';
 before(() => {
   cwd = tempDir('spdx3-packed-');
-  writeFileSync(join(cwd, 'rich.json'), RICH);
+  writeFileSync(join(cwd, 'sample.json'), SAMPLE);
   writeFileSync(join(cwd, 'new.json'), AFTER);
   writeFileSync(join(cwd, 'old &"<>.json'), BEFORE);
 });
@@ -70,7 +70,7 @@ async function downloads(act: () => void, count: number): Promise<string[]> {
 
 async function written(json: string, options: { lang?: 'ja' } = {}): Promise<string> {
   let out = '';
-  await streamPage({ source: [json], page: pageParts({ title: 'rich', ...(options.lang ? { lang: options.lang } : {}) }), assets, licenseTexts: false, vex: [], put: (text) => { out += text; } });
+  await streamPage({ source: [json], page: pageParts({ title: 'sample', ...(options.lang ? { lang: options.lang } : {}) }), assets, licenseTexts: false, vex: [], put: (text) => { out += text; } });
   return out;
 }
 
@@ -97,7 +97,7 @@ describe('the page', () => {
   });
 
   it('says that it is loading until the document is read, in the language of the page', async () => {
-    for (const [html, line] of [[await written(RICH), 'Loading the document…'], [await written(RICH, { lang: 'ja' }), '文書を読み込んでいます…']] as const) {
+    for (const [html, line] of [[await written(SAMPLE), 'Loading the document…'], [await written(SAMPLE, { lang: 'ja' }), '文書を読み込んでいます…']] as const) {
       assert.equal(parseHTML(html).document.querySelector('#app [role="status"]')?.textContent, line);
       const app = await opened(html, `status-${line}`);
       assert.ok(app.querySelector('header'), app.textContent);
@@ -110,25 +110,25 @@ describe('the page', () => {
       await opened(await convert(args), name, (line) => seen.push(line));
       return seen;
     };
-    assert.deepEqual(await steps(['rich.json'], 'steps'), ['Reading the document… (step 1 of 2)', 'Preparing the tables… (step 2 of 2)']);
+    assert.deepEqual(await steps(['sample.json'], 'steps'), ['Reading the document… (step 1 of 2)', 'Preparing the tables… (step 2 of 2)']);
     assert.deepEqual(await steps(['new.json', '--diff', 'old &"<>.json', '--lang', 'ja'], 'steps-diff'), ['文書を読み込んでいます… (4 段階中 1)', '表を準備しています… (4 段階中 2)', '古い文書を読み込んでいます… (4 段階中 3)', '文書を比較しています… (4 段階中 4)']);
   });
 
   it('removes its data, and Export JSON-LD and Export HTML write the document in input order', async () => {
-    const app = await opened(await written(RICH), 'order');
+    const app = await opened(await written(SAMPLE), 'order');
     assert.equal(document.querySelectorAll(`#${KERNEL_ID}, #${IMAGE_ID.main}`).length, 0);
     const click = (role: string): void => void app.querySelector(`header button[data-role="${role}"]`)?.dispatchEvent(new Event('click', { bubbles: true }));
     const [json, exported] = await downloads(() => {
       click('export-json');
       click('export-html');
     }, 2);
-    assert.equal(json, indented(parseDocument(RICH)));
+    assert.equal(json, indented(parseDocument(SAMPLE)));
     assert.match(exported ?? '', /<p role="status">/);
     assert.equal(embeddedJson(exported ?? ''), json);
   });
 
   it('validates the document by the validator in its text, also when the browser draws no frame', async (t) => {
-    const page = await convert(['rich.json']);
+    const page = await convert(['sample.json']);
     // linkedom runs no script element.
     t.mock.method(document.head, 'append', (script: HTMLScriptElement) => void runInThisContext(script.textContent ?? ''));
     const app = await opened(page, 'no-frames');
@@ -138,7 +138,7 @@ describe('the page', () => {
   });
 
   it('writes the graph code and the validator into the page of Export HTML', async () => {
-    const page = await convert(['rich.json']);
+    const page = await convert(['sample.json']);
     const app = await opened(page, 'code-texts');
     const [exported] = await downloads(() => void app.querySelector('header button[data-role="export-html"]')?.dispatchEvent(new Event('click', { bubbles: true })), 1);
     for (const { id } of [GRAPH_SCRIPT, VALIDATOR_SCRIPT]) {
@@ -150,7 +150,7 @@ describe('the page', () => {
 
   it('says that it cannot read a document whose data is lost or damaged', async (t) => {
     const logged = t.mock.method(console, 'error', () => undefined);
-    const page = await written(RICH), start = dataStart(IMAGE_ID.main), at = page.indexOf(start) + start.length, end = page.indexOf('<', at);
+    const page = await written(SAMPLE), start = dataStart(IMAGE_ID.main), at = page.indexOf(start) + start.length, end = page.indexOf('<', at);
     const shown: string[] = [];
     for (const [name, data] of [['empty', ''], ['not base64', 'not*base64'], ['truncated', page.slice(at, at + 200)], ['another byte', `${page.slice(at, at + 400)}AAAA${page.slice(at + 404, end)}`]] as const) {
       shown.push((await opened(page.slice(0, at) + data + page.slice(end), `damaged-${name}`)).textContent);
@@ -161,7 +161,7 @@ describe('the page', () => {
 
   it('says so when the end of the page is missing', async (t) => {
     t.mock.method(console, 'error', () => undefined);
-    const page = await written(RICH);
+    const page = await written(SAMPLE);
     assert.match((await opened(page.slice(0, page.indexOf('<i id="page-end"')), 'cut-off')).textContent, /cut off/);
   });
 
@@ -170,7 +170,7 @@ describe('the page', () => {
       const stream = globalThis[name];
       Reflect.deleteProperty(globalThis, name);
       try {
-        const app = await opened(await written(RICH), `old-browser-${name}`);
+        const app = await opened(await written(SAMPLE), `old-browser-${name}`);
         assert.equal(app.textContent, 'This browser cannot open or export this page. Open it in a newer browser', name);
       } finally {
         Object.assign(globalThis, { [name]: stream });
@@ -179,7 +179,7 @@ describe('the page', () => {
   });
 
   it('has no option for its format', async () => {
-    const { code, out } = await command(['rich.json', '--chunked']);
+    const { code, out } = await command(['sample.json', '--chunked']);
     assert.deepEqual([code, out], [1, '']);
   });
 });
@@ -194,7 +194,7 @@ describe('Export JSON-LD', () => {
   it('writes in pieces the bytes of the whole indented JSON that it wrote before, for every document that a page holds', () => {
     const agl = repoPath('fixtures/external/agl/agl-ivi-demo-flutter-qemux86-64-20261213034422.spdx.json');
     const odd = '{"z":0,"__proto__":{"a":1},"@graph":[{"type":"Package","name":"\u2028</script><!--","__proto__":{"x":[]},"n":1.000000000000000000001,"big":12345678901234567890,"e":1e400,"o":{"":{},"l":[]}}],"after":["\u2029",{"k":null}]}';
-    const sources = [RICH, AFTER, '{"@graph":[]}', '{"@context":"c","@graph":[],"tail":1}', odd, ...(existsSync(agl) ? [readFileSync(agl, 'utf8')] : [])];
+    const sources = [SAMPLE, AFTER, '{"@graph":[]}', '{"@context":"c","@graph":[],"tail":1}', odd, ...(existsSync(agl) ? [readFileSync(agl, 'utf8')] : [])];
     for (const source of sources) {
       const [now, before] = pieces(source);
       assert.equal(now === before, true, source.slice(0, 80));
@@ -202,7 +202,7 @@ describe('Export JSON-LD', () => {
   });
 
   it('writes the bytes that it wrote before after edits, creations, deletions and the new CreationInfo', () => {
-    const initial = parseDocument(RICH);
+    const initial = parseDocument(SAMPLE);
     let doc = setProperty(initial, 1, 'name', 'renamed \u2028 </script>');
     doc = createElement(doc, { type: 'software_Package', name: 'new' });
     doc = removeElementCascade(doc, 2, true).document;
@@ -223,13 +223,13 @@ describe('Export HTML', () => {
     const picks: string[] = [];
     mount({
       root,
-      document: parseDocument(RICH),
-      parts: pageParts({ title: 'rich' }),
+      document: parseDocument(SAMPLE),
+      parts: pageParts({ title: 'sample' }),
       searchDelay: 0,
       host: {
-        location: { protocol: 'file:', pathname: '/work/rich.html', reload() {} },
+        location: { protocol: 'file:', pathname: '/work/sample.html', reload() {} },
         open() {},
-        pick: async () => ({ name: 'rich.html', write: async (content: Blob) => void picks.push(await content.text()) }),
+        pick: async () => ({ name: 'sample.html', write: async (content: Blob) => void picks.push(await content.text()) }),
       },
       grid: mountPlainGrid,
       loadValidator,
@@ -247,7 +247,7 @@ describe('Export HTML', () => {
       page.click('export-json');
       page.click('export-html');
     }, 2);
-    assert.equal(json, indented(parseDocument(RICH)));
+    assert.equal(json, indented(parseDocument(SAMPLE)));
     assert.equal(await embeddedJson(html ?? ''), json);
   });
 
@@ -255,6 +255,6 @@ describe('Export HTML', () => {
     const page = open();
     page.click('export-as');
     await until(() => page.picks.length > 0);
-    assert.equal(await embeddedJson(page.picks[0] ?? ''), indented(parseDocument(RICH)));
+    assert.equal(await embeddedJson(page.picks[0] ?? ''), indented(parseDocument(SAMPLE)));
   });
 });

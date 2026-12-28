@@ -59,7 +59,7 @@ describe('the cells of the table rows', () => {
 
   it('of a document that was replaced are freed', async () => {
     const read = (): WeakRef<object> => {
-      const [file] = tabRows(parseDocument(fixture('rich-sample.spdx.json')), 'files', null);
+      const [file] = tabRows(parseDocument(fixture('yocto-like-sample.spdx.json')), 'files', null);
       assert.ok(file);
       return new WeakRef(file.cells());
     };
@@ -70,7 +70,7 @@ describe('the cells of the table rows', () => {
   });
 
   it('of a diff tab are freed once the tabs read after it hold more than 1,000,000 rows', async () => {
-    const text = fixture('rich-sample.spdx.json');
+    const text = fixture('yocto-like-sample.spdx.json');
     const base = { name: 'base', doc: parseDocument(text) };
     const doc = parseDocument(text);
     const [file] = diffRows(base, doc, 'files', null, [], []);
@@ -85,7 +85,7 @@ describe('the cells of the table rows', () => {
   });
 
   it('of every tab stay when the document has fewer rows', () => {
-    const doc = parseDocument(fixture('rich-sample.spdx.json'));
+    const doc = parseDocument(fixture('yocto-like-sample.spdx.json'));
     const [file] = tabRows(doc, 'files', null);
     assert.ok(file);
     const cells = file.cells();

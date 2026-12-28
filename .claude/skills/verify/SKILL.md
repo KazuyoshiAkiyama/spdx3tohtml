@@ -25,11 +25,11 @@ npm ci                # once per checkout
 npm run build         # the kernel (needs rustup, see CONTRIBUTING.md), vite build, bundle dist/cli.js, typecheck; ready when it exits 0
 export VERIFY_DIR="${TMPDIR:-/tmp}/spdx3tohtml-verify/$(date +%Y%m%dT%H%M%S)-$$"
 mkdir -p "$VERIFY_DIR"
-node dist/cli.js fixtures/rich-sample.spdx.json --lang en -o "$VERIFY_DIR/rich.html"
+node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en -o "$VERIFY_DIR/sample.html"
 node dist/cli.js fixtures/agl-base-files.spdx.json --lang en -o "$VERIFY_DIR/agl.html"
 ```
 
-Ready means both HTML files exist and the command exited 0. `rich.html` contains every class that Edit mode creates, in about 650 objects. `agl.html` is a real build document of one package. Each run gets its own `VERIFY_DIR`, so two runs never share state, and nothing listens on a port.
+Ready means both HTML files exist and the command exited 0. `sample.html` contains every class that Edit mode creates, in about 650 objects. `agl.html` is a real build document of one package. Each run gets its own `VERIFY_DIR`, so two runs never share state, and nothing listens on a port.
 
 Rebuild after any change under `src/`, `schema/`, or `scripts/build.mjs`: the page embeds the bundle that was current when the command ran.
 
@@ -93,7 +93,7 @@ The browser smoke test. The third argument `interact` adds the box select, **Cre
 
 ```sh
 node scripts/browser-smoke.mjs "$VERIFY_DIR/agl.html" "$VERIFY_DIR/smoke" interact
-node scripts/browser-smoke.mjs "$VERIFY_DIR/rich.html" "$VERIFY_DIR/smoke-rich"
+node scripts/browser-smoke.mjs "$VERIFY_DIR/sample.html" "$VERIFY_DIR/smoke-sample"
 ```
 
 It prints one line of facts per check and ends with `SMOKE OK`, or with `SMOKE FAIL` and one line per problem and exit code 1.

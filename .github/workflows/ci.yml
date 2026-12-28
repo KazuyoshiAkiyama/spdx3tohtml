@@ -83,19 +83,19 @@ jobs:
       - run: npx --prefix scripts/browser playwright install --with-deps --only-shell chromium
       - name: Build the command and the page
         run: npm run build
-      - name: Write the page of the rich sample
-        run: node dist/cli.js fixtures/rich-sample.spdx.json --lang en -o "$RUNNER_TEMP/rich.html"
+      - name: Write the page of the Yocto-like sample
+        run: node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en -o "$RUNNER_TEMP/sample.html"
       - name: Write the page of the AGL base files
         run: node dist/cli.js fixtures/agl-base-files.spdx.json --lang en -o "$RUNNER_TEMP/agl.html"
-      - name: The page of the rich sample in a browser
-        run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-rich"
+      - name: The page of the Yocto-like sample in a browser
+        run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/sample.html" "$RUNNER_TEMP/smoke-sample"
       - name: The page of the AGL base files in a browser, with each interaction
         run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/agl.html" "$RUNNER_TEMP/smoke-agl" interact
       - name: Every task with the keyboard alone, and axe-core, which fails on a serious or critical violation
         run: |
-          node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-keyboard" keyboard
+          node scripts/browser-smoke.mjs "$RUNNER_TEMP/sample.html" "$RUNNER_TEMP/smoke-keyboard" keyboard
           # A table that shows few rows scrolls the active cell out of view sooner.
-          SMOKE_HEIGHT=560 node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-keyboard-low" keyboard
+          SMOKE_HEIGHT=560 node scripts/browser-smoke.mjs "$RUNNER_TEMP/sample.html" "$RUNNER_TEMP/smoke-keyboard-low" keyboard
           for view in both table graph; do
             node dist/cli.js fixtures/incomplete-sample.spdx.json --lang en --view "$view" -o "$RUNNER_TEMP/keyboard-$view.html"
             node scripts/browser-smoke.mjs "$RUNNER_TEMP/keyboard-$view.html" "$RUNNER_TEMP/smoke-keyboard-$view" keyboard
@@ -112,7 +112,7 @@ jobs:
         run: |
           node dist/cli.js --print-default-config | sed 's/# vex: {}/vex: {}/' > "$RUNNER_TEMP/vex.yaml"
           sed 's|pkg:npm/alpha@1.0.0|pkg:generic/aurora-example/aurora-init@3.1.0|' fixtures/vex/distributor.openvex.json > "$RUNNER_TEMP/vex.json"
-          node dist/cli.js fixtures/rich-sample.spdx.json --lang en --config "$RUNNER_TEMP/vex.yaml" --vex "$RUNNER_TEMP/vex.json" -o "$RUNNER_TEMP/vex-column.html"
+          node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en --config "$RUNNER_TEMP/vex.yaml" --vex "$RUNNER_TEMP/vex.json" -o "$RUNNER_TEMP/vex-column.html"
           node scripts/browser-smoke.mjs "$RUNNER_TEMP/vex-column.html" "$RUNNER_TEMP/smoke-vex" vex
       - name: The page of a diff, with one element of each change
         run: |
@@ -120,7 +120,7 @@ jobs:
           node scripts/browser-smoke.mjs "$RUNNER_TEMP/diff.html" "$RUNNER_TEMP/smoke-diff" diff
       - name: The messages of a page whose kernel stops, refuses an edit or cannot start, and a page of --serve
         run: |
-          node dist/cli.js fixtures/rich-sample.spdx.json --lang en --view table -o "$RUNNER_TEMP/table.html"
+          node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en --view table -o "$RUNNER_TEMP/table.html"
           node scripts/kernel-trap.mjs "$RUNNER_TEMP/table.html"
 
   measure:

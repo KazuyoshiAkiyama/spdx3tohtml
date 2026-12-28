@@ -7,14 +7,14 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import { fixture, repoPath } from './fixture.ts';
 import { validateDocument } from './support/validation.ts';
 
-describe('rich sample', () => {
-  const doc = parseDocument(fixture('rich-sample.spdx.json'));
+describe('Yocto-like sample', () => {
+  const doc = parseDocument(fixture('yocto-like-sample.spdx.json'));
   const graph = graphOf(doc);
 
   it('is what the generator writes', () => {
-    const result = spawnSync(process.execPath, [repoPath('scripts', 'gen-rich-sample.mjs'), '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const result = spawnSync(process.execPath, [repoPath('scripts', 'gen-yocto-like-sample.mjs'), '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, fixture('rich-sample.spdx.json'));
+    assert.equal(result.stdout, fixture('yocto-like-sample.spdx.json'));
   });
 
   it('validates and stays diverse and moderate in size', () => {

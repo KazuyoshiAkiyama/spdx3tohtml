@@ -117,6 +117,7 @@ const REPLACED_WORDS: readonly (readonly [RegExp, string])[] = [
   [/\bbare names?\b/i, 'the name without the profile prefix'],
   [/\bunsaved mark\b/i, 'Not exported mark'],
   [/ドキュメント/, '文書'],
+  [/\brich[- ]sample\b/i, 'Yocto-like sample'],
   [/部品/, 'パレット'],
   [/供給者/, 'サプライヤー'],
 ];

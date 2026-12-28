@@ -112,7 +112,7 @@ Prototypes of the first and third items exist on the branch `wasm-js`, together 
 
 The owner asked whether WebAssembly would be faster, and asked for the known optimizations of JavaScript first. After them, validation was the largest cost of JavaScript that was left, so one prototype compiled it to WebAssembly. The prototype used the Rust crate `jsonschema` 0.66.1 with `serde_json`. It lost on every document.
 
-| Time of validation, Chromium | AGL document | 10,000 elements | rich-sample | Average |
+| Time of validation, Chromium | AGL document | 10,000 elements | yocto-like-sample | Average |
 |---|---|---|---|---|
 | Ajv after the optimizations | 771 ms | 80 ms | 34 ms | 295 ms |
 | WebAssembly, built for speed | 2,676 ms | 264 ms | 96 ms | 1,012 ms |
@@ -126,7 +126,7 @@ Chunked loading is not on the list. The shape of the document is the reason. The
 An adversarial review of the change found two defects. Both were reproduced before anything was changed.
 
 - Undo and redo during validation started one more run each time they brought back a document whose validation was still running. In the run of the review, six returns made the validation of a damaged AGL document take 14.8 seconds instead of 2.5. A second run took 10.4 seconds after three returns. Commit `11c3f40` ends a run when another one starts, with a test, and the same six returns then take 3.1 seconds. The page still blocks for up to 0.43 seconds during these returns. The cause was not measured. The likely cause is the redraw of the table after each undo and redo.
-- `validateDocument` depends on the documents that it validated before, and this was already true in 0.9.0. For example, one damaged document gave 739 issues on its first validation and 736 on the next ones in the same process. The cause is not known. The document is a random mutation of `fixtures/rich-sample.spdx.json`, and `test/validate-history.json` kept it for a test that was marked to do. Two copies of it are now the corpus document `fixtures/corpus/synthetic/validate-history.json`. 0.11.0 has to find the cause, because a list of issues must not depend on what the page validated before.
+- `validateDocument` depends on the documents that it validated before, and this was already true in 0.9.0. For example, one damaged document gave 739 issues on its first validation and 736 on the next ones in the same process. The cause is not known. The document is a random mutation of `fixtures/yocto-like-sample.spdx.json`, and `test/validate-history.json` kept it for a test that was marked to do. Two copies of it are now the corpus document `fixtures/corpus/synthetic/validate-history.json`. 0.11.0 has to find the cause, because a list of issues must not depend on what the page validated before.
 
 ## What this round did not verify
 
@@ -151,7 +151,7 @@ The owner set the rule for the format. The format that is fastest on average ove
 | Document | Plain | gzip, `gzipSync` | zstd 3 | zstd 3 without checksums |
 |---|---|---|---|---|
 | incomplete-sample | 304 ms | 298 ms | 361 ms | 306 ms |
-| rich-sample | 435 ms | 446 ms | 487 ms | 445 ms |
+| yocto-like-sample | 435 ms | 446 ms | 487 ms | 445 ms |
 | 10,000 elements | 711 ms | 664 ms | 727 ms | 676 ms |
 | AGL document | 7,345 ms | 6,572 ms | 6,552 ms | 6,397 ms |
 
@@ -175,6 +175,6 @@ The total of a sorted page looks 1% better only because the sort puts another el
 
 A sort with no permutation would also change what the page shows. The rows follow the order of `@graph` and the user cannot sort them again, and the graph layout changes. When two elements share an identifier, the first one wins. A sort can flip the winner, and the page's own `--diff` then reports no change.
 
-JSON-LD 1.1 says arrays are unordered by default, so the reordered file is the same document. However, `git diff` shows 8,561 of the 11,334 lines of rich-sample as changed. A total canonical order exists: type, name, identifier, and then the canonical JSON of the element.
+JSON-LD 1.1 says arrays are unordered by default, so the reordered file is the same document. However, `git diff` shows 8,561 of the 11,334 lines of yocto-like-sample as changed. A total canonical order exists: type, name, identifier, and then the canonical JSON of the element.
 
 A page needs `DecompressionStream`: Chrome and Edge 80, Firefox 113, or Safari 16.4, by the browser compatibility data of MDN. A browser without it shows a message in the page that says it cannot decompress the embedded data. Since 2026-12-22 that message is gone, and such a browser shows that a part is not valid gzip+base64. The page carries no decoder of its own, because those versions are from 2023 or earlier and a decoder in JavaScript would add to every page.

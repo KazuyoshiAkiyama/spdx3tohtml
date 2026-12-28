@@ -17,7 +17,7 @@ try {
 }
 
 function sampleOf(theme) {
-  return join(ROOT, 'examples', theme === 'default' ? 'rich-sample.en.html' : `rich-sample.theme-${theme}.en.html`);
+  return join(ROOT, 'examples', theme === 'default' ? 'yocto-like-sample.en.html' : `yocto-like-sample.theme-${theme}.en.html`);
 }
 
 mkdirSync(OUT, { recursive: true });

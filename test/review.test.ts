@@ -291,14 +291,14 @@ describe('the key of a node', () => {
   });
 
   it('is unique among the nodes of every view', () => {
-    const rich = parseDocument(fixture('rich-sample.spdx.json'));
+    const sample = parseDocument(fixture('yocto-like-sample.spdx.json'));
     const views = [
       graphElements(doc, ALL, { graphStyle: 'simplified' }),
       graphElements(doc, ALL, { graphStyle: 'full' }),
       neighborElements(doc, 0),
-      graphElements(rich, ALL, { graphStyle: 'simplified' }),
-      graphElements(rich, ALL, { graphStyle: 'full' }),
-      neighborElements(rich, 2),
+      graphElements(sample, ALL, { graphStyle: 'simplified' }),
+      graphElements(sample, ALL, { graphStyle: 'full' }),
+      neighborElements(sample, 2),
     ];
     for (const view of views) {
       const keys = view.nodes.map((node) => node.data.key);

@@ -36,7 +36,7 @@ const PAIR = DOCUMENTS['order of X and Y']!;
 describe('the kernel gives what the code of today gives', () => {
   for (const [name, text] of Object.entries(DOCUMENTS).filter(([name]) => !HEAVY.includes(name))) it(`for ${name}`, () => compareDocument(name, text));
 
-  for (const name of ['rich-sample.spdx.json', 'vex/sbom.spdx.json']) it(`for ${name}`, () => compareDocument(name, fixture(name)));
+  for (const name of ['yocto-like-sample.spdx.json', 'vex/sbom.spdx.json']) it(`for ${name}`, () => compareDocument(name, fixture(name)));
 
   it('for license relationships that name no license', () => {
     const relation = (spdxId: string, to: string[], relationshipType: string): object => ({ type: 'Relationship', spdxId, from: 'a', to, relationshipType });

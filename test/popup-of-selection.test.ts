@@ -10,7 +10,7 @@ import { mountPlainGrid } from './support/plain-grid.ts';
 import { ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
 
-const SOURCE = readFileSync(new URL('../fixtures/rich-sample.spdx.json', import.meta.url), 'utf8');
+const SOURCE = readFileSync(new URL('../fixtures/yocto-like-sample.spdx.json', import.meta.url), 'utf8');
 
 function open(start: 'graph' | 'table' = 'graph') {
   const root = freshRoot();

@@ -16,7 +16,7 @@
 # evidence for the check, optional is for looking things up.
 #
 # Build the page:
-#   spdx3tohtml fixtures/rich-sample.spdx.json --config examples/licence-review.yaml
+#   spdx3tohtml fixtures/yocto-like-sample.spdx.json --config examples/licence-review.yaml
 version: 1
 tables:
   packages:

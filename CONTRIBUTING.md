@@ -32,8 +32,8 @@ suikou check --fail-on warning --budget 100000 README.md
 ```sh
 npm run build
 npm test
-node dist/cli.js fixtures/rich-sample.spdx.json --lang en -o /tmp/rich.html
-node scripts/browser-smoke.mjs /tmp/rich.html /tmp/smoke-rich
+node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en -o /tmp/sample.html
+node scripts/browser-smoke.mjs /tmp/sample.html /tmp/smoke-sample
 ```
 
 The browser commands of this file need the setup of the [verify skill](.claude/skills/verify/SKILL.md#doctor).
@@ -48,7 +48,7 @@ git clone --single-branch --branch main https://github.com/KazuyoshiAkiyama/spdx
 
 Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replaces it after each push to `main`. Commit `test/golden/examples.sha256` when `node scripts/gen-examples.mjs` changes it.
 
-**Check.** `test/examples.test.ts` writes `rich-sample.en.html` again and compares its SHA-256 with that file.
+**Check.** `test/examples.test.ts` writes `yocto-like-sample.en.html` again and compares its SHA-256 with that file.
 
 ## Build the kernel
 
@@ -163,10 +163,10 @@ The page supports every profile of SPDX 3.0.1 that has classes. The classes of t
 2. Add the profile to `PROFILES` in `src/model/classify.ts` and to `MAJOR_PROFILES` in `src/model/catalog.ts`. `npm run build` then fails at each table that needs an entry.
 3. Give its nodes a color. A color family is a group of classes whose nodes have one color. Add the family to `FAMILIES` in `src/app/theme.ts`, and add its variable to `src/app/style.css` and to `src/html/themes.ts`.
 4. Give each new relationship type a color in `EDGE_COLOR` of `src/model/presentation.ts` and a rule in `src/model/relationship-rules.ts`. Without a rule, the page allows the type between any two elements, and no test finds that.
-5. Add one element of each class to `scripts/gen-rich-sample.mjs`. Run the script, and then run `npm run generate-columns`, `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
+5. Add one element of each class to `scripts/gen-yocto-like-sample.mjs`. Run the script, and then run `npm run generate-columns`, `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
 6. Run `npm test`. Some tests expect the exact version, the classes, or the number of schema issues, so they fail. Check each difference against the new schema before you update the expected value.
 
-**Check.** `npm test` passes. `test/rich-sample.test.ts` requires one element of each class in the rich sample, and `test/connect.test.ts` creates each class of the palette and validates the document. `test/view.test.ts` requires that no class that the rich sample draws has the color of the other family, and it checks the color of one class of each family that the rich sample draws and of the extension family. It also requires a color of its own for every relationship type of the schema, apart from other and otherRelationship. `test/rules.test.ts` requires that each relationship rule names a class of the schema, and that each class and property in the SPDX 2.3 name table is in the schema. `test/theme.test.ts` checks the colors.
+**Check.** `npm test` passes. `test/yocto-like-sample.test.ts` requires one element of each class in the Yocto-like sample, and `test/connect.test.ts` creates each class of the palette and validates the document. `test/view.test.ts` requires that no class that the Yocto-like sample draws has the color of the other family, and it checks the color of one class of each family that the Yocto-like sample draws and of the extension family. It also requires a color of its own for every relationship type of the schema, apart from other and otherRelationship. `test/rules.test.ts` requires that each relationship rule names a class of the schema, and that each class and property in the SPDX 2.3 name table is in the schema. `test/theme.test.ts` checks the colors.
 
 ## Add a corpus entry
 
@@ -321,11 +321,11 @@ The project uses these words with one meaning each, in the page, the code, and t
 | New identity | The new CreationInfo, and the new identifiers of the SpdxDocument and its SBOMs, that an export gives to an edited document. |
 | Package tree | The view that shows the cards and the cards that they depend on. |
 | Property column | A column that a configuration adds for an SPDX property without a built-in column. |
-| Rich sample | `fixtures/rich-sample.spdx.json`, a document that `scripts/gen-rich-sample.mjs` writes with at least one element of each supported class. |
 | Schema issue | A place where the document does not match the SPDX 3.0.1 JSON Schema. |
 | Scope | The package, file, or license that the graph is limited to. A package can also be the scope of the tables. |
 | Screen | The state that Back and Forward of the browser restore: the view, the tab, the selected element, the filters, the scope, and the breadcrumb. |
 | Unmatched product | A product of an OpenVEX file whose package URL no package of the document has. |
+| Yocto-like sample | `fixtures/yocto-like-sample.spdx.json`, a document that `scripts/gen-yocto-like-sample.mjs` writes with at least one element of each supported class. |
 
 **Check.** `test/docs.test.ts` fails when a document or a message of the page uses a word that the project replaced. Its list `REPLACED_WORDS` gives the word to write instead. To replace another word, add it to that list.
 

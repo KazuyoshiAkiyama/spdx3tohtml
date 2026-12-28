@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { olderEdition } from '../../scripts/gen-rich-sample-old.mjs';
+import { olderEdition } from '../../scripts/gen-yocto-like-sample-old.mjs';
 import type { DiffLine } from '../../src/model/diff.ts';
 import type { DeleteImpact } from '../../src/model/edit.ts';
 import type { Inspected } from '../../src/model/inspect.ts';
@@ -169,7 +169,7 @@ function pairs(): ExpectedDocument[] {
   const before = fixture('diff/before.spdx.json');
   const after = fixture('diff/after.spdx.json');
   const sbom = fixture('vex/sbom.spdx.json');
-  const rich = fixture('rich-sample.spdx.json');
+  const sample = fixture('yocto-like-sample.spdx.json');
   return [
     { name: 'sbom+vendor', text: sbom, vex: [vendor] },
     { name: 'sbom+vendor+distributor', text: sbom, vex },
@@ -177,7 +177,7 @@ function pairs(): ExpectedDocument[] {
     { name: 'before>after', text: after, before },
     { name: 'after>before', text: before, before: after },
     { name: 'before>sbom+vendor+distributor', text: sbom, before, vex },
-    { name: 'rich-sample-old>rich-sample', text: rich, before: JSON.stringify(olderEdition(JSON.parse(rich))) },
+    { name: 'yocto-like-sample-old>yocto-like-sample', text: sample, before: JSON.stringify(olderEdition(JSON.parse(sample))) },
   ];
 }
 

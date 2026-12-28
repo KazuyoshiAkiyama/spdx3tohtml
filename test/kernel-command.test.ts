@@ -156,7 +156,7 @@ describe('the conversion with the kernel', () => {
   });
 
   it('writes two pages at once, whose pieces arrive in turn, as it writes each alone', async () => {
-    const texts = [fixture('rich-sample.spdx.json'), fixture('vex/sbom.spdx.json')];
+    const texts = [fixture('yocto-like-sample.spdx.json'), fixture('vex/sbom.spdx.json')];
     async function* slowly(text: string): AsyncGenerator<string> {
       for (let at = 0; at < text.length; at += 5000) {
         await new Promise((resolve) => setImmediate(resolve));

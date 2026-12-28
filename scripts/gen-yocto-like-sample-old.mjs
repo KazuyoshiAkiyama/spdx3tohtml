@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const B = 'https://example.org/spdx/rich-sample';
+const B = 'https://example.org/spdx/yocto-like-sample';
 const RELEASE = '_:creationinfo-release';
 const ADDED = `${B}/package/aurora-telemetry`;
 const REMOVED = `${B}/package/libaurora-xml`;
@@ -38,10 +38,10 @@ export function olderEdition(document) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const out = process.argv[2];
   if (!out) {
-    console.error('usage: node scripts/gen-rich-sample-old.mjs <output.json>');
+    console.error('usage: node scripts/gen-yocto-like-sample-old.mjs <output.json>');
     process.exit(2);
   }
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const document = JSON.parse(readFileSync(join(root, 'fixtures', 'rich-sample.spdx.json'), 'utf8'));
+  const document = JSON.parse(readFileSync(join(root, 'fixtures', 'yocto-like-sample.spdx.json'), 'utf8'));
   writeFileSync(out, JSON.stringify(olderEdition(document)));
 }

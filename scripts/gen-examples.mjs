@@ -6,12 +6,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { escapeHtmlText } from '../src/html/escape.ts';
 import { THEME_NAMES, themeSummary } from '../src/html/themes.ts';
-import { olderEdition } from './gen-rich-sample-old.mjs';
+import { olderEdition } from './gen-yocto-like-sample-old.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = 'https://github.com/KazuyoshiAkiyama/spdx3tohtml/blob/main/docs';
 
-const GENERATED = 'large-sample';
+const GENERATED = 'yocto-like-large-sample';
 
 export const CHECKSUMS = join(ROOT, 'test', 'golden', 'examples.sha256');
 const FRONT_PAGE = 'index.html';
@@ -25,7 +25,7 @@ export const GROUPS = [
 ];
 
 const DOCUMENTS = [
-  { fixture: 'rich-sample', text: 'A synthetic firmware product of about 650 objects, with an element of every class that the page creates' },
+  { fixture: 'yocto-like-sample', text: 'A synthetic firmware product of about 650 objects, with an element of every class that the page creates' },
   { fixture: 'agl-base-files', text: 'A real build document of one package, base-files of Automotive Grade Linux' },
   { fixture: 'incomplete-sample', text: 'A synthetic document of 22 objects that fails validation, to show how the page reports problems' },
   { fixture: GENERATED, text: 'A synthetic document of 10,000 objects, to show how the page handles a large document. The file is about 6 MB' },
@@ -45,29 +45,29 @@ export const SAMPLES = [
     text: `${document.text}. ${name} interface.`,
   }))),
   ...THEME_NAMES.filter((name) => name !== 'default').map((name) => ({
-    file: `rich-sample.theme-${name}.en.html`,
-    fixture: 'rich-sample',
+    file: `yocto-like-sample.theme-${name}.en.html`,
+    fixture: 'yocto-like-sample',
     options: ['--lang', 'en', '--theme', name],
     group: 'themes',
     text: themeSummary(name),
   })),
   {
     file: 's-bomb-sample.en.html',
-    fixture: 'rich-sample',
+    fixture: 'yocto-like-sample',
     options: ['--lang', 'en', '--title', 'S-BOMB', '--icon', join('examples', 's-bomb-icon.png')],
     group: 'custom',
     text: 'The firmware sample with --title "S-BOMB" and --icon: the title and the icon are in the browser tab and in the header.',
   },
   {
-    file: 'rich-sample.licence-review.en.html',
-    fixture: 'rich-sample',
+    file: 'yocto-like-sample.licence-review.en.html',
+    fixture: 'yocto-like-sample',
     options: ['--lang', 'en', '--config', join('examples', LICENCE_REVIEW)],
     group: 'custom',
     text: `The firmware sample with --config ${LICENCE_REVIEW}: only the columns of a license review, in the order of the review, with the copyright statement wrapped, and the software_sourceInfo property as a column of its own.`,
   },
   ...LANGUAGES.map(({ lang, name }) => ({
     file: `diff-sample.${lang}.html`,
-    fixture: 'rich-sample',
+    fixture: 'yocto-like-sample',
     options: ['--lang', lang],
     older: true,
     group: 'diff',
@@ -75,8 +75,8 @@ export const SAMPLES = [
   })),
 ];
 
-const checked = SAMPLES.find((sample) => sample.file === 'rich-sample.en.html');
-if (!checked) throw new Error('rich-sample.en.html is not in SAMPLES');
+const checked = SAMPLES.find((sample) => sample.file === 'yocto-like-sample.en.html');
+if (!checked) throw new Error('yocto-like-sample.en.html is not in SAMPLES');
 export const CHECKED = checked;
 
 export function writeSample(sample, output) {

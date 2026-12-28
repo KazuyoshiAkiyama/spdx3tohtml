@@ -177,7 +177,7 @@ The page and the command run on a kernel in WebAssembly, written in Rust. The pa
   | Convert 300,000 objects, 85 MB | 1.76 s, 315 MiB | 1.05 s, 187 MiB |
   | Size of the page of the AGL image SBOM | 10.9 MB | 8.6 MB |
 
-  Small documents are a little slower and larger, because each page contains the kernel. The rows of `fixtures/rich-sample.spdx.json` show after 304 ms in place of 283 ms, and its page has 2.5 MB in place of 2.1 MB. The command takes about 10 ms longer for a document of 8 KB. On a document of 1.4 GB, the longest stop while the page opens and a jump to a related element take 7 to 11 ms longer.
+  Small documents are a little slower and larger, because each page contains the kernel. The rows of `fixtures/yocto-like-sample.spdx.json` show after 304 ms in place of 283 ms, and its page has 2.5 MB in place of 2.1 MB. The command takes about 10 ms longer for a document of 8 KB. On a document of 1.4 GB, the longest stop while the page opens and a jump to a related element take 7 to 11 ms longer.
 - [REUSE.toml](REUSE.toml) gives the copyright holder and the license of each file, and the npm package contains the texts in `LICENSES/`. The dialog **Licenses** of the page and [THIRD-PARTY.md](THIRD-PARTY.md) now credit spdx3-spreadsheet under CC-BY-4.0, the cardinality rules of the SPDX 3.0.1 model, and the OpenVEX schema. The front page of the examples states the licenses of the pages.
 
 ### Fixed

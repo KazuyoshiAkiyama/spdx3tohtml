@@ -48,7 +48,7 @@ spdx3tohtml input.spdx3.json --config columns.yaml
 
 `--print-default-config` prints [config-reference.yaml](config-reference.yaml), which contains the default columns and a comment on every table, setting, and column. Copy it, delete what you do not want, and pass the copy to `--config`. A page written without the option is the same as a page written with the printed file. The command checks the file before it writes anything. On an error it prints one line that names the place in the file, writes no page, and exits with code 2.
 
-[config.md](config.md) gives the rules that the comments cannot: how a file combines with the default, how any SPDX property becomes a column, and what the errors say. [examples/licence-review.yaml](../examples/licence-review.yaml) is a file for one job, and [this page of the live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.licence-review.en.html) is the page that it gives.
+[config.md](config.md) gives the rules that the comments cannot: how a file combines with the default, how any SPDX property becomes a column, and what the errors say. [examples/licence-review.yaml](../examples/licence-review.yaml) is a file for one job, and [this page of the live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/yocto-like-sample.licence-review.en.html) is the page that it gives.
 
 ## Add OpenVEX statements
 
@@ -102,7 +102,7 @@ spdx3tohtml new.spdx3.json --diff old.spdx3.json -o changes.html
 
 `--diff` takes the older document, and the input is the newer one. The page shows the newer document, and its tables mark what changed since the older one.
 
-[One page of the demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/diff-sample.en.html) is the rich sample compared with an older version of it.
+[One page of the demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/diff-sample.en.html) is the Yocto-like sample compared with an older version of it.
 
 Each table has a **Change** column after its first column. A row is `Added`, `Removed`, `Changed`, or `Same`. For a changed row, the column shows the first change and the number of the others. Click it to read all of them. The details panel lists the changes of the selected element too.
 

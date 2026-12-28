@@ -905,8 +905,8 @@ describe('navigation', () => {
     for (const issue of issues) assert.match(issue, new RegExp(`^/@graph/${generated}[/ ]`));
   });
 
-  it('gives every drawn class of the rich sample a family color, and draws and names an object of two types by its more specific type', () => {
-    const sample = JSON.parse(fixture('rich-sample.spdx.json')) as { '@graph': unknown[] };
+  it('gives every drawn class of the Yocto-like sample a family color, and draws and names an object of two types by its more specific type', () => {
+    const sample = JSON.parse(fixture('yocto-like-sample.spdx.json')) as { '@graph': unknown[] };
     sample['@graph'].push({ type: ['software_Package', 'ai_AIPackage'], spdxId: 'urn:x:both', name: 'both' }, { type: 'extension_CdxPropertiesExtension', '@id': '_:ext' });
     const { root, seen, select, nodeOf } = page(JSON.stringify(sample));
     const nodes = seen.at(-1)?.nodes ?? [];

@@ -18,7 +18,7 @@ function fromScratch(doc: SpdxDocument, scope: number, graphStyle: GraphStyle) {
 
 describe('drawn graph', () => {
   it('limits each scope and its depth as a build from scratch does, across moves to elements, both graph styles in turn, an edit and its undo', () => {
-    for (const source of [fixture('rich-sample.spdx.json'), NESTED]) {
+    for (const source of [fixture('yocto-like-sample.spdx.json'), NESTED]) {
       const doc = parseDocument(source);
       const packages = positionsIn(tableIndexOf(doc), 'packages');
       const [a, b] = packages;

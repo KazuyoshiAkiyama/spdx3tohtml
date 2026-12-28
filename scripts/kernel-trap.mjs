@@ -80,7 +80,7 @@ const appText = (page) => page.locator('#app').innerText();
 }
 {
   const page = await browser.newPage(), fromRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
-  const command = spawn(process.execPath, [fromRoot('dist/cli.js'), fromRoot('fixtures/rich-sample.spdx.json'), '-o', `${resolve(process.argv[2])}.served.html`, '--serve', '-p', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const command = spawn(process.execPath, [fromRoot('dist/cli.js'), fromRoot('fixtures/yocto-like-sample.spdx.json'), '-o', `${resolve(process.argv[2])}.served.html`, '--serve', '-p', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
   const [served] = await once(command.stdout, 'data');
   await page.goto(String(served).trim());
   await page.waitForFunction(() => document.querySelector('.tabulator-row') || document.querySelector('#app').innerText.startsWith('This page needs'));

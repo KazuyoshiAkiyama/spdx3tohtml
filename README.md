@@ -90,15 +90,15 @@ Hashes and verification codes are exported as they were read. `spdx3tohtml rehas
 
 The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) has a page for each sample below. The workflow [Pages](.github/workflows/pages.yml) writes the pages from `main` and puts them on the branch `gh-pages`.
 
-[examples/licence-review.yaml](examples/licence-review.yaml) is a column configuration for a license review. It keeps the columns that a reviewer reads, in the order of the review. The copyright statement wraps, the identifiers are in monospace, and `software_sourceInfo` is a column, although the default table does not show that property. [One page of the demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.licence-review.en.html) is the rich sample written with it. Compare it with [the page without it](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.en.html).
+[examples/licence-review.yaml](examples/licence-review.yaml) is a column configuration for a license review. It keeps the columns that a reviewer reads, in the order of the review. The copyright statement wraps, the identifiers are in monospace, and `software_sourceInfo` is a column, although the default table does not show that property. [One page of the demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/yocto-like-sample.licence-review.en.html) is the Yocto-like sample written with it. Compare it with [the page without it](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/yocto-like-sample.en.html).
 
 | Sample | Content |
 | --- | --- |
-| `rich-sample` | A synthetic firmware product of about 650 objects, with every class that the page creates. Every name in it is invented. |
+| `yocto-like-sample` | A synthetic firmware product of about 650 objects, with every class that the page creates. Every name in it is invented. |
 | `agl-base-files` | A real build document of one package from Automotive Grade Linux. |
 | `incomplete-sample` | A synthetic document that fails validation. |
-| `large-sample` | A synthetic document of 10,000 objects, which `scripts/gen-large-fixture.mjs` writes. |
-| `diff-sample` | The rich sample written with `--diff`, compared with an older version that `scripts/gen-rich-sample-old.mjs` derives from it. |
+| `yocto-like-large-sample` | A synthetic document of 10,000 objects, which `scripts/gen-large-fixture.mjs` writes. |
+| `diff-sample` | The Yocto-like sample written with `--diff`, compared with an older version that `scripts/gen-yocto-like-sample-old.mjs` derives from it. |
 
 [docs/sample-sources.md](docs/sample-sources.md) gives the source and the license of the sample data and of the bundled schema.
 

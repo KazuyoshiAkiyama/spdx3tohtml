@@ -18,7 +18,7 @@ path = [
   "fixtures/diff/**",
   "fixtures/incomplete-sample.spdx.json",
   "fixtures/minimum-elements.spdx.json",
-  "fixtures/rich-sample.spdx.json",
+  "fixtures/yocto-like-sample.spdx.json",
   "fixtures/vex/**",
   "fixtures/zephyr-shape.spdx.json",
   "kernel/**",

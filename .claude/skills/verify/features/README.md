@@ -6,7 +6,7 @@ This directory describes how to verify the user-facing behavior of spdx3tohtml. 
 
 - Run from the repository root, after `npm ci` and `npm run build`.
 - `.claude/skills/verify/doctor.sh` exits 0.
-- `VERIFY_DIR` is a fresh directory outside the repository, and it contains `rich.html` and `agl.html`, generated as the Launch section of `../SKILL.md` shows.
+- `VERIFY_DIR` is a fresh directory outside the repository, and it contains `sample.html` and `agl.html`, generated as the Launch section of `../SKILL.md` shows.
 - Nothing needs a network connection, an account, or a port, except the serve steps of `cli.md`, which takes a free port with `-p 0`.
 
 ## Driving conventions

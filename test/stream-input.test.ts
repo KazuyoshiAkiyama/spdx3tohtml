@@ -307,7 +307,7 @@ describe('a value nested deeper than a page opens', () => {
 });
 
 describe('the output', () => {
-  const INPUT = repoPath('fixtures', 'rich-sample.spdx.json');
+  const INPUT = repoPath('fixtures', 'yocto-like-sample.spdx.json');
   const folders: string[] = [];
   const folder = (): string => {
     const path = tempDir('spdx3-stream-out-');

@@ -3,7 +3,7 @@ import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
-import { olderEdition } from '../scripts/gen-rich-sample-old.mjs';
+import { olderEdition } from '../scripts/gen-yocto-like-sample-old.mjs';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { NO_VEX } from '../src/model/vex.ts';
@@ -15,29 +15,29 @@ describe('examples', () => {
   it('holds a sample of each document in both languages, of each theme, and of a title with an icon', () => {
     const files = SAMPLES.map((sample) => sample.file);
     assert.equal(new Set(files).size, files.length);
-    for (const fixture of ['rich-sample', 'agl-base-files', 'incomplete-sample', 'large-sample']) {
+    for (const fixture of ['yocto-like-sample', 'agl-base-files', 'incomplete-sample', 'yocto-like-large-sample']) {
       for (const lang of ['en', 'ja']) assert.ok(files.includes(`${fixture}.${lang}.html`), `${fixture}.${lang}.html`);
     }
     for (const name of THEME_NAMES.filter((theme) => theme !== 'default')) {
-      const sample = SAMPLES.find((item) => item.file === `rich-sample.theme-${name}.en.html`);
+      const sample = SAMPLES.find((item) => item.file === `yocto-like-sample.theme-${name}.en.html`);
       assert.deepEqual(sample?.options.slice(-2), ['--theme', name]);
       assert.equal(sample?.group, 'themes');
     }
     const custom = SAMPLES.filter((sample) => sample.group === 'custom');
-    assert.deepEqual(custom.map((sample) => sample.file), ['s-bomb-sample.en.html', 'rich-sample.licence-review.en.html']);
+    assert.deepEqual(custom.map((sample) => sample.file), ['s-bomb-sample.en.html', 'yocto-like-sample.licence-review.en.html']);
     assert.deepEqual(custom[0]?.options.slice(2), ['--title', 'S-BOMB', '--icon', join('examples', 's-bomb-icon.png')]);
     assert.deepEqual(custom[1]?.options.slice(2), ['--config', join('examples', LICENCE_REVIEW)]);
   });
 
-  it('holds a comparison of the rich sample with an older edition, in both languages', () => {
+  it('holds a comparison of the Yocto-like sample with an older edition, in both languages', () => {
     const diff = SAMPLES.filter((sample) => sample.group === 'diff');
     assert.deepEqual(diff.map((sample) => sample.file), ['diff-sample.en.html', 'diff-sample.ja.html']);
     assert.deepEqual(diff.map((sample) => sample.options), [['--lang', 'en'], ['--lang', 'ja']]);
-    assert.ok(diff.every((sample) => sample.fixture === 'rich-sample' && sample.older));
+    assert.ok(diff.every((sample) => sample.fixture === 'yocto-like-sample' && sample.older));
   });
 
-  it('differs from the older edition of the rich sample by four packages, and by the contains of the firmware', () => {
-    const text = fixture('rich-sample.spdx.json');
+  it('differs from the older edition of the Yocto-like sample by four packages, and by the contains of the firmware', () => {
+    const text = fixture('yocto-like-sample.spdx.json');
     const now = parseDocument(text);
     const old = parseDocument(JSON.stringify(olderEdition(JSON.parse(text))));
     const { before, after } = diffDocuments(old, now, NO_VEX);
