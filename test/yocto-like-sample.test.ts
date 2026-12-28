@@ -5,7 +5,8 @@ import { SUPPORTED_CLASSES } from '../src/model/catalog.ts';
 import { primaryType } from '../src/model/classify.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { fixture, repoPath } from './fixture.ts';
-import { validateDocument } from './support/validation.ts';
+import { baseScore, factProblems } from './support/sample-facts.ts';
+import { checkModelConformance, validateDocument } from './support/validation.ts';
 
 describe('Yocto-like sample', () => {
   const doc = parseDocument(fixture('yocto-like-sample.spdx.json'));
@@ -15,6 +16,11 @@ describe('Yocto-like sample', () => {
     const result = spawnSync(process.execPath, [repoPath('scripts', 'gen-yocto-like-sample.mjs'), '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, fixture('yocto-like-sample.spdx.json'));
+  });
+
+  it('contradicts itself nowhere', () => {
+    assert.equal(baseScore('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H'), 9.8);
+    assert.deepEqual([...checkModelConformance(doc), ...factProblems(doc)], []);
   });
 
   it('validates and stays diverse and moderate in size', () => {

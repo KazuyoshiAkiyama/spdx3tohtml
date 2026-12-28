@@ -611,6 +611,9 @@ async function refusedConnection(page, name, fail) {
     });
   };
   const before = await objectCount(page);
+  // Moves the outermost rows, where the elements without a legal relationship are, off the edge that nodesByRoom leaves out.
+  await page.click('[data-role="zoom-out"]');
+  await waitForRender(page);
   await handle.click();
   const targets = { legal: null, illegal: null };
   for (const node of await nodesByRoom(page)) {

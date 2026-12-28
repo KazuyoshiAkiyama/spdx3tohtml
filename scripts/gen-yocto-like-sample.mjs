@@ -7,7 +7,8 @@ const B = 'https://example.org/spdx/yocto-like-sample';
 const CI = '_:creationinfo-release';
 const CI_SECURITY = '_:creationinfo-security';
 const RELEASED = '2026-11-20T09:00:00Z';
-const BUILT = '2026-11-18T03:40:00Z';
+const BUILD_STARTED = '2026-11-18T03:40:00Z';
+const BUILD_ENDED = '2026-11-18T05:12:31Z';
 
 const graph = [];
 const id = (slug) => `${B}/${slug}`;
@@ -273,7 +274,7 @@ for (const [name, version, purpose, language, license, supplier, stems, , summar
     suppliedBy: ORG[supplier],
     originatedBy: [supplier === 'lattice' ? COMMUNITY : ORG[supplier]],
     releaseTime: RELEASED,
-    builtTime: BUILT,
+    builtTime: BUILD_ENDED,
     supportLevel: [supplier === 'aurora' ? 'support' : 'limitedSupport'],
     verifiedUsing: [
       hash('sha256', sha256(`${name}@${version}`)),
@@ -320,7 +321,7 @@ const FIRMWARE = element('software_Package', 'package/aurora-edge-gateway-firmwa
   originatedBy: [ORG.aurora],
   standardName: ['Aurora Edge Gateway Firmware'],
   releaseTime: RELEASED,
-  builtTime: BUILT,
+  builtTime: BUILD_ENDED,
   validUntilTime: '2031-11-20T00:00:00Z',
   supportLevel: ['support'],
   verifiedUsing: [hash('sha256', sha256('aurora-gateway-3.2.0')), hash('sha512', sha512('aurora-gateway-3.2.0'))],
@@ -365,7 +366,7 @@ const RADIO_BLOB = releaseFile('firmware/radio-nw88.bin', 'application/octet-str
   summary: 'Binary radio firmware loaded by aurora-drv-radio.',
   software_copyrightText: 'Copyright (c) 2024 Northwind Embedded Example Ltd.',
 });
-const KERNEL_PATCH = releaseFile('patches/kernel/0001-can-fix-frame-length-check.patch', 'text/x-diff', 'patch', { summary: 'Backported fix for the CAN frame length check.' });
+const CAN_PATCH = releaseFile('patches/aurora-drv-can/0001-can-fix-frame-length-check.patch', 'text/x-diff', 'patch', { summary: 'Backported fix for the CAN frame length check.' });
 const ROOTFS_DIR = element('software_File', 'file/release/rootfs', {
   name: 'rootfs/', software_fileKind: 'directory', software_primaryPurpose: 'file', summary: 'Root file system staged for the image.',
 });
@@ -517,8 +518,8 @@ const FIRMWARE_BUILD = element('build_Build', 'build/firmware-3.2.0', {
   description: 'Cross-compiles every component with aurora-toolchain inside aurora-base-image and assembles the root file system into the flashable image.',
   build_buildType: 'https://aurora-devices.example.org/buildtypes/firmware/v2',
   build_buildId: 'fw-release-20261118-0340',
-  build_buildStartTime: BUILT,
-  build_buildEndTime: '2026-11-18T05:12:31Z',
+  build_buildStartTime: BUILD_STARTED,
+  build_buildEndTime: BUILD_ENDED,
   build_configSourceUri: ['https://git.aurora.example.org/firmware.git'],
   build_configSourceEntrypoint: ['build/firmware.build.yaml'],
   build_configSourceDigest: [hash('sha1', sha1('firmware.git@v3.2.0'))],
@@ -604,10 +605,11 @@ relate(FIRMWARE, 'hasRequirement', REQUIREMENTS);
 relate(FIRMWARE, 'hasEvidence', [SIGNATURE, TEST_REPORT]);
 relate(FIRMWARE, 'hasDeclaredLicense', LICENSE.firmware);
 relate(FIRMWARE, 'hasConcludedLicense', LICENSE.firmware);
-relate(FIRMWARE, 'packagedBy', BOT);
+relate(IMAGE, 'packagedBy', UPDATE_BUNDLE);
 relate(FIRMWARE, 'hasVariant', UPDATE_BUNDLE, { comment: 'The update bundle carries the same content for over-the-air delivery.' });
 relate(IMAGE, 'contains', [ROOTFS_DIR, RADIO_BLOB]);
 relate(IMAGE, 'copiedTo', UPDATE_BUNDLE);
+relate(UPDATE_BUNDLE, 'expandsTo', IMAGE);
 relate(FIRMWARE, 'availableFrom', ORG.aurora);
 
 for (const [name, , , , license, supplier, , dependencies] of COMPONENTS) {
@@ -654,8 +656,8 @@ relate(DATASET.benchmark, 'hasConcludedLicense', LICENSE.ccby);
 
 relate(PACKAGE['aurora-drv-radio'], 'hasDataFile', RADIO_BLOB);
 relate(PACKAGE['aurora-drv-radio'], 'hasOptionalComponent', RADIO_BLOB, { comment: 'The driver starts without the blob, with reduced transmit power.' });
-relate(PACKAGE['aurora-kernel'], 'patchedBy', KERNEL_PATCH);
-relate(fileOf('aurora-drv-can', 'src/can_isr.c'), 'modifiedBy', KERNEL_PATCH);
+relate(PACKAGE['aurora-drv-can'], 'patchedBy', CAN_PATCH);
+relate(fileOf('aurora-drv-can', 'src/can_isr.c'), 'modifiedBy', CAN_PATCH);
 relate(PACKAGE['aurora-kernel'], 'descendantOf', UPSTREAM_KERNEL, { comment: 'The upstream element lives in another SPDX document; see the import entry of this document.' });
 relate(PACKAGE['aurora-libc'], 'ancestorOf', PACKAGE['aurora-shell'], { comment: 'The shell started as the libc test shell.' });
 relate(PACKAGE['aurora-gateway-api'], 'hasSpecification', API_SPEC);
@@ -670,7 +672,7 @@ relate(PACKAGE['aurora-vision'], 'dependsOn', MODEL, { scope: 'runtime' }, 'Life
 relate(PACKAGE['aurora-vision'], 'hasDataFile', MODEL_FILE);
 
 relate(FIRMWARE_BUILD, 'hasInput', [
-  BUILD_RECIPE, BUILD_CONFIG, KERNEL_PATCH, RADIO_BLOB,
+  BUILD_RECIPE, BUILD_CONFIG, CAN_PATCH, RADIO_BLOB,
   ...['aurora-kernel', 'aurora-bootloader', 'aurora-libc', 'libaurora-crypto', 'libaurora-tls', 'aurora-gateway-api', 'aurora-webui'].map((name) => PACKAGE[name]),
   MODEL,
 ], { scope: 'build', completeness: 'incomplete' }, 'LifecycleScopedRelationship');
@@ -700,8 +702,7 @@ relate(TRAIN_SCRIPT, 'generates', MODEL_FILE);
 relate(DATASET.scenes, 'contains', [LABELS, DATASHEET]);
 relate(DATASET.scenes, 'hasDocumentation', DATASHEET);
 relate(DATASET.scenes, 'hasMetadata', LABELS);
-relate(DATASET.lowlight, 'descendantOf', DATASET.scenes);
-relate(DATASET.scenes, 'expandsTo', DATASET.lowlight, { comment: 'The low-light set extends the scene set with night footage.' });
+relate(DATASET.lowlight, 'descendantOf', DATASET.scenes, { comment: 'The low-light set extends the scene set with night footage.' });
 
 const security = (type, slug, props) => element(type, slug, props, CI_SECURITY);
 const vulnerability = (number, props) => security('security_Vulnerability', `vulnerability/SYN-2026-${number}`, {
@@ -788,7 +789,7 @@ assess('security_CvssV2VulnAssessmentRelationship', 'hasAssessmentFor', VULN.can
   security_score: 6.8, security_vectorString: 'AV:A/AC:H/Au:N/C:C/I:C/A:C',
 });
 assess('security_CvssV3VulnAssessmentRelationship', 'hasAssessmentFor', VULN.can, PACKAGE['aurora-drv-can'], {
-  security_score: 9.0, security_severity: 'critical', security_vectorString: 'CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H',
+  security_score: 9.6, security_severity: 'critical', security_vectorString: 'CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H',
 });
 assess('security_EpssVulnAssessmentRelationship', 'hasAssessmentFor', VULN.tls, PACKAGE['libaurora-tls'], {
   security_probability: 0.0412, security_percentile: 0.871,
@@ -818,7 +819,7 @@ securityRelate(VULN.can, 'republishedBy', ORG.lattice);
 securityRelate(VULN.updater, 'reportedBy', PERSON.researcher);
 securityRelate(VULN.updater, 'exploitCreatedBy', PERSON.researcher, { comment: 'A proof of concept accompanied the report.' });
 securityRelate(VULN.withdrawn, 'other', VULN.tls, { comment: 'Duplicate of SYN-2026-0001.' });
-securityRelate(VULN.can, 'hasEvidence', KERNEL_PATCH);
+securityRelate(VULN.can, 'hasEvidence', CAN_PATCH);
 
 const annotation = (slug, subject, annotationType, statement, by = CI) => element('Annotation', `annotation/${slug}`, {
   subject, annotationType, statement, contentType: 'text/plain',

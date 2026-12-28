@@ -1,0 +1,57 @@
+import { isKindOf, primaryType } from '../../src/model/classify.ts';
+import { elementId, endpoints, graphOf, type SpdxDocument } from '../../src/model/document.ts';
+import { str, type JsonObject } from '../../src/model/json.ts';
+import { relationshipRule } from '../../src/model/relationship-rules.ts';
+
+// The SPDX 3.0.1 model names these ends in the text of the type only.
+const ENDS: Readonly<Record<string, readonly [from: string, to: string]>> = {
+  expandsTo: ['software_SoftwareArtifact', 'software_SoftwareArtifact'],
+  packagedBy: ['software_SoftwareArtifact', 'software_SoftwareArtifact'],
+  patchedBy: ['Element', 'software_SoftwareArtifact'],
+};
+
+// The base score of CVSS 3.1, section 7.1 of its specification.
+export function baseScore(vector: string): number {
+  const metrics = Object.fromEntries(vector.split('/').map((part) => part.split(':')));
+  const changed = metrics['S'] === 'C';
+  const weight = (metric: string, weights: Record<string, number>): number => weights[metrics[metric] ?? ''] ?? NaN;
+  const loss = { H: 0.56, L: 0.22, N: 0 };
+  const base = 1 - (1 - weight('C', loss)) * (1 - weight('I', loss)) * (1 - weight('A', loss));
+  const impact = changed ? 7.52 * (base - 0.029) - 3.25 * (base - 0.02) ** 15 : 6.42 * base;
+  const exploitability = 8.22 * weight('AV', { N: 0.85, A: 0.62, L: 0.55, P: 0.2 }) * weight('AC', { L: 0.77, H: 0.44 })
+    * weight('PR', changed ? { N: 0.85, L: 0.68, H: 0.5 } : { N: 0.85, L: 0.62, H: 0.27 }) * weight('UI', { N: 0.85, R: 0.62 });
+  if (impact <= 0) return 0;
+  const score = Math.min((changed ? 1.08 : 1) * (impact + exploitability), 10);
+  return Math.ceil(Number((score * 10).toFixed(4))) / 10;
+}
+
+// What contradicts itself in a document that this project writes, one line for each contradiction.
+export function factProblems(doc: SpdxDocument): string[] {
+  const problems: string[] = [];
+  const graph = graphOf(doc);
+  const byId = new Map(graph.map((obj) => [elementId(obj) ?? '', obj]));
+  const nameOf = (id: string): string => str(byId.get(id) ?? {}, 'name') || id;
+  const is = (id: string, cls: string): boolean => {
+    const obj = byId.get(id);
+    return cls === 'Element' || obj === undefined || isKindOf(primaryType(obj), cls);
+  };
+  const pairs = (type: string): [string, string][] => graph.filter((obj) => obj['relationshipType'] === type).flatMap((obj) => {
+    const { from, to } = endpoints(obj);
+    return from.flatMap((start) => to.map((end): [string, string] => [start, end]));
+  });
+
+  for (const type of new Set(graph.map((obj) => str(obj, 'relationshipType')).filter(Boolean))) {
+    const rule = relationshipRule(type), [from, to] = ENDS[type] ?? [rule.from, rule.to];
+    for (const [start, end] of pairs(type)) if (!is(start, from) || !is(end, to)) problems.push(`${type} does not join ${nameOf(start)} and ${nameOf(end)}`);
+  }
+  for (const obj of graph.filter((item) => item['type'] === 'security_CvssV3VulnAssessmentRelationship')) {
+    const vector = str(obj, 'security_vectorString');
+    if (obj['security_score'] !== baseScore(vector)) problems.push(`${vector} has the score ${baseScore(vector)}, not ${String(obj['security_score'])}`);
+  }
+  const outside = (build: JsonObject, time: string): boolean => time < str(build, 'build_buildStartTime') || time > str(build, 'build_buildEndTime');
+  for (const [build, output] of pairs('hasOutput')) {
+    const time = str(byId.get(output) ?? {}, 'builtTime');
+    if (time !== '' && outside(byId.get(build) ?? {}, time)) problems.push(`${nameOf(output)} was built outside its Build`);
+  }
+  return problems;
+}

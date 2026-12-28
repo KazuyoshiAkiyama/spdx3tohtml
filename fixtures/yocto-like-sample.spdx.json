@@ -405,7 +405,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -653,7 +653,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -870,7 +870,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -1096,7 +1096,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -1293,7 +1293,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -1493,7 +1493,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -1688,7 +1688,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -1934,7 +1934,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -2163,7 +2163,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -2358,7 +2358,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -2553,7 +2553,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -2748,7 +2748,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -2960,7 +2960,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -3172,7 +3172,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -3367,7 +3367,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -3562,7 +3562,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/northwind-embedded"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -3757,7 +3757,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -3971,7 +3971,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -4202,7 +4202,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -4416,7 +4416,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -4596,7 +4596,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -4810,7 +4810,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -5007,7 +5007,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -5238,7 +5238,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -5452,7 +5452,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -5666,7 +5666,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -5863,7 +5863,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/northwind-embedded"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -6060,7 +6060,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/northwind-embedded"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -6257,7 +6257,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/northwind-embedded"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -6454,7 +6454,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "limitedSupport"
       ],
@@ -6634,7 +6634,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -6814,7 +6814,7 @@
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "supportLevel": [
         "support"
       ],
@@ -6986,7 +6986,7 @@
         "Aurora Edge Gateway Firmware"
       ],
       "releaseTime": "2026-11-20T09:00:00Z",
-      "builtTime": "2026-11-18T03:40:00Z",
+      "builtTime": "2026-11-18T05:12:31Z",
       "validUntilTime": "2031-11-20T00:00:00Z",
       "supportLevel": [
         "support"
@@ -7314,9 +7314,9 @@
     },
     {
       "type": "software_File",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/file/release/patches/kernel/0001-can-fix-frame-length-check.patch",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/file/release/patches/aurora-drv-can/0001-can-fix-frame-length-check.patch",
       "creationInfo": "_:creationinfo-release",
-      "name": "patches/kernel/0001-can-fix-frame-length-check.patch",
+      "name": "patches/aurora-drv-can/0001-can-fix-frame-length-check.patch",
       "software_fileKind": "file",
       "contentType": "text/x-diff",
       "software_primaryPurpose": "patch",
@@ -7324,7 +7324,7 @@
         {
           "type": "Hash",
           "algorithm": "sha256",
-          "hashValue": "08b51232b9c0ec89b9ea6a54f4a6a7139be8f19e9860dbd102e4e168725fe7df"
+          "hashValue": "df4989c0079c1d6c588a26c392af0737a71d2b2c6b0b7dc1e6941f6423906147"
         }
       ],
       "summary": "Backported fix for the CAN frame length check."
@@ -8213,10 +8213,10 @@
       "type": "Relationship",
       "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/012-packagedBy",
       "creationInfo": "_:creationinfo-release",
-      "from": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
+      "from": "https://example.org/spdx/yocto-like-sample/file/release/aurora-gateway-3.2.0.img",
       "relationshipType": "packagedBy",
       "to": [
-        "https://example.org/spdx/yocto-like-sample/agent/aurora-ci-bot"
+        "https://example.org/spdx/yocto-like-sample/file/release/aurora-gateway-3.2.0.update"
       ]
     },
     {
@@ -8253,7 +8253,17 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/016-availableFrom",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/016-expandsTo",
+      "creationInfo": "_:creationinfo-release",
+      "from": "https://example.org/spdx/yocto-like-sample/file/release/aurora-gateway-3.2.0.update",
+      "relationshipType": "expandsTo",
+      "to": [
+        "https://example.org/spdx/yocto-like-sample/file/release/aurora-gateway-3.2.0.img"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/017-availableFrom",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "relationshipType": "availableFrom",
@@ -8263,7 +8273,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/017-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/018-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-kernel",
       "relationshipType": "contains",
@@ -8284,7 +8294,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/018-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/019-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-kernel",
       "relationshipType": "hasDeclaredLicense",
@@ -8294,7 +8304,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/019-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/020-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-bootloader",
       "relationshipType": "contains",
@@ -8313,7 +8323,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/020-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/021-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-bootloader",
       "relationshipType": "hasDeclaredLicense",
@@ -8323,7 +8333,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/021-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/022-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-libc",
       "relationshipType": "contains",
@@ -8343,7 +8353,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/022-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/023-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-libc",
       "relationshipType": "hasDeclaredLicense",
@@ -8353,7 +8363,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/023-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/024-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-libc",
       "relationshipType": "hasConcludedLicense",
@@ -8363,7 +8373,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/024-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/025-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-libc",
       "relationshipType": "dependsOn",
@@ -8374,7 +8384,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/025-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/026-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-init",
       "relationshipType": "contains",
@@ -8392,7 +8402,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/026-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/027-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-init",
       "relationshipType": "hasDeclaredLicense",
@@ -8402,7 +8412,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/027-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/028-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-init",
       "relationshipType": "dependsOn",
@@ -8414,7 +8424,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/028-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/029-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-shell",
       "relationshipType": "contains",
@@ -8432,7 +8442,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/029-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/030-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-shell",
       "relationshipType": "hasDeclaredLicense",
@@ -8442,7 +8452,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/030-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/031-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-shell",
       "relationshipType": "hasConcludedLicense",
@@ -8452,7 +8462,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/031-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/032-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-shell",
       "relationshipType": "dependsOn",
@@ -8463,7 +8473,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/032-hasOptionalDependency",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/033-hasOptionalDependency",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-shell",
       "relationshipType": "hasOptionalDependency",
@@ -8474,7 +8484,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/033-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/034-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-log",
       "relationshipType": "contains",
@@ -8492,7 +8502,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/034-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/035-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-log",
       "relationshipType": "hasDeclaredLicense",
@@ -8502,7 +8512,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/035-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/036-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-log",
       "relationshipType": "hasConcludedLicense",
@@ -8512,7 +8522,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/036-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/037-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-log",
       "relationshipType": "dependsOn",
@@ -8523,7 +8533,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/037-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/038-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-crypto",
       "relationshipType": "contains",
@@ -8544,7 +8554,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/038-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/039-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-crypto",
       "relationshipType": "hasDeclaredLicense",
@@ -8554,7 +8564,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/039-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/040-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-crypto",
       "relationshipType": "hasConcludedLicense",
@@ -8564,7 +8574,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/040-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/041-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-crypto",
       "relationshipType": "dependsOn",
@@ -8575,7 +8585,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/041-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/042-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-tls",
       "relationshipType": "contains",
@@ -8595,7 +8605,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/042-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/043-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-tls",
       "relationshipType": "hasDeclaredLicense",
@@ -8605,7 +8615,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/043-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/044-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-tls",
       "relationshipType": "hasConcludedLicense",
@@ -8615,7 +8625,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/044-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/045-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-tls",
       "relationshipType": "dependsOn",
@@ -8626,7 +8636,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/045-hasStaticLink",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/046-hasStaticLink",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-tls",
       "relationshipType": "hasStaticLink",
@@ -8637,7 +8647,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/046-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/047-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-compress",
       "relationshipType": "contains",
@@ -8655,7 +8665,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/047-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/048-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-compress",
       "relationshipType": "hasDeclaredLicense",
@@ -8665,7 +8675,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/048-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/049-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-compress",
       "relationshipType": "hasConcludedLicense",
@@ -8675,7 +8685,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/049-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/050-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-compress",
       "relationshipType": "dependsOn",
@@ -8686,7 +8696,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/050-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/051-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-json",
       "relationshipType": "contains",
@@ -8704,7 +8714,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/051-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/052-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-json",
       "relationshipType": "hasDeclaredLicense",
@@ -8714,7 +8724,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/052-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/053-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-json",
       "relationshipType": "hasConcludedLicense",
@@ -8724,7 +8734,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/053-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/054-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-json",
       "relationshipType": "dependsOn",
@@ -8735,7 +8745,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/054-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/055-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-proto",
       "relationshipType": "contains",
@@ -8753,7 +8763,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/055-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/056-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-proto",
       "relationshipType": "hasDeclaredLicense",
@@ -8763,7 +8773,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/056-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/057-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-proto",
       "relationshipType": "hasConcludedLicense",
@@ -8773,7 +8783,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/057-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/058-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-db",
       "relationshipType": "contains",
@@ -8792,7 +8802,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/058-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/059-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-db",
       "relationshipType": "hasDeclaredLicense",
@@ -8802,7 +8812,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/059-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/060-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-db",
       "relationshipType": "hasConcludedLicense",
@@ -8812,7 +8822,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/060-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/061-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-db",
       "relationshipType": "dependsOn",
@@ -8823,7 +8833,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/061-hasOptionalDependency",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/062-hasOptionalDependency",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-db",
       "relationshipType": "hasOptionalDependency",
@@ -8834,7 +8844,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/062-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/063-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "relationshipType": "contains",
@@ -8853,7 +8863,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/063-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/064-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "relationshipType": "hasDeclaredLicense",
@@ -8863,7 +8873,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/064-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/065-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "relationshipType": "hasConcludedLicense",
@@ -8873,7 +8883,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/065-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/066-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "relationshipType": "dependsOn",
@@ -8885,7 +8895,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/066-hasDynamicLink",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/067-hasDynamicLink",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "relationshipType": "hasDynamicLink",
@@ -8896,7 +8906,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/067-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/068-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-mqtt",
       "relationshipType": "contains",
@@ -8914,7 +8924,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/068-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/069-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-mqtt",
       "relationshipType": "hasDeclaredLicense",
@@ -8924,7 +8934,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/069-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/070-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-mqtt",
       "relationshipType": "hasConcludedLicense",
@@ -8934,7 +8944,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/070-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/071-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-mqtt",
       "relationshipType": "dependsOn",
@@ -8945,7 +8955,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/071-hasDynamicLink",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/072-hasDynamicLink",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-mqtt",
       "relationshipType": "hasDynamicLink",
@@ -8956,7 +8966,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/072-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/073-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-math",
       "relationshipType": "contains",
@@ -8974,7 +8984,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/073-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/074-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-math",
       "relationshipType": "hasDeclaredLicense",
@@ -8984,7 +8994,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/074-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/075-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-math",
       "relationshipType": "hasConcludedLicense",
@@ -8994,7 +9004,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/075-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/076-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-math",
       "relationshipType": "dependsOn",
@@ -9005,7 +9015,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/076-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/077-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-image",
       "relationshipType": "contains",
@@ -9023,7 +9033,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/077-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/078-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-image",
       "relationshipType": "hasDeclaredLicense",
@@ -9033,7 +9043,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/078-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/079-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-image",
       "relationshipType": "hasConcludedLicense",
@@ -9043,7 +9053,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/079-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/080-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-image",
       "relationshipType": "dependsOn",
@@ -9055,7 +9065,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/080-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/081-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-infer",
       "relationshipType": "contains",
@@ -9074,7 +9084,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/081-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/082-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-infer",
       "relationshipType": "hasDeclaredLicense",
@@ -9084,7 +9094,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/082-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/083-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-infer",
       "relationshipType": "dependsOn",
@@ -9095,7 +9105,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/083-hasStaticLink",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/084-hasStaticLink",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-infer",
       "relationshipType": "hasStaticLink",
@@ -9106,7 +9116,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/084-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/085-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-netd",
       "relationshipType": "contains",
@@ -9126,7 +9136,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/085-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/086-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-netd",
       "relationshipType": "hasDeclaredLicense",
@@ -9136,7 +9146,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/086-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/087-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-netd",
       "relationshipType": "dependsOn",
@@ -9149,7 +9159,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/087-hasPrerequisite",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/088-hasPrerequisite",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-netd",
       "relationshipType": "hasPrerequisite",
@@ -9160,7 +9170,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/088-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/089-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-updater",
       "relationshipType": "contains",
@@ -9179,7 +9189,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/089-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/090-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-updater",
       "relationshipType": "hasDeclaredLicense",
@@ -9189,7 +9199,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/090-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/091-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-updater",
       "relationshipType": "dependsOn",
@@ -9201,7 +9211,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/091-hasStaticLink",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/092-hasStaticLink",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-updater",
       "relationshipType": "hasStaticLink",
@@ -9212,7 +9222,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/092-hasPrerequisite",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/093-hasPrerequisite",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-updater",
       "relationshipType": "hasPrerequisite",
@@ -9223,7 +9233,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/093-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/094-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-telemetry",
       "relationshipType": "contains",
@@ -9240,7 +9250,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/094-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/095-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-telemetry",
       "relationshipType": "hasDeclaredLicense",
@@ -9250,7 +9260,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/095-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/096-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-telemetry",
       "relationshipType": "dependsOn",
@@ -9263,7 +9273,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/096-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/097-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-authd",
       "relationshipType": "contains",
@@ -9282,7 +9292,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/097-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/098-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-authd",
       "relationshipType": "hasDeclaredLicense",
@@ -9292,7 +9302,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/098-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/099-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-authd",
       "relationshipType": "dependsOn",
@@ -9305,7 +9315,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/099-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/100-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-configd",
       "relationshipType": "contains",
@@ -9323,7 +9333,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/100-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/101-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-configd",
       "relationshipType": "hasDeclaredLicense",
@@ -9333,7 +9343,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/101-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/102-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-configd",
       "relationshipType": "dependsOn",
@@ -9345,7 +9355,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/102-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/103-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "contains",
@@ -9365,7 +9375,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/103-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/104-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "hasDeclaredLicense",
@@ -9375,7 +9385,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/104-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/105-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "hasConcludedLicense",
@@ -9385,7 +9395,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/105-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/106-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "dependsOn",
@@ -9400,7 +9410,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/106-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/107-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-webui",
       "relationshipType": "contains",
@@ -9419,7 +9429,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/107-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/108-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-webui",
       "relationshipType": "hasDeclaredLicense",
@@ -9429,7 +9439,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/108-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/109-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-webui",
       "relationshipType": "hasConcludedLicense",
@@ -9439,7 +9449,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/109-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/110-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-webui",
       "relationshipType": "dependsOn",
@@ -9450,7 +9460,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/110-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/111-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-webui",
       "relationshipType": "dependsOn",
@@ -9461,7 +9471,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/111-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/112-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-sensor-hub",
       "relationshipType": "contains",
@@ -9480,7 +9490,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/112-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/113-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-sensor-hub",
       "relationshipType": "hasDeclaredLicense",
@@ -9490,7 +9500,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/113-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/114-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-sensor-hub",
       "relationshipType": "dependsOn",
@@ -9504,7 +9514,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/114-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/115-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-vision",
       "relationshipType": "contains",
@@ -9522,7 +9532,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/115-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/116-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-vision",
       "relationshipType": "hasDeclaredLicense",
@@ -9532,7 +9542,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/116-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/117-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-vision",
       "relationshipType": "hasConcludedLicense",
@@ -9542,7 +9552,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/117-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/118-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-vision",
       "relationshipType": "dependsOn",
@@ -9556,7 +9566,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/118-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/119-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can",
       "relationshipType": "contains",
@@ -9574,7 +9584,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/119-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/120-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can",
       "relationshipType": "hasDeclaredLicense",
@@ -9584,7 +9594,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/120-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/121-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can",
       "relationshipType": "hasConcludedLicense",
@@ -9594,7 +9604,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/121-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/122-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can",
       "relationshipType": "dependsOn",
@@ -9605,7 +9615,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/122-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/123-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-camera",
       "relationshipType": "contains",
@@ -9623,7 +9633,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/123-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/124-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-camera",
       "relationshipType": "hasDeclaredLicense",
@@ -9633,7 +9643,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/124-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/125-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-camera",
       "relationshipType": "hasConcludedLicense",
@@ -9643,7 +9653,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/125-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/126-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-camera",
       "relationshipType": "dependsOn",
@@ -9654,7 +9664,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/126-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/127-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-radio",
       "relationshipType": "contains",
@@ -9672,7 +9682,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/127-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/128-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-radio",
       "relationshipType": "hasDeclaredLicense",
@@ -9682,7 +9692,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/128-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/129-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-radio",
       "relationshipType": "hasConcludedLicense",
@@ -9692,7 +9702,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/129-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/130-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-radio",
       "relationshipType": "dependsOn",
@@ -9703,7 +9713,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/130-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/131-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-toolchain",
       "relationshipType": "contains",
@@ -9720,7 +9730,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/131-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/132-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-toolchain",
       "relationshipType": "hasDeclaredLicense",
@@ -9730,7 +9740,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/132-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/133-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-toolchain",
       "relationshipType": "hasConcludedLicense",
@@ -9740,7 +9750,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/133-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/134-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-testkit",
       "relationshipType": "contains",
@@ -9757,7 +9767,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/134-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/135-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-testkit",
       "relationshipType": "hasDeclaredLicense",
@@ -9767,7 +9777,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/135-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/136-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-base-image",
       "relationshipType": "contains",
@@ -9783,7 +9793,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/136-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/137-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-base-image",
       "relationshipType": "hasDeclaredLicense",
@@ -9793,7 +9803,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/137-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/138-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-base-image",
       "relationshipType": "dependsOn",
@@ -9804,7 +9814,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/138-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/139-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-kernel",
       "relationshipType": "hasDocumentation",
@@ -9814,7 +9824,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/139-hasDependencyManifest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/140-hasDependencyManifest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-kernel",
       "relationshipType": "hasDependencyManifest",
@@ -9824,7 +9834,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/140-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/141-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-kernel",
       "relationshipType": "hasTest",
@@ -9834,7 +9844,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/141-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/142-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-crypto",
       "relationshipType": "hasDocumentation",
@@ -9844,7 +9854,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/142-hasDependencyManifest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/143-hasDependencyManifest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-crypto",
       "relationshipType": "hasDependencyManifest",
@@ -9854,7 +9864,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/143-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/144-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-crypto",
       "relationshipType": "hasTest",
@@ -9864,7 +9874,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/144-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/145-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-tls",
       "relationshipType": "hasDocumentation",
@@ -9874,7 +9884,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/145-hasDependencyManifest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/146-hasDependencyManifest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-tls",
       "relationshipType": "hasDependencyManifest",
@@ -9884,7 +9894,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/146-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/147-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-tls",
       "relationshipType": "hasTest",
@@ -9894,7 +9904,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/147-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/148-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "relationshipType": "hasDocumentation",
@@ -9904,7 +9914,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/148-hasDependencyManifest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/149-hasDependencyManifest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "relationshipType": "hasDependencyManifest",
@@ -9914,7 +9924,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/149-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/150-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "relationshipType": "hasTest",
@@ -9924,7 +9934,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/150-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/151-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "hasDocumentation",
@@ -9934,7 +9944,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/151-hasDependencyManifest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/152-hasDependencyManifest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "hasDependencyManifest",
@@ -9944,7 +9954,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/152-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/153-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "hasTest",
@@ -9954,7 +9964,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/153-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/154-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-webui",
       "relationshipType": "hasDocumentation",
@@ -9964,7 +9974,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/154-hasDependencyManifest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/155-hasDependencyManifest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-webui",
       "relationshipType": "hasDependencyManifest",
@@ -9974,7 +9984,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/155-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/156-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-webui",
       "relationshipType": "hasTest",
@@ -9984,7 +9994,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/156-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/157-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-updater",
       "relationshipType": "hasDocumentation",
@@ -9994,7 +10004,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/157-hasDependencyManifest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/158-hasDependencyManifest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-updater",
       "relationshipType": "hasDependencyManifest",
@@ -10004,7 +10014,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/158-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/159-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-updater",
       "relationshipType": "hasTest",
@@ -10014,7 +10024,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/159-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/160-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-infer",
       "relationshipType": "hasDocumentation",
@@ -10024,7 +10034,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/160-hasDependencyManifest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/161-hasDependencyManifest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-infer",
       "relationshipType": "hasDependencyManifest",
@@ -10034,7 +10044,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/161-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/162-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/libaurora-infer",
       "relationshipType": "hasTest",
@@ -10044,7 +10054,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/162-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/163-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/libaurora-crypto/src/sha2.c",
       "relationshipType": "contains",
@@ -10054,7 +10064,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/163-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/164-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/libaurora-compress/src/crc.c",
       "relationshipType": "contains",
@@ -10064,7 +10074,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/164-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/165-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/aurora-libc/src/malloc.c",
       "relationshipType": "contains",
@@ -10074,7 +10084,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/165-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/166-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/libaurora-math/src/fft.c",
       "relationshipType": "contains",
@@ -10084,7 +10094,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/166-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/167-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/aurora-drv-can/src/can_isr.c",
       "relationshipType": "contains",
@@ -10094,7 +10104,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/167-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/168-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/libaurora-json/src/parse.c",
       "relationshipType": "contains",
@@ -10104,7 +10114,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/168-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/169-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/snippet/crypto-sha2-rounds",
       "relationshipType": "hasConcludedLicense",
@@ -10114,7 +10124,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/169-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/170-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/snippet/libc-malloc-bins",
       "relationshipType": "hasDeclaredLicense",
@@ -10124,7 +10134,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/170-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/171-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/snippet/libc-malloc-bins",
       "relationshipType": "hasConcludedLicense",
@@ -10134,7 +10144,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/171-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/172-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/aurora-kernel/src/syscall.c",
       "relationshipType": "hasDeclaredLicense",
@@ -10145,7 +10155,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/172-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/173-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/aurora-drv-radio/src/radio_fw.c",
       "relationshipType": "hasDeclaredLicense",
@@ -10155,7 +10165,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/173-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/174-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/libaurora-proto/src/lib.rs",
       "relationshipType": "hasDeclaredLicense",
@@ -10165,7 +10175,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/174-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/175-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/libaurora-infer/src/ops.rs",
       "relationshipType": "hasDeclaredLicense",
@@ -10175,7 +10185,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/175-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/176-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/release/firmware/radio-nw88.bin",
       "relationshipType": "hasDeclaredLicense",
@@ -10185,7 +10195,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/176-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/177-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/release/firmware/radio-nw88.bin",
       "relationshipType": "hasConcludedLicense",
@@ -10195,7 +10205,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/177-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/178-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/release/NOTICE.txt",
       "relationshipType": "hasConcludedLicense",
@@ -10205,7 +10215,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/178-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/179-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "hasDeclaredLicense",
@@ -10215,7 +10225,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/179-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/180-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-scenes",
       "relationshipType": "hasDeclaredLicense",
@@ -10225,7 +10235,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/180-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/181-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-lowlight",
       "relationshipType": "hasDeclaredLicense",
@@ -10235,7 +10245,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/181-hasDeclaredLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/182-hasDeclaredLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/open-dock-benchmark",
       "relationshipType": "hasDeclaredLicense",
@@ -10245,7 +10255,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/182-hasConcludedLicense",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/183-hasConcludedLicense",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/open-dock-benchmark",
       "relationshipType": "hasConcludedLicense",
@@ -10255,7 +10265,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/183-hasDataFile",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/184-hasDataFile",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-radio",
       "relationshipType": "hasDataFile",
@@ -10265,7 +10275,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/184-hasOptionalComponent",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/185-hasOptionalComponent",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-radio",
       "relationshipType": "hasOptionalComponent",
@@ -10276,27 +10286,27 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/185-patchedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/186-patchedBy",
       "creationInfo": "_:creationinfo-release",
-      "from": "https://example.org/spdx/yocto-like-sample/package/aurora-kernel",
+      "from": "https://example.org/spdx/yocto-like-sample/package/aurora-drv-can",
       "relationshipType": "patchedBy",
       "to": [
-        "https://example.org/spdx/yocto-like-sample/file/release/patches/kernel/0001-can-fix-frame-length-check.patch"
+        "https://example.org/spdx/yocto-like-sample/file/release/patches/aurora-drv-can/0001-can-fix-frame-length-check.patch"
       ]
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/186-modifiedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/187-modifiedBy",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/aurora-drv-can/src/can_isr.c",
       "relationshipType": "modifiedBy",
       "to": [
-        "https://example.org/spdx/yocto-like-sample/file/release/patches/kernel/0001-can-fix-frame-length-check.patch"
+        "https://example.org/spdx/yocto-like-sample/file/release/patches/aurora-drv-can/0001-can-fix-frame-length-check.patch"
       ]
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/187-descendantOf",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/188-descendantOf",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-kernel",
       "relationshipType": "descendantOf",
@@ -10307,7 +10317,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/188-ancestorOf",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/189-ancestorOf",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-libc",
       "relationshipType": "ancestorOf",
@@ -10318,7 +10328,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/189-hasSpecification",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/190-hasSpecification",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "hasSpecification",
@@ -10328,7 +10338,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/190-hasExample",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/191-hasExample",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "hasExample",
@@ -10338,7 +10348,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/191-hasProvidedDependency",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/192-hasProvidedDependency",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-gateway-api",
       "relationshipType": "hasProvidedDependency",
@@ -10349,7 +10359,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/192-hasRequirement",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/193-hasRequirement",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-webui",
       "relationshipType": "hasRequirement",
@@ -10360,7 +10370,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/193-configures",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/194-configures",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/release/build/ag200_defconfig",
       "relationshipType": "configures",
@@ -10370,7 +10380,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/194-generates",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/195-generates",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/aurora-webui/package.json",
       "relationshipType": "generates",
@@ -10381,7 +10391,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/195-generates",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/196-generates",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/release/docs/gateway-api.openapi.yaml",
       "relationshipType": "generates",
@@ -10391,7 +10401,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/196-amendedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/197-amendedBy",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/release/docs/release-notes-3.2.0.md",
       "relationshipType": "amendedBy",
@@ -10401,7 +10411,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/197-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/198-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-vision",
       "relationshipType": "dependsOn",
@@ -10412,7 +10422,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/198-hasDataFile",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/199-hasDataFile",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-vision",
       "relationshipType": "hasDataFile",
@@ -10422,14 +10432,14 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/199-hasInput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/200-hasInput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "hasInput",
       "to": [
         "https://example.org/spdx/yocto-like-sample/file/release/build/firmware.build.yaml",
         "https://example.org/spdx/yocto-like-sample/file/release/build/ag200_defconfig",
-        "https://example.org/spdx/yocto-like-sample/file/release/patches/kernel/0001-can-fix-frame-length-check.patch",
+        "https://example.org/spdx/yocto-like-sample/file/release/patches/aurora-drv-can/0001-can-fix-frame-length-check.patch",
         "https://example.org/spdx/yocto-like-sample/file/release/firmware/radio-nw88.bin",
         "https://example.org/spdx/yocto-like-sample/package/aurora-kernel",
         "https://example.org/spdx/yocto-like-sample/package/aurora-bootloader",
@@ -10445,7 +10455,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/200-hasOutput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/201-hasOutput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "hasOutput",
@@ -10459,7 +10469,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/201-hasHost",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/202-hasHost",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "hasHost",
@@ -10469,7 +10479,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/202-usesTool",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/203-usesTool",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "usesTool",
@@ -10479,7 +10489,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/203-hasPrerequisite",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/204-hasPrerequisite",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "hasPrerequisite",
@@ -10489,7 +10499,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/204-invokedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/205-invokedBy",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "invokedBy",
@@ -10499,7 +10509,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/205-configures",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/206-configures",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/release/build/firmware.build.yaml",
       "relationshipType": "configures",
@@ -10509,18 +10519,18 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/206-delegatedTo",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/207-delegatedTo",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/agent/alex-example",
       "relationshipType": "delegatedTo",
       "to": [
-        "https://example.org/spdx/yocto-like-sample/relationship/204-invokedBy"
+        "https://example.org/spdx/yocto-like-sample/relationship/205-invokedBy"
       ],
       "comment": "The release manager delegated the signing step to the automation account."
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/207-hasInput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/208-hasInput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/train-aurora-detect-2.1.0",
       "relationshipType": "hasInput",
@@ -10533,7 +10543,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/208-hasOutput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/209-hasOutput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/train-aurora-detect-2.1.0",
       "relationshipType": "hasOutput",
@@ -10545,7 +10555,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/209-invokedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/210-invokedBy",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/train-aurora-detect-2.1.0",
       "relationshipType": "invokedBy",
@@ -10555,7 +10565,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/210-hasInput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/211-hasInput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/hil-test-3.2.0",
       "relationshipType": "hasInput",
@@ -10567,7 +10577,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/211-hasOutput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/212-hasOutput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/hil-test-3.2.0",
       "relationshipType": "hasOutput",
@@ -10578,7 +10588,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/212-hasHost",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/213-hasHost",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/hil-test-3.2.0",
       "relationshipType": "hasHost",
@@ -10588,7 +10598,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/213-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/214-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "relationshipType": "hasTest",
@@ -10599,7 +10609,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/214-hasTestCase",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/215-hasTestCase",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "relationshipType": "hasTestCase",
@@ -10609,7 +10619,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/215-usesTool",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/216-usesTool",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-testkit",
       "relationshipType": "usesTool",
@@ -10619,7 +10629,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/216-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/217-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "contains",
@@ -10631,7 +10641,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/217-trainedOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/218-trainedOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "trainedOn",
@@ -10642,7 +10652,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/218-testedOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/219-testedOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "testedOn",
@@ -10652,7 +10662,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/219-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/220-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "hasDocumentation",
@@ -10662,7 +10672,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/220-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/221-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "dependsOn",
@@ -10673,7 +10683,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/221-generates",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/222-generates",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/aurora-detect/train.py",
       "relationshipType": "generates",
@@ -10683,7 +10693,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/222-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/223-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-scenes",
       "relationshipType": "contains",
@@ -10694,7 +10704,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/223-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/224-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-scenes",
       "relationshipType": "hasDocumentation",
@@ -10704,7 +10714,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/224-hasMetadata",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/225-hasMetadata",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-scenes",
       "relationshipType": "hasMetadata",
@@ -10714,22 +10724,12 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/225-descendantOf",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/226-descendantOf",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-lowlight",
       "relationshipType": "descendantOf",
       "to": [
         "https://example.org/spdx/yocto-like-sample/dataset/aurora-scenes"
-      ]
-    },
-    {
-      "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/226-expandsTo",
-      "creationInfo": "_:creationinfo-release",
-      "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-scenes",
-      "relationshipType": "expandsTo",
-      "to": [
-        "https://example.org/spdx/yocto-like-sample/dataset/aurora-lowlight"
       ],
       "comment": "The low-light set extends the scene set with night footage."
     },
@@ -11034,7 +11034,7 @@
       ],
       "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_score": 9,
+      "security_score": 9.6,
       "security_severity": "critical",
       "security_vectorString": "CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H"
     },
@@ -11273,7 +11273,7 @@
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "hasEvidence",
       "to": [
-        "https://example.org/spdx/yocto-like-sample/file/release/patches/kernel/0001-can-fix-frame-length-check.patch"
+        "https://example.org/spdx/yocto-like-sample/file/release/patches/aurora-drv-can/0001-can-fix-frame-length-check.patch"
       ]
     },
     {
