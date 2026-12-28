@@ -98,18 +98,19 @@ impl Links {
         builds
     }
 
-    /// The inputs of the Builds that made a package. Those that are products of their own, or the others.
-    pub fn inputs(&self, tabs: &Tabs, package: u32, are_products: bool) -> Vec<u32> {
-        let builds = self.builds(package).into_iter();
-        let mut inputs: Vec<u32> = builds
-            .flat_map(|build| joined_to(&self.inputs, build))
-            .collect();
-        inputs.retain(|&input| self.is_product(tabs, input) == are_products);
-        inputs
+    /// The inputs of the Builds that made the packages.
+    pub fn inputs(&self, packages: &[u32]) -> Vec<u32> {
+        // The packages can share a Build with many inputs.
+        let builds = distinct(packages.iter().flat_map(|&package| self.builds(package)));
+        let inputs = builds
+            .iter()
+            .flat_map(|&build| seconds(&self.inputs, build));
+        inputs.collect()
     }
 
-    fn is_product(&self, tabs: &Tabs, input: u32) -> bool {
-        !joined_to(&self.outputs, input).is_empty() || has_purpose(tabs, input, "install")
+    /// Is an input a product of its own, and not a source?
+    pub fn is_product(&self, tabs: &Tabs, input: u32) -> bool {
+        seconds(&self.outputs, input).next().is_some() || has_purpose(tabs, input, "install")
     }
 }
 
@@ -353,12 +354,9 @@ fn gather<'a>(tabs: &'a Tabs, links: &Links, roles: &Roles) -> (Vec<Member>, Vec
             joined[SOURCES as usize].extend(joined_to(&links.packaged, node));
             joined[DISTRIBUTION as usize].extend(joined_to(&links.artifacts, node));
         }
-        let builds = distinct(joined[BUILD as usize].iter().copied());
-        for build in builds {
-            let mut inputs = joined_to(&links.inputs, build);
-            inputs.retain(|&input| !links.is_product(tabs, input));
-            joined[SOURCES as usize].extend(inputs);
-        }
+        let nodes = &joined[INSTALLED as usize];
+        let sources = links.inputs(nodes).into_iter();
+        joined[SOURCES as usize].extend(sources.filter(|&input| !links.is_product(tabs, input)));
         for (section, nodes) in (0..).zip(joined) {
             for node in distinct(nodes.into_iter()) {
                 let label = tabs.node_label(node).map(|label| label.to_str());
@@ -402,6 +400,7 @@ impl Cards {
             .flat_map(|collection| tabs.first_named(collection, Property::RootElement))
             .collect();
         roots.retain(|&root| is_package[root as usize]);
+        roots.sort_unstable();
         let (roles, guesses) = Roles::new(tabs, &mut links, &packages, &roots);
 
         let (mut members, names) = gather(tabs, &links, &roles);

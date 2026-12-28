@@ -6,7 +6,7 @@ use crate::cards::{
 use crate::graph::NONE;
 use crate::packages::nodes_of;
 use crate::state::{weights_of, with, words_of};
-use crate::tabs::{Fact, Property, Tabs, join};
+use crate::tabs::{Fact, Property, Tabs, join, seconds};
 use spdx3_rs::json_string;
 use std::collections::BTreeSet;
 
@@ -42,7 +42,7 @@ fn tops(mut cards: Vec<u32>, next: &dyn Fn(u32) -> Vec<u32>) -> Vec<u32> {
 }
 
 impl Tree {
-    /// `roots` are packages.
+    /// `roots` are packages, sorted.
     pub fn new(tabs: &Tabs, links: &Links, roots: &[u32], cards: &[Card], card_of: &[u32]) -> Tree {
         // Two cards and a package of the first one that causes the dependency.
         let mut causes = Vec::new();
@@ -65,31 +65,52 @@ impl Tree {
             .map(|&(card, child, _)| (card, child))
             .collect();
 
-        let mut roots: Pairs = roots
+        let mut is_child = vec![false; cards.len()];
+        for &(_, child) in &children {
+            is_child[child as usize] = true;
+        }
+
+        let is_root = |node| roots.binary_search(&node).is_ok();
+        let mut in_cards: Pairs = roots
             .iter()
             .map(|&root| (card_of[root as usize], root))
             .collect();
-        roots.sort_unstable();
+        in_cards.sort_unstable();
         let mut tops_of_roots = Vec::new();
-        for of_card in roots.chunk_by(|a, b| a.0 == b.0) {
+        for of_card in in_cards.chunk_by(|a, b| a.0 == b.0) {
             let card = of_card[0].0;
             tops_of_roots.push(card);
+            // Another root has its contents below itself.
+            let contained = |node: u32| match is_root(node) && card_of[node as usize] != card {
+                true => Vec::new(),
+                false => nodes_of(tabs.joined(node, Fact::Contains)).collect(),
+            };
+            let of_card: Vec<u32> = of_card.iter().map(|&(_, root)| root).collect();
             let mut held = BTreeSet::new();
-            for &(_, root) in of_card {
-                walk(root, &mut held, &|node| {
-                    nodes_of(tabs.joined(node, Fact::Contains)).collect()
-                });
+            for &root in &of_card {
+                walk(root, &mut held, &contained);
             }
-            for &(_, root) in of_card {
-                held.extend(links.inputs(tabs, root, true));
-            }
-            let mut reached = BTreeSet::from([NONE]);
-            walk(card, &mut reached, &|card| joined_to(&children, card));
-            let contents: BTreeSet<u32> = held
+            let inputs = links.inputs(&of_card).into_iter();
+            held.extend(inputs.filter(|&input| links.is_product(tabs, input)));
+            let mut contents: BTreeSet<u32> = held
                 .into_iter()
                 .map(|node| card_of[node as usize])
-                .filter(|card| !reached.contains(card))
+                .filter(|&other| other != NONE && other != card)
                 .collect();
+            // What the card depends on is no content. The search ends when only cards are left that nothing depends on.
+            let mut sought = contents
+                .iter()
+                .filter(|&&card| is_child[card as usize])
+                .count();
+            let (mut reached, mut at) = (vec![card], 0);
+            let mut seen = BTreeSet::from([card]);
+            while let Some(&card) = reached.get(at)
+                && sought > 0
+            {
+                sought -= contents.remove(&card) as usize;
+                reached.extend(seconds(&children, card).filter(|&child| seen.insert(child)));
+                at += 1;
+            }
             let first = tops(contents.iter().copied().collect(), &|card| {
                 let mut inside = joined_to(&children, card);
                 inside.retain(|child| contents.contains(child));
