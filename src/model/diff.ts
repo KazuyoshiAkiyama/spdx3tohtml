@@ -1,9 +1,10 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, type SpdxDocument } from './document.ts';
 import { referenceOf, valueNode } from './index.ts';
-import { groupBy, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, type MatchKey, type ComparedRelationship, type ComparedDocument } from './diff-match.ts';
+import { compareFindings, pairOff, type DocumentSide } from './diff-findings.ts';
+import { matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, type MatchKey, type ComparedRelationship, type ComparedDocument } from './diff-match.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
-import { overriddenClaims, vexFindings, type Finding, type VexStatement, type VexStatus } from './vex.ts';
+import { vexFindings, type VexStatement, type VexStatus } from './vex.ts';
 
 export type Detail =
   | { kind: 'property'; key: string; before: readonly string[]; after: readonly string[] }
@@ -64,21 +65,6 @@ function note(held: Map<number, Detail[]>, owner: number, detail: Detail): void 
 function items(value: Json | undefined): readonly Json[] {
   return value === undefined ? [] : Array.isArray(value) ? value : [value];
 }
-
-type DocumentSide = 'before' | 'after';
-
-function pairOff<T>(olds: readonly T[], news: readonly T[], keyOf: (value: T, side: DocumentSide) => string, paired?: (old: T, other: T) => void): [T[], T[]] {
-  const waiting = groupBy(news, (value) => [keyOf(value, 'after')]);
-  const unpaired = olds.filter((old) => {
-    const other = waiting.get(keyOf(old, 'before'))?.shift();
-    if (other === undefined) return true;
-    paired?.(old, other);
-    return false;
-  });
-  return [unpaired, [...waiting.values()].flat()];
-}
-
-const productOf = ({ product }: Finding): number | undefined => (product?.kind === 'element' ? product.index : undefined);
 
 let last: { before: JsonObject; after: JsonObject; vex: readonly VexStatement[]; diff: DocumentDiff } | null = null;
 
@@ -145,46 +131,8 @@ function derive(before: ComparedDocument, after: ComparedDocument, vex: readonly
     }
   }
 
-  const findings = { before: new Map<string, Change>(), after: new Map<string, Change>() };
-  const statuses = new Map<number, Detail[]>();
-  const findingIdentity = (nameOnly: boolean) => ({ element, vulnerability, product }: Finding, side: DocumentSide): string => {
-    const id = (at: number): string => canonicalTexts[side](elementId(sources[side].graph[at] ?? {}) ?? '');
-    const held = product === null ? '' : product.kind === 'element' ? id(product.index) : product.kind === 'external' ? product.id : product.label;
-    return `${element === null || nameOnly ? vulnerability : id(element)}\n${held}`;
-  };
-  const statusOf = (finding: Finding | undefined): VexStatus | null => finding?.claims.at(-1)?.status ?? null;
-  const noteStatus = (finding: Finding, owner: number | undefined, was: VexStatus | null, is: VexStatus | null): void => {
-    if (owner !== undefined && was !== is) note(statuses, owner, { kind: 'vex', vulnerability: finding.vulnerability, before: was, after: is });
-  };
-  const textsOf = (finding: Finding): Record<'assessments' | 'justification' | 'details' | 'conflict', readonly string[]> => {
-    const claim = finding.claims.at(-1);
-    return { assessments: finding.assessments, justification: claim?.justification ? [claim.justification] : [], details: claim?.details ?? [], conflict: overriddenClaims(finding) };
-  };
-  const claimDetails = (old: Finding, finding: Finding): Detail[] => {
-    const status: Detail = { kind: 'vex', vulnerability: finding.vulnerability, before: statusOf(old), after: statusOf(finding) };
-    const was = textsOf(old);
-    const is = textsOf(finding);
-    const texts = (['assessments', 'justification', 'details', 'conflict'] as const).flatMap((key): Detail[] => {
-      const [gone, came] = pairOff(was[key], is[key], (text) => text);
-      return gone.length + came.length === 0 ? [] : [{ kind: 'property', key, before: gone, after: came }];
-    });
-    return status.before === status.after ? texts : [status, ...texts];
-  };
-  const compareFindings = (old: Finding, finding: Finding): void => {
-    const details = claimDetails(old, finding);
-    findings.after.set(finding.key, details.length === 0 ? { kind: 'same', matchedBy: null } : { kind: 'changed', matchedBy: null, details });
-    noteStatus(finding, productOf(finding), statusOf(old), statusOf(finding));
-  };
-  const [oldFindings, newFindings] = pairOff(vexFindings(before.doc, vex).findings, vexFindings(after.doc, vex).findings, findingIdentity(false), compareFindings);
-  const [goneFindings, cameFindings] = pairOff(oldFindings, newFindings, findingIdentity(true), compareFindings);
-  for (const finding of goneFindings) {
-    findings.before.set(finding.key, { kind: 'removed' });
-    noteStatus(finding, match.get(productOf(finding) ?? -1), statusOf(finding), null);
-  }
-  for (const finding of cameFindings) {
-    findings.after.set(finding.key, { kind: 'added' });
-    noteStatus(finding, productOf(finding), null, statusOf(finding));
-  }
+  const idText = (at: number, side: DocumentSide): string => canonicalTexts[side](elementId(sources[side].graph[at] ?? {}) ?? '');
+  const { findings, statuses } = compareFindings(vexFindings(before.doc, vex).findings, vexFindings(after.doc, vex).findings, idText, (at) => match.get(at));
 
   const elements = { before: new Map<number, Change>(), after: new Map<number, Change>() };
   for (const at of removed) elements.before.set(at, { kind: 'removed' });
