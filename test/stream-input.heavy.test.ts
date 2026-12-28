@@ -46,8 +46,10 @@ describe('a conversion of each document of fixtures/ with --vex', () => {
         continue;
       }
       assert.equal(result.code, 0, label);
-      assert.match(result.err, /^(Warning: (vendor|distributor)\.openvex\.json: [^\n]+ matches no package\n)*$/, label);
-      assert.equal(await embeddedJson(result.out) === indentedByJsonParse(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
+      const lone = '\\ud800', input = readFileSync(path, 'utf8'), replaced = input.includes(lone);
+      assert.equal(result.err.includes('lone surrogate'), replaced, label);
+      assert.match(result.err, /^(Warning: the input contained 1 character of which only one half was written [^\n]+\n)?(Warning: (vendor|distributor)\.openvex\.json: [^\n]+ matches no package\n)*$/, label);
+      assert.equal(await embeddedJson(result.out) === indentedByJsonParse(bytesOf(input.replaceAll(lone, '\\ufffd'))), true, `${label}: the document differs from JSON.parse`);
     }
   });
 });
@@ -63,7 +65,7 @@ describe('--vex warnings', () => {
   });
 });
 
-describe('an element of @graph that one string cannot hold', () => {
+describe('a string longer than one JavaScript string can be', () => {
   it('is an error with exit code 2, and no crash', async () => {
     const piece = Buffer.alloc(1 << 20, 'x');
     function* input(): Generator<Uint8Array> {
@@ -78,6 +80,6 @@ describe('an element of @graph that one string cannot hold', () => {
     stdout.resume();
     const code = await run(['-o', '-'], { stdin: input(), stdout, stderr, cwd, stdinIsTTY: false }, assets);
     assert.equal(code, 2);
-    assert.match(err, /^An item of @graph is too large to read as one string\. A string holds at most \d+ characters\n$/);
+    assert.match(err, /^The input is refused: more than 4194304 bytes in a string, at byte 16\. [^\n]+\n$/);
   });
 });

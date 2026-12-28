@@ -49,7 +49,7 @@ export function placedGraph({ nodes, edges }: GraphElements, placeOf: (node: num
   };
 }
 
-// The answers of a kernel that is open. A step that brings an answer puts it here, and takes its questions out of not-yet.ts.
+// The answers of a kernel that is open.
 export function answersOf(side: Kernel, { placeOf = (node) => node, given = runThrough(readFindings(side)).given, givenOlder }: Places = {}): Answers {
   // A removal moves the places after it down, so the number of a node is its place or higher.
   const nodeAt = (place: number): number => { let node = place; while (placeOf(node) !== place) node += 1; return node; };

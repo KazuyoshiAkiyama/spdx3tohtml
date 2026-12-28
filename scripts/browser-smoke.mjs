@@ -3502,7 +3502,6 @@ for (const view of [
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
   if (view.name === 'desktop') await tableRows(page, view.name, shotPrefix);
   if (view.name === 'desktop') await rowsOnEmptyTabs(page, view.name, shotPrefix);
-  // Last on the page: every load after it is past the heap limit.
   if (view.name === 'desktop' && mode === '') await largeView(page, view.name, shotPrefix);
   await page.close();
 }
