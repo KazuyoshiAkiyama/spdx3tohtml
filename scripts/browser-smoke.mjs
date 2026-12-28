@@ -20,7 +20,7 @@ try {
 
 const target = process.argv[2];
 if (!target) {
-  console.error('usage: node browser-smoke.mjs <generated.html> [screenshot-prefix] [interact | jump | keyboard | diff | vex]');
+  console.error('usage: node browser-smoke.mjs <generated.html> [screenshot-prefix] [interact | jump | keyboard | diff | vex]\nSMOKE_VIEW=desktop or SMOKE_VIEW=iphone runs one of the two viewports');
   process.exit(2);
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
@@ -3434,7 +3434,7 @@ const browser = await chromium.launch();
 for (const view of [
   { name: 'desktop', width: 1280, height: Number(process.env.SMOKE_HEIGHT ?? 800) },
   { name: 'iphone', width: 390, height: 844, isMobile: true },
-]) {
+].filter(({ name }) => (process.env.SMOKE_VIEW ?? name) === name)) {
   const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true, hasTouch: view.isMobile === true });
   page.setDefaultTimeout(DEADLINE);
   await page.addInitScript(trackPending);
