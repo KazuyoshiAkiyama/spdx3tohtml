@@ -25,7 +25,7 @@ export const GROUPS = [
 ];
 
 const DOCUMENTS = [
-  { fixture: 'yocto-like-sample', text: 'A synthetic firmware product of about 650 objects, with an element of every class that the page creates' },
+  { fixture: 'yocto-like-sample', text: 'A synthetic firmware product of about 1,000 objects, with an element of every class that the page creates' },
   { fixture: 'incomplete-sample', text: 'A synthetic document of 22 objects that fails validation, to show how the page reports problems' },
   { fixture: GENERATED, text: 'A synthetic document of 10,000 objects, to show how the page handles a large document. The file is about 6 MB' },
 ];

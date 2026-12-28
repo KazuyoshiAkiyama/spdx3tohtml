@@ -1801,8 +1801,10 @@ async function tablePage(page, name, shotPrefix) {
     await first.focus();
     await page.keyboard.press('ArrowDown');
     await waitForRender(page);
+    // By the row and not by the name alone: a recipe and its package have the same name.
+    const second = page.locator('.tabulator-row').nth(1);
     const moved = await page.evaluate(() => document.querySelector('#details-panel textarea[data-key="name"]')?.value ?? null);
-    if (moved === picked || moved === null) fail('the arrow key did not move the selection to the next row');
+    if ((await second.getAttribute('aria-selected')) !== 'true' || moved !== await second.locator('[data-role="package-graph"]').textContent()) fail('the arrow key did not move the selection to the next row');
   }
 
   const overflow = page.locator('[data-role="cell-overflow"]').first();

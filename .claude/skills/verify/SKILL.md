@@ -29,7 +29,7 @@ node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en -o "$VERIFY_DIR/
 node dist/cli.js fixtures/small-package.spdx.json --lang en -o "$VERIFY_DIR/small.html"
 ```
 
-Ready means both HTML files exist and the command exited 0. `sample.html` contains every class that Edit mode creates, in about 650 objects. `small.html` is a small document of one package. Each run gets its own `VERIFY_DIR`, so two runs never share state, and nothing listens on a port.
+Ready means both HTML files exist and the command exited 0. `sample.html` contains every class that Edit mode creates, in about 1,000 objects. `small.html` is a small document of one package. Each run gets its own `VERIFY_DIR`, so two runs never share state, and nothing listens on a port.
 
 Rebuild after any change under `src/`, `schema/`, or `scripts/build.mjs`: the page embeds the bundle that was current when the command ran.
 

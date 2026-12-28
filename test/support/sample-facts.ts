@@ -25,6 +25,8 @@ export function baseScore(vector: string): number {
   return Math.ceil(Number((score * 10).toFixed(4))) / 10;
 }
 
+const HASH_LENGTH: Readonly<Record<string, number>> = { sha1: 40, sha256: 64, sha512: 128 };
+
 // What contradicts itself in a document that this project writes, one line for each contradiction.
 export function factProblems(doc: SpdxDocument): string[] {
   const problems: string[] = [];
@@ -52,6 +54,26 @@ export function factProblems(doc: SpdxDocument): string[] {
   for (const [build, output] of pairs('hasOutput')) {
     const time = str(byId.get(output) ?? {}, 'builtTime');
     if (time !== '' && outside(byId.get(build) ?? {}, time)) problems.push(`${nameOf(output)} was built outside its Build`);
+  }
+  for (const [build, needed] of pairs('dependsOn').filter(([from, to]) => is(from, 'build_Build') && byId.has(to))) {
+    if (str(byId.get(build) ?? {}, 'build_buildStartTime') < str(byId.get(needed) ?? {}, 'build_buildEndTime')) problems.push(`${nameOf(build)} started before ${nameOf(needed)} ended`);
+  }
+
+  const atRuntime = new Set(graph.filter((obj) => obj['relationshipType'] === 'dependsOn' && obj['scope'] === 'runtime').flatMap((obj) => {
+    const { from, to } = endpoints(obj);
+    return from.flatMap((start) => to.map((end) => `${start} ${end}`));
+  }));
+  for (const [from, to] of pairs('hasStaticLink')) if (atRuntime.has(`${from} ${to}`)) problems.push(`${nameOf(from)} links ${nameOf(to)} statically and needs it at run time`);
+  for (const [from, to] of pairs('hasDynamicLink')) if (!atRuntime.has(`${from} ${to}`)) problems.push(`${nameOf(from)} links ${nameOf(to)} dynamically and does not need it at run time`);
+
+  for (const obj of graph) {
+    const hashes = Array.isArray(obj['verifiedUsing']) ? obj['verifiedUsing'] as { algorithm: string; hashValue: string }[] : [];
+    for (const { algorithm, hashValue } of hashes) if (!/^[0-9a-f]+$/.test(hashValue) || hashValue.length !== HASH_LENGTH[algorithm]) problems.push(`${nameOf(elementId(obj) ?? '')} has the ${algorithm} ${hashValue}`);
+    const version = str(obj, 'software_packageVersion'), purl = str(obj, 'software_packageUrl');
+    const versionOfPurl = /@([^?#]+)/.exec(purl)?.[1] ?? version;
+    if (!purl.startsWith('pkg:oci/') && decodeURIComponent(versionOfPurl) !== version) problems.push(`${purl} is not version ${version}`);
+    const identifiers = Array.isArray(obj['externalIdentifier']) ? obj['externalIdentifier'] as { externalIdentifierType: string; identifier: string }[] : [];
+    for (const { externalIdentifierType, identifier } of identifiers) if (externalIdentifierType === 'cpe23' && identifier.split(':')[5] !== version) problems.push(`${identifier} is not version ${version}`);
   }
   return problems;
 }

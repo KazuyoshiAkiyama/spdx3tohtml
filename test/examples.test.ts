@@ -36,7 +36,7 @@ describe('examples', () => {
     assert.ok(diff.every((sample) => sample.fixture === 'yocto-like-sample' && sample.older));
   });
 
-  it('differs from the older edition of the Yocto-like sample by four packages, and by the contains of the firmware', () => {
+  it('differs from the older edition of the Yocto-like sample by three components and their recipes and sources, and by the contains of the firmware', () => {
     const text = fixture('yocto-like-sample.spdx.json');
     const now = parseDocument(text);
     const old = parseDocument(JSON.stringify(olderEdition(JSON.parse(text))));
@@ -46,8 +46,16 @@ describe('examples', () => {
       .sort();
     assert.deepEqual(packages(now, after), [
       'Aurora Edge Gateway Firmware: changed',
+      'aurora-gateway-image: changed',
+      'aurora-telemetry-0.8.6.tar.gz: added',
       'aurora-telemetry: added',
+      'aurora-telemetry: added',
+      'libaurora-mqtt-1.11.0.tar.gz: changed',
       'libaurora-mqtt: changed',
+      'libaurora-tls-1.6.0.tar.gz: changed',
+      'libaurora-tls-dbg: changed',
+      'libaurora-tls-dev: changed',
+      'libaurora-tls: changed',
       'libaurora-tls: changed',
     ]);
     assert.deepEqual(packages(old, before), ['libaurora-xml: removed']);

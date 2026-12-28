@@ -94,7 +94,7 @@ The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) has a 
 
 | Sample | Content |
 | --- | --- |
-| `yocto-like-sample` | A synthetic firmware product of about 650 objects, with every class that the page creates. Every name in it is invented. |
+| `yocto-like-sample` | A synthetic firmware product of about 1,000 objects, with every class that the page creates. Every name in it is invented. |
 | `incomplete-sample` | A synthetic document that fails validation. |
 | `yocto-like-large-sample` | A synthetic document of 10,000 objects, which `scripts/gen-large-fixture.mjs` writes. |
 | `diff-sample` | The Yocto-like sample written with `--diff`, compared with an older version that `scripts/gen-yocto-like-sample-old.mjs` derives from it. |

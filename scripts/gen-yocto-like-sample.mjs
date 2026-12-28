@@ -8,6 +8,8 @@ const CI = '_:creationinfo-release';
 const CI_SECURITY = '_:creationinfo-security';
 const RELEASED = '2026-11-20T09:00:00Z';
 const BUILD_STARTED = '2026-11-18T03:40:00Z';
+const ROOTFS_STARTED = '2026-11-18T03:25:00Z';
+const ROOTFS_ENDED = '2026-11-18T03:38:10Z';
 const BUILD_ENDED = '2026-11-18T05:12:31Z';
 
 const graph = [];
@@ -51,6 +53,7 @@ const PERSON = {
 const BOT = id('agent/aurora-ci-bot');
 const COMMUNITY = id('agent/lattice-contributors');
 const TOOL = {
+  bake: id('tool/aurora-bake'),
   sbom: id('tool/aurora-sbom-writer'),
   scanner: id('tool/aurora-license-scanner'),
   vulnscan: id('tool/aurora-vuln-matcher'),
@@ -109,6 +112,7 @@ element('Agent', 'agent/lattice-contributors', {
   name: 'The lattice contributors',
   summary: 'An unnamed group, recorded as a plain Agent.',
 });
+element('Tool', 'tool/aurora-bake', { name: 'aurora-bake 2.12.0', summary: 'Runs the recipes and assembles the image.' });
 element('Tool', 'tool/aurora-sbom-writer', { name: 'aurora-sbom-writer 2.3.0', summary: 'Writes SPDX 3 from the build graph.' });
 element('Tool', 'tool/aurora-license-scanner', { name: 'aurora-license-scanner 1.8.2', summary: 'Detects license notices in source files.' });
 element('Tool', 'tool/aurora-vuln-matcher', { name: 'aurora-vuln-matcher 0.9.4', summary: 'Matches components against advisories.' });
@@ -205,44 +209,104 @@ const LANGUAGE = {
 const COMPONENTS = [
   ['aurora-kernel', '6.6.42', 'operatingSystem', 'c', 'gpl', 'aurora', ['sched', 'mm', 'irq', 'syscall', 'timer', 'panic'], [], 'Operating system kernel for the gateway board.'],
   ['aurora-bootloader', '2026.07', 'firmware', 'c', 'gpl', 'aurora', ['stage1', 'stage2', 'verify', 'env'], [], 'Two-stage bootloader with verified boot.'],
-  ['aurora-libc', '1.2.5', 'library', 'c', 'mit', 'lattice', ['string', 'stdio', 'malloc', 'thread', 'locale'], ['aurora-kernel'], 'Small C library used by every native component.'],
+  ['aurora-libc', '1.2.5', 'library', 'c', 'mit', 'lattice', ['string', 'stdio', 'malloc', 'thread', 'locale'], [['aurora-kernel', 'headers']], 'Small C library used by every native component.'],
   ['aurora-init', '3.1.0', 'application', 'c', 'apache', 'aurora', ['init', 'service', 'watchdog'], ['aurora-libc', 'libaurora-log'], 'Service supervisor that starts the gateway daemons.'],
-  ['aurora-shell', '1.0.9', 'application', 'c', 'bsd3', 'lattice', ['shell', 'parser', 'builtins'], ['aurora-libc', ['libaurora-compress', 'hasOptionalDependency', 'runtime']], 'Maintenance shell for the serial console.'],
+  ['aurora-shell', '1.0.9', 'application', 'c', 'bsd3', 'lattice', ['shell', 'parser', 'builtins'], ['aurora-libc', ['libaurora-compress', 'optional']], 'Maintenance shell for the serial console.'],
+  ['aurora-python', '3.13.1', 'application', 'c', 'mit', 'lattice', ['vm', 'gc', 'import'], ['aurora-libc'], 'Interpreter that runs the Python daemons of the gateway.'],
   ['libaurora-log', '0.9.3', 'library', 'c', 'mit', 'lattice', ['log', 'sink', 'format'], ['aurora-libc'], 'Structured logging library.'],
   ['libaurora-crypto', '3.4.1', 'library', 'c', 'apache', 'lattice', ['aes', 'sha2', 'ecdsa', 'rand', 'hkdf', 'x509'], ['aurora-libc'], 'Cryptographic primitives.'],
-  ['libaurora-tls', '1.6.0', 'library', 'c', 'apache', 'lattice', ['handshake', 'record', 'session', 'alert', 'cert'], [['libaurora-crypto', 'hasStaticLink', 'build'], 'aurora-libc'], 'TLS 1.3 protocol library.'],
+  ['libaurora-tls', '1.6.0', 'library', 'c', 'apache', 'lattice', ['handshake', 'record', 'session', 'alert', 'cert'], [['libaurora-crypto', 'static'], 'aurora-libc'], 'TLS 1.3 protocol library.'],
   ['libaurora-compress', '2.0.2', 'library', 'c', 'bsd3', 'lattice', ['deflate', 'inflate', 'crc'], ['aurora-libc'], 'Stream compression library.'],
   ['libaurora-json', '4.2.0', 'library', 'c', 'mit', 'lattice', ['parse', 'emit', 'pointer'], ['aurora-libc'], 'JSON parser and writer.'],
-  ['libaurora-proto', '0.14.1', 'library', 'rust', 'dual', 'lattice', ['lib', 'encode', 'decode', 'schema'], [], 'Wire format for messages between gateway services.'],
-  ['libaurora-db', '5.3.7', 'library', 'c', 'isc', 'lattice', ['btree', 'pager', 'wal', 'query'], ['aurora-libc', ['libaurora-compress', 'hasOptionalDependency', 'runtime']], 'Embedded key-value store.'],
-  ['libaurora-http', '2.8.4', 'library', 'c', 'mit', 'lattice', ['client', 'server', 'router', 'headers'], [['libaurora-tls', 'hasDynamicLink', 'runtime'], 'libaurora-json', 'libaurora-compress'], 'HTTP/1.1 and HTTP/2 client and server.'],
-  ['libaurora-mqtt', '1.11.0', 'library', 'c', 'mpl', 'lattice', ['client', 'packet', 'session'], [['libaurora-tls', 'hasDynamicLink', 'runtime'], 'aurora-libc'], 'MQTT 5 client library.'],
+  ['libaurora-proto', '0.14.1', 'library', 'rust', 'dual', 'lattice', ['lib', 'encode', 'decode', 'schema'], ['aurora-libc'], 'Wire format for messages between gateway services.'],
+  ['libaurora-db', '5.3.7', 'library', 'c', 'isc', 'lattice', ['btree', 'pager', 'wal', 'query'], ['aurora-libc', ['libaurora-compress', 'optional']], 'Embedded key-value store.'],
+  ['libaurora-http', '2.8.4', 'library', 'c', 'mit', 'lattice', ['client', 'server', 'router', 'headers'], ['libaurora-tls', 'libaurora-json', 'libaurora-compress', 'aurora-libc'], 'HTTP/1.1 and HTTP/2 client and server.'],
+  ['libaurora-mqtt', '1.11.0', 'library', 'c', 'mpl', 'lattice', ['client', 'packet', 'session'], ['libaurora-tls', 'aurora-libc'], 'MQTT 5 client library.'],
   ['libaurora-math', '0.7.2', 'library', 'c', 'bsd3', 'lattice', ['blas', 'fft', 'quantize'], ['aurora-libc'], 'Fixed-point linear algebra kernels.'],
-  ['libaurora-image', '1.3.0', 'library', 'c', 'lgpl', 'northwind', ['decode', 'scale', 'color'], ['libaurora-math', 'libaurora-compress'], 'Image decoding and scaling.'],
-  ['libaurora-infer', '0.22.0', 'framework', 'rust', 'apache', 'aurora', ['lib', 'graph', 'ops', 'tensor', 'runtime'], [['libaurora-math', 'hasStaticLink', 'build'], 'libaurora-proto'], 'On-device inference runtime.'],
-  ['aurora-netd', '2.4.1', 'application', 'c', 'apache', 'aurora', ['main', 'dhcp', 'route', 'firewall', 'wifi'], ['aurora-libc', 'libaurora-log', 'libaurora-json', ['aurora-drv-radio', 'hasPrerequisite', 'runtime']], 'Network configuration daemon.'],
-  ['aurora-updater', '1.9.0', 'application', 'rust', 'apache', 'aurora', ['main', 'manifest', 'verify', 'slots', 'rollback'], ['libaurora-proto', ['libaurora-crypto', 'hasStaticLink', 'build'], 'libaurora-http', ['aurora-bootloader', 'hasPrerequisite', 'runtime']], 'A/B firmware updater with rollback.'],
-  ['aurora-telemetry', '0.8.6', 'application', 'rust', 'apache', 'aurora', ['main', 'collect', 'export'], ['libaurora-proto', 'libaurora-mqtt', 'libaurora-db'], 'Collects device metrics and publishes them over MQTT.'],
-  ['aurora-authd', '1.5.2', 'application', 'c', 'apache', 'aurora', ['main', 'token', 'policy', 'pam'], ['libaurora-crypto', 'libaurora-db', 'libaurora-log'], 'Authentication and access-policy daemon.'],
-  ['aurora-configd', '1.2.0', 'application', 'python', 'apache', 'aurora', ['main', 'schema', 'store', 'migrate'], ['libaurora-db', 'libaurora-json'], 'Configuration store with schema migration.'],
-  ['aurora-gateway-api', '3.2.0', 'application', 'rust', 'proprietary', 'aurora', ['main', 'routes', 'devices', 'rules', 'events', 'auth'], ['libaurora-http', 'libaurora-proto', 'aurora-authd', 'aurora-configd', 'libaurora-mqtt'], 'REST and event API of the gateway.'],
-  ['aurora-webui', '3.2.0', 'application', 'ts', 'proprietary', 'aurora', ['main', 'dashboard', 'devices', 'settings', 'api'], ['aurora-gateway-api', ['aurora-testkit', 'dependsOn', 'test']], 'Browser interface served by the gateway.'],
-  ['aurora-sensor-hub', '2.0.3', 'application', 'c', 'apache', 'aurora', ['main', 'bus', 'calibrate', 'filter'], ['aurora-drv-can', 'libaurora-proto', 'libaurora-math', 'libaurora-log'], 'Reads field-bus sensors and normalizes the readings.'],
-  ['aurora-vision', '1.1.0', 'application', 'python', 'proprietary', 'aurora', ['main', 'pipeline', 'tracker', 'publish'], ['libaurora-infer', 'libaurora-image', 'aurora-drv-camera', 'libaurora-mqtt'], 'Camera pipeline that runs the detection model.'],
-  ['aurora-drv-can', '1.4.0', 'deviceDriver', 'c', 'gpl', 'northwind', ['can_core', 'can_isr', 'can_fd'], ['aurora-kernel'], 'CAN FD controller driver.'],
-  ['aurora-drv-camera', '0.6.1', 'deviceDriver', 'c', 'gpl', 'northwind', ['cam_core', 'cam_isp', 'cam_v4l'], ['aurora-kernel'], 'MIPI camera sensor driver.'],
-  ['aurora-drv-radio', '2.2.0', 'deviceDriver', 'c', 'gpl', 'northwind', ['radio_core', 'radio_fw', 'radio_pm'], ['aurora-kernel'], 'Wi-Fi radio driver; loads a firmware blob at start.'],
+  ['libaurora-image', '1.3.0', 'library', 'c', 'lgpl', 'northwind', ['decode', 'scale', 'color'], ['libaurora-math', 'libaurora-compress', 'aurora-libc'], 'Image decoding and scaling.'],
+  ['libaurora-infer', '0.22.0', 'framework', 'rust', 'apache', 'aurora', ['lib', 'graph', 'ops', 'tensor', 'runtime'], [['libaurora-math', 'static'], 'libaurora-proto', 'aurora-libc'], 'On-device inference runtime.'],
+  ['aurora-netd', '2.4.1', 'application', 'c', 'apache', 'aurora', ['main', 'dhcp', 'route', 'firewall', 'wifi'], ['aurora-libc', 'libaurora-log', 'libaurora-json', ['aurora-drv-radio', 'prerequisite']], 'Network configuration daemon.'],
+  ['aurora-updater', '1.9.0', 'application', 'rust', 'apache', 'aurora', ['main', 'manifest', 'verify', 'slots', 'rollback'], ['libaurora-proto', ['libaurora-crypto', 'static'], 'libaurora-http', 'aurora-libc', ['aurora-bootloader', 'prerequisite']], 'A/B firmware updater with rollback.'],
+  ['aurora-telemetry', '0.8.6', 'application', 'rust', 'apache', 'aurora', ['main', 'collect', 'export'], ['libaurora-proto', 'libaurora-mqtt', 'libaurora-db', 'aurora-libc'], 'Collects device metrics and publishes them over MQTT.'],
+  ['aurora-authd', '1.5.2', 'application', 'c', 'apache', 'aurora', ['main', 'token', 'policy', 'pam'], ['libaurora-crypto', 'libaurora-db', 'libaurora-log', 'aurora-libc'], 'Authentication and access-policy daemon.'],
+  ['aurora-configd', '1.2.0', 'application', 'python', 'apache', 'aurora', ['main', 'schema', 'store', 'migrate'], ['aurora-python', 'libaurora-db', 'libaurora-json'], 'Configuration store with schema migration.'],
+  ['aurora-gateway-api', '3.2.0', 'application', 'rust', 'proprietary', 'aurora', ['main', 'routes', 'devices', 'rules', 'events', 'auth'], ['libaurora-http', 'libaurora-proto', 'libaurora-mqtt', 'aurora-libc', 'aurora-authd', 'aurora-configd'], 'REST and event API of the gateway.'],
+  ['aurora-webui', '3.2.0', 'application', 'ts', 'proprietary', 'aurora', ['main', 'dashboard', 'devices', 'settings', 'api'], ['aurora-gateway-api', ['aurora-testkit', 'test']], 'Browser interface served by the gateway.'],
+  ['aurora-sensor-hub', '2.0.3', 'application', 'c', 'apache', 'aurora', ['main', 'bus', 'calibrate', 'filter'], ['aurora-drv-can', 'libaurora-proto', 'libaurora-math', 'libaurora-log', 'aurora-libc'], 'Reads field-bus sensors and normalizes the readings.'],
+  ['aurora-vision', '1.1.0', 'application', 'python', 'proprietary', 'aurora', ['main', 'pipeline', 'tracker', 'publish'], ['aurora-python', 'libaurora-infer', 'libaurora-image', 'libaurora-mqtt', 'aurora-drv-camera'], 'Camera pipeline that runs the detection model.'],
+  ['aurora-drv-can', '1.4.0', 'deviceDriver', 'c', 'gpl', 'northwind', ['can_core', 'can_isr', 'can_fd'], [['aurora-kernel', 'module']], 'CAN FD controller driver.'],
+  ['aurora-drv-camera', '0.6.1', 'deviceDriver', 'c', 'gpl', 'northwind', ['cam_core', 'cam_isp', 'cam_v4l'], [['aurora-kernel', 'module']], 'MIPI camera sensor driver.'],
+  ['aurora-drv-radio', '2.2.0', 'deviceDriver', 'c', 'gpl', 'northwind', ['radio_core', 'radio_fw', 'radio_pm'], [['aurora-kernel', 'module']], 'Wi-Fi radio driver; loads a firmware blob at start.'],
   ['aurora-toolchain', '14.2.0', 'install', 'c', 'gpl', 'lattice', ['driver', 'linker'], [], 'Cross compiler and linker used by the firmware build.'],
   ['aurora-testkit', '0.5.0', 'test', 'python', 'mit', 'aurora', ['runner', 'fixtures', 'hil'], [], 'Hardware-in-the-loop test harness.'],
-  ['aurora-base-image', '12.8', 'container', 'c', 'mit', 'aurora', ['entrypoint'], ['aurora-toolchain'], 'Container image the firmware build runs in.'],
 ];
 
-const packageId = (name) => id(`package/${name}`);
+// The kinds of a dependency: the relationships that state it, and whether the recipe builds against it.
+const KINDS = {
+  dynamic: { relationships: [['hasDynamicLink', 'runtime'], ['dependsOn', 'runtime']], isBuilt: true },
+  static: { relationships: [['hasStaticLink', 'build']], isBuilt: true },
+  headers: { relationships: [['dependsOn', 'build']], isBuilt: true },
+  module: { relationships: [['hasProvidedDependency', 'runtime']], isBuilt: true },
+  needs: { relationships: [['dependsOn', 'runtime']], isBuilt: false },
+  optional: { relationships: [['hasOptionalDependency', 'runtime']], isBuilt: true },
+  prerequisite: { relationships: [['hasPrerequisite', 'runtime']], isBuilt: false },
+  test: { relationships: [['dependsOn', 'test']], isBuilt: false },
+};
+const NATIVE = ['c', 'rust'];
+const COMPONENT = new Map(COMPONENTS.map(([name, version, purpose, language, , , stems, dependencies]) => [name, { version, purpose, language, stems, dependencies }]));
+
+// A native program links a library that it needs: Rust into Rust statically, everything else dynamically.
+function kindOf(name, target) {
+  const from = COMPONENT.get(name), to = COMPONENT.get(target);
+  if (!NATIVE.includes(from.language) || !['library', 'framework'].includes(to.purpose)) return 'needs';
+  return from.language === 'rust' && to.language === 'rust' ? 'static' : 'dynamic';
+}
+
+const dependenciesOf = (name) => COMPONENT.get(name).dependencies
+  .map((dependency) => (typeof dependency === 'string' ? [dependency, kindOf(name, dependency)] : dependency));
+
+const TOOLCHAIN = 'aurora-toolchain';
+// The recipes that a recipe builds against. Only the first native ones name the toolchain, and the others need it through them.
+function buildDependencies(name) {
+  const built = dependenciesOf(name).filter(([target, kind]) => KINDS[kind].isBuilt || target === 'aurora-python').map(([target]) => target);
+  return built.length === 0 && NATIVE.includes(COMPONENT.get(name).language) && name !== TOOLCHAIN ? [TOOLCHAIN] : built;
+}
+
+const minutesAfter = (time, minutes) => new Date(Date.parse(time) + minutes * 60_000).toISOString().replace('.000', '');
+const RECIPES_STARTED = '2026-11-18T01:00:00Z';
+const BUILD_TIMES = new Map();
+// A Build starts when the last one that it depends on has ended.
+function buildTimes(name) {
+  if (!BUILD_TIMES.has(name)) {
+    const start = buildDependencies(name).map((target) => buildTimes(target).end).reduce((last, end) => (end > last ? end : last), RECIPES_STARTED);
+    BUILD_TIMES.set(name, { start, end: minutesAfter(start, name === TOOLCHAIN ? 25 : 4 + 2 * COMPONENT.get(name).stems.length) });
+  }
+  return BUILD_TIMES.get(name);
+}
+
+const INSTALLED = {
+  operatingSystem: (name, version) => [`boot/Image-${version}`, 'application/octet-stream', 'operatingSystem'],
+  firmware: (name) => [`boot/${name}.bin`, 'application/octet-stream', 'firmware'],
+  library: (name, version) => [`usr/lib/${name.replace(/^aurora-/, 'libaurora-')}.so.${version.split('.')[0]}`, 'application/x-sharedlib', 'library'],
+  framework: (name, version) => INSTALLED.library(name, version),
+  deviceDriver: (name) => [`usr/lib/modules/${COMPONENT.get('aurora-kernel').version}/extra/${name}.ko`, 'application/x-object', 'module'],
+  application: (name) => [`usr/bin/${name}`, 'application/x-executable', 'executable'],
+  install: (name) => INSTALLED.application(name),
+  test: (name) => INSTALLED.application(name),
+};
+const SPLIT = ['libaurora-crypto', 'libaurora-tls', 'libaurora-http'];
+const DOCUMENTED = ['aurora-kernel', 'libaurora-crypto', 'libaurora-tls', 'libaurora-http', 'aurora-gateway-api', 'aurora-webui', 'aurora-updater', 'libaurora-infer'];
+
 const fileSlug = (pkg, path) => `file/${pkg}/${path}`;
 const PACKAGE = {};
+const RECIPE = {};
+const SOURCE = {};
+const BUILD = {};
+const SPLITS = {};
 const FILES = {};
+const INSTALLED_FILE = {};
 const ROLE = {};
-const vendor = (supplier) => `${SUPPLIER_SLUG[supplier]}-example`;
+const layerOf = (supplier) => `meta-${SUPPLIER_SLUG[supplier]}`;
 
 function softwareFile(pkg, path, contentType, purpose, more = {}) {
   const slug = fileSlug(pkg, path);
@@ -255,55 +319,124 @@ function softwareFile(pkg, path, contentType, purpose, more = {}) {
   return fileId;
 }
 
-for (const [name, version, purpose, language, license, supplier, stems, , summary] of COMPONENTS) {
-  const lang = LANGUAGE[language];
-  const year = 2019 + (name.length % 7);
-  const copyright = `Copyright (c) ${year}-2026 ${SUPPLIER_NAME[supplier]}`;
-  const homePage = `https://${SUPPLIER_SLUG[supplier]}.example.org/projects/${name}`;
-  PACKAGE[name] = element('software_Package', `package/${name}`, {
-    name, summary,
-    description: `${summary} Part of the fictional Aurora Edge Gateway firmware; version ${version} is the one shipped in release 3.2.0.`,
-    software_packageVersion: version,
-    software_primaryPurpose: purpose,
-    ...(purpose === 'library' || purpose === 'framework' ? { software_additionalPurpose: ['source'] } : {}),
-    software_packageUrl: `pkg:generic/${vendor(supplier)}/${name}@${version}`,
-    software_downloadLocation: `${homePage}/releases/${name}-${version}.tar.gz`,
-    software_homePage: homePage,
-    software_copyrightText: copyright,
-    software_sourceInfo: `Built from the ${name}-${version} release archive.`,
-    suppliedBy: ORG[supplier],
-    originatedBy: [supplier === 'lattice' ? COMMUNITY : ORG[supplier]],
+function packageOf(name, recipe, props) {
+  return element('software_Package', `package/${name}`, {
+    name, ...props,
+    software_packageVersion: recipe.version,
+    software_packageUrl: recipe.purl,
+    software_downloadLocation: `https://feeds.aurora-devices.example.org/ag200/3.2.0/${name}_${recipe.version}-r0_ag200.ipk`,
+    software_homePage: recipe.homePage,
+    software_copyrightText: recipe.copyright,
+    software_sourceInfo: `Built by the recipe ${recipe.file} from ${recipe.archive}.`,
+    suppliedBy: ORG.aurora,
+    originatedBy: recipe.originator,
     releaseTime: RELEASED,
-    builtTime: BUILD_ENDED,
-    supportLevel: [supplier === 'aurora' ? 'support' : 'limitedSupport'],
-    verifiedUsing: [
-      hash('sha256', sha256(`${name}@${version}`)),
-      ...(purpose === 'library' ? [] : [hash('sha512', sha512(`${name}@${version}`))]),
-    ],
-    externalIdentifier: [
-      externalId('packageUrl', `pkg:generic/${vendor(supplier)}/${name}@${version}`),
-      externalId('cpe23', `cpe:2.3:a:${vendor(supplier)}:${name}:${version}:*:*:*:*:*:*:*`, { issuingAuthority: 'Synthetic; not registered in any CPE dictionary.' }),
-    ],
-    externalRef: [
-      externalRef('vcs', `https://git.${SUPPLIER_SLUG[supplier]}.example.org/${name}.git`),
-      externalRef('issueTracker', `${homePage}/issues`),
-    ],
+    builtTime: recipe.times.end,
+    supportLevel: recipe.support,
+    verifiedUsing: [hash('sha256', sha256(`${name}@${recipe.version}`)), hash('sha512', sha512(`${name}@${recipe.version}`))],
+    externalIdentifier: recipe.identifiers,
+    externalRef: recipe.references,
   });
+}
+
+for (const [index, [name, version, purpose, language, license, supplier, stems, , summary]] of COMPONENTS.entries()) {
+  const lang = LANGUAGE[language];
+  const copyright = `Copyright (c) ${2019 + (name.length % 7)}-2026 ${SUPPLIER_NAME[supplier]}`;
+  const homePage = `https://${SUPPLIER_SLUG[supplier]}.example.org/projects/${name}`;
+  const layer = layerOf(supplier);
+  const purl = `pkg:yocto/${layer}/${name}@${version}`;
+  const archive = `${name}-${version}.tar.gz`;
+  const download = `${homePage}/releases/${archive}`;
+  const sourceHash = sha256(archive);
+  const file = `${name}_${version}.bb`;
+  const originator = [supplier === 'lattice' ? COMMUNITY : ORG[supplier]];
+  const identifiers = [
+    externalId('packageUrl', purl),
+    externalId('cpe23', `cpe:2.3:${purpose === 'operatingSystem' ? 'o' : 'a'}:${SUPPLIER_SLUG[supplier]}-example:${name}:${version}:*:*:*:*:*:*:*`, { issuingAuthority: 'Synthetic; not registered in any CPE dictionary.' }),
+  ];
+  const references = [
+    externalRef('vcs', `https://git.${SUPPLIER_SLUG[supplier]}.example.org/${name}.git`),
+    externalRef('issueTracker', `${homePage}/issues`),
+  ];
+  const times = buildTimes(name);
+  const support = [supplier === 'aurora' ? 'support' : 'limitedSupport'];
+
+  const recipe = { version, purl, homePage, copyright, file, archive, originator, times, support, identifiers, references };
+
+  PACKAGE[name] = packageOf(name, recipe, {
+    summary, software_primaryPurpose: purpose,
+    description: `${summary} Part of the fictional Aurora Edge Gateway firmware; version ${version} is the one shipped in release 3.2.0.`,
+  });
+  RECIPE[name] = element('software_Package', `recipe/${name}`, {
+    name, summary: `Recipe of ${name}.`,
+    software_packageVersion: version, software_primaryPurpose: 'specification',
+    software_packageUrl: purl, software_homePage: homePage,
+    software_sourceInfo: JSON.stringify({ FILENAME: file, FILE_LAYERNAME: layer }),
+    suppliedBy: ORG.aurora,
+    verifiedUsing: [hash('sha256', sha256(file))],
+    externalIdentifier: identifiers,
+  });
+  SOURCE[name] = element('software_Package', `source/${name}`, {
+    name: archive,
+    software_packageVersion: version, software_primaryPurpose: 'source',
+    software_packageUrl: `pkg:generic/${name}@${version}?checksum=sha256:${sourceHash}&download_url=${encodeURIComponent(download)}`,
+    software_downloadLocation: download, software_homePage: homePage, software_copyrightText: copyright,
+    suppliedBy: ORG[supplier], originatedBy: originator,
+    releaseTime: `2026-${String(5 + (index % 6)).padStart(2, '0')}-${String(1 + (index * 7) % 28).padStart(2, '0')}T12:00:00Z`,
+    verifiedUsing: [hash('sha256', sourceHash), hash('sha512', sha512(archive))],
+    externalRef: references,
+  });
+  BUILD[name] = element('build_Build', `build/${name}`, {
+    name: `${name}:do_create_spdx:recipe`,
+    build_buildType: 'https://aurora-devices.example.org/bitbake/do_create_spdx/recipe',
+    build_buildId: `${name}-${version}-r0`,
+    build_buildStartTime: times.start, build_buildEndTime: times.end,
+    build_configSourceUri: [`https://git.aurora.example.org/${layer}.git`],
+    build_configSourceEntrypoint: [`recipes/${name}/${file}`],
+    build_configSourceDigest: [hash('sha256', sha256(file))],
+    build_parameter: [entry('MACHINE', 'ag200'), entry('DISTRO', 'aurora'), entry('PR', 'r0')],
+  });
+
   FILES[name] = [];
-  ROLE[name] = {};
-  const sourceDir = language === 'ts' || language === 'rust' ? 'src' : language === 'python' ? name.replaceAll('-', '_') : 'src';
+  ROLE[name] = { declared: LICENSE[license] };
+  const sourceDir = language === 'python' ? name.replaceAll('-', '_') : 'src';
   for (const stem of stems) {
     softwareFile(name, `${sourceDir}/${stem}.${lang.ext}`, lang.source, 'source', { software_copyrightText: copyright });
   }
-  if (lang.header) {
-    softwareFile(name, `include/${name.replace(/^lib/, '')}.h`, 'text/x-chdr', 'source', { software_copyrightText: copyright });
+  const header = `include/${name.replace(/^lib/, '')}.h`;
+  if (lang.header) softwareFile(name, header, 'text/x-chdr', 'source', { software_copyrightText: copyright });
+  softwareFile(name, 'LICENSE', 'text/plain', 'other');
+  if (DOCUMENTED.includes(name)) {
+    ROLE[name].manifest = softwareFile(name, lang.manifest, lang.manifestType, 'manifest');
+    ROLE[name].readme = softwareFile(name, 'README.md', 'text/markdown', 'documentation');
   }
-  ROLE[name].manifest = softwareFile(name, lang.manifest, lang.manifestType, 'manifest');
-  ROLE[name].readme = softwareFile(name, 'README.md', 'text/markdown', 'documentation');
-  ROLE[name].test = softwareFile(name, lang.test, lang.source, 'test');
-  ROLE[name].license = softwareFile(name, 'LICENSE', 'text/plain', 'other');
-  ROLE[name].declared = LICENSE[license];
+  if (DOCUMENTED.includes(name) || purpose === 'test') ROLE[name].test = softwareFile(name, lang.test, lang.source, 'test');
+
+  INSTALLED_FILE[name] = element('software_File', `file/${name}/installed`, installedFile(...INSTALLED[purpose](name, version), copyright));
+  SPLITS[name] = !SPLIT.includes(name) ? [] : [['dev', 'Header files', `usr/${header}`, 'text/x-chdr', 'source'], ['dbg', 'Debug symbols', `usr/lib/debug/${name}.debug`, 'application/x-sharedlib', 'other']]
+    .map(([suffix, title, path, contentType, filePurpose]) => {
+      const split = packageOf(`${name}-${suffix}`, recipe, {
+        summary: `${title} of ${name}. Built, but not installed on the gateway.`, software_primaryPurpose: 'install',
+      });
+      return { split, file: element('software_File', `file/${name}-${suffix}/installed`, installedFile(path, contentType, filePurpose, copyright)) };
+    });
 }
+
+function installedFile(path, contentType, purpose, copyright) {
+  return {
+    name: path, software_fileKind: 'file', contentType, software_primaryPurpose: purpose,
+    software_copyrightText: copyright, verifiedUsing: [hash('sha256', sha256(`installed/${path}`))],
+  };
+}
+
+const BASE_IMAGE = element('software_Package', 'package/aurora-base-image', {
+  name: 'aurora-base-image', summary: 'Container image the firmware build runs in.',
+  software_packageVersion: '12.8', software_primaryPurpose: 'container',
+  software_packageUrl: `pkg:oci/aurora-base-image@sha256:${sha256('aurora-base-image@12.8')}?repository_url=registry.aurora-devices.example.org/aurora-base-image&tag=12.8`,
+  software_downloadLocation: 'https://registry.aurora-devices.example.org/v2/aurora-base-image/manifests/12.8',
+  suppliedBy: ORG.aurora, originatedBy: [ORG.aurora], releaseTime: '2026-09-01T12:00:00Z',
+  verifiedUsing: [hash('sha256', sha256('aurora-base-image@12.8'))],
+});
 
 const FIRMWARE = element('software_Package', 'package/aurora-edge-gateway-firmware', {
   name: 'Aurora Edge Gateway Firmware',
@@ -367,8 +500,15 @@ const RADIO_BLOB = releaseFile('firmware/radio-nw88.bin', 'application/octet-str
   software_copyrightText: 'Copyright (c) 2024 Northwind Embedded Example Ltd.',
 });
 const CAN_PATCH = releaseFile('patches/aurora-drv-can/0001-can-fix-frame-length-check.patch', 'text/x-diff', 'patch', { summary: 'Backported fix for the CAN frame length check.' });
-const ROOTFS_DIR = element('software_File', 'file/release/rootfs', {
-  name: 'rootfs/', software_fileKind: 'directory', software_primaryPurpose: 'file', summary: 'Root file system staged for the image.',
+const FIRMWARE_DIR = element('software_File', 'file/aurora-drv-radio/firmware-directory', {
+  name: 'usr/lib/firmware/', software_fileKind: 'directory', software_primaryPurpose: 'file', summary: 'Directory of the firmware that the kernel loads into devices.',
+});
+
+const ROOTFS = element('software_Package', 'rootfs/aurora-gateway-image', {
+  name: 'aurora-gateway-image', summary: 'Root file system of the firmware image.',
+  software_packageVersion: '3.2.0', software_primaryPurpose: 'archive',
+  suppliedBy: ORG.aurora, builtTime: ROOTFS_ENDED,
+  verifiedUsing: [hash('sha256', sha256('aurora-gateway-image-3.2.0.rootfs.tar.zst'))],
 });
 
 const MODEL = element('ai_AIPackage', 'ai/aurora-detect', {
@@ -515,7 +655,7 @@ const SNIPPET = {
 const FIRMWARE_BUILD = element('build_Build', 'build/firmware-3.2.0', {
   name: 'Firmware build 3.2.0',
   summary: 'Release build of the firmware image.',
-  description: 'Cross-compiles every component with aurora-toolchain inside aurora-base-image and assembles the root file system into the flashable image.',
+  description: 'Turns the root file system into the flashable image and signs it, inside aurora-base-image.',
   build_buildType: 'https://aurora-devices.example.org/buildtypes/firmware/v2',
   build_buildId: 'fw-release-20261118-0340',
   build_buildStartTime: BUILD_STARTED,
@@ -525,6 +665,14 @@ const FIRMWARE_BUILD = element('build_Build', 'build/firmware-3.2.0', {
   build_configSourceDigest: [hash('sha1', sha1('firmware.git@v3.2.0'))],
   build_parameter: [entry('BOARD', 'ag200'), entry('VARIANT', 'release'), entry('SIGNING', 'production')],
   build_environment: [entry('CI', 'true'), entry('SOURCE_DATE_EPOCH', '1794800400'), entry('RUNNER', 'builder-07.ci.aurora.example.org')],
+});
+const ROOTFS_BUILD = element('build_Build', 'build/rootfs-3.2.0', {
+  name: 'aurora-gateway-image:do_create_rootfs_spdx:rootfs',
+  summary: 'Installs the packages into the root file system.',
+  build_buildType: 'https://aurora-devices.example.org/bitbake/do_create_rootfs_spdx/rootfs',
+  build_buildId: 'rootfs-release-20261118-0325',
+  build_buildStartTime: ROOTFS_STARTED, build_buildEndTime: ROOTFS_ENDED,
+  build_parameter: [entry('MACHINE', 'ag200'), entry('DISTRO', 'aurora')],
 });
 const TRAINING_BUILD = element('build_Build', 'build/train-aurora-detect-2.1.0', {
   name: 'Training run for aurora-detect 2.1.0',
@@ -549,7 +697,8 @@ const TEST_RUN = element('build_Build', 'build/hil-test-3.2.0', {
 });
 
 const UPSTREAM_KERNEL = 'https://example.org/spdx/upstream-kernel/package/kernel-6.6.42';
-const allPackages = COMPONENTS.map(([name]) => PACKAGE[name]);
+const INSTALLED_NAMES = COMPONENTS.map(([name]) => name).filter((name) => ![TOOLCHAIN, 'aurora-testkit'].includes(name));
+const scoped = (from, type, to, scope, more = {}) => relate(from, type, to, { scope, ...more }, 'LifecycleScopedRelationship');
 const SBOM = element('software_Sbom', 'sbom', {
   name: 'Aurora Edge Gateway Firmware 3.2.0 SBOM',
   summary: 'Build SBOM of the firmware release.',
@@ -597,7 +746,8 @@ const DOCUMENT = element('SpdxDocument', 'document', {
 relate(DOCUMENT, 'describes', [SBOM, AI_BOM, DOC_BUNDLE], { completeness: 'complete' });
 relate(DOCUMENT, 'serializedInArtifact', SBOM_FILE);
 relate(SBOM, 'describes', FIRMWARE);
-relate(FIRMWARE, 'contains', [...allPackages.filter((pkg) => ![PACKAGE['aurora-toolchain'], PACKAGE['aurora-testkit'], PACKAGE['aurora-base-image']].includes(pkg)), MODEL], { completeness: 'complete' });
+relate(FIRMWARE, 'contains', [...INSTALLED_NAMES.map((name) => PACKAGE[name]), MODEL], { completeness: 'complete' });
+relate(ROOTFS, 'contains', [...INSTALLED_NAMES.map((name) => INSTALLED_FILE[name]), FIRMWARE_DIR, RADIO_BLOB, MODEL_FILE], { completeness: 'complete' });
 relate(FIRMWARE, 'hasDistributionArtifact', [IMAGE, UPDATE_BUNDLE]);
 relate(FIRMWARE, 'hasMetadata', [SBOM_FILE, NOTICE]);
 relate(FIRMWARE, 'hasDocumentation', [USER_GUIDE, RELEASE_NOTES]);
@@ -607,27 +757,38 @@ relate(FIRMWARE, 'hasDeclaredLicense', LICENSE.firmware);
 relate(FIRMWARE, 'hasConcludedLicense', LICENSE.firmware);
 relate(IMAGE, 'packagedBy', UPDATE_BUNDLE);
 relate(FIRMWARE, 'hasVariant', UPDATE_BUNDLE, { comment: 'The update bundle carries the same content for over-the-air delivery.' });
-relate(IMAGE, 'contains', [ROOTFS_DIR, RADIO_BLOB]);
+relate(IMAGE, 'contains', ROOTFS);
+relate(FIRMWARE_DIR, 'contains', RADIO_BLOB);
 relate(IMAGE, 'copiedTo', UPDATE_BUNDLE);
 relate(UPDATE_BUNDLE, 'expandsTo', IMAGE);
 relate(FIRMWARE, 'availableFrom', ORG.aurora);
 
-for (const [name, , , , license, supplier, , dependencies] of COMPONENTS) {
-  const pkg = PACKAGE[name];
-  relate(pkg, 'contains', FILES[name], { completeness: 'complete' });
-  relate(pkg, 'hasDeclaredLicense', ROLE[name].declared);
+const EXTRA_INPUTS = { 'aurora-kernel': [BUILD_CONFIG], 'aurora-drv-can': [CAN_PATCH], 'aurora-drv-radio': [RADIO_BLOB] };
+for (const [name, , , , license, supplier] of COMPONENTS) {
+  const pkg = PACKAGE[name], packages = [pkg, ...SPLITS[name].map(({ split }) => split)];
+  relate(SOURCE[name], 'contains', FILES[name], { completeness: 'complete' });
+  relate(pkg, 'contains', name === 'aurora-drv-radio' ? [INSTALLED_FILE[name], FIRMWARE_DIR, RADIO_BLOB] : INSTALLED_FILE[name], { completeness: 'complete' });
+  for (const licensed of [SOURCE[name], ...packages]) relate(licensed, 'hasDeclaredLicense', ROLE[name].declared);
   const concluded = name === 'libaurora-proto' ? LICENSE.apache : name === 'libaurora-image' ? LICENSE.lgpl : ROLE[name].declared;
   if (supplier !== 'aurora' || license === 'proprietary') relate(pkg, 'hasConcludedLicense', concluded);
-  const plain = dependencies.filter((dependency) => typeof dependency === 'string').map((dependency) => PACKAGE[dependency]);
-  if (plain.length > 0) relate(pkg, 'dependsOn', plain, { completeness: 'complete' });
-  for (const dependency of dependencies) {
-    if (typeof dependency === 'string') continue;
-    const [target, relationshipType, scope] = dependency;
-    relate(pkg, relationshipType, PACKAGE[target], { scope }, 'LifecycleScopedRelationship');
+
+  scoped(RECIPE[name], 'generates', packages, 'build', { completeness: 'complete' });
+  scoped(BUILD[name], 'hasInput', [SOURCE[name], ...(EXTRA_INPUTS[name] ?? [])], 'build', { completeness: 'complete' });
+  scoped(BUILD[name], 'hasOutput', packages, 'build', { completeness: 'complete' });
+  const built = buildDependencies(name);
+  if (built.length > 0) {
+    scoped(RECIPE[name], 'dependsOn', built.map((target) => RECIPE[target]), 'build');
+    scoped(BUILD[name], 'dependsOn', built.map((target) => BUILD[target]), 'build');
+  }
+  const stated = Map.groupBy(dependenciesOf(name).flatMap(([target, kind]) => KINDS[kind].relationships.map(([type, scope]) => ({ target, type, scope }))), ({ type, scope }) => `${type} ${scope}`);
+  for (const group of stated.values()) scoped(pkg, group[0].type, group.map(({ target }) => PACKAGE[target]), group[0].scope, { completeness: 'complete' });
+  for (const { split, file } of SPLITS[name]) {
+    relate(split, 'contains', file, { completeness: 'complete' });
+    scoped(split, 'dependsOn', pkg, 'runtime');
   }
 }
 
-for (const name of ['aurora-kernel', 'libaurora-crypto', 'libaurora-tls', 'libaurora-http', 'aurora-gateway-api', 'aurora-webui', 'aurora-updater', 'libaurora-infer']) {
+for (const name of DOCUMENTED) {
   relate(PACKAGE[name], 'hasDocumentation', ROLE[name].readme);
   relate(PACKAGE[name], 'hasDependencyManifest', ROLE[name].manifest);
   relate(PACKAGE[name], 'hasTest', ROLE[name].test);
@@ -662,7 +823,6 @@ relate(PACKAGE['aurora-kernel'], 'descendantOf', UPSTREAM_KERNEL, { comment: 'Th
 relate(PACKAGE['aurora-libc'], 'ancestorOf', PACKAGE['aurora-shell'], { comment: 'The shell started as the libc test shell.' });
 relate(PACKAGE['aurora-gateway-api'], 'hasSpecification', API_SPEC);
 relate(PACKAGE['aurora-gateway-api'], 'hasExample', API_EXAMPLE);
-relate(PACKAGE['aurora-gateway-api'], 'hasProvidedDependency', PACKAGE['aurora-libc'], { scope: 'runtime' }, 'LifecycleScopedRelationship');
 relate(PACKAGE['aurora-webui'], 'hasRequirement', PACKAGE['aurora-gateway-api'], { scope: 'design' }, 'LifecycleScopedRelationship');
 relate(BUILD_CONFIG, 'configures', PACKAGE['aurora-kernel']);
 relate(ROLE['aurora-webui'].manifest, 'generates', fileOf('aurora-webui', 'src/api.ts'), { comment: 'The API client is generated from the manifest scripts.' });
@@ -671,14 +831,15 @@ relate(RELEASE_NOTES, 'amendedBy', NOTICE);
 relate(PACKAGE['aurora-vision'], 'dependsOn', MODEL, { scope: 'runtime' }, 'LifecycleScopedRelationship');
 relate(PACKAGE['aurora-vision'], 'hasDataFile', MODEL_FILE);
 
-relate(FIRMWARE_BUILD, 'hasInput', [
-  BUILD_RECIPE, BUILD_CONFIG, CAN_PATCH, RADIO_BLOB,
-  ...['aurora-kernel', 'aurora-bootloader', 'aurora-libc', 'libaurora-crypto', 'libaurora-tls', 'aurora-gateway-api', 'aurora-webui'].map((name) => PACKAGE[name]),
-  MODEL,
-], { scope: 'build', completeness: 'incomplete' }, 'LifecycleScopedRelationship');
-relate(FIRMWARE_BUILD, 'hasOutput', [FIRMWARE, IMAGE, UPDATE_BUNDLE, SBOM_FILE], { scope: 'build' }, 'LifecycleScopedRelationship');
-relate(FIRMWARE_BUILD, 'hasHost', PACKAGE['aurora-base-image']);
-relate(FIRMWARE_BUILD, 'usesTool', TOOL.sbom);
+const COMPONENT_BUILDS = INSTALLED_NAMES.map((name) => BUILD[name]);
+scoped(ROOTFS_BUILD, 'hasInput', [...INSTALLED_NAMES.map((name) => PACKAGE[name]), MODEL], 'build', { completeness: 'complete' });
+scoped(ROOTFS_BUILD, 'hasOutput', ROOTFS, 'build', { completeness: 'complete' });
+scoped(ROOTFS_BUILD, 'dependsOn', COMPONENT_BUILDS, 'build');
+scoped(FIRMWARE_BUILD, 'hasInput', [BUILD_RECIPE, ROOTFS], 'build', { completeness: 'complete' });
+scoped(FIRMWARE_BUILD, 'hasOutput', [FIRMWARE, IMAGE, UPDATE_BUNDLE, SIGNATURE, SBOM_FILE], 'build', { completeness: 'complete' });
+scoped(FIRMWARE_BUILD, 'dependsOn', ROOTFS_BUILD, 'build');
+for (const build of [ROOTFS_BUILD, FIRMWARE_BUILD]) scoped(build, 'usesTool', [TOOL.bake, TOOL.sbom], 'build');
+for (const build of [ROOTFS_BUILD, FIRMWARE_BUILD]) scoped(build, 'hasHost', BASE_IMAGE, 'build');
 relate(FIRMWARE_BUILD, 'hasPrerequisite', PACKAGE['aurora-toolchain']);
 const FIRMWARE_INVOCATION = relate(FIRMWARE_BUILD, 'invokedBy', BOT);
 relate(BUILD_RECIPE, 'configures', FIRMWARE_BUILD);
@@ -691,7 +852,6 @@ relate(TEST_RUN, 'hasOutput', TEST_REPORT, { scope: 'test' }, 'LifecycleScopedRe
 relate(TEST_RUN, 'hasHost', FIRMWARE);
 relate(FIRMWARE, 'hasTest', PACKAGE['aurora-testkit'], { scope: 'test' }, 'LifecycleScopedRelationship');
 relate(FIRMWARE, 'hasTestCase', ROLE['aurora-testkit'].test);
-relate(PACKAGE['aurora-testkit'], 'usesTool', TOOL.scanner);
 
 relate(MODEL, 'contains', [MODEL_FILE, MODEL_CARD, TRAIN_SCRIPT]);
 relate(MODEL, 'trainedOn', [DATASET.scenes, DATASET.lowlight]);
@@ -802,10 +962,10 @@ assess('security_SsvcVulnAssessmentRelationship', 'hasAssessmentFor', VULN.tls, 
 assess('security_SsvcVulnAssessmentRelationship', 'hasAssessmentFor', VULN.updater, FIRMWARE, { security_decisionType: 'track' });
 
 const securityRelate = (from, type, to, more = {}) => relate(from, type, to, more, 'Relationship', CI_SECURITY);
-securityRelate(PACKAGE['libaurora-tls'], 'hasAssociatedVulnerability', VULN.tls);
-securityRelate(PACKAGE['libaurora-json'], 'hasAssociatedVulnerability', VULN.json);
-securityRelate(PACKAGE['aurora-drv-can'], 'hasAssociatedVulnerability', VULN.can);
-securityRelate(PACKAGE['aurora-updater'], 'hasAssociatedVulnerability', VULN.updater);
+securityRelate(RECIPE['libaurora-tls'], 'hasAssociatedVulnerability', VULN.tls);
+securityRelate(RECIPE['libaurora-json'], 'hasAssociatedVulnerability', VULN.json);
+securityRelate(RECIPE['aurora-drv-can'], 'hasAssociatedVulnerability', VULN.can);
+securityRelate(RECIPE['aurora-updater'], 'hasAssociatedVulnerability', VULN.updater);
 securityRelate(VULN.tls, 'foundBy', PERSON.researcher);
 securityRelate(VULN.tls, 'reportedBy', PERSON.researcher);
 securityRelate(VULN.tls, 'coordinatedBy', ORG.psirt);
