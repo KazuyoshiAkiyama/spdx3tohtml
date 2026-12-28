@@ -69,11 +69,39 @@ describe('the kernel compares two documents as the code of today does', () => {
   it('for small random graphs in which everything is odd', () => {
     const kinds = new Set<string>();
     for (let seed = FIRST; seed < END; seed++) compare(`nasty pair, seed ${seed}`, nastyPair(seed), kinds);
-    // Rare: an element gets a partner after its text was compared once, and the text named one that got a partner in between.
-    compare('nasty pair, seed 14398', nastyPair(14398));
+    // Each of these seeds alone finds one broken rule that the others miss. 14398: an element gets a partner after its text was compared once, and the text named one that got a partner in between.
+    for (const seed of [1023, 1039, 2038, 3042, 7774, 9102, 14398]) compare(`nasty pair, seed ${seed}`, nastyPair(seed));
     // The graphs lead to each kind of change, each way to match, and each kind of detail.
     for (const by of ['spdxId', 'packageUrl', 'name', 'content']) for (const kind of ['same', 'changed']) assert.ok(kinds.has(`after elements ${kind} ${by}`), `${kind} ${by}`);
     for (const kind of ['before elements removed -', 'after elements added -', 'before edges removed -', 'after edges added -', 'after edges changed null', 'before findings removed -', 'after findings added -', 'after findings changed null', 'property', 'relationship', 'vex']) assert.ok(kinds.has(kind), kind);
+  });
+
+  it('for package URLs that differ in the case of a letter outside ASCII', () => {
+    const packaged = (name: string, purl: string): string => JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: `urn:${name}`, name, software_packageUrl: purl }] });
+    const lines = compareDiffs('É and é', packaged('old', 'pkg:npm/É@1'), packaged('new', 'pkg:npm/%C3%A9@1'));
+    assert.ok(lines.some((line) => line.endsWith('packageUrl')), lines.join('\n'));
+  });
+
+  it('for an element with two types against one with a single type', () => {
+    const CLASSES = ['ai_AIPackage', 'Agent', 'Bom', 'dataset_DatasetPackage', 'security_Vulnerability', 'simplelicensing_LicenseExpression', 'software_File', 'software_Package', 'software_Sbom', 'Tool'];
+    const named = (id: string, type: string | readonly string[]) => ({ type, spdxId: `urn:${id}`, name: `n${id.slice(1)}` });
+    const pairs = CLASSES.flatMap((one) => CLASSES.map((other) => [one, other] as const)).filter(([one, other]) => one !== other);
+    for (const single of CLASSES) {
+      const before = pairs.map((pair, i) => named(`a${i}`, pair)), after = pairs.map((_, i) => named(`b${i}`, single));
+      compareDiffs(`two types and ${single}`, JSON.stringify({ '@graph': before }), JSON.stringify({ '@graph': after }));
+    }
+  });
+
+  it('for an object inside of an element with a type that is an Element and one that is none', () => {
+    const inside = ['Tool', 'ai_AIPackage', 'security_Vulnerability', 'software_File'].flatMap((element) => ['Hash', 'ExternalRef', 'ai_EnergyConsumption', 'extension_CdxPropertyEntry'].flatMap((value) => [[element, value], [value, element]]));
+    const holding = (side: string): string => JSON.stringify({ '@graph': inside.map((type, i) => ({ type: 'software_Package', spdxId: `urn:p${i}`, name: `p${i}`, verifiedUsing: [{ type, spdxId: `urn:${side}${i}` }] })) });
+    compareDiffs('types inside', holding('a'), holding('b'));
+  });
+
+  it('for the roots of two documents that nothing else matches', () => {
+    const rooted = (side: string): string => JSON.stringify({ '@graph': [{ type: 'SpdxDocument', spdxId: `urn:d-${side}`, name: side, rootElement: [`urn:r-${side}`] }, { type: 'software_Sbom', spdxId: `urn:r-${side}`, name: `root ${side}` }] });
+    const lines = compareDiffs('roots', rooted('a'), rooted('b'));
+    assert.ok(lines.some((line) => line.endsWith('same root')), lines.join('\n'));
   });
 
   it('for a version that edits lead to, and after they are taken back', () => {
