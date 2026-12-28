@@ -229,6 +229,13 @@ for (const { number, statements } of VULNERABILITIES) {
 // --- the elements of each recipe
 
 const PURPOSE = { library: 'library', program: 'application', kernel: 'operatingSystem', data: 'data', group: 'install' };
+const USES = new Map();
+for (const { needs } of RECIPES.values()) for (const [target, kind] of needs) USES.set(target, (USES.get(target) ?? new Set()).add(kind));
+// The archive for static links, the shared object for all else, and both for a library of both uses.
+function libraryFiles(name, version) {
+  const uses = USES.get(name) ?? new Set(), isLinkedStatically = uses.has('static');
+  return [...(isLinkedStatically ? [`usr/lib/${name}.a`] : []), ...(isLinkedStatically && uses.size === 1 ? [] : [`usr/lib/${name}.so.${version.split('.')[0]}`])].map((path) => [path, 'library']);
+}
 const EXTENSION = { c: 'c', rust: 'rs', python: 'py' };
 function filesOf({ name, kind, language, version }, split) {
   const key = `${name}-${split}`;
@@ -242,8 +249,8 @@ function filesOf({ name, kind, language, version }, split) {
   if (split === 'dbg') return [[`usr/lib/debug/${name}.debug`, 'other']];
   if (split === 'doc') return [[`usr/share/man/man1/${name}.1`, 'documentation'], [`usr/share/doc/${name}/README`, 'documentation']];
   if (language === 'python' || name === INTERPRETER) return ['__init__', ...many(12).map((index) => `module_${index + 1}`)].map((stem) => [`usr/lib/meridian-python/${split ? `${split}/` : `site-packages/${name.replaceAll('-', '_')}/`}${stem}.${EXTENSION.python}`, 'source']);
-  const main = kind === 'library' ? [`usr/lib/${name}.so.${version.split('.')[0]}`, 'library'] : [`usr/bin/${split ? `${name}-${split}` : name}`, 'executable'];
-  return [main, ...(kind === 'program' ? [[`etc/${name}.conf`, 'configuration'], [`usr/lib/systemd/system/${name}.service`, 'configuration']] : []), ...many(12).map((index) => [`usr/share/${name}/resource-${index + 1}.dat`, 'data'])];
+  const main = kind === 'library' && split === '' ? libraryFiles(name, version) : [[`usr/bin/${split ? `${name}-${split}` : name}`, 'executable']];
+  return [...main, ...(kind === 'program' ? [[`etc/${name}.conf`, 'configuration'], [`usr/lib/systemd/system/${name}.service`, 'configuration']] : []), ...many(12).map((index) => [`usr/share/${name}/resource-${index + 1}.dat`, 'data'])];
 }
 
 const versionOf = (name) => pick(`style ${name}`, [
