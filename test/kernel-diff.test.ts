@@ -8,6 +8,7 @@ import { fixture } from './fixture.ts';
 import { editedPair, nastyPair, type Pair } from './support/diff-cases.ts';
 import { documents } from './support/expected.ts';
 import { compareDiffs, compareEdited } from './support/kernel-diff.ts';
+import { compareDocument } from './support/kernel-views.ts';
 
 // For a long run: DIFF_SEEDS=5000-90000 node --test test/kernel-diff.test.ts. The message of a failure has the seed.
 const [FIRST = 0, END = 1000] = (process.env['DIFF_SEEDS'] ?? '').split('-').filter(Boolean).map(Number);
@@ -16,6 +17,26 @@ const EXAMPLES = 'corpus/spdx-examples/software';
 function compare(name: string, { before, after, vex }: Pair, kinds?: Set<string>): void {
   for (const line of compareDiffs(name, before, after, vex)) kinds?.add(line.replace(/^(before|after) (\w+) .* (\S+ \S+)$/s, '$1 $2 $3').replace(/^ {2}\["(\w+)".*/s, '$1'));
 }
+
+describe('the tables of the kernel show a comparison as those of today do', () => {
+  const pairs = documents().filter(({ before }) => before !== undefined);
+  it('for four pairs, two of them with statements of --vex or many changes', () => {
+    assert.equal(pairs.length, 4);
+    for (const { name, text, ...extra } of pairs) compareDocument(name, text, extra);
+  });
+
+  it('for random edits of a fixture', () => {
+    for (const seed of [1, 2, 3]) {
+      const { before, after } = editedPair(fixture('vex/sbom.spdx.json'), seed);
+      compareDocument(`vex/sbom.spdx.json, seed ${seed}`, after, { before });
+    }
+  });
+
+  it('for a type that is an empty text, which a sort puts last', () => {
+    const { before, after } = nastyPair(2105);
+    compareDocument('nasty pair, seed 2105', after, { before });
+  });
+});
 
 describe('the kernel compares two documents as the code of today does', () => {
   const related = [

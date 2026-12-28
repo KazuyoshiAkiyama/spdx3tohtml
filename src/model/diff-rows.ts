@@ -1,4 +1,4 @@
-import { diffDocuments, type Change, type Detail, type DocumentDiff, type DiffLine, type DiffSide } from './diff.ts';
+import { diffDocuments, type Change, type ChangesAt, type Detail, type DocumentDiff, type DiffLine } from './diff.ts';
 import type { SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import type { Cells } from './table-cells.ts';
@@ -46,7 +46,7 @@ function stepLines(name: string, before: string, after: string): readonly DiffLi
   ];
 }
 
-function changeOf(side: DiffSide, tab: GridTab, row: Row): Change | undefined {
+export function changeOf(side: ChangesAt, tab: GridTab, row: Pick<Row, 'index' | 'key'>): Change | undefined {
   const element = row.index === null ? undefined : side.elements.get(row.index);
   if (tab === 'relationships') return side.edges.get(row.key);
   if (tab !== 'vulnerabilities') return element;
@@ -55,7 +55,7 @@ function changeOf(side: DiffSide, tab: GridTab, row: Row): Change | undefined {
   return { ...element, details: [...element.details, ...(finding?.kind === 'changed' ? finding.details : [])] };
 }
 
-function changeCell(change: Change): Cell {
+export function changeCell(change: Change): Cell {
   return {
     kind: 'change',
     change: change.kind,
@@ -64,7 +64,7 @@ function changeCell(change: Change): Cell {
   };
 }
 
-function cellOfRemovedRow(cell: Cell, match: DocumentDiff['newPositionOf']): Cell {
+export function cellOfRemovedRow(cell: Cell, match: Pick<DocumentDiff['newPositionOf'], 'get'>): Cell {
   switch (cell.kind) {
     case 'chips':
       return { kind: 'chips', withoutPackage: cell.withoutPackage, chips: cell.chips.map((chip) => ({ ...chip, index: chip.index === null ? null : match.get(chip.index) ?? null })) };
@@ -143,6 +143,10 @@ export function changeCounts(rows: readonly Row[]): Readonly<Record<'added' | 'r
 }
 
 export function elementChange(base: DiffBase, doc: SpdxDocument, vex: readonly VexStatement[], index: number): readonly DiffLine[] {
-  const change = diffDocuments(base.doc, doc, vex).after.elements.get(index);
+  return changeLines(diffDocuments(base.doc, doc, vex).after, index);
+}
+
+export function changeLines({ elements }: Pick<ChangesAt, 'elements'>, index: number): readonly DiffLine[] {
+  const change = elements.get(index);
   return change?.kind === 'changed' ? change.details.flatMap(detailLines) : [];
 }

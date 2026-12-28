@@ -1,6 +1,7 @@
 // The comparison with an older document, which is kernel/src/difference.rs.
 import { classAndSuperclasses } from '../model/classify.ts';
-import type { ChangeKind, Detail, DiffSide } from '../model/diff.ts';
+import type { Change, ChangeKind, ChangesAt, Detail, DiffSide } from '../model/diff.ts';
+import { changeOf } from '../model/diff-rows.ts';
 import { compareFindings, type DocumentSide } from '../model/diff-findings.ts';
 import type { MatchKey } from '../model/diff-match.ts';
 import { parseDocument } from '../model/document.ts';
@@ -8,6 +9,7 @@ import { CLASS_PARENTS } from '../model/schema-facts.generated.ts';
 import { NO_VEX, vexFindings, type Finding, type VexStatement } from '../model/vex.ts';
 import { argument, NONE, word, wordsAsBytes, type Kernel } from './kernel.ts';
 import { security } from './rows.ts';
+import { changeOfCode, codeOfChange, isOlder } from './view.ts';
 
 // Takes the image of the older document as opening() of document.ts takes that of the shown one, which is open before.
 export function openingOlder({ calls: { call, view } }: Kernel, length: number) {
@@ -26,7 +28,6 @@ export function openingOlder({ calls: { call, view } }: Kernel, length: number) 
   };
 }
 
-const isOlder = (side: DocumentSide): number => Number(side === 'before');
 const VALUE_CLASSES = CLASS_PARENTS.map(([name]) => name).filter((name) => !classAndSuperclasses(name).includes('Element'));
 
 // The findings of vexFindings, with nodes in place of the places in the part of the document that it reads.
@@ -63,14 +64,31 @@ export function* comparison(kernel: Kernel, statements: readonly VexStatement[] 
   const { findings, statuses } = compareFindings(before, after, (node, side) => texts[side].get(node)!, (node) => partners.get(node));
   put(argument([...statuses].flatMap(([node, details]) => details.flatMap(({ vulnerability, before, after }) => [node, vulnerability, before ?? '', after ?? '']))));
   call('note_statuses');
+  yield;
+  const changes = changesAt(kernel, findings.after);
+  const codes = after.map(({ key, element }) => codeOfChange(changeOf(changes, 'vulnerabilities', { key, index: element })!));
+  put(wordsAsBytes([after.length, ...codes, ...before.map(({ key }) => Number(findings.before.has(key)))]));
+  call('show_changes');
+  kernel.showChanges(changes);
   return findings;
 }
 
-const pairsIn = (words: Uint32Array): Map<number, number> => new Map(Array.from({ length: words.length / 2 }, (_, at) => [word(words, at * 2), word(words, at * 2 + 1)]));
+// The changes of the shown document, each asked for when it is read.
+function changesAt(kernel: Kernel, findings: ChangesAt['findings']): ChangesAt {
+  const changeAt = (node: number, ends?: readonly [number, number]): Change | undefined => {
+    const code = kernel.calls.call('change_of', node, ...ends ?? [NONE, NONE]) >>> 0;
+    if (code === NONE) return undefined;
+    const change = changeOfCode(code);
+    return change.kind === 'changed' ? { ...change, kind: 'changed', details: detailsOfChange(kernel, node, ends) } : { ...change, kind: change.kind };
+  };
+  return {
+    elements: { get: (node) => changeAt(node) },
+    edges: { get: (key) => { const [node = NONE, from = NONE, to = NONE] = key.split(':').map(Number); return changeAt(node, [from, to]); } },
+    findings,
+  };
+}
 
-// The names have the order of `Kind` in kernel/src/difference.rs and of `Basis` in matching.rs.
-const KINDS: readonly ChangeKind[] = ['added', 'removed', 'changed', 'same'];
-const BASES: readonly (MatchKey | null)[] = [null, 'spdxId', 'packageUrl', 'name', 'content', 'root'];
+const pairsIn = (words: Uint32Array): Map<number, number> => new Map(Array.from({ length: words.length / 2 }, (_, at) => [word(words, at * 2), word(words, at * 2 + 1)]));
 
 export interface KernelChange {
   kind: ChangeKind;
@@ -88,10 +106,9 @@ export interface SideChanges {
 export function changesOf({ calls: { call, list } }: Kernel, side: DocumentSide): SideChanges {
   call('changes', isOlder(side));
   const [nodes, codes, rows, rowCodes, partners] = [0, 1, 2, 3, 4].map(list) as [Uint32Array, Uint32Array, Uint32Array, Uint32Array, Uint32Array];
-  const changeOf = (code: number): KernelChange => ({ kind: KINDS[code % 4]!, matchedBy: BASES[code >> 2]! });
   return {
-    elements: new Map(Array.from(nodes, (node, at) => [node, changeOf(word(codes, at))])),
-    edges: new Map(Array.from(rowCodes, (code, at) => [rows.subarray(at * 3, at * 3 + 3).join(':'), changeOf(code)])),
+    elements: new Map(Array.from(nodes, (node, at) => [node, changeOfCode(word(codes, at))])),
+    edges: new Map(Array.from(rowCodes, (code, at) => [rows.subarray(at * 3, at * 3 + 3).join(':'), changeOfCode(code)])),
     newNodeOf: pairsIn(partners),
   };
 }

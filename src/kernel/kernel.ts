@@ -1,4 +1,5 @@
 // The calls into the kernel, and what each part of the program needs of it. The other files have the questions of one part, as the files of kernel/src/ do.
+import type { ChangesAt } from '../model/diff.ts';
 import type { PropertyFact } from '../model/schema-facts.generated.ts';
 import { TAB_IDS, type TabId } from '../model/tabs.ts';
 
@@ -110,17 +111,27 @@ export function seedHashes(instance: WebAssembly.Instance): void {
   (instance.exports['seed'] as (seed: bigint) => void)(crypto.getRandomValues(new BigUint64Array(1))[0]!);
 }
 
+const CHANGE: Column = { name: 'change', property: '' };
+
 export function kernelOf(calls: ReturnType<typeof callsOf>, columns: readonly (readonly Column[])[]) {
   const { call, put, text } = calls;
-  let shown = columns;
+  let properties: readonly (readonly Column[])[] = [], changes: ChangesAt | null = null, shown = columns;
+  const arrange = (): void => { shown = columns.map((of, at) => [...of, ...properties[at] ?? [], ...(changes ? [CHANGE] : [])]); };
   return {
     calls,
     columnsOf: (tab: TabId): readonly Column[] => shown[TAB_IDS.indexOf(tab)] ?? [],
     // The columns of properties of each tab, after its others. showProperties of view.ts makes them, because the command needs no tables.
     addColumns(added: readonly (readonly Column[])[]): void {
-      shown = added.map((of, at) => [...columns[at] ?? [], ...of]);
+      properties = added;
+      arrange();
       put(argument(added.flatMap((of, tab) => of.flatMap(({ property, fact }) => [tab, property, fact?.kind === 'ref' ? 1 : 0]))));
       call('set_properties');
+    },
+    // What changed since the older document, or null without one. The tables then have a column for it, after all others.
+    changes: (): ChangesAt | null => changes,
+    showChanges(found: ChangesAt): void {
+      changes = found;
+      arrange();
     },
     facts(): Facts {
       call('facts');

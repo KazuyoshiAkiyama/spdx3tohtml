@@ -1,4 +1,4 @@
-import { ancestorsIn, askGraph, classesOf, countIn, documentTab, elementAt, encoding, exportPieces, firstNodeOfId, keyOf, neighborsOf, newCreationInfo, NONE, readFindings, Refused, rowsOf, showProperties, tableView, validationSource, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
+import { ancestorsIn, askGraph, changeInRow, classesOf, countIn, documentTab, elementAt, encoding, exportPieces, firstNodeOfId, keyOf, neighborsOf, newCreationInfo, NONE, readFindings, Refused, REMOVED, rowsOf, showProperties, tableView, validationSource, type Given, type Kernel, type TableView } from '../../src/kernel/index.ts';
 import { newInstance, openText, runThrough } from '../../src/kernel/node.ts';
 import { elementId } from '../../src/model/document.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
@@ -8,17 +8,22 @@ import { findingsInChunks } from '../../src/model/validate.ts';
 import { loadValidator } from './validation.ts';
 import { PACKAGES_READ, unmatchedProducts } from '../../src/model/vex.ts';
 import type { Answers, Extra, Open, TableAsk } from './expected.ts';
+import { compareWith } from './kernel-older.ts';
 import { statementsOf } from './today.ts';
 
 const NO_KEYS: PropertyKeys = { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [], other: [] };
 
-// The nodes that a table shows, and the keys of its rows. The numbers of nodes can go through a function first.
+// The nodes of the shown document that a table shows, and the keys of its rows. The numbers of these nodes can go through a function first.
 export function shownNodes(view: TableView): number[] {
-  return [...view.rows(0, view.count(), 0).rows[0]];
+  const { rows: [nodes], changes } = view.rows(0, view.count(), 0);
+  return [...nodes].filter((_, at) => changeInRow(changes, at) !== 'removed');
 }
 export function shownKeys(view: TableView, nameOf = (node: number): number => node): string[] {
-  const { rows: [nodes, first, second] } = view.rows(0, view.count(), 0);
-  return Array.from(nodes, (node, at) => keyOf(view.tab, nameOf(node), first[at]!, second[at]!));
+  const { rows: [nodes, first, second], changes } = view.rows(0, view.count(), 0);
+  return Array.from(nodes, (node, at) => {
+    const isRemoved = changeInRow(changes, at) === 'removed';
+    return (isRemoved ? REMOVED : '') + keyOf(view.tab, isRemoved ? node : nameOf(node), first[at]!, second[at]!);
+  });
 }
 
 function notYet(): never {
@@ -29,6 +34,7 @@ interface Places {
   // The place in the document of a node. Edits move it.
   placeOf?: (node: number) => number;
   given?: Given;
+  givenOlder?: Given;
 }
 
 // An id of a node or an edge with places instead of nodes.
@@ -44,7 +50,7 @@ export function placedGraph({ nodes, edges }: GraphElements, placeOf: (node: num
 }
 
 // The answers of a kernel that is open. A step that brings an answer puts it here, and takes its questions out of not-yet.ts.
-export function answersOf(side: Kernel, { placeOf = (node) => node, given = runThrough(readFindings(side)).given }: Places = {}): Answers {
+export function answersOf(side: Kernel, { placeOf = (node) => node, given = runThrough(readFindings(side)).given, givenOlder }: Places = {}): Answers {
   // A removal moves the places after it down, so the number of a node is its place or higher.
   const nodeAt = (place: number): number => { let node = place; while (placeOf(node) !== place) node += 1; return node; };
   let shownProperties = '';
@@ -64,7 +70,7 @@ export function answersOf(side: Kernel, { placeOf = (node) => node, given = runT
     },
     rows(tab, scope = null, keys = []) {
       const view = viewOf(tab, { ...(scope !== null && { scope }), keys }), count = view.count(), names = shownKeys(view, placeOf);
-      return rowsOf(side, view, 0, count, given, scope === null ? null : nodeAt(scope)).map((row, at) => ({ ...row, key: names[at]!, index: row.index === null ? null : placeOf(row.index), cells: () => placed(row.cells()) }));
+      return rowsOf(side, view, 0, count, given, scope === null ? null : nodeAt(scope), givenOlder).map((row, at) => ({ ...row, key: names[at]!, index: row.index === null ? null : placeOf(row.index), cells: () => placed(row.cells()) }));
     },
     view(tab, { filters, ...asked }) {
       const searched = shownKeys(viewOf(tab, asked), placeOf);
@@ -101,8 +107,8 @@ function unmatchedIn(text: string, extra: Extra): ReturnType<Answers['unmatchedP
 
 export const openKernel: Open = async (text, extra = {}) => {
   try {
-    const side = openText(text), { given } = runThrough(readFindings(side, statementsOf(extra)));
-    return { ...answersOf(side, { given }), unmatchedProducts: () => unmatchedIn(text, extra) };
+    const side = openText(text), vex = statementsOf(extra), { given } = runThrough(readFindings(side, vex));
+    return { ...answersOf(side, { given, ...(extra.before !== undefined && { givenOlder: compareWith(side, extra.before, vex) }) }), unmatchedProducts: () => unmatchedIn(text, extra) };
   } catch (error) {
     if (error instanceof Refused) return null;
     throw error;

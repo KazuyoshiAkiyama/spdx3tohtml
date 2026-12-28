@@ -1,11 +1,12 @@
 // The comparison of two documents by today's code and by the kernel, as texts that are equal if the results are.
 import assert from 'node:assert/strict';
-import { changesOf, comparison, detailsOfChange, exportPieces, graphNodes, openingOlder, type Kernel } from '../../src/kernel/index.ts';
+import { changesOf, comparison, detailsOfChange, exportPieces, graphNodes, type Kernel } from '../../src/kernel/index.ts';
 import { encode, openImage, runThrough } from '../../src/kernel/node.ts';
 import type { DocumentSide } from '../../src/model/diff-findings.ts';
 import { diffDocuments, type Change, type DocumentDiff, type DiffSide } from '../../src/model/diff.ts';
 import { parseDocument } from '../../src/model/document.ts';
 import { NO_VEX, type VexStatement } from '../../src/model/vex.ts';
+import { openOlder } from './kernel-older.ts';
 
 // Every change of both sides with the match and each detail in its order. Only the order of the maps, which no reader sees, is left out.
 export function* diffLines(diff: DocumentDiff): Generator<string> {
@@ -22,12 +23,6 @@ export function* diffLines(diff: DocumentDiff): Generator<string> {
     }
   }
   for (const [old, now] of [...diff.newPositionOf].sort(([a], [b]) => a - b)) yield `partner ${old} ${now}`;
-}
-
-export function openOlder(kernel: Kernel, image: Uint8Array): void {
-  const older = openingOlder(kernel, image.length);
-  older.add(image);
-  runThrough(older.steps());
 }
 
 // The result of the kernel in the form of today's. The nodes of a document that was not edited are its places, and placeOf gives those of the shown one after edits.

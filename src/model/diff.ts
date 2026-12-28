@@ -42,6 +42,14 @@ export interface DiffSide {
   findings: ReadonlyMap<FindingKey, Change>;
 }
 
+type Lookup<K> = Pick<ReadonlyMap<K, Change>, 'get'>;
+
+export interface ChangesAt {
+  elements: Lookup<GraphPosition>;
+  edges: Lookup<EdgeKey>;
+  findings: Lookup<FindingKey>;
+}
+
 export interface DocumentDiff {
   before: DiffSide;
   after: DiffSide;

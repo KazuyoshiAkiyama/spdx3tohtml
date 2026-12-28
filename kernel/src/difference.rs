@@ -32,12 +32,27 @@ pub struct Change {
 }
 
 impl Change {
-    fn new(kind: Kind) -> Change {
+    pub fn new(kind: Kind) -> Change {
         Change { kind, basis: None }
     }
     /// The place of the kind, and 4 times the place of the basis after null.
-    fn code(self) -> u32 {
+    pub fn code(self) -> u32 {
         self.kind as u32 + 4 * self.basis.map_or(0, |basis| basis as u32 + 1)
+    }
+    pub fn from_code(code: u32) -> Change {
+        const BASES: [Option<Basis>; 6] = [
+            None,
+            Some(Basis::SpdxId),
+            Some(Basis::PackageUrl),
+            Some(Basis::Name),
+            Some(Basis::Content),
+            Some(Basis::Root),
+        ];
+        let kinds = [Kind::Added, Kind::Removed, Kind::Changed, Kind::Same];
+        Change {
+            kind: kinds[code as usize % 4],
+            basis: BASES[code as usize / 4],
+        }
     }
 }
 
@@ -78,10 +93,12 @@ pub struct Changes {
     pub elements: Vec<Option<Change>>,
     /// In the order of the nodes and then of the ends.
     pub rows: Vec<RowChange>,
+    /// By number. TypeScript compares them.
+    pub findings: Vec<Option<Change>>,
 }
 
 pub struct Difference {
-    matching: Matching,
+    pub matching: Matching,
     pub before: Changes,
     pub after: Changes,
     /// Of the changed elements of the shown document.
@@ -489,9 +506,14 @@ impl State {
             _ => &self.made().tabs,
         }
     }
-    fn difference(&mut self) -> &mut Difference {
-        let difference = self.made().difference.as_mut();
+    pub fn difference(&mut self) -> &Difference {
+        let difference = self.made().difference.as_ref();
         difference.expect("the documents are compared")
+    }
+    /// The difference before a view shows it.
+    pub fn noted(&mut self) -> &mut Difference {
+        let difference = self.made().difference.as_mut().and_then(Rc::get_mut);
+        difference.expect("the documents were compared just now")
     }
 }
 
@@ -517,7 +539,7 @@ extern "C" fn compare_next() -> u32 {
             return 1;
         };
         state.comparing = None;
-        state.made().difference = Some(difference);
+        state.made().difference = Some(difference.into());
         0
     })
 }
@@ -591,7 +613,7 @@ extern "C" fn note_statuses() {
     with(|state| {
         let input = std::mem::take(&mut state.input);
         let mut argument = Argument(&input);
-        let difference = state.difference();
+        let difference = state.noted();
         while !argument.is_empty() {
             let node = argument.word();
             let [vulnerability, before, after] = [0; 3].map(|_| argument.text().to_string());

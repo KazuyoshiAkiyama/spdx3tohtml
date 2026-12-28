@@ -561,9 +561,9 @@ pub fn seconds(pairs: &[(u32, u32)], first: u32) -> impl Iterator<Item = u32> + 
 
 /// The answer is the ends of the names of the classes and then of the types in lists, the number of nodes of each kind, and the names. A class comes twice if some of its nodes are relationships.
 #[unsafe(no_mangle)]
-extern "C" fn classes() {
+extern "C" fn classes(is_older: u32) {
     with(|state| {
-        let tabs = &state.made().tabs;
+        let tabs = state.side(is_older);
         let mut counts = vec![0; tabs.kinds.len()];
         tabs.kind_of
             .iter()
@@ -582,19 +582,19 @@ extern "C" fn classes() {
 
 /// Makes what the column `usedBy` needs.
 #[unsafe(no_mangle)]
-extern "C" fn prepare_users() {
+extern "C" fn prepare_users(is_older: u32) {
     with(|state| {
-        state.made().tabs.users();
+        state.side(is_older).users();
     })
 }
 
 /// The input is the order and the title of each class of `classes`. They depend only on the class, so only the first call counts.
 #[unsafe(no_mangle)]
-extern "C" fn set_classes() {
+extern "C" fn set_classes(is_older: u32) {
     with(|state| {
         let input = std::mem::take(&mut state.input);
         let mut argument = Argument(&input);
-        let tabs = &state.made().tabs;
+        let tabs = state.side(is_older);
         tabs.arranged.get_or_init(|| {
             let classes = tabs.kinds.iter();
             classes

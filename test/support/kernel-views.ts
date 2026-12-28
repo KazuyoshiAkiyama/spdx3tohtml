@@ -10,6 +10,7 @@ import { canonical } from '../normalized.ts';
 import { GRID_TABS } from '../../src/model/tabs.ts';
 import type { Answers, Extra, TableAsk } from './expected.ts';
 import { answersOf as answersOfKernel } from './kernel-answers.ts';
+import { compareWith } from './kernel-older.ts';
 import { compareDetails } from './kernel-details.ts';
 import { NEEDLES } from './kernel-documents.ts';
 import { answersOf, statementsOf } from './today.ts';
@@ -45,7 +46,7 @@ export function compareViews(name: string, document: SpdxDocument, kernel: Answe
   for (const tab of GRID_TABS) {
     today = openToday();
     const old = today.rows(tab), rows = kernel.rows(tab);
-    same(`${name}: rows of ${tab}`, old.map(({ key }) => key), rows.map(({ key }) => key));
+    same(`${name}: rows of ${tab}`, old.map(({ key, change }) => [key, change]), rows.map(({ key, change }) => [key, change]));
     // Row by row, and each is dropped after it.
     const compareCells = (keys: readonly string[]): void => {
       const old = [...today.rows(tab, null, keys)].reverse(), rows = [...kernel.rows(tab, null, keys)].reverse();
@@ -72,7 +73,7 @@ export function compareViews(name: string, document: SpdxDocument, kernel: Answe
       return values.map(({ value }) => value);
     };
     const texts = (ask: TableAsk, column: ColumnId): void => same(`${name}: ${tab}, copy of ${column}, ${JSON.stringify(ask)}`, today.texts(tab, ask, column), kernel.texts(tab, ask, column));
-    const kinds = Object.entries(TAB_CELL_KINDS[tab]).map(([id, kind]) => ({ id: id as ColumnId, kind }));
+    const kinds = Object.entries({ ...TAB_CELL_KINDS[tab], ...(extra.before !== undefined && { change: 'change' as const }) }).map(([id, kind]) => ({ id: id as ColumnId, kind }));
     for (const { id: column } of kinds) for (const direction of ['asc', 'desc'] as const) compare({ sort: { column, direction } });
     for (const { id } of kinds) texts({}, id);
     for (const type of ['software_Package', 'software_File', 'Relationship', 'alpha', 'no such type']) compare({ type });
@@ -116,7 +117,8 @@ const HALF = /(?<=(?<!\\)(?:\\\\)*)(?:\\ud[89ab]..(?!\\ud[c-f])|(?<!\\ud[89ab]..
 // Compares what the kernel has of a document with today's code: the warnings, the views, the counts and the export.
 export function compareDocument(name: string, text: string, extra: Extra = {}): void {
   let inexactNumbers = 0;
-  const document = parseDocument(text.replace(HALF, '\ufffd'), { onInexactNumber: () => inexactNumbers++ }), side = openText(text), kernel = answersOfKernel(side, { given: runThrough(readFindings(side, statementsOf(extra))).given });
+  const document = parseDocument(text.replace(HALF, '\ufffd'), { onInexactNumber: () => inexactNumbers++ }), side = openText(text), { given } = runThrough(readFindings(side, statementsOf(extra)));
+  const kernel = answersOfKernel(side, { given, ...(extra.before !== undefined && { givenOlder: compareWith(side, extra.before, statementsOf(extra)) }) });
   same(`${name}: warnings`, { replaced: false, halves: text.match(HALF)?.length ?? 0, inexactNumbers }, side.report);
   compareViews(name, document, kernel, graphOf(document).length > 20_000 ? undefined : NEEDLES, extra);
   compareDetails(name, document, side, graphOf(document).map((_, at) => at));

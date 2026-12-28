@@ -2,9 +2,12 @@
 import { PROFILE_TITLE } from '../model/catalog.ts';
 import { propertyCell, type Cell } from '../model/cell.ts';
 import { classAssignment } from '../model/classify.ts';
+import type { DocumentSide } from '../model/diff-findings.ts';
+import { changeCell, changeOf } from '../model/diff-rows.ts';
+import type { Change, ChangeKind, MarkedChange } from '../model/diff.ts';
 import type { Json, JsonObject } from '../model/json.ts';
 import { otherOrder } from '../model/tab-rules.ts';
-import { TAB_IDS, type TabId } from '../model/tabs.ts';
+import { TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import { activeColumns, cellText, isPropertyColumn, propertyColumnId, tabProperties, wholeText, type ColumnFilters, type ColumnId, type Facet, type PropertyKeys, type TableSort } from '../model/tables.ts';
 import { argument, NONE, word, wordsAsBytes, type Column, type Kernel, type Operation } from './kernel.ts';
 
@@ -26,6 +29,8 @@ export interface RowBatch {
   firstEnds: Uint32Array;
   secondEnds: Uint32Array;
   numbers: Uint32Array;
+  // 1 more than the code of the change of each row, or 0.
+  changes: Uint32Array;
   bytes: Uint8Array;
 }
 
@@ -68,6 +73,10 @@ function ranksOf(texts: readonly string[], numbers?: Uint32Array): Uint32Array {
 
 const place = (tab: TabId): number => TAB_IDS.indexOf(tab);
 
+// An argument of the calls that are about one of two documents.
+export const isOlder = (side: DocumentSide): number => Number(side === 'before');
+const sidesOf = (kernel: Kernel): readonly DocumentSide[] => (kernel.changes() ? ['after', 'before'] : ['after']);
+
 function columnAt(kernel: Kernel, tab: TabId, column: string): number {
   const at = kernel.columnsOf(tab).findIndex(({ name }) => name === column);
   if (at < 0) throw new Error(`The kernel has no column ${column} in ${tab}`);
@@ -91,9 +100,9 @@ function makeRanks(kernel: Kernel, tab: number, column: number): void {
 }
 
 // The classes of the nodes, where one comes twice if some of its nodes are relationships, how many nodes each entry has, and the types that lists of types name.
-export function classesOf(kernel: Kernel): { classes: string[]; counts: Uint32Array; listed: string[] } {
+export function classesOf(kernel: Kernel, side: DocumentSide = 'after'): { classes: string[]; counts: Uint32Array; listed: string[] } {
   const { call, list } = kernel.calls;
-  call('classes');
+  call('classes', isOlder(side));
   const counts = list(1), names = textsAt(kernel, list(0));
   return { classes: names.slice(0, counts.length), counts, listed: names.slice(counts.length) };
 }
@@ -108,9 +117,11 @@ const arranged = new WeakMap<Kernel, number>();
 function arrangeClasses(kernel: Kernel): void {
   const { made } = kernel.facts();
   if (arranged.get(kernel) === made) return;
-  const { classes } = classesOf(kernel), order = otherOrder(Uint32Array.from(classes.keys()), (at) => classes[at]!);
-  kernel.calls.put(argument(classes.flatMap((name, at) => [order.indexOf(at), profileTitle(name)])));
-  kernel.calls.call('set_classes');
+  for (const side of sidesOf(kernel)) {
+    const { classes } = classesOf(kernel, side), order = otherOrder(Uint32Array.from(classes.keys()), (at) => classes[at]!);
+    kernel.calls.put(argument(classes.flatMap((name, at) => [order.indexOf(at), profileTitle(name)])));
+    kernel.calls.call('set_classes', isOlder(side));
+  }
   arranged.set(kernel, made);
 }
 
@@ -119,15 +130,40 @@ const inWords = ({ property, fact }: Column, value: Json): Cell => propertyCell(
 // Makes the column of a property. The kernel knows the texts and the references, and the other values get the text of their cell here.
 function makeProperty(kernel: Kernel, tab: TabId, at: number): void {
   const column = kernel.columnsOf(tab)[at]!, { call, put, words, text } = kernel.calls;
-  call('read_property', place(tab), at);
-  const rows = words();
-  if (rows.length === 0) return;
-  const values = JSON.parse(text()) as Json[];
-  put(argument(values.flatMap((value, i) => {
-    const cell = inWords(column, value), shown = cellText(cell);
-    return shown === '' ? [] : [word(rows, i), cell.kind === 'number' ? NUMBER : TEXT, shown];
-  })));
-  call('set_property', place(tab), at);
+  for (const side of sidesOf(kernel)) {
+    call('read_property', place(tab), at, isOlder(side));
+    const rows = words();
+    if (rows.length === 0) continue;
+    const values = JSON.parse(text()) as Json[];
+    put(argument(values.flatMap((value, i) => {
+      const cell = inWords(column, value), shown = cellText(cell);
+      return shown === '' ? [] : [word(rows, i), cell.kind === 'number' ? NUMBER : TEXT, shown];
+    })));
+    call('set_property', place(tab), at, isOlder(side));
+  }
+}
+
+// The names have the order of `Kind` in kernel/src/difference.rs and of `Basis` in matching.rs.
+const KINDS = ['added', 'removed', 'changed', 'same'] as const;
+const BASES = [null, 'spdxId', 'packageUrl', 'name', 'content', 'root'] as const;
+export const changeOfCode = (code: number) => ({ kind: KINDS[code % 4]!, matchedBy: BASES[code >> 2]! });
+// What a list of `RowBatch.changes` says of a row.
+export function changeInRow(changes: Uint32Array, row: number): ChangeKind | undefined {
+  const code = word(changes, row);
+  return code === 0 ? undefined : changeOfCode(code - 1).kind;
+}
+export const codeOfChange = (change: Change): number => KINDS.indexOf(change.kind) + 4 * BASES.indexOf('matchedBy' in change ? change.matchedBy : null);
+
+// Makes the column of the changes, whose texts have the details.
+function makeChanges(kernel: Kernel, tab: GridTab): void {
+  const { call, put, list } = kernel.calls, changes = kernel.changes()!;
+  if (call('read_changes', place(tab)) === 0) return;
+  const [nodes, firsts, seconds] = [0, 1, 2].map(list) as [Uint32Array, Uint32Array, Uint32Array];
+  const texts = (change: Change): string[] => [cellText(changeCell(change)), change.kind];
+  const ofCodes = Array.from({ length: KINDS.length * BASES.length }, (_, code) => texts({ ...changeOfCode(code), details: [] }));
+  const ofRows = Array.from(nodes, (node, at) => texts(changeOf(changes, tab, { index: node, key: keyOf(tab, node, word(firsts, at), word(seconds, at)) })!));
+  put(argument([...ofCodes, ['', ''], ...ofRows].flat()));
+  call('set_changes', place(tab));
 }
 
 // The tables have a column for each of the properties, after their others.
@@ -143,7 +179,13 @@ export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null
   const { call, put, list, bytes } = kernel.calls;
   const needle = (text: string): string => text.trim().toLowerCase(), order = sort ? columnAt(kernel, tab, sort.column) : NONE, filtered = activeColumns(filters);
   const isSearched = needle(query) !== '' || needle(within) !== '';
-  const properties = kernel.columnsOf(tab).flatMap(({ name }, at) => (isPropertyColumn(name as ColumnId) && (isSearched || at === order || filtered.includes(name as ColumnId)) ? [at] : []));
+  const made = kernel.columnsOf(tab).flatMap(({ name }, at) => (isSearched || at === order || filtered.includes(name as ColumnId) ? [at] : []));
+  // The columns whose texts come from here.
+  const make = (at: number): void => {
+    const { name } = kernel.columnsOf(tab)[at]!;
+    if (name === 'change') makeChanges(kernel, tab as GridTab);
+    if (isPropertyColumn(name as ColumnId)) makeProperty(kernel, tab, at);
+  };
   // concat, because a filter can have a value for each file.
   const start: (string | number)[] = [place(tab), scope ?? NONE, type, order, sort?.direction === 'desc' ? 1 : 0, needle(query), needle(within)];
   const question = argument(start.concat(...filtered.flatMap((column) => { const { contains, values } = filters[column]!; return [[columnAt(kernel, tab, column), needle(contains), values?.length ?? NONE], values ?? []]; })));
@@ -151,7 +193,7 @@ export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null
   // Gives the number of rows. What is there already is not made again.
   function count(): number {
     if (tab === 'other') arrangeClasses(kernel);
-    for (const at of properties) makeProperty(kernel, tab, at);
+    made.forEach(make);
     if (sort) makeRanks(kernel, place(tab), order);
     put(question);
     return call('view');
@@ -162,22 +204,30 @@ export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null
     // The first row that shows the element, or has the key, and how many show it.
     find(wanted: { node: number } | { key: string }): { at: number; index: number | null; key: string; rowCount: number } | null {
       count();
-      const rowCount = call('find_row', ...('node' in wanted ? [wanted.node, NONE, NONE] : numbersOfKey(tab, wanted.key)));
+      const isRemoved = 'key' in wanted && wanted.key.startsWith(REMOVED);
+      const rowCount = call('find_row', ...('node' in wanted ? [wanted.node, NONE, NONE] : numbersOfKey(tab, isRemoved ? wanted.key.slice(REMOVED.length) : wanted.key)), Number(isRemoved));
       const found = [...list(0)] as [] | [at: number, node: number, first: number, second: number];
       if (found.length === 0) return null;
-      const [at, node, first, second] = found, key = keyOf(tab, node, first, second);
-      return 'key' in wanted && key !== wanted.key ? null : { at, index: node === NONE ? null : node, key, rowCount };
+      const [at, node, first, second] = found, key = (isRemoved ? REMOVED : '') + keyOf(tab, node, first, second);
+      return 'key' in wanted && key !== wanted.key ? null : { at, index: isRemoved || node === NONE ? null : node, key, rowCount };
     },
     // The rows of a page, and the parts of the cells of the first `drawn`.
     rows(from: number, length: number, drawn: number): RowBatch {
       count();
       call('rows', from, length, drawn);
-      return { rows: [list(0), list(1), list(2)], ends: list(3), firstEnds: list(4), secondEnds: list(5), numbers: list(6), bytes: bytes().slice() };
+      return { rows: [list(0), list(1), list(2)], ends: list(3), firstEnds: list(4), secondEnds: list(5), numbers: list(6), changes: list(7), bytes: bytes().slice() };
+    },
+    // How many rows were added, removed and changed, without the searches and the filters.
+    changeCounts(): Record<MarkedChange, number> {
+      count();
+      call('change_counts', place(tab), scope ?? NONE);
+      const [added = 0, removed = 0, changed = 0] = list(0);
+      return { added, removed, changed };
     },
     // What a copy of the column has, in the order of the rows.
     texts(column: string): string[] {
       const at = columnAt(kernel, tab, column), property = kernel.columnsOf(tab)[at]!, length = count(), found: string[][] = [];
-      if (isPropertyColumn(column as ColumnId)) makeProperty(kernel, tab, at);
+      make(at);
       for (let from = 0; from < length; from += TEXTS_AT_ONCE) {
         call('texts', at, from, TEXTS_AT_ONCE);
         const texts = textsAt(kernel, list(0));
@@ -189,7 +239,7 @@ export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null
     facets(column: string): Facet[] {
       const at = columnAt(kernel, tab, column);
       count();
-      if (isPropertyColumn(column as ColumnId)) makeProperty(kernel, tab, at);
+      make(at);
       put(weights());
       const isSorted = call('facets', at) === 1;
       const values = textsAt(kernel, list(0)), counts = list(1), identifiers = list(2);
@@ -202,6 +252,9 @@ export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null
   };
 }
 export type TableView<Tab extends TabId = TabId> = ReturnType<typeof tableView<Tab>>;
+
+// Begins the key of a row that only the older document has.
+export const REMOVED = 'old:';
 
 // The key that tabRows of src/model/tables.ts gives a row.
 export function keyOf(tab: TabId, node: number, first: number, second: number): string {
@@ -251,12 +304,12 @@ export const firstNodeOfId = (kernel: Kernel, id: string | null): number | null 
 export const countIn = ({ calls }: Kernel, tab: TabId, scope: number): number => calls.call('count', place(tab), scope);
 
 // Makes what the column usedBy needs, once for a version.
-export const prepareUsers = ({ calls: { call } }: Kernel): void => void call('prepare_users');
+export const prepareUsers = (kernel: Kernel): void => { for (const side of sidesOf(kernel)) kernel.calls.call('prepare_users', isOlder(side)); };
 
 // The findings, as the nodes of their vulnerability and product or NONE, and the cells take the place of the ones before, in the state that is shown.
-export function giveCells(kernel: Kernel, findings: readonly (readonly [number, number])[], cells: readonly GivenCell[]): void {
+export function giveCells(kernel: Kernel, findings: readonly (readonly [number, number])[], cells: readonly GivenCell[], side: DocumentSide = 'after'): void {
   const places = cells.map((cell) => ({ ...cell, tab: place(cell.tab), column: columnAt(kernel, cell.tab, cell.column) }));
   places.sort((a, b) => a.tab - b.tab || a.column - b.column || a.element - b.element);
   kernel.calls.put(argument([findings.length, ...findings.flat(), ...places.flatMap(({ tab, column, element, items }) => items.flatMap(({ shown, value, textKind = TEXT }) => [tab, column, element, shown, value, textKind]))]));
-  kernel.calls.call('give');
+  kernel.calls.call('give', isOlder(side));
 }

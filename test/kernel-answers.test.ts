@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { differences, documents, questionsOf } from './support/expected.ts';
 import { openKernel } from './support/kernel-answers.ts';
-import { WAITING_EXTRAS, WAITING_QUESTIONS } from './support/not-yet.ts';
+import { WAITING_QUESTIONS } from './support/not-yet.ts';
 
 describe('the answers of the kernel', () => {
-  const read = documents(), [asked, extras] = [read.filter(({ before }) => !before), read.filter(({ before }) => before)];
+  const asked = documents();
   const questions = [...new Set(asked.flatMap(questionsOf))];
 
   for (const question of questions) {
@@ -21,8 +21,4 @@ describe('the answers of the kernel', () => {
       });
     }
   }
-
-  it(`wait for ${WAITING_EXTRAS}: documents with --diff`, async () => {
-    for (const document of extras) if ((await differences(openKernel, document, ['rows'])).length === 0) assert.fail('the kernel reads them now: take WAITING_EXTRAS out of test/support/not-yet.ts');
-  });
 });

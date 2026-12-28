@@ -4,6 +4,8 @@ use crate::argument::Argument;
 use crate::cells::{Batch, Cell, Cells, Given, Needle, TextKind, string};
 use crate::collate::{Item, Weights, in_ascii, ranks};
 use crate::columns::{NO_NODE, Reads, Row, TABS, rows_of};
+use crate::difference::Change;
+use crate::older::Older;
 use crate::packages::Seen;
 use crate::state::{Made, Seeded, weights_of, with, words_of};
 use crate::tabs::*;
@@ -21,26 +23,33 @@ const BLANK: u32 = u32::MAX;
 /// The properties that the table shows in columns of their own by tab, and whether each holds references.
 pub type Properties = Rc<[Vec<(String, bool)>; TAB_COUNT]>;
 
-struct Sheet {
-    rows: Vec<Row>,
-    columns: Vec<Column>,
+pub struct Sheet {
+    /// Those of the shown document, and then those of `Older::add_rows`.
+    pub rows: Vec<Row>,
+    /// How many are of the shown document.
+    own: usize,
+    /// By row, if an older document is compared.
+    pub changes: Vec<Option<Change>>,
+    pub columns: Vec<Column>,
     /// The last package that the tab was limited to, and its rows.
     scoped: Option<(u32, Vec<u32>)>,
 }
 
 /// Made at the first search, sort or filter that needs it.
 #[derive(Default)]
-struct Column {
-    cells: Option<Vec<Cell>>,
+pub struct Column {
+    /// Those of the rows of `Older::add_rows` come only with `make_whole`.
+    pub cells: Option<Vec<Cell>>,
     ranks: Option<Vec<u32>>,
 }
 
 /// What is shown of one state of the document. Rows have numbers in document order.
 pub struct View {
-    cells: Cells,
+    pub cells: Cells,
+    pub older: Option<Box<Older>>,
     /// The columns of TABS and then those of `Properties`.
     columns: [Vec<Reads>; TAB_COUNT],
-    sheets: [Option<Sheet>; TAB_COUNT],
+    pub sheets: [Option<Sheet>; TAB_COUNT],
     /// The question that the fields below answer.
     asked: Vec<u8>,
     tab: u8,
@@ -63,6 +72,7 @@ impl View {
     pub fn new(document: &Document, given: Rc<Given>, properties: &Properties) -> View {
         View {
             cells: Cells::new(given),
+            older: None,
             columns: std::array::from_fn(|tab| {
                 let shown = properties[tab].iter().map(|(name, has_references)| {
                     Reads::Property(document.key(name), *has_references)
@@ -83,43 +93,79 @@ impl View {
         }
     }
 
+    /// After the others, in each tab.
+    pub fn add_column(&mut self, reads: Reads) {
+        self.columns.iter_mut().for_each(|of| of.push(reads));
+    }
+
+    /// How many rows of each tab only the older document has.
+    pub fn gone(&self) -> [u32; TAB_COUNT] {
+        self.older.as_ref().map_or([0; TAB_COUNT], |of| of.counts)
+    }
+
     fn open(&self) -> &Sheet {
         self.sheets[self.tab as usize]
             .as_ref()
             .expect("a question opened the tab")
     }
 
-    fn sheet(&mut self, tabs: &Tabs, tab: u8) -> &mut Sheet {
+    pub fn sheet(&mut self, tabs: &Tabs, tab: u8) -> &mut Sheet {
         let columns = &self.columns[tab as usize];
-        self.sheets[tab as usize].get_or_insert_with(|| Sheet {
-            rows: rows_of(tabs, tab, &self.cells.given),
-            columns: columns.iter().map(|_| Column::default()).collect(),
-            scoped: None,
+        self.sheets[tab as usize].get_or_insert_with(|| {
+            let mut rows = rows_of(tabs, tab, &self.cells.given);
+            let own = rows.len();
+            let older = self.older.as_mut();
+            let changes = older.map(|older| older.add_rows(tab, &mut rows));
+            Sheet {
+                rows,
+                own,
+                changes: changes.unwrap_or_default(),
+                columns: columns.iter().map(|_| Column::default()).collect(),
+                scoped: None,
+            }
         })
+    }
+    pub fn rows_in(&mut self, tabs: &Tabs, tab: u8) -> &[Row] {
+        &self.sheet(tabs, tab).rows
+    }
+
+    /// A row of the open tab as its own document has it, and the older document if it is of that one.
+    fn row(&self, row: u32) -> (Row, Option<&Older>) {
+        let sheet = self.open();
+        let found = sheet.rows[row as usize];
+        match self.older.as_deref() {
+            Some(older) if row as usize >= sheet.own => {
+                (older.view.open().rows[found.at[0] as usize], Some(older))
+            }
+            _ => (found, None),
+        }
     }
 
     /// The rows of a tab in the scope of a package: only its contents limit them, and only in three tabs. A graph has its dependencies and neighbors too: `Tabs::scope_members`.
     pub fn in_scope(&mut self, tabs: &Tabs, tab: u8, scope: u32) -> Vec<u32> {
         let sheet = self.sheet(tabs, tab);
-        let count = sheet.rows.len() as u32;
-        if ![VULNERABILITIES, FILES, RELATIONSHIPS].contains(&tab)
-            || scope == NO_NODE
-            || tabs.kind(scope).tab != PACKAGES
-        {
+        let (own, count) = (sheet.own as u32, sheet.rows.len() as u32);
+        if ![VULNERABILITIES, FILES, RELATIONSHIPS].contains(&tab) || scope == NO_NODE {
             return (0..count).collect();
         }
         if let Some((_, rows)) = sheet.scoped.as_ref().filter(|(of, _)| *of == scope) {
             return rows.clone();
         }
+        let is_package = tabs.kind(scope).tab == PACKAGES;
         let mut within = vec![false; tabs.node_end()];
         within[scope as usize] = true;
         tabs.contents(scope, &mut Seen::new(tabs))
             .into_iter()
             .for_each(|node| within[node as usize] = true);
         let is_in = |node: u32| within.get(node as usize) == Some(&true);
-        let View { cells, sheets, .. } = self;
+        let View {
+            cells,
+            sheets,
+            older,
+            ..
+        } = self;
         let rows = &sheets[tab as usize].as_ref().expect("it is made").rows;
-        let passes = |&row: &u32| {
+        let mut passes = |&row: &u32| {
             let Row { node, at } = rows[row as usize];
             match tab {
                 FILES => is_in(node),
@@ -130,7 +176,12 @@ impl View {
                 }),
             }
         };
-        let found: Vec<u32> = (0..count).filter(passes).collect();
+        let mut found: Vec<u32> = (0..own).filter(|row| !is_package || passes(row)).collect();
+        if let Some(older) = older {
+            let gone = older.in_scope(tab, scope, &rows[own as usize..]);
+            let gone = (own..).zip(gone).filter(|(_, is_in)| *is_in);
+            found.extend(gone.map(|(row, _)| row));
+        }
         self.sheet(tabs, tab).scoped = Some((scope, found.clone()));
         found
     }
@@ -183,10 +234,11 @@ impl View {
             return;
         }
         let rows = std::mem::take(&mut sheet.rows);
+        let own = &rows[..sheet.own];
         let mut made = vec![Vec::with_capacity(rows.len()); missing.len()];
         let mut seen = Seen::new(tabs);
         let mut last = None;
-        for &row in &rows {
+        for &row in own {
             let object = row.object(tabs);
             for (made, &column) in made.iter_mut().zip(&missing) {
                 let reads = self.columns[tab as usize][column];
@@ -211,6 +263,35 @@ impl View {
             .into_iter()
             .zip(made)
             .for_each(|(column, made)| sheet.columns[column].cells = Some(made));
+    }
+
+    /// Makes a column also for the rows of the older document, as texts. A search has no need of these.
+    fn make_whole(&mut self, tabs: &Tabs, tab: u8, column: usize) {
+        self.make_columns(tabs, tab, [column]);
+        let View {
+            cells,
+            sheets,
+            older,
+            ..
+        } = self;
+        let Some(older) = older else { return };
+        let Sheet { rows, columns, .. } = sheets[tab as usize].as_mut().expect("it is made");
+        let made = columns[column].cells.as_mut().expect("it is made");
+        if made.len() == rows.len() {
+            return;
+        }
+        older.view.make_columns(&older.tabs, tab, [column]);
+        let there = &older.view.sheet(&older.tabs, tab).columns[column];
+        let there = there.cells.clone().expect("it is made");
+        let mut known: HashMap<Cell, Cell, Seeded> = HashMap::default();
+        for row in &rows[made.len()..] {
+            let cell = there[row.at[0] as usize];
+            made.push(
+                *known
+                    .entry(cell)
+                    .or_insert_with(|| cells.copy(&older.tabs, &older.view.cells, cell)),
+            );
+        }
     }
 
     /// Sets the rows whose cell passes the test. Each list and each node is tested once.
@@ -259,6 +340,19 @@ impl View {
         } else {
             vec![false; hit.len()]
         };
+        let first_gone = self.open().own;
+        if let Some(older) = &mut self.older {
+            let Older { tabs, view, .. } = &mut **older;
+            let needle = Needle::new(tabs, needle.text, view.rows_in(tabs, self.tab));
+            let there = view.search(tabs, &needle, whole_nodes);
+            let gone = &self.sheets[self.tab as usize]
+                .as_ref()
+                .expect("it is made")
+                .rows[first_gone..];
+            for (found, row) in found[first_gone..].iter_mut().zip(gone) {
+                *found = there[row.at[0] as usize];
+            }
+        }
         if !found.contains(&false) {
             return found;
         }
@@ -304,10 +398,14 @@ impl View {
         let (query, within) = (question.text(), question.text());
         self.tab = tab;
         let mut kept = self.in_scope(tabs, tab, scope);
+        if let Some(older) = &mut self.older {
+            older.view.tab = tab;
+        }
         let rows = self.open().rows.len();
         if !class.is_empty() {
             kept.retain(|&row| {
-                let node = self.open().rows[row as usize].node;
+                let (Row { node, .. }, older) = self.row(row);
+                let tabs = older.map_or(tabs, |older| &older.tabs);
                 node != NO_NODE && tabs.has_class(tabs.node(node), class)
             });
         }
@@ -347,6 +445,7 @@ impl View {
         while !question.is_empty() {
             let (column, contains, values) =
                 (question.word() as usize, question.text(), question.word());
+            self.make_whole(tabs, tab, column);
             let mut found = vec![values == NO_VALUES; rows];
             if values != NO_VALUES {
                 let allowed: HashSet<&str, Seeded> = (0..values).map(|_| question.text()).collect();
@@ -385,13 +484,15 @@ impl View {
     }
 
     /// The place of the first shown row that has these numbers, where NO_NODE fits all, then its numbers, and how many rows have them.
-    pub fn find_row(&self, wanted: [u32; 3]) -> (Vec<u32>, u32) {
-        let rows = &self.open().rows;
-        let mut fitting = (0..).zip(&self.shown).filter_map(|(at, &row)| {
+    pub fn find_row(&self, wanted: [u32; 3], is_older: bool) -> (Vec<u32>, u32) {
+        let own = self.open().own as u32;
+        let shown = (0..).zip(&self.shown);
+        let shown = shown.filter(|&(_, &row)| (row >= own) == is_older);
+        let mut fitting = shown.filter_map(|(at, &row)| {
             let Row {
                 node,
                 at: [first, second],
-            } = rows[row as usize];
+            } = self.row(row).0;
             let numbers = [node, first, second];
             let fits = |(number, wanted)| wanted == NO_NODE || number == wanted;
             numbers
@@ -415,7 +516,7 @@ impl View {
         texts: &mut String,
     ) -> [Vec<u32>; 2] {
         texts.clear();
-        self.make_columns(tabs, tab, [column]);
+        self.make_whole(tabs, tab, column);
         let made = &mut self.sheet(tabs, tab).columns[column];
         if made.ranks.is_some() {
             return Default::default();
@@ -525,7 +626,7 @@ impl View {
         column: usize,
         weights: &Weights,
     ) -> ([Vec<u32>; 3], String, bool) {
-        self.make_columns(tabs, self.tab, [column]);
+        self.make_whole(tabs, self.tab, column);
         let of_rows = self.open().columns[column]
             .cells
             .as_ref()
@@ -632,68 +733,102 @@ impl View {
         count: usize,
     ) -> ([Vec<u32>; 2], String) {
         self.make_columns(tabs, self.tab, [column]);
-        let reads = self.columns[self.tab as usize][column];
-        let Sheet { rows, columns, .. } = self.open();
-        let cells = columns[column].cells.as_ref().expect("the column was made");
+        if let Some(older) = &mut self.older {
+            older.view.make_columns(&older.tabs, self.tab, [column]);
+        }
         let (mut texts, mut in_json) = (String::new(), Vec::new());
         let asked = self.shown.iter().skip(from).take(count);
         let shown = (0..).zip(asked).map(|(at, &row)| {
-            let row = row as usize;
-            match (cells[row], reads) {
-                (Cell::FirstLine(whole), _) => string(tabs, whole),
-                (Cell::Given(_) | Cell::Unread, Reads::Property(Some(key), _)) => {
-                    in_json.push(at);
-                    let value = rows[row].object(tabs).and_then(|object| object.value(key));
-                    value.map_or("null".into(), |value| value.to_string().into())
+            let sheet = self.open();
+            let (text, is_json) = match (&self.older, sheet.rows[row as usize].at) {
+                (Some(older), [row_there, _])
+                    if row as usize >= sheet.own && column + 1 < sheet.columns.len() =>
+                {
+                    older.view.whole_text(&older.tabs, column, row_there)
                 }
-                (cell, _) => self.cells.text(tabs, cell),
-            }
+                _ => self.whole_text(tabs, column, row),
+            };
+            in_json.extend(is_json.then_some(at));
+            text
         });
         let ends = join(&mut texts, shown);
         ([ends, in_json], texts)
     }
 
-    /// The shown rows from a place, with the cells of the first `drawn`. The lists are the nodes and the two lists of `Row::at`, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS, and then those of the properties: the JSON of the value, and what it names. A row after one of the same node has no parts of properties, because a relationship can name thousands of elements and has a row for each.
+    /// The whole text of a cell that is made, and whether it is JSON.
+    fn whole_text<'a>(&'a self, tabs: &'a Tabs, column: usize, row: u32) -> (Cow<'a, str>, bool) {
+        let Sheet { rows, columns, .. } = self.open();
+        let cells = columns[column].cells.as_ref().expect("the column was made");
+        let reads = self.columns[self.tab as usize][column];
+        match (cells[row as usize], reads) {
+            (Cell::FirstLine(whole), _) => (string(tabs, whole), false),
+            (Cell::Given(_) | Cell::Unread, Reads::Property(Some(key), _)) => {
+                let object = rows[row as usize].object(tabs);
+                let value = object.and_then(|object| object.value(key));
+                let json = value.map_or("null".into(), |value| value.to_string().into());
+                (json, true)
+            }
+            (cell, _) => (self.cells.text(tabs, cell), false),
+        }
+    }
+
+    /// The shown rows from a place, with the cells of the first `drawn`. The lists are the nodes and the two lists of `Row::at`, the number of parts up to the end of each cell, and those of `Batch`. The cells of a row are in the order of TABS, and then those of the properties: the JSON of the value, and what it names. A row after one of the same node has no parts of properties, because a relationship can name thousands of elements and has a row for each. The last list has for each row 1 more than the code of its change, or 0.
+    /// A row of the older document has the numbers of that one, and is known by its change.
     pub fn rows(
         &mut self,
         tabs: &Tabs,
         from: usize,
         count: usize,
         drawn: usize,
-    ) -> ([Vec<u32>; 7], String) {
+    ) -> ([Vec<u32>; 8], String) {
         let tab = self.tab;
-        let rows: Vec<Row> = self
-            .shown
+        let shown: Vec<u32> = self.shown.iter().skip(from).take(count).copied().collect();
+        let rows: Vec<(Row, bool)> = shown
             .iter()
-            .skip(from)
-            .take(count)
-            .map(|&row| self.open().rows[row as usize])
+            .map(|&row| {
+                let (row, older) = self.row(row);
+                (row, older.is_some())
+            })
             .collect();
+        let changes = &self.open().changes;
+        let codes = shown.iter().map(|&row| {
+            let change = changes.get(row as usize).copied().flatten();
+            change.map_or(0, |change| change.code() + 1)
+        });
+        let codes = codes.collect();
         let mut ends = Vec::new();
         let mut batch = Batch::default();
-        let mut seen = Seen::new(tabs);
-        for (at, &row) in rows.iter().take(drawn).enumerate() {
+        let mut sides = [
+            Some((tabs, &mut self.cells, &self.columns[tab as usize])),
+            self.older.as_deref_mut().map(|Older { tabs, view, .. }| {
+                (&**tabs, &mut view.cells, &view.columns[tab as usize])
+            }),
+        ]
+        .map(|side| side.map(|(tabs, cells, columns)| (tabs, cells, columns, Seen::new(tabs))));
+        let mut last = None;
+        for &(row, is_older) in rows.iter().take(drawn) {
+            let side = sides[is_older as usize].as_mut();
+            let (tabs, cells, columns, seen) = side.expect("it has rows");
             let object = row.object(tabs);
-            let is_repeated = at > 0 && rows[at - 1].node == row.node;
-            for (column, &reads) in (0..).zip(&self.columns[tab as usize]) {
+            let is_repeated = last.replace((row.node, is_older)) == Some((row.node, is_older));
+            for (column, &reads) in (0..).zip(columns.iter()) {
                 if !(is_repeated && reads.is_property()) {
-                    let cell =
-                        self.cells
-                            .cell(tabs, [tab as u32, column], reads, row, object, &mut seen);
-                    self.cells.draw(tabs, reads, object, cell, &mut batch);
+                    let cell = cells.cell(tabs, [tab as u32, column], reads, row, object, seen);
+                    cells.draw(tabs, reads, object, cell, &mut batch);
                 }
                 ends.push(batch.numbers.len() as u32);
             }
         }
         (
             [
-                rows.iter().map(|row| row.node).collect(),
-                rows.iter().map(|row| row.at[0]).collect(),
-                rows.iter().map(|row| row.at[1]).collect(),
+                rows.iter().map(|(row, _)| row.node).collect(),
+                rows.iter().map(|(row, _)| row.at[0]).collect(),
+                rows.iter().map(|(row, _)| row.at[1]).collect(),
                 ends,
                 batch.first_ends,
                 batch.second_ends,
                 batch.numbers,
+                codes,
             ],
             batch.texts,
         )
@@ -710,11 +845,12 @@ extern "C" fn view() -> u32 {
     })
 }
 
-/// The answer is that of `View::find_row`.
+/// The answer is that of `View::find_row`, with 1 among the rows of the older document, whose numbers these are.
 #[unsafe(no_mangle)]
-extern "C" fn find_row(node: u32, first: u32, second: u32) -> u32 {
+extern "C" fn find_row(node: u32, first: u32, second: u32, is_older: u32) -> u32 {
     with(|state| {
-        let (row, count) = state.made().view.find_row([node, first, second]);
+        let view = &state.made().view;
+        let (row, count) = view.find_row([node, first, second], is_older == 1);
         state.answer([row], []);
         count
     })
@@ -740,15 +876,16 @@ extern "C" fn set_properties() {
             properties[tab].push((argument.text().to_string(), argument.word() == 1));
         }
         state.properties = Rc::new(properties);
-        state.renew_view();
+        let is_compared = state.made().view.older.is_some();
+        state.renew_view(is_compared);
     })
 }
 
 /// The answer is that of `View::read_property`.
 #[unsafe(no_mangle)]
-extern "C" fn read_property(tab: u8, column: usize) {
+extern "C" fn read_property(tab: u8, column: usize, is_older: u32) {
     with(|state| {
-        let Made { tabs, view, .. } = state.made();
+        let (tabs, view) = state.viewed(is_older);
         let (rows, json) = view.read_property(tabs, tab, column);
         state.answer([rows], json);
     })
@@ -756,13 +893,11 @@ extern "C" fn read_property(tab: u8, column: usize) {
 
 /// The input is row, kind and text of each value of `read_property`.
 #[unsafe(no_mangle)]
-extern "C" fn set_property(tab: u8, column: usize) {
+extern "C" fn set_property(tab: u8, column: usize, is_older: u32) {
     with(|state| {
         let input = std::mem::take(&mut state.input);
-        state
-            .made()
-            .view
-            .set_property(tab, column, Argument(&input));
+        let (_, view) = state.viewed(is_older);
+        view.set_property(tab, column, Argument(&input));
     })
 }
 
@@ -818,9 +953,9 @@ extern "C" fn facets(column: usize) -> u32 {
     })
 }
 
-/// The input is the number of findings, the two nodes of each, and then tab, column, node or finding, shown text, counted text and kind of each text, ascending by the first three. They take the place of the ones before.
+/// The input is the number of findings, the two nodes of each, and then tab, column, node or finding, shown text, counted text and kind of each text, ascending by the first three. They take the place of the ones before. With 1 they are of the older document, before `show_changes`.
 #[unsafe(no_mangle)]
-extern "C" fn give() {
+extern "C" fn give(is_older: u32) {
     with(|state| {
         let mut given = Given::default();
         let mut argument = Argument(&state.input);
@@ -835,8 +970,12 @@ extern "C" fn give() {
                 argument.word().into(),
             );
         }
+        if is_older == 1 {
+            state.given_older = Rc::new(given);
+            return;
+        }
         let now = state.now;
         state.versions[now].given = Rc::new(given);
-        state.renew_view();
+        state.renew_view(false);
     })
 }

@@ -43,6 +43,8 @@ pub enum Reads {
     Given,
     /// Any property, if an object of the document has it, and whether it holds references.
     Property(Option<Key>, bool),
+    /// What changed since the older document. `set_changes` makes these cells.
+    Change,
 }
 
 impl Reads {
@@ -345,7 +347,7 @@ impl Cells {
                 }
             };
         }
-        let Some(object) = object else {
+        let Some(object) = object.filter(|_| !matches!(reads, Reads::Change)) else {
             return Cell::Nothing;
         };
         let id = || {
@@ -421,7 +423,9 @@ impl Cells {
                 );
             }
             Reads::DependencyCount => return Cell::Number(tabs.dependencies(row).len() as u32),
-            Reads::Given | Reads::Product => unreachable!("these cells need no object"),
+            Reads::Given | Reads::Product | Reads::Change => {
+                unreachable!("these cells need no object")
+            }
             Reads::LicenseText => {
                 let texts = [
                     (Property::LicenseText, LICENSE_TEXT),

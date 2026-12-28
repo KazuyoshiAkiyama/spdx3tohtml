@@ -3,6 +3,7 @@ import { propertyCell, type Cell, type CellKind, type Chip } from '../model/cell
 import { elementId, graphOf, parseDocument, type SpdxDocument } from '../model/document.ts';
 import { documentIndex } from '../model/index.ts';
 import type { DocumentSide } from '../model/diff-findings.ts';
+import { cellOfRemovedRow, changeCell, changeOf } from '../model/diff-rows.ts';
 import type { Json, JsonObject } from '../model/json.ts';
 import type { Cells } from '../model/table-cells.ts';
 import { cellText, documentSections, TAB_CELL_KINDS, wholeText, withoutSource, type DocumentSection, type KnownColumnId, type Row } from '../model/tables.ts';
@@ -10,7 +11,7 @@ import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs
 import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexStatement } from '../model/vex.ts';
 import { webAddress } from '../model/web-address.ts';
 import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
-import { classesOf, giveCells, IDENTIFIER, keyOf, type GivenCell, type RowBatch, type TableView } from './view.ts';
+import { changeInRow, classesOf, giveCells, IDENTIFIER, keyOf, REMOVED, type GivenCell, type RowBatch, type TableView } from './view.ts';
 
 interface Part {
   text: string;
@@ -61,12 +62,15 @@ const findingCells = (own: Cells, finding: Cells): Cells => ({ ...Object.fromEnt
 // The rows whose cells are made together. The grid draws about 40 of the 1000 rows of a page.
 const DRAWN = 50;
 
-export function rowsOf(side: Kernel, view: TableView<GridTab>, from: number, count: number, given: Given, scope: number | null = null): Row[] {
-  const { tab } = view, { made } = side.facts();
-  const kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab), first = view.rows(from, count, DRAWN), { rows } = first;
+export function rowsOf(side: Kernel, view: TableView<GridTab>, from: number, count: number, given: Given, scope: number | null = null, givenOlder = given): Row[] {
+  const { tab } = view, { made } = side.facts(), changes = side.changes();
+  const kinds = TAB_CELL_KINDS[tab], columns = side.columnsOf(tab), first = view.rows(from, count, DRAWN), { rows, changes: codes } = first;
   const batches = [cellsIn(first)];
 
-  function cellsIn({ rows: [nodes], ends, firstEnds, secondEnds, numbers, bytes }: RowBatch) {
+  const partners = { get(node: number): number | undefined { const found = side.calls.call('partner', node) >>> 0; return found === NONE ? undefined : found; } };
+
+  function cellsIn({ rows: [nodes], changes: codes, ends, firstEnds, secondEnds, numbers, bytes }: RowBatch) {
+    const isGone = (row: number): boolean => changeInRow(codes, row) === 'removed';
     const startAt = (list: Uint32Array, at: number): number => (at === 0 ? 0 : word(list, at - 1));
     const partAt = (at: number): Part => {
       const middle = word(firstEnds, at);
@@ -78,28 +82,35 @@ export function rowsOf(side: Kernel, view: TableView<GridTab>, from: number, cou
       const at = row * columns.length + i, start = startAt(ends, at), column = columns[i]!;
       return cellOf(column, kinds[column.name as KnownColumnId], node, Array.from({ length: word(ends, at) - start }, (_, i) => partAt(start + i)));
     };
-    return (row: number): Cells => Object.fromEntries(columns.map((column, i) => {
+    return (row: number): Cells => Object.fromEntries(columns.filter(({ name }) => name !== 'change').map((column, i) => {
       const id = column.name as KnownColumnId, node = word(nodes, row);
-      if (id === 'vex' || id === 'vulnerabilities') return [id, given[id](node)];
+      if (id === 'vex' || id === 'vulnerabilities') return [id, (isGone(row) ? givenOlder : given)[id](node)];
       if (kinds[id] !== undefined) return [id, cellAt(row, i, node)];
       let first = row;
-      while (first > 0 && word(nodes, first - 1) === node) first -= 1;
+      while (first > 0 && word(nodes, first - 1) === node && isGone(first - 1) === isGone(row)) first -= 1;
       const at = first * columns.length + i, cell = shared.get(at) ?? cellAt(first, i, node);
       shared.set(at, cell);
       return [id, cell];
     }));
   }
-  function make(row: number): Cells {
+  function ownCells(row: number): Cells {
     const at = Math.floor(row / DRAWN);
     if (!batches[at] && side.facts().made !== made) throw new Error('The cells of these rows were not read before the document changed');
     const own = (batches[at] ??= cellsIn(view.rows(from + at * DRAWN, DRAWN, DRAWN)))(row % DRAWN);
-    return tab === 'vulnerabilities' ? findingCells(own, given.finding(word(rows[1], row))) : own;
+    return tab === 'vulnerabilities' ? findingCells(own, (changeInRow(codes, row) === 'removed' ? givenOlder : given).finding(word(rows[1], row))) : own;
+  }
+  function make(row: number, { key, index, change }: Pick<Row, 'key' | 'index' | 'change'>): Cells {
+    const own = ownCells(row);
+    if (change === undefined) return own;
+    if (change !== 'removed') return { ...own, change: changeCell(changeOf(changes!, tab, { key, index })!) };
+    return { ...Object.fromEntries(Object.entries(own).map(([id, cell]) => [id, cell && cellOfRemovedRow(cell, partners)])), change: changeCell({ kind: change }) };
   }
 
   return Array.from({ length: count }, (_, row) => {
-    const node = word(rows[0], row), index = node === NONE ? null : node;
+    const node = word(rows[0], row), change = changeInRow(codes, row), isGone = change === 'removed', index = node === NONE || isGone ? null : node;
+    const known = { key: (isGone ? REMOVED : '') + keyOf(tab, node, word(rows[1], row), word(rows[2], row)), index, ...(change && { change }) };
     let made: Cells | undefined;
-    return { key: keyOf(tab, node, word(rows[1], row), word(rows[2], row)), index, marked: index !== null && index === scope && SCOPE_TABS.includes(tab), cells: () => (made ??= make(row)) };
+    return { ...known, marked: index !== null && index === scope && SCOPE_TABS.includes(tab), cells: () => (made ??= make(row, known)) };
   });
 }
 
@@ -136,7 +147,7 @@ const cellsOfFinding = (elements: readonly JsonObject[]) => (finding: Finding): 
 };
 
 // Gives the kernel the cells for its order and its searches.
-function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument): Findings {
+function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of: DocumentSide = 'after'): Findings {
   const { statements, nodes } = part;
   const found = vexFindings(document, statements);
   const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
@@ -148,15 +159,20 @@ function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument): F
   const pairs = found.findings.map(({ element, product }) => [element === null ? NONE : word(nodes, element), product?.kind === 'element' ? word(nodes, product.index) : NONE] as const);
   // `given` is kept for each version, and would keep all elements if a function in here named them.
   const rows = found.findings.map(cellsOfFinding(graphOf(document)));
+  // A row of the older document shows its statuses as one text.
+  const itemsOf = (statuses: readonly { status: string; count: number }[]): GivenCell['items'] => {
+    const items = statuses.map(({ status, count }) => ({ value: status, shown: `${status} ${count}` })), shown = items.map((item) => item.shown).join(', ');
+    return of === 'after' ? items : [{ value: shown, shown }];
+  };
   const cells: GivenCell[] = [
-    ...Array.from(badges, ([element, statuses]) => ({ tab: 'packages' as const, column: 'vex', element, items: statuses.map(({ status, count }) => ({ value: status, shown: `${status} ${count}` })) })),
+    ...Array.from(badges, ([element, statuses]) => ({ tab: 'packages' as const, column: 'vex', element, items: itemsOf(statuses) })),
     ...Array.from(byProduct.keys(), (element) => ({ tab: 'packages' as const, column: 'vulnerabilities', element, items: labels(element).map(({ label, status }) => ({ value: label, shown: status === undefined ? label : `${label} ${status}` })) })),
     ...rows.flatMap((cells, element) => Object.entries(cells).flatMap(([column, cell]) => {
       const shown = cellText(cell), isIdentifier = cell?.kind === 'text' && cell.identifier;
       return shown === '' && !isIdentifier ? [] : [{ tab: 'vulnerabilities' as const, column, element, items: [{ shown, value: shown, ...(isIdentifier && { textKind: IDENTIFIER }) }] }];
     })),
   ];
-  giveCells(side, pairs, cells);
+  giveCells(side, pairs, cells, of);
   return { ...part, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]! } };
 }
 
@@ -168,8 +184,8 @@ export function security({ calls }: Kernel, statements: readonly VexStatement[],
 }
 
 // The rule of src/model/vex.ts runs on the part of the document that it reads. A caller can end the task between the steps, but not inside vexFindings.
-export function* readFindings(side: Kernel, statements: readonly VexStatement[] = NO_VEX): Generator<void, Findings> {
-  const part = security(side, statements);
+export function* readFindings(side: Kernel, statements: readonly VexStatement[] = NO_VEX, of: DocumentSide = 'after'): Generator<void, Findings> {
+  const part = security(side, statements, of);
   yield;
   const document = parseDocument(`{"@graph":${part.graph}}`);
   yield;
@@ -177,7 +193,7 @@ export function* readFindings(side: Kernel, statements: readonly VexStatement[] 
   yield;
   vexFindings(document, statements);
   yield;
-  return findingsOf(side, part, document);
+  return findingsOf(side, part, document, of);
 }
 
 // The findings after an edit.

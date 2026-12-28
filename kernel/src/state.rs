@@ -2,8 +2,10 @@
 
 use crate::cells::Given;
 use crate::collate::Weights;
+use crate::columns::Reads;
 use crate::difference::{Comparing, Difference};
 use crate::drawing::Graphs;
+use crate::older::Older;
 use crate::tabs::{Tabs, VULNERABILITIES};
 use crate::view::{Properties, View};
 use spdx3_rs::{
@@ -38,7 +40,7 @@ pub struct Made {
     pub tabs: Rc<Tabs>,
     pub view: View,
     /// The changes from the older document to this version, after `compare_next` gave them.
-    pub difference: Option<Difference>,
+    pub difference: Option<Rc<Difference>>,
 }
 
 /// The first id of each id that edits gave in place of another one, as `renames` of src/model/edit.ts.
@@ -93,6 +95,8 @@ pub struct State {
     pub older: Option<Rc<Tabs>>,
     /// Its tabs while they are made.
     pub opening_older: Option<Tabs>,
+    /// The findings of the older document and their cells.
+    pub given_older: Rc<Given>,
     /// The comparison of the older document with the version that is shown.
     pub comparing: Option<Comparing>,
 }
@@ -236,14 +240,21 @@ impl State {
         });
     }
 
-    /// Forgets the rows and the cells of the version that is shown.
-    pub fn renew_view(&mut self) {
-        let (given, properties) = (
-            self.versions[self.now].given.clone(),
-            self.properties.clone(),
-        );
-        let Made { tabs, view, .. } = self.made();
+    /// Forgets the rows and the cells of the version that is shown. `is_compared` adds what changed since the older document.
+    pub fn renew_view(&mut self, is_compared: bool) {
+        let given = self.versions[self.now].given.clone();
+        let (given_older, properties) = (self.given_older.clone(), self.properties.clone());
+        let Made {
+            tabs,
+            view,
+            difference,
+            ..
+        } = self.made();
         *view = View::new(&tabs.document, given, &properties);
+        if let Some(difference) = difference.as_ref().filter(|_| is_compared) {
+            view.add_column(Reads::Change);
+            view.older = Some(Older::new(difference.clone(), given_older, &properties).into());
+        }
     }
 
     pub fn made(&mut self) -> &mut Made {
@@ -289,9 +300,14 @@ extern "C" fn facts() {
                 .collect::<Vec<_>>(),
         );
         let findings = state.versions[now].given.findings.len();
-        let Made { number, tabs, .. } = state.made();
+        let Made {
+            number, tabs, view, ..
+        } = state.made();
         let mut counts = tabs.counts;
         counts[VULNERABILITIES as usize] = findings as u32;
+        for (count, gone) in counts.iter_mut().zip(view.gone()) {
+            *count += gone;
+        }
         let document = tabs
             .first_spdx_document
             .map_or("null".into(), |node| node.to_string());

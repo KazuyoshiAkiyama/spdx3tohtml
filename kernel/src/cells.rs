@@ -10,8 +10,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 /// What a cell shows. In a list, a node is shown by its label, and an id is one that no node has.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Cell {
+    #[default]
     Nothing,
     Text(TextId),
     Id(TextId),
@@ -251,6 +252,40 @@ impl Cells {
             self.lists.push(list);
         }
         Cell::List(place)
+    }
+    /// A cell of the older document as texts, which the shown one has not.
+    pub fn copy(&mut self, tabs: &Tabs, from: &Cells, cell: Cell) -> Cell {
+        match cell {
+            Cell::Nothing | Cell::Unread | Cell::Number(_) => cell,
+            Cell::List(_) if !matches!(from.items(&cell), [Cell::Text(_) | Cell::Nothing, ..]) => {
+                let items = from.items(&cell).iter();
+                let items = items.map(|&item| {
+                    let shown = from.item_text(tabs, item);
+                    self.copy_text(tabs, from, item, &shown)
+                });
+                let items = items.collect();
+                self.list(Between::Commas, items)
+            }
+            _ => {
+                let shown = from.text(tabs, cell);
+                self.copy_text(tabs, from, cell, &shown)
+            }
+        }
+    }
+    fn copy_text(&mut self, tabs: &Tabs, from: &Cells, item: Cell, shown: &str) -> Cell {
+        let (mut value, mut kind) = (shown.len(), TextKind::Text);
+        match item {
+            Cell::Given(text) => {
+                GivenText { value, kind, .. } = from.given.texts[text as usize];
+            }
+            Cell::Id(_) | Cell::Node(_) => from.each_value(tabs, item, |_, is_identifier| {
+                if is_identifier {
+                    kind = TextKind::Identifier;
+                }
+            }),
+            _ => {}
+        }
+        Rc::make_mut(&mut self.given).add_text(shown, value, kind)
     }
     fn items<'a>(&'a self, cell: &'a Cell) -> &'a [Cell] {
         match cell {
