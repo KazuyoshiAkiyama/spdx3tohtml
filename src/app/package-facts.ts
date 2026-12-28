@@ -11,8 +11,19 @@ import { webAddress } from '../model/web-address.ts';
 
 const COLUMNS = ['supplier', 'originator', 'declared', 'concluded', 'homePage', 'download', 'purl', 'cpe', 'hashes', 'copyright'] as const;
 const ADDRESSES: readonly string[] = ['homePage', 'download'];
-// At most this many characters of a text show at first. It cuts no character in two.
-const START = /^.{0,200}/su;
+// At most this many visible characters of a text show at first.
+const SHOWN = 200;
+// One visible character can have many code points, as a family emoji has. Only these of a long text are read for the cut.
+const NEAR = /^.{0,4000}/su;
+
+// Where each visible character starts, or each code point in Firefox before 125, which has no Segmenter.
+const startsOf = (text: string): number[] => ('Segmenter' in Intl ? Array.from(new Intl.Segmenter().segment(text), ({ index }) => index) : Array.from(text.matchAll(/./gsu), ({ index }) => index));
+
+function startOf(whole: string): string {
+  const near = NEAR.exec(whole)![0], places = startsOf(near);
+  // The last character of `near` can go on after it.
+  return near.slice(0, places[SHOWN] ?? (near === whole ? near.length : places.at(-1)));
+}
 // These have a line for each identifier, which holds no space, and show at most this many lines at first.
 const IDENTIFIERS: readonly string[] = ['purl', 'cpe'];
 const LINES = 3;
@@ -36,7 +47,7 @@ export function packageFacts(owner: Document, lang: Lang, element: JsonObject, c
     }
     const href = ADDRESSES.includes(id) ? webAddress(whole) : null;
     if (href !== null) return add(id, label, webLink(owner, href, whole));
-    addStart(id, label, whole, START.exec(whole)![0], '…');
+    addStart(id, label, whole, startOf(whole), '…');
   }
   function addStart(id: string, label: string, whole: string, start: string, mark: string): void {
     if (start === whole) return add(id, label, whole);

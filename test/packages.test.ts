@@ -296,6 +296,24 @@ describe('the facts of a package', () => {
     assert.equal(globalThis.document.activeElement!.textContent, whole);
   });
 
+  it('cut no visible character in two, and read only the start of a long text', () => {
+    const family = '👨‍👩‍👧‍👦', shown = (description: string): string => factsOf({ description }).lines()['Description']!.replace(/Show the whole text$/, '');
+    assert.equal(shown(`${'a'.repeat(199)}${family}${family}`), `${'a'.repeat(199)}${family}…`);
+    assert.equal(shown(family.repeat(200)), family.repeat(200));
+    // An accent for each code point that is read for the cut.
+    assert.equal(shown(`ab${'\u0301'.repeat(5000)}c`), 'a…');
+    const start = performance.now();
+    assert.equal(shown('b'.repeat(1_000_000)), `${'b'.repeat(200)}…`);
+    assert.ok(performance.now() - start < 3000);
+  });
+
+  it('cut a long text also in a browser without Intl.Segmenter', (t) => {
+    const { Segmenter } = Intl;
+    t.after(() => { Object.assign(Intl, { Segmenter }); });
+    Reflect.deleteProperty(Intl, 'Segmenter');
+    assert.equal(factsOf({ description: '😀'.repeat(201) }).lines()['Description'], `${'😀'.repeat(200)}…Show the whole text`);
+  });
+
   it('have a line for each CPE, and cut none in two', () => {
     const cpes = Array.from({ length: 5 }, (_, at) => `cpe:2.3:a:maker:${'x'.repeat(80)}:${at}`);
     const page = factsOf({ externalIdentifier: cpes.map((identifier) => ({ type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier })) });
