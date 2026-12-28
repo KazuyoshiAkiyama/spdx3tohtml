@@ -739,7 +739,7 @@ function connectLayer(
   };
 
   handle.addEventListener('pointerdown', (event) => {
-    if (source === null) return;
+    if (source === null || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     if (pending) {
@@ -753,7 +753,7 @@ function connectLayer(
   });
   // It comes only without a pointerdown, which cancels it. WebKit sends none for the first press after a drag from the palette.
   handle.addEventListener('mousedown', (event) => {
-    if (source === null) return;
+    if (source === null || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     if (pending) {

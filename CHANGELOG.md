@@ -18,6 +18,7 @@ The page has a third view, the package tree. It shows which packages belong toge
 - When a long press opens the menu of a row under the finger, lifting the finger chooses nothing. Near an edge of the screen it could choose the item under the finger.
 - A second right click on a heading keeps the menu of the page. Near the right edge, the menu of the browser could open over it.
 - The focus stays on the row of a table when the window or the panel changes its size.
+- Only the main mouse button starts a relationship on the button that connects two nodes. The right and the middle one did too.
 - In Safari, the first press on the button that connects two nodes starts a relationship after an element was dragged from the palette. The press did nothing.
 - A screen reader says the name of each field of the dialogs that create relationships. Three fields had none.
 - In Firefox and Safari, a copy of a hidden column alone leaves the clipboard as it is. It could empty the clipboard.
