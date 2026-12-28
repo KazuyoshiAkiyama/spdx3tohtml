@@ -21,7 +21,7 @@ it('edit property: every row of EDITS is applied', () => {
 });
 
 function control(): { base: SpdxDocument; index: number } {
-  const base = parseDocument(fixture('agl-base-files.spdx.json'));
+  const base = parseDocument(fixture('small-package.spdx.json'));
   const index = graphOf(base).findIndex((obj) => typeof obj['name'] === 'string' && typeof obj['spdxId'] === 'string');
   return { base, index };
 }
@@ -56,7 +56,7 @@ it('edit property: an element created in a document without a CreationInfo is va
 });
 
 it('edit property: a delete of the SpdxDocument names the references that its import map covers', { todo: 'the delete dialog counts references to the deleted element only' }, () => {
-  const base = parseDocument(fixture('agl-base-files.spdx.json'));
+  const base = parseDocument(fixture('small-package.spdx.json'));
   const mapped = setProperty(base, graphOf(base).findIndex((obj) => obj['type'] === 'software_Package'), 'suppliedBy', 'https://example.org/outside');
   const at = graphOf(mapped).findIndex((obj) => obj['type'] === 'SpdxDocument');
   assert.ok(deleteImpact(mapped, at).properties > 0);

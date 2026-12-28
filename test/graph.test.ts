@@ -93,7 +93,7 @@ describe('graph layout', () => {
   });
 
   it('places the SpdxDocument above the other roots and to the left of its CreationInfo', () => {
-    const doc = parseDocument(fixture('agl-base-files.spdx.json'));
+    const doc = parseDocument(fixture('small-package.spdx.json'));
     const graph = graphOf(doc);
     const elements = graphElements(doc, { query: '', type: '' }, { graphStyle: 'simplified' });
     const positions = layoutPositions(elements, 'dagre', 'LR');

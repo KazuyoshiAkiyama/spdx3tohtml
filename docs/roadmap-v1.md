@@ -470,7 +470,7 @@ These are the risks.
 
 The measurements, the candidates, and the recommendation for 0.11.0 are in [the exploration report of 0.10.0](exploration-0100.md).
 
-**Status.** Complete. Every ceiling of 0.9.0 passed on the development machine for the source of the release commit, and CI judges them again. The pages of yocto-like-sample, incomplete-sample, agl-base-files, and a diff page of 10,000 elements are identical to those of 0.9.0 outside the program, the stylesheet, the encoding of the documents, and the version in the notices. The report gives the command of each number that `scripts/measure.mjs` measured. The comparisons of the compression formats, of the sorts, and of WebAssembly ran scripts that are not in the repository, so the report names the measurements but not a command that repeats them.
+**Status.** Complete. Every ceiling of 0.9.0 passed on the development machine for the source of the release commit, and CI judges them again. The pages of yocto-like-sample, incomplete-sample, and a diff page of 10,000 elements are identical to those of 0.9.0 outside the program, the stylesheet, the encoding of the documents, and the version in the notices. The report gives the command of each number that `scripts/measure.mjs` measured. The comparisons of the compression formats, of the sorts, and of WebAssembly ran scripts that are not in the repository, so the report names the measurements but not a command that repeats them.
 
 0.10.0 also ships work that came in during the round, ahead of its plan: the fixes of two defects that users reported, copy and paste of cells, properties, and parts of the graph, and more tests of the edit screen. [CHANGELOG.md](../CHANGELOG.md) lists them.
 

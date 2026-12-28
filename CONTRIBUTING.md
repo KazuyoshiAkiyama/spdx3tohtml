@@ -265,7 +265,7 @@ The AGL server keeps an image for about a week. After that, the fetch fails. Use
 3. For a license that is not in `LICENSES/`, run `/tmp/reuse/bin/reuse download <identifier>`. Delete a license text that no file uses. The licenses of dependencies stay in `THIRD-PARTY.md`, because the repository does not contain their files.
 4. Run `/tmp/reuse/bin/reuse lint`. If it names a file of your own, add the path to the first table.
 
-The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or a file named `*.spdx.json`. `LicenseRef-No-License-Stated` marks the two files whose source states no license. Do not add a third one.
+The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or a file named `*.spdx.json`. `LicenseRef-No-License-Stated` marks the one file whose source states no license. Do not add a second one.
 
 **Check.** `reuse lint` reports that the project is compliant, and CI runs it. `node scripts/tests.mjs test/notices.test.ts` passes.
 

@@ -10,7 +10,7 @@ import { loadValidator } from './validation.ts';
 
 export const NEUTRAL = '#607089';
 
-export function page(source: string = fixture('agl-base-files.spdx.json')) {
+export function page(source: string = fixture('small-package.spdx.json')) {
   const root = freshRoot();
   const seen: GraphElements[] = [];
   const views: unknown[] = [];

@@ -208,9 +208,9 @@
   "smoke": {
     "Build the command and the page": ["all"],
     "Write the page of the Yocto-like sample": ["page", "cli", "table", "graph", "edit", "export-and-shell"],
-    "Write the page of the AGL base files": ["page", "cli", "graph", "edit"],
+    "Write the page of the small package": ["page", "cli", "graph", "edit"],
     "The page of the Yocto-like sample in a browser": ["page", "cli", "table", "graph", "edit", "export-and-shell"],
-    "The page of the AGL base files in a browser, with each interaction": ["page", "cli", "graph", "edit"],
+    "The page of the small package in a browser, with each interaction": ["page", "cli", "graph", "edit"],
     "Every task with the keyboard alone, and axe-core, which fails on a serious or critical violation": ["page", "cli", "table", "graph", "edit", "export-and-shell"],
     "The move to a validation issue, on a page with both views and on a page with one": ["validate", "page", "cli"],
     "The VEX column, which only a configuration shows, a row of an OpenVEX file, and the text of a license": ["vex", "config", "page", "cli"],

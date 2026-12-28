@@ -186,7 +186,7 @@ describe('the diff of the fixture pair', () => {
 
 describe('the diff of a document with itself', () => {
   it('is empty after every spdxId and the order changed, without a fetched sample', () => {
-    for (const name of ['yocto-like-sample.spdx.json', 'vex/sbom.spdx.json', 'agl-base-files.spdx.json', 'diff/after.spdx.json']) {
+    for (const name of ['yocto-like-sample.spdx.json', 'vex/sbom.spdx.json', 'small-package.spdx.json', 'diff/after.spdx.json']) {
       const text = fixture(name);
       assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(withNewIdsReversed(text)), NO_VEX)), 0, name);
     }

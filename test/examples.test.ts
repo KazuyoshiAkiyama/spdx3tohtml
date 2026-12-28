@@ -15,7 +15,7 @@ describe('examples', () => {
   it('holds a sample of each document in both languages, of each theme, and of a title with an icon', () => {
     const files = SAMPLES.map((sample) => sample.file);
     assert.equal(new Set(files).size, files.length);
-    for (const fixture of ['yocto-like-sample', 'agl-base-files', 'incomplete-sample', 'yocto-like-large-sample']) {
+    for (const fixture of ['yocto-like-sample', 'incomplete-sample', 'yocto-like-large-sample']) {
       for (const lang of ['en', 'ja']) assert.ok(files.includes(`${fixture}.${lang}.html`), `${fixture}.${lang}.html`);
     }
     for (const name of THEME_NAMES.filter((theme) => theme !== 'default')) {
@@ -83,9 +83,8 @@ describe('examples', () => {
     assert.equal(/<img|<script|<link/.test(page), false);
   });
 
-  it('states the license of the pages and the attribution of the Automotive Grade Linux document on the front page', () => {
+  it('states the license of the pages on the front page', () => {
     const page = frontPage();
     assert.ok(page.includes('<a href="../LICENSE">MIT License</a>'));
-    assert.ok(page.includes('SPDX 3 sample data from Automotive Grade Linux, master snapshot 2026-12-08-b3947 (qemux86-64)'));
   });
 });

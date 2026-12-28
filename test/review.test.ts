@@ -332,7 +332,7 @@ describe('edge colors', () => {
 
 describe('validation messages', () => {
   it('names the unknown key and leaves out the "must match then schema" errors', () => {
-    const doc = parseDocument(fixture('agl-base-files.spdx.json'));
+    const doc = parseDocument(fixture('small-package.spdx.json'));
     const graph = graphOf(doc).map((obj, index) => index === 3 ? { ...obj, notInSchema: 1 } : obj);
     const issues = validateDocument(documentOf(graph));
     assert.ok(issues.length > 0);

@@ -26,7 +26,6 @@ export const GROUPS = [
 
 const DOCUMENTS = [
   { fixture: 'yocto-like-sample', text: 'A synthetic firmware product of about 650 objects, with an element of every class that the page creates' },
-  { fixture: 'agl-base-files', text: 'A real build document of one package, base-files of Automotive Grade Linux' },
   { fixture: 'incomplete-sample', text: 'A synthetic document of 22 objects that fails validation, to show how the page reports problems' },
   { fixture: GENERATED, text: 'A synthetic document of 10,000 objects, to show how the page handles a large document. The file is about 6 MB' },
 ];
@@ -144,7 +143,6 @@ footer { margin-top: 2rem; }
 ${sections.join('\n')}
 <footer>
   <p>The viewer, the synthetic documents, and the icon of the s-bomb-sample page: <a href="../LICENSE">MIT License</a>. The entry Licenses in the menu of each page gives the notices of the bundled libraries.</p>
-  <p>The document of the agl-base-files pages: SPDX 3 sample data from Automotive Grade Linux, master snapshot 2026-12-08-b3947 (qemux86-64). The publisher states no license, and the rights stay with the original rights holders. <a href="${DOCS}/sample-sources.md">docs/sample-sources.md</a> gives the source.</p>
 </footer>
 </body>
 </html>

@@ -578,7 +578,7 @@ describe('built cli', () => {
     const temporary = tempDir('spdx3-pipe-tmp-');
     const child = spawn(process.execPath, [
       repoPath('dist', 'cli.js'),
-      repoPath('fixtures', 'agl-base-files.spdx.json'),
+      repoPath('fixtures', 'small-package.spdx.json'),
       '-o',
       '-',
     ], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, TMPDIR: temporary } });
@@ -655,18 +655,18 @@ describe('built cli', () => {
     const cwd = tempDir('spdx3-full-');
     const { NODE_V8_COVERAGE: _coverage, ...withoutCoverage } = process.env;
     // A write past the file size limit fails as a write to a full disk does, once the signal of the limit is ignored.
-    const result = spawnSync('sh', ['-c', 'trap "" XFSZ; ulimit -f 64; exec "$0" "$@"', process.execPath, repoPath('dist', 'cli.js'), repoPath('fixtures', 'agl-base-files.spdx.json'), '-o', 'out.html'], { cwd, encoding: 'utf8', env: withoutCoverage });
+    const result = spawnSync('sh', ['-c', 'trap "" XFSZ; ulimit -f 64; exec "$0" "$@"', process.execPath, repoPath('dist', 'cli.js'), repoPath('fixtures', 'small-package.spdx.json'), '-o', 'out.html'], { cwd, encoding: 'utf8', env: withoutCoverage });
     assert.deepEqual([result.status, result.stdout, result.stderr], [3, '', 'Cannot write the output\n']);
     assert.deepEqual(await readdir(cwd), []);
   });
 
-  it('embeds the Automotive Grade Linux fixture without external references', async () => {
+  it('embeds a document of one package without external references', async () => {
     const { spawnSync } = await import('node:child_process');
     const cwd = tempDir('spdx3-bin-');
-    const output = join(cwd, 'agl.html');
+    const output = join(cwd, 'small.html');
     const result = spawnSync(process.execPath, [
       repoPath('dist', 'cli.js'),
-      repoPath('fixtures', 'agl-base-files.spdx.json'),
+      repoPath('fixtures', 'small-package.spdx.json'),
       '-o',
       output,
     ], { encoding: 'utf8' });
@@ -674,7 +674,7 @@ describe('built cli', () => {
     const html = await readFile(output, 'utf8');
     assert.equal(/\s(?:src|href)\s*=\s*["']https?:/i.test(html), false);
     const embedded = JSON.parse(await embeddedJson(html)) as { '@graph': unknown[]; '@context': string };
-    const original = JSON.parse(await readFile(repoPath('fixtures', 'agl-base-files.spdx.json'), 'utf8')) as {
+    const original = JSON.parse(await readFile(repoPath('fixtures', 'small-package.spdx.json'), 'utf8')) as {
       '@graph': unknown[];
       '@context': string;
     };

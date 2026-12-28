@@ -85,12 +85,12 @@ jobs:
         run: npm run build
       - name: Write the page of the Yocto-like sample
         run: node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en -o "$RUNNER_TEMP/sample.html"
-      - name: Write the page of the AGL base files
-        run: node dist/cli.js fixtures/agl-base-files.spdx.json --lang en -o "$RUNNER_TEMP/agl.html"
+      - name: Write the page of the small package
+        run: node dist/cli.js fixtures/small-package.spdx.json --lang en -o "$RUNNER_TEMP/small.html"
       - name: The page of the Yocto-like sample in a browser
         run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/sample.html" "$RUNNER_TEMP/smoke-sample"
-      - name: The page of the AGL base files in a browser, with each interaction
-        run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/agl.html" "$RUNNER_TEMP/smoke-agl" interact
+      - name: The page of the small package in a browser, with each interaction
+        run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/small.html" "$RUNNER_TEMP/smoke-small" interact
       - name: Every task with the keyboard alone, and axe-core, which fails on a serious or critical violation
         run: |
           node scripts/browser-smoke.mjs "$RUNNER_TEMP/sample.html" "$RUNNER_TEMP/smoke-keyboard" keyboard

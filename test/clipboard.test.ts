@@ -743,7 +743,7 @@ describe('graph copy and paste', () => {
     ] as const).map(first));
     await sample.click('[data-role="graph-copy"]');
     assert.equal(sample.status(), 'Copied 10 elements and 1 relationships.');
-    const page = open('edit', 'graph', { source: fixture('agl-base-files.spdx.json'), read: sample.board.written[0] ?? '' });
+    const page = open('edit', 'graph', { source: fixture('small-package.spdx.json'), read: sample.board.written[0] ?? '' });
     await page.click('[data-role="graph-paste"]');
     assert.equal(page.status(), 'Pasted 2 elements and 0 relationships with new identifiers. 2 references to elements that this document does not contain were removed. 9 items were left out: read-only elements, SpdxDocument elements, or objects that need an element that this document does not contain.');
     const saved = parseDocument(indented(page.mounted.getDocument()));

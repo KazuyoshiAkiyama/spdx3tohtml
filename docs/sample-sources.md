@@ -9,9 +9,6 @@ The MIT License of spdx3tohtml does not cover this data. Each item keeps the ter
 | Cardinality rules of the SPDX 3.0.1 model, extracted | `src/model/model-cardinality.generated.ts` | <https://github.com/spdx/spdx-3-model/tree/a745f63e8643d5ae0f0851fcfa6836085308f80b/model> | Community Specification License 1.0 |
 | SPDX 2.3 field names, selected, and the levels, the order, and the heading colors of the default table columns, with changes | `src/model/spdx2-fields.ts`, `config/default.yaml`, `docs/config-reference.yaml`, `src/config/default-config.generated.ts`, and the colors in `src/app/style.css` | <https://github.com/TakashiNinjouji/spdx3-spreadsheet/blob/1cbb043e2b2331cf8688c0be3a53a36ef7bb9793/docs/columns.md> | Copyright 2026 Takashi Ninjouji, CC-BY-4.0 |
 | Texts of the SPDX License List 3.29.0, unmodified | `src/cli/license-texts.json.br` | <https://github.com/spdx/license-list-data/tree/31ba1a50e5397e00a304dbadc76531740e89ee48/json/details> | The SPDX project states no license for the list. Each text is the text of the license that it names, and the rights stay with its author. |
-| AGL package document, unmodified | `fixtures/agl-base-files.spdx.json`, and the pages `agl-base-files.*.html` of the branch `gh-pages` | <https://download.automotivelinux.org/AGL/snapshots/master/2026-12-08-b3947/qemux86-64/deploy/spdx/3.0.1/qemux86_64/packages/package-base-files.spdx.json> | Published by the Automotive Grade Linux project, which states no license. Rights stay with the original rights holders. |
-
-The example pages embed the AGL document in full. To redistribute them, keep this attribution: SPDX 3 sample data from Automotive Grade Linux, master snapshot `2026-12-08-b3947` (qemux86-64).
 
 ## Corpus of test documents
 
@@ -29,10 +26,9 @@ The tests run the command and the page on a corpus of SPDX documents. [fixtures/
 | [Microsoft sbom-tool](https://github.com/microsoft/sbom-tool), its own sample | 1 | commit `b4b88061abbb` | MIT | Fetched |
 | [Yocto Project](https://downloads.yoctoproject.org/releases/yocto/), core-image-minimal | 2 | releases 5.2 and 6.1.1 | None stated | Fetched |
 | Trivy, cdxgen, spdx-maven-plugin, and Linux kernel documents | 4 | spdx3_viz commit `a651dc51b204` | None stated | Fetched |
-| AGL package document | 1 | See the table above | None stated | In this repository |
-| Synthetic, written for this project | 29 | | MIT | In this repository |
+| Synthetic, written for this project | 30 | | MIT | In this repository |
 
-Only a small document whose license permits redistribution is committed. The AGL package document is the one exception. It was committed before this rule.
+Only a small document whose license permits redistribution is committed.
 
 `node scripts/fetch-samples.mjs` fetches the other documents into `fixtures/external/`, which git ignores, and checks each one against its SHA-256. Only the heavy tests, `npm run test:heavy`, read them. Without them, it skips the tests that need them. With the environment variable `CORPUS=all`, a missing document is a failure.
 

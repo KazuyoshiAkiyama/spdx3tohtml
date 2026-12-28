@@ -17,7 +17,7 @@ import { loadValidator } from './support/validation.ts';
 describe('mount', () => {
   it('draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename', () => {
     const root = freshRoot();
-    const source = parseDocument(fixture('agl-base-files.spdx.json'));
+    const source = parseDocument(fixture('small-package.spdx.json'));
     const seen: GraphElements[] = [];
     const mounted = mount({
       root,
@@ -38,7 +38,7 @@ describe('mount', () => {
     });
 
     showPage(root, document, 'table');
-    assert.match(root.textContent ?? '', /base-files/);
+    assert.match(root.textContent ?? '', /device-config/);
     showPage(root, document, 'graph');
     const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
     const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
@@ -59,7 +59,7 @@ describe('mount', () => {
     assert.deepEqual([info?.source, info?.target, info?.kind], [spdxDocument?.id, idOf('_:CreationInfo1'), 'provenance']);
     assert.equal(initial?.nodes.find((node) => node.data.label === '_:CreationInfo1')?.data.color, '#4d5560');
     (root.querySelector('button[data-role="graph-full"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
-    assert.ok(seen.at(-1)?.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === idOf('base-files')));
+    assert.ok(seen.at(-1)?.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === idOf('device-config')));
     (root.querySelector('button[data-role="graph-simplified"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
 
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
@@ -71,8 +71,8 @@ describe('mount', () => {
     assert.equal(rows.length, 1);
     assert.match(rows[0]?.textContent ?? '', /etc\/fstab/);
     const focused = seen.at(-1);
-    assert.deepEqual(focused?.nodes.map((node) => node.data.label), ['base-files', 'etc/fstab']);
-    assert.deepEqual(focused?.edges.map((edge) => `${edge.data.label} ${edge.data.source}>${edge.data.target}`), [`contains ${idOf('base-files')}>${idOf('etc/fstab')}`]);
+    assert.deepEqual(focused?.nodes.map((node) => node.data.label), ['device-config', 'etc/fstab']);
+    assert.deepEqual(focused?.edges.map((edge) => `${edge.data.label} ${edge.data.source}>${edge.data.target}`), [`contains ${idOf('device-config')}>${idOf('etc/fstab')}`]);
 
     rows[0]?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     editMode(root, document);
@@ -249,7 +249,7 @@ describe('mount', () => {
 
   it('switches the interface language without changing the SPDX document', () => {
     const root = freshRoot();
-    const source = parseDocument(fixture('agl-base-files.spdx.json'));
+    const source = parseDocument(fixture('small-package.spdx.json'));
     const mounted = mount({
       root,
       document: source,
@@ -456,7 +456,7 @@ describe('graph controls', () => {
     const seen: { layout: string; nodes: number; externals: number }[] = [];
     mount({
       root,
-      document: parseDocument(fixture('agl-base-files.spdx.json')),
+      document: parseDocument(fixture('small-package.spdx.json')),
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
@@ -782,7 +782,7 @@ describe('navigation', () => {
     const shell = root.querySelector('.shell');
     assert.ok(shell);
     assert.equal(shell.getAttribute('data-side'), 'off');
-    select(nodeOf('base-files'));
+    select(nodeOf('device-config'));
     assert.ok(root.querySelector('[data-role="graph-popup"]'));
     assert.equal(shell.getAttribute('data-side'), 'off');
     click('button[data-role="popup-edit"]');
@@ -816,7 +816,7 @@ describe('navigation', () => {
     assert.ok((seen.at(-1)?.nodes.length ?? 0) > filtered);
     click('[data-role="legend-type"][data-node-type="software_File"]');
     const labels = seen.at(-1)?.nodes.map((node) => node.data.label) ?? [];
-    assert.ok(labels.includes('base-files') && labels.includes('etc/fstab'), labels.join());
+    assert.ok(labels.includes('device-config') && labels.includes('etc/fstab'), labels.join());
     click('button[data-role="table-view"]');
     click('button[data-role="tab"][data-tab="files"]');
     click('.tabulator-header button[data-column="name"]');
@@ -852,23 +852,23 @@ describe('navigation', () => {
   it('keeps a breadcrumb through two neighbor graphs and restores the overview camera', () => {
     const { root, views, click, select, nodeOf } = page();
     const breadcrumb = (): string[] => [...root.querySelectorAll('[data-role="breadcrumb"] button')].map((step) => step.textContent ?? '');
-    const pkg = nodeOf('base-files');
+    const pkg = nodeOf('device-config');
     select(pkg);
     click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
     select(nodeOf('etc/fstab'));
     click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
-    assert.deepEqual(breadcrumb(), ['Graph', 'base-files', 'etc/fstab']);
+    assert.deepEqual(breadcrumb(), ['Graph', 'device-config', 'etc/fstab']);
     assert.equal(root.querySelector('[data-role="breadcrumb-step"][aria-current="location"]')?.textContent, 'etc/fstab');
     click('button[data-role="graph-back"]');
-    assert.deepEqual(breadcrumb(), ['Graph', 'base-files']);
-    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /base-files/);
+    assert.deepEqual(breadcrumb(), ['Graph', 'device-config']);
+    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /device-config/);
     assert.deepEqual(views, []);
     select(nodeOf('etc/fstab'));
     click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
     click('button[data-role="breadcrumb-root"]');
     assert.deepEqual(breadcrumb(), []);
     assert.deepEqual(views, [{ x: 0.2, y: 0.7, ratio: 0.5 }]);
-    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /base-files/);
+    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /device-config/);
   });
 
   function legendColors(root: ParentNode): Map<string, string> {

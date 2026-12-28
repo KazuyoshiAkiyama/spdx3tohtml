@@ -650,7 +650,7 @@ describe('graph elements and popup', () => {
   }
 
   it('draws each relationship of a package document as a node in the full graph, and a license outside the document as an external node', () => {
-    const source = fixture('agl-base-files.spdx.json');
+    const source = fixture('small-package.spdx.json');
     const graph = graphOf(parseDocument(source));
     const relationship = graph.findIndex((obj) => obj['relationshipType'] === 'hasDeclaredLicense');
     const license = (graph[relationship]?.['to'] as string[])[0];

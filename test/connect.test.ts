@@ -11,7 +11,7 @@ import { checkModelConformance, loadValidator, validateDocument } from './suppor
 import { freshRoot, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
-function page(source = fixture('agl-base-files.spdx.json')) {
+function page(source = fixture('small-package.spdx.json')) {
   const document = globalThis.document;
   const root = freshRoot();
   const view = document.defaultView;
@@ -158,11 +158,11 @@ describe('the identifier of a created object', () => {
 
   it('lies in the namespace of the document, for an element and for a relationship', () => {
     const { click, connect, nodeOf, mounted } = page();
-    const namespace = new RegExp(`^http://spdx\\.org/spdxdocs/base-files-ee9424e3-1d7e-5739-b9cd-237a1a6f843f/e7cf8311c530385fdbbfb074271adbe5bd58ffdfacb5abce30eef873d86d4ba1/spdx3tohtml-${UUID}$`);
+    const namespace = new RegExp(`^https://example\\.org/spdx/small-package/spdx3tohtml-${UUID}$`);
     click('button[data-role="mode-edit"]');
     click('[data-role="palette-type"][data-type="software_Package"]');
     assert.match(last(mounted), namespace);
-    connect().complete(nodeOf('etc/fstab'), nodeOf('base-files'), { x: 1, y: 1 });
+    connect().complete(nodeOf('etc/fstab'), nodeOf('device-config'), { x: 1, y: 1 });
     click('[data-role="connect-type"][data-type="dependsOn"]');
     assert.match(last(mounted), namespace);
   });
@@ -202,8 +202,8 @@ describe('creating any class', () => {
   it('creates a valid annotation about the selected element and offers the fields of its class', () => {
     const { click, find, mounted, root, select, nodeOf } = page();
     click('button[data-role="mode-edit"]');
-    select(nodeOf('base-files'));
-    const subject = graphOf(mounted.getDocument()).find((obj) => obj['name'] === 'base-files')?.['spdxId'];
+    select(nodeOf('device-config'));
+    const subject = graphOf(mounted.getDocument()).find((obj) => obj['name'] === 'device-config')?.['spdxId'];
     click('[data-role="palette-type"][data-type="Annotation"]');
     const created = graphOf(mounted.getDocument()).at(-1);
     assert.equal(created?.['type'], 'Annotation');
@@ -223,7 +223,7 @@ describe('creating any class', () => {
 
   it('hides the class fields in View mode', () => {
     const { root, select, nodeOf } = page();
-    select(nodeOf('base-files'));
+    select(nodeOf('device-config'));
     assert.equal(root.querySelector('[data-role="class-properties"]'), null);
   });
 });
@@ -231,7 +231,7 @@ describe('creating any class', () => {
 describe('connecting', () => {
   it('shows the handle for a selected element in Edit mode only', () => {
     const { sources, select, nodeOf, click } = page();
-    const pkg = nodeOf('base-files');
+    const pkg = nodeOf('device-config');
     select(pkg);
     assert.equal(sources.at(-1), null);
     click('button[data-role="mode-edit"]');
@@ -242,7 +242,7 @@ describe('connecting', () => {
 
   it('tells a legal target from an illegal one and labels the refusal', () => {
     const { connect, nodeOf, seen } = page();
-    const pkg = nodeOf('base-files');
+    const pkg = nodeOf('device-config');
     const file = nodeOf('etc/fstab');
     const info = seen.at(-1)?.nodes.find((node) => node.data.type === 'CreationInfo')?.data.index ?? -1;
     assert.equal(connect().probe(file, pkg), true);
@@ -254,14 +254,14 @@ describe('connecting', () => {
   it('opens a chooser of the legal types at the drop point and adds the chosen relationship', () => {
     const { connect, nodeOf, click, find, root, relationships, view } = page();
     click('button[data-role="mode-edit"]');
-    const pkg = nodeOf('base-files');
+    const pkg = nodeOf('device-config');
     const file = nodeOf('etc/fstab');
     const before = relationships().length;
     connect().complete(file, pkg, { x: 120, y: 90 });
     const chooser = find<HTMLElement>('[data-role="connect-chooser"]');
     assert.equal(chooser.style.left, '120px');
     assert.equal(chooser.style.top, '90px');
-    assert.match(chooser.textContent ?? '', /etc\/fstab → base-files/);
+    assert.match(chooser.textContent ?? '', /etc\/fstab → device-config/);
     const offered = [...root.querySelectorAll('[data-role="connect-type"]')].map((entry) => entry.getAttribute('data-type'));
     assert.deepEqual(offered.slice(0, 2), ['contains', 'dependsOn']);
     assert.equal(offered.includes('hasDeclaredLicense'), false);
@@ -279,7 +279,7 @@ describe('connecting', () => {
     assert.equal(added?.['relationshipType'], 'dependsOn');
     assert.equal(typeof added?.['from'], 'string');
     assert.equal(Array.isArray(added?.['to']), true);
-    assert.equal(find('[data-role="bulk-status"]').textContent, 'Created dependsOn: etc/fstab → base-files');
+    assert.equal(find('[data-role="bulk-status"]').textContent, 'Created dependsOn: etc/fstab → device-config');
 
     connect().complete(file, pkg, { x: 10, y: 10 });
     assert.equal(root.querySelector('[data-role="connect-type"][data-type="dependsOn"]'), null);
@@ -293,7 +293,7 @@ describe('connecting', () => {
   it('creates the relationship class chosen in the chooser', () => {
     const { connect, nodeOf, click, find, mounted, view } = page();
     click('button[data-role="mode-edit"]');
-    connect().complete(nodeOf('etc/fstab'), nodeOf('base-files'), { x: 1, y: 1 });
+    connect().complete(nodeOf('etc/fstab'), nodeOf('device-config'), { x: 1, y: 1 });
     const kind = find<HTMLSelectElement>('[data-role="connect-class"]');
     assert.equal(kind.hidden, false);
     const other = [...kind.options].find((option) => option.value !== 'Relationship');
@@ -342,7 +342,7 @@ describe('connecting', () => {
 
   it('creates nothing in View mode or for an illegal pair', () => {
     const { connect, nodeOf, root, relationships, find, click } = page();
-    const pkg = nodeOf('base-files');
+    const pkg = nodeOf('device-config');
     const file = nodeOf('etc/fstab');
     const before = relationships().length;
     connect().complete(file, pkg, { x: 1, y: 1 });

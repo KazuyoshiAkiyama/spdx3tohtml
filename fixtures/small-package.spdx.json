@@ -1,0 +1,397 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:CreationInfo0",
+      "specVersion": "3.0.1",
+      "created": "2026-11-20T09:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/build-agent/organization"
+      ],
+      "createdUsing": [
+        "https://example.org/spdx/build-agent/tool"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:CreationInfo1",
+      "specVersion": "3.0.1",
+      "created": "2026-11-20T09:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/build-agent/organization"
+      ],
+      "createdUsing": [
+        "https://example.org/spdx/build-agent/tool"
+      ]
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/small-package/document",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/document"
+        }
+      ],
+      "name": "package-device-config",
+      "profileConformance": [
+        "build",
+        "core",
+        "security",
+        "simpleLicensing",
+        "software"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/small-package/package/device-config"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config"
+        }
+      ],
+      "name": "device-config",
+      "summary": "Configuration files of an example device",
+      "description": "An invented package that holds the base configuration files of an example device.",
+      "software_packageUrl": "pkg:yocto/meta-example/device-config@1.4.0",
+      "software_packageVersion": "1.4.0",
+      "software_primaryPurpose": "install",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:yocto/meta-example/device-config@1.4.0"
+        },
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cpe23",
+          "identifier": "cpe:2.3:*:*:device-config:1.4.0:*:*:*:*:*:*:*"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/1",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/1"
+        }
+      ],
+      "name": "etc/fstab",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "47b710c118e2273bbf102937d4e4735786703e05979d987d701fff7ceb2a5260"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/2",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/2"
+        }
+      ],
+      "name": "etc/device.conf",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "000a62f2e729fb57cbd5c151dde1cfa577cb5ea5d1cdf74f31cd53ba2c45462d"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/3",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/3"
+        }
+      ],
+      "name": "etc/network.conf",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "de18c4307fa99ea3b5a230668bd86856817dff4845ea10e6671613b1228eb18e"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/4",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/4"
+        }
+      ],
+      "name": "etc/hosts",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "a93490041c4ca5e1ec5ca749b99ef8a640a38944db95f1d8911b4b302343d946"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/5",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/5"
+        }
+      ],
+      "name": "etc/hostname",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "2b3a6ec840e9f571a846bf212c159a30c45b7b36849876bf47fc293b7aaf7ee0"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/6",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/6"
+        }
+      ],
+      "name": "etc/issue",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "1698e71e8551dc37f867e5bea1131a39b05c02bbe71827bdb86d26582895bc97"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/7",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/7"
+        }
+      ],
+      "name": "etc/motd",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "ef43f31b4dea7c3809cd3df7972e77e2b0bc73c6a75365076e817ff28ab69cb8"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/8",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/8"
+        }
+      ],
+      "name": "etc/profile",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "ea1bff08c7fc715ffcd96ea032073bb83562dc1c5fbc3245562641714eb1d993"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/9",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/9"
+        }
+      ],
+      "name": "etc/shells",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "dccc6b31fd35ff5702b0f47860129b9d8b4ffb936e870a2fab4dae1e9271c873"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/10",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/10"
+        }
+      ],
+      "name": "etc/services.d/log.conf",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "ff7cf5a74a4e3da565154f9d4c61d7522260598d448fb316b2e3f35a2ef69162"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/11",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/11"
+        }
+      ],
+      "name": "etc/services.d/time.conf",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "af353d1ffbefa5bd4ac9f26058ad3b80b9e6d5f29e1f78124efb8424be8ec526"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/small-package/package/device-config/file/12",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/package/device-config/file/12"
+        }
+      ],
+      "name": "usr/share/device-config/README",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "36b957328934fd3c64abf155657e1237733dd44eddfa2f9beb16816638f6e733"
+        }
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/small-package/relationship/1",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/relationship/1"
+        }
+      ],
+      "from": "https://example.org/spdx/small-package/package/device-config",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/spdx/device-config-recipe/license/MIT"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/small-package/relationship/2",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/relationship/2"
+        }
+      ],
+      "from": "https://example.org/spdx/small-package/package/device-config",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/small-package/package/device-config/file/1",
+        "https://example.org/spdx/small-package/package/device-config/file/2",
+        "https://example.org/spdx/small-package/package/device-config/file/3",
+        "https://example.org/spdx/small-package/package/device-config/file/4",
+        "https://example.org/spdx/small-package/package/device-config/file/5",
+        "https://example.org/spdx/small-package/package/device-config/file/6",
+        "https://example.org/spdx/small-package/package/device-config/file/7",
+        "https://example.org/spdx/small-package/package/device-config/file/8",
+        "https://example.org/spdx/small-package/package/device-config/file/9",
+        "https://example.org/spdx/small-package/package/device-config/file/10",
+        "https://example.org/spdx/small-package/package/device-config/file/11",
+        "https://example.org/spdx/small-package/package/device-config/file/12"
+      ]
+    },
+    {
+      "type": "LifecycleScopedRelationship",
+      "spdxId": "https://example.org/spdx/small-package/relationship/3",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/relationship/3"
+        }
+      ],
+      "from": "https://example.org/spdx/device-config-recipe/build",
+      "relationshipType": "hasOutput",
+      "to": [
+        "https://example.org/spdx/small-package/package/device-config"
+      ],
+      "scope": "build"
+    },
+    {
+      "type": "LifecycleScopedRelationship",
+      "spdxId": "https://example.org/spdx/small-package/relationship/4",
+      "creationInfo": "_:CreationInfo1",
+      "extension": [
+        {
+          "type": "https://example.org/spdx-extension/id-alias",
+          "https://example.org/spdx-extension/alias": "https://example.org/spdx-alias/small-package/relationship/4"
+        }
+      ],
+      "from": "https://example.org/spdx/device-config-recipe/recipe",
+      "relationshipType": "generates",
+      "to": [
+        "https://example.org/spdx/small-package/package/device-config"
+      ],
+      "scope": "build"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/spdx/build-agent/organization",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Example Builder"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/spdx/build-agent/tool",
+      "creationInfo": "_:CreationInfo0",
+      "name": "example-spdx-writer 1.0"
+    }
+  ]
+}

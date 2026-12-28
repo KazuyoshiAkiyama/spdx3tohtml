@@ -160,21 +160,13 @@
       ]
     },
     {
-      "id": "agl",
-      "origin": "Automotive Grade Linux, master snapshot 2026-12-08-b3947, qemux86-64. The server keeps a snapshot for about a week, so the URL is a record and not a way to fetch the file again",
-      "license": "NOASSERTION",
-      "licenseBasis": "Committed before the rule that only confirmed samples are committed. Neither the document nor the publisher states a license for the SBOM data",
-      "samples": [
-        {"file":"fixtures/agl-base-files.spdx.json","url":"https://download.automotivelinux.org/AGL/snapshots/master/2026-12-08-b3947/qemux86-64/deploy/spdx/3.0.1/qemux86_64/packages/package-base-files.spdx.json","sha256":"db936038f891b8ad40f98083d98501e6d75a8055824ce4d48fdb3914d365a185","expect":{"exit":0,"schema":0,"model":0}}
-      ]
-    },
-    {
       "id": "spdx3tohtml",
       "origin": "Synthetic, written for this project",
       "license": "MIT",
       "licenseBasis": "LICENSE of this repository",
       "samples": [
         {"file":"fixtures/yocto-like-sample.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/small-package.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/minimum-elements.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/vex/sbom.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/vex/vendor.openvex.json","about":"OpenVEX, not SPDX: --vex reads it","expect":{"exit":2}},

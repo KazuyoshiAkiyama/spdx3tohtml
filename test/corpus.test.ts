@@ -7,8 +7,6 @@ import { SAMPLES, SOURCES, isFetched, presentOrSkip, type Sample, type Source } 
 import { assertSameNormalized } from './normalized.ts';
 import { describeDocuments, sha } from './support/corpus-documents.ts';
 
-const COMMITTED_BEFORE_LICENSE_RULE = ['fixtures/agl-base-files.spdx.json'];
-
 function recordProblems(sources: readonly Source[]): string[] {
   const problems: string[] = [];
   const files = new Set<string>();
@@ -26,7 +24,7 @@ function recordProblems(sources: readonly Source[]): string[] {
       if (!sample.sha256) problems.push(`${sample.file} has a url and no sha256`);
       if (/github/.test(new URL(sample.url).hostname) && !/\/[0-9a-f]{40}\//.test(sample.url)) problems.push(`${sample.file} has a url of GitHub without a commit`);
       if (source.revision && !sample.url.includes(source.revision)) problems.push(`${sample.file} has a url without the revision ${source.revision}`);
-      if (!isFetched(sample) && source.license === 'NOASSERTION' && !COMMITTED_BEFORE_LICENSE_RULE.includes(sample.file)) {
+      if (!isFetched(sample) && source.license === 'NOASSERTION') {
         problems.push(`${sample.file} is committed and its source ${source.id} states no license`);
       }
     }

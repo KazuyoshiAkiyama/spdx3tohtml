@@ -18,7 +18,7 @@ function page() {
   let onSelect: (index: number | null, origin: 'node' | 'edge' | 'background') => void = () => {};
   const mounted = mount({
     root,
-    document: parseDocument(fixture('agl-base-files.spdx.json')),
+    document: parseDocument(fixture('small-package.spdx.json')),
     parts: pageParts(),
     page: 'graph',
     searchDelay: 0,
@@ -129,7 +129,7 @@ describe('undo and redo', () => {
     assert.equal(drawn(), all);
     assert.equal(find('button[data-role="graph-simplified"]').getAttribute('aria-pressed'), 'true');
 
-    select(nodeOf('base-files'));
+    select(nodeOf('device-config'));
     click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
     assert.equal(seen.at(-1)?.layout, 'neighbors');
     click('button[data-role="undo"]');
@@ -189,7 +189,7 @@ describe('undo and redo', () => {
 
   it('records nothing for a selection, a mode switch, or a language switch', () => {
     const { find, click, select, nodeOf } = page();
-    select(nodeOf('base-files'));
+    select(nodeOf('device-config'));
     click('button[data-role="mode-edit"]');
     click('button[data-lang="ja"]');
     click('button[data-role="table-view"]');

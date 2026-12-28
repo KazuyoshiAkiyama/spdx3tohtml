@@ -26,10 +26,10 @@ npm run build         # the kernel (needs rustup, see CONTRIBUTING.md), vite bui
 export VERIFY_DIR="${TMPDIR:-/tmp}/spdx3tohtml-verify/$(date +%Y%m%dT%H%M%S)-$$"
 mkdir -p "$VERIFY_DIR"
 node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en -o "$VERIFY_DIR/sample.html"
-node dist/cli.js fixtures/agl-base-files.spdx.json --lang en -o "$VERIFY_DIR/agl.html"
+node dist/cli.js fixtures/small-package.spdx.json --lang en -o "$VERIFY_DIR/small.html"
 ```
 
-Ready means both HTML files exist and the command exited 0. `sample.html` contains every class that Edit mode creates, in about 650 objects. `agl.html` is a real build document of one package. Each run gets its own `VERIFY_DIR`, so two runs never share state, and nothing listens on a port.
+Ready means both HTML files exist and the command exited 0. `sample.html` contains every class that Edit mode creates, in about 650 objects. `small.html` is a small document of one package. Each run gets its own `VERIFY_DIR`, so two runs never share state, and nothing listens on a port.
 
 Rebuild after any change under `src/`, `schema/`, or `scripts/build.mjs`: the page embeds the bundle that was current when the command ran.
 
@@ -92,7 +92,7 @@ CORPUS=all node scripts/tests.mjs test/corpus.test.ts test/corpus.heavy.test.ts
 The browser smoke test. The third argument `interact` adds the box select, **Create relationships**, and the multi-line edit on the desktop viewport. A run takes about a minute on an idle machine and several minutes on a loaded one.
 
 ```sh
-node scripts/browser-smoke.mjs "$VERIFY_DIR/agl.html" "$VERIFY_DIR/smoke" interact
+node scripts/browser-smoke.mjs "$VERIFY_DIR/small.html" "$VERIFY_DIR/smoke" interact
 node scripts/browser-smoke.mjs "$VERIFY_DIR/sample.html" "$VERIFY_DIR/smoke-sample"
 ```
 

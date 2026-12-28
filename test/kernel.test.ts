@@ -455,7 +455,7 @@ describe('the kernel', () => {
   });
 
   it('opens a second document after an opening that was dropped, wherever it stopped', () => {
-    const { image } = encode([bytesOf(fixture('agl-base-files.spdx.json'))]), second = encode([bytesOf(PAIR)]).image;
+    const { image } = encode([bytesOf(fixture('small-package.spdx.json'))]), second = encode([bytesOf(PAIR)]).image;
     let step = 0;
     for (let isOpen = false; !isOpen; step++) {
       const instance = newInstance(), first = opening(instance, image.length);

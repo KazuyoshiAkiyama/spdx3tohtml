@@ -2698,13 +2698,14 @@ async function backForward(page, name, shotPrefix) {
   let first = null;
   let second = null;
   const tried = [];
+  // The middle of a row can be a chip, whose click selects another element.
   for (const tab of ['packages', 'files']) {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
     await waitForRender(page);
     if ((await page.locator('.tabulator-row').count()) < 2) continue;
-    await page.locator('.tabulator-row').nth(0).click();
+    await page.locator('.tabulator-row').nth(0).locator('.tabulator-cell[tabulator-field="c-id"]').click();
     const one = await expect(`the first row of ${tab}`, { page: 'table' });
-    await page.locator('.tabulator-row').nth(1).click();
+    await page.locator('.tabulator-row').nth(1).locator('.tabulator-cell[tabulator-field="c-id"]').click();
     const two = await expect(`the second row of ${tab}`, { page: 'table' });
     tried.push([tab, one.inspected, two.inspected]);
     if (one.inspected !== null && two.inspected !== null && one.inspected !== two.inspected) {

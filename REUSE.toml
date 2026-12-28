@@ -18,8 +18,9 @@ path = [
   "fixtures/diff/**",
   "fixtures/incomplete-sample.spdx.json",
   "fixtures/minimum-elements.spdx.json",
-  "fixtures/yocto-like-sample.spdx.json",
+  "fixtures/small-package.spdx.json",
   "fixtures/vex/**",
+  "fixtures/yocto-like-sample.spdx.json",
   "fixtures/zephyr-shape.spdx.json",
   "kernel/**",
   "scripts/**",
@@ -131,7 +132,7 @@ SPDX-License-Identifier = "CC0-1.0"
 SPDX-FileComment = "The source names no copyright holder."
 
 [[annotations]]
-path = ["fixtures/agl-base-files.spdx.json", "src/cli/license-texts.json.br"]
+path = "src/cli/license-texts.json.br"
 precedence = "override"
 SPDX-FileCopyrightText = "NOASSERTION"
 SPDX-License-Identifier = "LicenseRef-No-License-Stated"

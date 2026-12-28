@@ -281,16 +281,16 @@ describe('graph of a package', () => {
   });
 
   it('counts the depth from the package of the scope in a large document', () => {
-    const { tab, cell, fire, seen, find, search, names } = open(fixture('agl-base-files.spdx.json'));
+    const { tab, cell, fire, seen, find, search, names } = open(fixture('small-package.spdx.json'));
     tab('packages');
-    search('base-files');
-    assert.deepEqual(names(), ['base-files']);
+    search('device-config');
+    assert.deepEqual(names(), ['device-config']);
     search('');
-    const link = cell('base-files', 'name').querySelector('button[data-role="package-graph"]');
+    const link = cell('device-config', 'name').querySelector('button[data-role="package-graph"]');
     assert.ok(link);
     fire(link, 'click');
     const drawn = seen.at(-1);
-    assert.equal(drawn?.nodes.find((node) => node.data.label === 'base-files')?.data.depth, 0);
+    assert.equal(drawn?.nodes.find((node) => node.data.label === 'device-config')?.data.depth, 0);
     assert.equal(drawn?.nodes.filter((node) => node.data.type === 'software_File').every((node) => node.data.depth === 1), true);
     assert.equal(drawn?.nodes.some((node) => node.data.type === 'SpdxDocument'), false);
     assert.match(find('[data-role="counts"]').textContent ?? '', /^Nodes 1[34] /);

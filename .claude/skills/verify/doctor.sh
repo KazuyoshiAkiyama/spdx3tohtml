@@ -24,7 +24,7 @@ else
   say "ok   playwright at $pw starts Chromium"
 fi
 
-for fixture in fixtures/yocto-like-sample.spdx.json fixtures/agl-base-files.spdx.json; do
+for fixture in fixtures/yocto-like-sample.spdx.json fixtures/small-package.spdx.json; do
   if [ -f "$fixture" ]; then say "ok   $fixture"; else bad "$fixture is missing"; fi
 done
 say "head $(git rev-parse --short HEAD 2>/dev/null) (map last synced at $(sed -n 's/^last-synced-commit: //p' .claude/skills/verify/SKILL.md))"

@@ -395,7 +395,6 @@ These facts were read from `download.automotivelinux.org` on 2026-12-13, from th
 
 | File under `deploy/` | Size | Content |
 | --- | --- | --- |
-| `spdx/3.0.1/qemux86_64/packages/package-base-files.spdx.json` | 16,868 bytes | One package. It is the committed fixture, from the snapshot `2026-12-08-b3947`. |
 | `spdx/3.0.1/qemux86_64/rootfs/initramfs-netboot-image-qemux86-64-rootfs.spdx.json` | 205,948 bytes | Not inspected. |
 | `spdx/3.0.1/qemux86_64/rootfs/agl-ivi-demo-qt-qemux86-64-rootfs.spdx.json` | 16,644,602 bytes | 4,035 elements. See below. |
 | `images/qemux86-64/agl-ivi-demo-qt-qemux86-64.spdx.json` | 82,114,530 bytes | The whole image. Not downloaded. |
