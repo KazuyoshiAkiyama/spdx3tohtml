@@ -98,7 +98,12 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     if (!item) throw new Error('The tree does not have the way to its card');
     if (chosen?.path !== path) choose(path, item);
     treeKey = '';
-    page.afterDrawing(() => rows.get(path)?.scrollIntoView({ block: 'nearest' }));
+    page.afterDrawing(() => {
+      const row = rows.get(path);
+      row?.scrollIntoView({ block: 'nearest' });
+      // Back and Forward remove the row that had the focus.
+      if (owner.activeElement === owner.body) row?.focus({ preventScroll: true });
+    });
   }
 
   // The selected element of the page says which card is chosen.

@@ -10,7 +10,7 @@ import { cellSelector, ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
 
 // The DOM of the tests has no layout, and its focus() sends an event and never moves the focus.
-const { focus } = globalThis.HTMLElement.prototype;
+const { focus, blur } = globalThis.HTMLElement.prototype;
 before(() => {
   const { document } = globalThis;
   let focused: HTMLElement | null = null;
@@ -19,10 +19,12 @@ before(() => {
     this.dispatchEvent(new document.defaultView!.Event('focusin', { bubbles: true }));
   };
   globalThis.HTMLElement.prototype.getClientRects = function rects(this: HTMLElement) { return { length: this.closest('[hidden]') ? 0 : 1 } as DOMRectList; };
+  globalThis.HTMLElement.prototype.blur = function left(this: HTMLElement): void { if (focused === this) focused = null; };
   Object.defineProperty(document, 'activeElement', { configurable: true, get: () => (focused?.isConnected === true ? focused : document.body) });
 });
 after(() => {
   globalThis.HTMLElement.prototype.focus = focus;
+  globalThis.HTMLElement.prototype.blur = blur;
   Reflect.deleteProperty(globalThis.HTMLElement.prototype, 'getClientRects');
   Reflect.deleteProperty(globalThis.document, 'activeElement');
 });
@@ -196,7 +198,7 @@ describe('the details of a card', () => {
     page.fire(page.root.querySelectorAll('[data-role="card-tie-card"]')[1]!, 'click');
     assert.deepEqual([page.chosen(), page.focused(), page.past.entries.length], [['tests'], 'tests', steps + 1]);
     page.past.back();
-    assert.deepEqual(page.chosen(), ['ssl']);
+    assert.deepEqual([page.chosen(), page.focused()], [['ssl'], 'ssl']);
   });
 
   it('lead to a card also from a search, which ends', () => {
