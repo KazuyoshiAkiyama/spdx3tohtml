@@ -2,7 +2,9 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
-## Unreleased
+## 0.15.0 - 2026-12-28
+
+The page has a third view, the package tree. It shows which packages belong together and what they depend on.
 
 ### Added
 
@@ -14,7 +16,12 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 - To open the menu of a column heading on a touch screen, touch and hold the heading for half a second. The menu needed a right click before, and iOS Safari sends none.
 - Two fingers that zoom the page open no menu. The menu of a row could open when the second finger touched another row.
 - When a long press opens the menu of a row under the finger, lifting the finger chooses nothing. Near an edge of the screen it could choose the item under the finger.
+- A second right click on a heading keeps the menu of the page. Near the right edge, the menu of the browser could open over it.
 - The focus stays on the row of a table when the window or the panel changes its size.
+
+### Known limits
+
+- While a filter with many thousand values is set, a step takes longer than in 0.14.0, because the page stores the whole filter with each step. With 78,000 values, a click on a row takes 0.17 s in place of 0.04 s.
 
 ## 0.14.0 - 2026-12-28
 

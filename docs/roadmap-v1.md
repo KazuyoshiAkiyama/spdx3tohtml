@@ -19,11 +19,12 @@ A point that the owner did not decide is listed under [Open questions](#open-que
 | [0.12.0](#0120-the-page-in-parts-and-the-fixes-of-the-bug-hunt) | The page in parts, the tables in pages, the conversion that always streams, and the fixes of the defect search of 2026-12-21. The features that a document over the heap limit still lacks are not in it. |
 | [0.13.0](#0130-export-the-javascript-api-and-a-very-large-page) | The Export names, the JavaScript API, the page in a frame, `rehash` through a temporary file, and a faster page for a very large document. The features that a document over the heap limit still lacks are not in it. |
 | [0.14.0](#0140-the-kernel-in-webassembly) | The page and the command on a kernel in WebAssembly, every feature for a document over the heap limit, and the menu of a column heading. |
+| [0.15.0](#0150-the-package-tree) | The package tree, and fixes of the browser history and of the menus on a touch screen. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
 Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. 0.11.0 is released with no part complete. Each of its parts also keeps its plan and starts with its status.
 
-0.12.0, 0.13.0, and 0.14.0 have no parts. Each section says what the release delivers and what remains.
+0.12.0, 0.13.0, 0.14.0, and 0.15.0 have no parts. Each section says what the release delivers and what remains.
 
 Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
@@ -630,7 +631,15 @@ The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that
 - A document that needs up to the 4 GB of memory of WebAssembly opens with every feature. A larger one does not open.
 - The menu of a column heading sorts, copies, and clears a column.
 
-The view of packages, the package tree, comes with 0.15.0. [CHANGELOG.md](../CHANGELOG.md) describes it.
+## 0.15.0: The package tree
+
+**Status.** The plan is to release 0.15.0 when the package tree is on `main`. [CHANGELOG.md](../CHANGELOG.md) lists what 0.15.0 contains.
+
+0.15.0 delivers these parts:
+
+- The package tree shows the packages that one recipe or build produced as one card, and the cards that it depends on. It is for reading. The table edits the packages.
+- The defects of the browser history and of the menus that were known when 0.14.0 was released have fixes.
+- The kernel takes spdx3-rs from crates.io.
 
 ## 1.0.0: the compatibility declaration
 
