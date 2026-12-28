@@ -278,7 +278,17 @@ describe('the facts of a package', () => {
 
   it('do not repeat a summary with which the description starts', () => {
     assert.deepEqual(factsOf({ summary: 'A tool', description: 'A tool for files' }).lines(), { Description: 'A tool for files' });
+    assert.deepEqual(factsOf({ summary: 'A tool.', description: 'A tool.It reads' }).lines(), { Description: 'A tool.It reads' });
     assert.deepEqual(factsOf({ summary: 'A tool' }).lines(), { Summary: 'A tool' });
+  });
+
+  it('keep a summary that is only the first letters of a word of the description', () => {
+    assert.deepEqual(factsOf({ summary: 'lib', description: 'library of things' }).lines(), { Summary: 'lib', Description: 'library of things' });
+  });
+
+  it('have no line for a text of only spaces', () => {
+    assert.deepEqual(factsOf({ summary: '   ', description: ' \n' }).lines(), {});
+    assert.deepEqual(factsOf({ summary: '   ', description: 'x' }).lines(), { Description: 'x' });
   });
 
   it('link only to a web address, and show markup as text', () => {

@@ -28,6 +28,9 @@ function startOf(whole: string): string {
 const IDENTIFIERS: readonly string[] = ['purl', 'cpe'];
 const LINES = 3;
 
+// Whether `text` starts with `words`, and not with a longer word: "library" does not start with the word "lib".
+const startsWithWords = (text: string, words: string): boolean => text.startsWith(words) && !(/[\p{L}\p{M}\p{N}_]$/u.test(words) && /^[\p{L}\p{M}\p{N}_]/u.test(text.slice(words.length)));
+
 // `cells` are those of the package in the table.
 export function packageFacts(owner: Document, lang: Lang, element: JsonObject, cells: Cells, goTo: (node: number) => void): HTMLElement {
   const list = el(owner, 'dl', { className: 'card-facts cell-wrap', dataRole: 'card-facts' });
@@ -40,7 +43,7 @@ export function packageFacts(owner: Document, lang: Lang, element: JsonObject, c
     list.append(line);
   }
   function addText(id: string, label: string, whole: string): void {
-    if (whole === '' || whole === 'NOASSERTION') return;
+    if (whole.trim() === '' || whole === 'NOASSERTION') return;
     if (IDENTIFIERS.includes(id)) {
       const lines = whole.split(', ');
       return addStart(id, label, lines.join('\n'), lines.slice(0, LINES).join('\n'), '');
@@ -65,8 +68,8 @@ export function packageFacts(owner: Document, lang: Lang, element: JsonObject, c
     else if (cell?.kind === 'text') addText(id, label, wholeText(cell));
   }
 
-  const summary = str(element, 'summary'), description = str(element, 'description');
-  if (!description.startsWith(summary)) addText('summary', columnLabel(lang, 'summary'), summary);
+  const summary = str(element, 'summary').trim(), description = str(element, 'description').trim();
+  if (!startsWithWords(description, summary)) addText('summary', columnLabel(lang, 'summary'), summary);
   addText('description', text(lang, 'factDescription'), description);
   for (const id of COLUMNS) addCell(id, cells[id]);
   addText('releaseTime', text(lang, 'factReleased'), str(element, 'releaseTime'));
