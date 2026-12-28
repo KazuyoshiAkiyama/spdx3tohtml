@@ -2,6 +2,7 @@
 import { propertyCell, type Cell, type CellKind, type Chip } from '../model/cell.ts';
 import { elementId, graphOf, parseDocument, type SpdxDocument } from '../model/document.ts';
 import { documentIndex } from '../model/index.ts';
+import type { DocumentSide } from '../model/diff-findings.ts';
 import type { Json, JsonObject } from '../model/json.ts';
 import type { Cells } from '../model/table-cells.ts';
 import { cellText, documentSections, TAB_CELL_KINDS, wholeText, withoutSource, type DocumentSection, type KnownColumnId, type Row } from '../model/tables.ts';
@@ -161,8 +162,8 @@ function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument): F
 
 // The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph. Only statements need the packages.
 type SecurityPart = Omit<Findings, 'given'>;
-function security({ calls }: Kernel, statements: readonly VexStatement[]): SecurityPart {
-  calls.call('security', Number(statements.length > 0));
+export function security({ calls }: Kernel, statements: readonly VexStatement[], side: DocumentSide = 'after'): SecurityPart {
+  calls.call('security', Number(statements.length > 0), Number(side === 'before'));
   return { statements, nodes: calls.words(), graph: calls.text() };
 }
 

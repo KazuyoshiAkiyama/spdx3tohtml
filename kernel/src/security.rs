@@ -125,11 +125,11 @@ impl Tabs {
     }
 }
 
-/// The answer is that of `Tabs::security`.
+/// The answer is that of `Tabs::security`, of the older document with `is_older` 1.
 #[unsafe(no_mangle)]
-extern "C" fn security(with_packages: u32) {
+extern "C" fn security(with_packages: u32, is_older: u32) {
     with(|state| {
-        let (nodes, json) = state.made().tabs.security(with_packages == 1);
+        let (nodes, json) = state.side(is_older).security(with_packages == 1);
         state.answer([nodes], json);
     })
 }

@@ -217,7 +217,7 @@ pub fn rows_of(tabs: &Tabs, tab: u8, given: &Given) -> Vec<Row> {
         }
         _ => {
             let order_of = |node| match tab {
-                OTHER => tabs.kind(node).order,
+                OTHER => tabs.order(tabs.kind_at(node)),
                 _ => 0,
             };
             let mut ordered: Vec<(u32, u32)> = nodes

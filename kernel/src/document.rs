@@ -23,6 +23,7 @@ const JS_STRING: usize = (1 << 29) - 24;
 extern "C" fn image_room(length: usize) -> *mut u8 {
     with(|state| {
         state.image_reader = None;
+        state.opening_older = None;
         state.image = vec![0; length];
         state.image.as_mut_ptr()
     })
@@ -69,6 +70,29 @@ extern "C" fn open_tabs() -> u32 {
         });
         state.answer([], format!("{columns:?}"));
         0
+    })
+}
+
+/// Opens a part of the image in its room as the older document of the comparison. 2 if more is left, and 1 if it cannot be read. The document that is shown is opened before.
+#[unsafe(no_mangle)]
+extern "C" fn open_older() -> u32 {
+    with(|state| {
+        if let Some(tabs) = &mut state.opening_older {
+            if !tabs.read() {
+                let tabs = state.opening_older.take().expect("it is there");
+                state.older = Some(tabs.finished().into());
+                return 0;
+            }
+            return 2;
+        }
+        let reader = state
+            .image_reader
+            .get_or_insert_with(|| ImageReader::new(std::mem::take(&mut state.image)));
+        let Some(read) = reader.step() else { return 2 };
+        state.image_reader = None;
+        let Ok(document) = read else { return 1 };
+        state.opening_older = Some(Tabs::new(document));
+        2
     })
 }
 

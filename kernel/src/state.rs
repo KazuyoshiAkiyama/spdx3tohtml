@@ -2,6 +2,7 @@
 
 use crate::cells::Given;
 use crate::collate::Weights;
+use crate::difference::{Comparing, Difference};
 use crate::drawing::Graphs;
 use crate::tabs::{Tabs, VULNERABILITIES};
 use crate::view::{Properties, View};
@@ -34,8 +35,10 @@ pub struct Version {
 pub struct Made {
     /// The place of this one among all that were made.
     pub number: u32,
-    pub tabs: Tabs,
+    pub tabs: Rc<Tabs>,
     pub view: View,
+    /// The changes from the older document to this version, after `compare_next` gave them.
+    pub difference: Option<Difference>,
 }
 
 /// The first id of each id that edits gave in place of another one, as `renames` of src/model/edit.ts.
@@ -86,6 +89,12 @@ pub struct State {
     /// The properties that they are given with.
     pub wanted_keys: Vec<(String, Key)>,
     pub image_pieces: Option<ImagePieces>,
+    /// The older document, with which the shown one is compared.
+    pub older: Option<Rc<Tabs>>,
+    /// Its tabs while they are made.
+    pub opening_older: Option<Tabs>,
+    /// The comparison of the older document with the version that is shown.
+    pub comparing: Option<Comparing>,
 }
 
 thread_local! {
@@ -205,6 +214,7 @@ impl State {
     /// Makes what the version needs, and forgets that of the versions far away.
     pub fn show(&mut self, now: usize) {
         self.now = now;
+        self.comparing = None;
         let near = NODES_MADE / self.document.len().max(1) + 1;
         for (at, version) in self.versions.iter_mut().enumerate() {
             version.made.take_if(|_| at.abs_diff(now) > near);
@@ -220,7 +230,8 @@ impl State {
             Made {
                 number: self.made_count,
                 view: View::new(&tabs.document, given.clone(), &self.properties),
-                tabs,
+                tabs: tabs.into(),
+                difference: None,
             }
         });
     }

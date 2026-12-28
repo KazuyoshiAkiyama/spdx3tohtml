@@ -127,9 +127,6 @@ pub struct Kind {
     /// Does a node of the kind contain another one?
     pub is_holder: bool,
     pub tab: u8,
-    /// The place of the class in the tab Other and the title of its profile, which JS gives.
-    pub order: u32,
-    pub title: String,
 }
 
 impl Kind {
@@ -168,6 +165,8 @@ pub struct Tabs {
     pub contents: Contents,
     /// How many users each license has, by node. Made when it is first asked for.
     users: OnceCell<Vec<u32>>,
+    /// The place of each class in the tab Other and the title of its profile, which JS gives.
+    arranged: OnceCell<Vec<(u32, String)>>,
 }
 
 /// tabOfClass of src/model/tabs.ts.
@@ -249,6 +248,7 @@ impl Tabs {
             has_values_apart: false,
             contents: Contents::default(),
             users: OnceCell::new(),
+            arranged: OnceCell::new(),
         }
     }
 
@@ -306,8 +306,6 @@ impl Tabs {
                         class: name,
                         class_text: class.map(Text::id),
                         is_relationship,
-                        order: 0,
-                        title: String::new(),
                     });
                 }
                 one.map(|id| known.insert(id, at as u32));
@@ -372,8 +370,20 @@ impl Tabs {
     pub fn class(&self, kind: u32) -> &str {
         &self.kinds[kind as usize].class
     }
+    /// 0 before JS gave the order.
+    pub fn order(&self, kind: u32) -> u32 {
+        self.arranged
+            .get()
+            .map_or(0, |classes| classes[kind as usize].0)
+    }
+    /// Empty before JS gave the title.
     pub fn title(&self, kind: u32) -> &str {
-        &self.kinds[kind as usize].title
+        self.arranged
+            .get()
+            .map_or("", |classes| &classes[kind as usize].1)
+    }
+    pub fn kinds(&self) -> &[Kind] {
+        &self.kinds
     }
     /// One more than the highest number of a node.
     pub fn node_end(&self) -> usize {
@@ -578,14 +588,18 @@ extern "C" fn prepare_users() {
     })
 }
 
-/// The input is the order and the title of each class of `classes`.
+/// The input is the order and the title of each class of `classes`. They depend only on the class, so only the first call counts.
 #[unsafe(no_mangle)]
 extern "C" fn set_classes() {
     with(|state| {
         let input = std::mem::take(&mut state.input);
         let mut argument = Argument(&input);
-        for kind in &mut state.made().tabs.kinds {
-            (kind.order, kind.title) = (argument.word(), argument.text().into());
-        }
+        let tabs = &state.made().tabs;
+        tabs.arranged.get_or_init(|| {
+            let classes = tabs.kinds.iter();
+            classes
+                .map(|_| (argument.word(), argument.text().into()))
+                .collect()
+        });
     })
 }

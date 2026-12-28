@@ -7,4 +7,5 @@ export { change, editing, perVersion, removeNode } from './edits.ts';
 export { ancestorsIn, askGraph, drawsElement, inlineObjectsOf, matchesOf, neighborsOf, pinsFor, type DrawnGraph, type GraphAsk } from './graph.ts';
 export { candidatesOf, detailsOf, hasCandidates, impactOf, popupOf, prepareReferences } from './details.ts';
 export { copiedOf, copyOf, legalClassesOf, legalTypesOf, relationshipEndsOf, removalOf, rootCandidatesOf } from './questions.ts';
+export { changesOf, comparison, detailsOfChange, openingOlder, type KernelChange, type SideChanges } from './differences.ts';
 export { graphNodes, validationSource } from './validation.ts';
