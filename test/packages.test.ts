@@ -164,9 +164,9 @@ describe('the package tree', () => {
     const page = open(SAMPLE, '#page=packages', { lang: 'ja' });
     page.choose('ssl');
     assert.equal(page.find('[data-role="packages-view"]').getAttribute('aria-label'), 'パッケージツリー');
-    assert.deepEqual(Object.keys(page.details()), ['インストール 3', 'ビルド 1', 'ソース 1']);
+    assert.deepEqual(Object.keys(page.details()), ['依存先 2', '依存元 2', 'インストール 3', 'ビルド 1', 'ソース 1']);
     page.click('button[data-lang="en"]');
-    assert.deepEqual([Object.keys(page.details()), page.tree().at(-1)], [['Installed 3', 'Build 1', 'Sources 1'], 'Packages not in the tree 1']);
+    assert.deepEqual([Object.keys(page.details()), page.tree().at(-1)], [['Depends on 2', 'Needed by 2', 'Installed 3', 'Build 1', 'Sources 1'], 'Packages not in the tree 1']);
   });
 });
 
@@ -175,7 +175,7 @@ describe('the details of a card', () => {
     const page = open();
     assert.match(page.find('[data-role="card-none"]').textContent!, /^Choose a card/);
     page.choose('ssl');
-    assert.deepEqual(page.details(), { 'Installed 3': ['libssl3', 'ssl 3.5', 'ssl-ptest'], 'Build 1': ['ssl:do'], 'Sources 1': ['ssl.tar'] });
+    assert.deepEqual(page.details(), { 'Depends on 2': ['app', 'tests'], 'Needed by 2': ['app', 'image'], 'Installed 3': ['libssl3', 'ssl 3.5', 'ssl-ptest'], 'Build 1': ['ssl:do'], 'Sources 1': ['ssl.tar'] });
   });
 
   it('give 100 members at a time', () => {
@@ -188,11 +188,37 @@ describe('the details of a card', () => {
     assert.equal(globalThis.document.activeElement, page.root.querySelectorAll('button[data-role="card-member-row"]')[100]);
   });
 
+  it('say how a card is joined to the ones that it depends on, and lead to each', () => {
+    const page = open(), line = (at: number): string => page.root.querySelectorAll('[data-section="needs"] li')[at]!.textContent!;
+    page.choose('ssl');
+    assert.deepEqual([line(0), line(1)], ['appdependsOnGo to card', 'testsdependsOn, through ssl-ptestGo to card']);
+    const steps = page.past.entries.length;
+    page.fire(page.root.querySelectorAll('[data-role="card-tie-card"]')[1]!, 'click');
+    assert.deepEqual([page.chosen(), page.focused(), page.past.entries.length], [['tests'], 'tests', steps + 1]);
+    page.past.back();
+    assert.deepEqual(page.chosen(), ['ssl']);
+  });
+
+  it('lead to a card also from a search, which ends', () => {
+    const page = open(SAMPLE, '#page=packages&el=urn%3Assl');
+    page.search('image');
+    page.click('[data-section="needs"] button');
+    assert.deepEqual([page.chosen(), page.find<HTMLInputElement>('input[data-role="search"]').value], [['app'], '']);
+  });
+
+  it('start with 5 cards that need the chosen one', () => {
+    const many = Array.from({ length: 120 }, (_, at) => `p${String(at).padStart(3, '0')}`), page = open(documentOf([packaged('lib'), ...many.map((id) => packaged(id)), ...many.map((id) => joins(id, 'dependsOn', 'lib'))], 'p000'), '#page=packages&el=urn%3Alib');
+    assert.equal(page.details()['Needed by 120']!.length, 5);
+    page.click('button[data-role="card-members-more"]');
+    assert.equal(page.details()['Needed by 120']!.length, 105);
+    assert.equal(globalThis.document.activeElement, page.root.querySelectorAll('button[data-role="card-tie-card"]')[5]);
+  });
+
   it('change without new rows in the tree', () => {
     const page = open(), before = page.rows();
     page.choose('app');
     page.choose('ssl');
-    assert.deepEqual([page.chosen(), Object.keys(page.details())[0]], [['ssl'], 'Installed 3']);
+    assert.deepEqual([page.chosen(), Object.keys(page.details())[0]], [['ssl'], 'Depends on 2']);
     assert.ok(page.rows().every((row, at) => row === before[at]));
   });
 

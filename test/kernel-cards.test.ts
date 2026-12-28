@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cardFacts, cardOf, change, childrenOf, outsideCards, pathTo, removeNode, searchCards, sectionsOf, topCards, type Kernel } from '../src/kernel/index.ts';
+import { cardFacts, cardOf, change, childrenOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, sectionsOf, topCards, type Kernel } from '../src/kernel/index.ts';
 import { openText } from '../src/kernel/node.ts';
 
 type Item = Record<string, unknown> & { spdxId: string };
@@ -391,5 +391,29 @@ describe('after an edit', () => {
     assert.deepEqual([doc.below('a'), doc.outside()], [['b'], []]);
     change(kernel, [{ do: 'set', node: doc.node('b'), key: 'name', text: '"new"' }]);
     assert.deepEqual(doc.below('a'), ['new']);
+  });
+});
+
+describe('what a card depends on, and what needs it', () => {
+  // The names, each with the types and the scopes, and the split package.
+  const ties = (list: ReturnType<typeof needsOf>): string[] => list.map(({ name, kinds, via }) => [name, ...kinds.map(({ type, scope }) => `${type}/${scope}`), ...(via === null ? [] : [`via ${via}`])].join(' '));
+
+  it('are given in both directions, with each type and scope', () => {
+    const doc = opened(packages('app', 'lib', 'tool'), joins('app', 'hasStaticLink', 'lib'), { ...joins('app', 'dependsOn', 'lib', 'tool'), type: 'LifecycleScopedRelationship', scope: 'runtime' });
+    assert.deepEqual(ties(needsOf(doc.kernel, doc.card('app').card)), ['lib dependsOn/runtime hasStaticLink/', 'tool dependsOn/runtime']);
+    assert.deepEqual(ties(neededBy(doc.kernel, doc.card('lib').card)), ['app dependsOn/runtime hasStaticLink/']);
+    assert.deepEqual([needsOf(doc.kernel, doc.card('lib').card), neededBy(doc.kernel, doc.card('app').card)], [[], []]);
+  });
+
+  it('join the packages of a card, and end with what only a split package causes', () => {
+    const doc = opened(installs('acl', 'acl-ptest', 'bash', 'zlib'), build('acl:do'), joins('acl:do', 'hasOutput', 'acl', 'acl-ptest'), joins('acl', 'dependsOn', 'zlib', 'acl-ptest'), joins('acl-ptest', 'dependsOn', 'bash', 'zlib'));
+    assert.deepEqual(ties(needsOf(doc.kernel, doc.card('acl').card)), ['zlib dependsOn/', 'bash dependsOn/ via acl-ptest']);
+    assert.deepEqual(ties(neededBy(doc.kernel, doc.card('bash').card)), ['acl dependsOn/ via acl-ptest']);
+  });
+
+  it('leave out what is no dependency, and what a recipe depends on', () => {
+    const doc = opened(recipe('r'), recipe('other'), packages('a', 'inner'), joins('r', 'generates', 'a'), joins('r', 'dependsOn', 'other'), joins('a', 'contains', 'inner'));
+    assert.deepEqual(needsOf(doc.kernel, doc.card('a').card), []);
+    assert.deepEqual(neededBy(doc.kernel, doc.card('inner').card), []);
   });
 });

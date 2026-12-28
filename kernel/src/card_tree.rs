@@ -1,13 +1,16 @@
 //! The tree of the cards of packages, and the questions about the cards.
 
-use crate::cards::{Card, Cards, INSTALLED, Links, Member, Pairs, SECTIONS, joined_to, ranked};
+use crate::cards::{
+    Card, Cards, DEPENDENCIES, INSTALLED, Links, Member, Pairs, SECTIONS, joined_to, ranked,
+};
 use crate::graph::NONE;
 use crate::packages::nodes_of;
+use crate::scope::referrers;
 use crate::state::{weights_of, with, words_of};
-use crate::tabs::{Fact, Property, Tabs, join};
-use spdx3_rs::json_string;
+use crate::tabs::{End, Fact, Property, Tabs, join};
+use spdx3_rs::{LinkKey, json_string};
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How many steps the search for the contents of the roots can take more than once.
 const MOST_REPEATED: usize = 4_000_000;
@@ -331,6 +334,67 @@ impl Cards {
         path
     }
 
+    /// The JSON of the `Tie`s of a card: those that it depends on with `LinkKey::From`, or those that depend on it with `LinkKey::To`. Those that only one split package causes come last.
+    fn ties(&self, tabs: &Tabs, card: u32, own_end: LinkKey) -> String {
+        // The other cards, each with the types and the scopes of the relationships.
+        let mut found: BTreeMap<u32, BTreeSet<[String; 2]>> = BTreeMap::new();
+        let installed = self.members_of(card).iter();
+        for member in installed.filter(|member| member.section == INSTALLED) {
+            let links = referrers(tabs.node(member.node)).filter(|link| link.key == own_end);
+            for node in links.map(|link| link.from) {
+                let [kind, scope] = [Property::RelationshipType, Property::Scope].map(|property| {
+                    let text = tabs.text(node.object(), property);
+                    text.map_or(String::new(), |text| text.to_string())
+                });
+                if !DEPENDENCIES.contains(&&*kind) {
+                    continue;
+                }
+                let ends = node.relationship().expect("it has ends");
+                let ends: [Vec<End>; 2] = [
+                    ends.from().map(End::from).collect(),
+                    ends.to().map(End::from).collect(),
+                ];
+                let [near, far] = match own_end {
+                    LinkKey::From => [&ends[0], &ends[1]],
+                    _ => [&ends[1], &ends[0]],
+                };
+                if !near.contains(&End::Node(member.node)) {
+                    continue;
+                }
+                for other in nodes_of(far.iter().copied()) {
+                    let other = self.card_of[other as usize];
+                    if other != NONE && other != card {
+                        let ties = found.entry(other).or_default();
+                        ties.insert([kind.clone(), scope.clone()]);
+                    }
+                }
+            }
+        }
+        let ties = found.into_iter().map(|(other, kinds)| {
+            let via = match own_end {
+                LinkKey::From => self.tree.via(card, other),
+                _ => self.tree.via(other, card),
+            };
+            (via, other, kinds)
+        });
+        let mut ties: Vec<_> = ties.collect();
+        ties.sort_by_key(|&(via, other, _)| (via.is_some(), other));
+        let ties = ties.into_iter().map(|(via, other, kinds)| {
+            let Card { node, name } = &self.cards[other as usize];
+            let version = tabs.text(tabs.node(*node).object(), Property::Version);
+            let version = version.map_or(String::new(), |version| version.to_string());
+            let [name, version] = [name, &version].map(|text| json_string(text));
+            let via = via.map_or("null".into(), |via| json_string(&label(tabs, via)));
+            let kinds = kinds.iter().map(|kind| {
+                let [kind, scope] = kind.each_ref().map(|text| json_string(text));
+                format!(r#"{{"type":{kind},"scope":{scope}}}"#)
+            });
+            let kinds = kinds.collect::<Vec<_>>().join(",");
+            format!(r#"{{"node":{node},"name":{name},"version":{version},"via":{via},"kinds":[{kinds}]}}"#)
+        });
+        format!("[{}]", ties.collect::<Vec<_>>().join(","))
+    }
+
     fn sections(&self, card: u32) -> String {
         let members = self.members_of(card);
         let sections = (0..).zip(SECTIONS).map(|(section, name)| {
@@ -444,4 +508,14 @@ extern "C" fn path_to_card(card: u32) {
 #[unsafe(no_mangle)]
 extern "C" fn card_sections(card: u32) {
     answer(|cards, _| cards.sections(card))
+}
+
+/// With 1 the cards that depend on the card, else those that it depends on.
+#[unsafe(no_mangle)]
+extern "C" fn card_ties(card: u32, is_needed: u32) {
+    let own_end = match is_needed {
+        1 => LinkKey::To,
+        _ => LinkKey::From,
+    };
+    answer(|cards, tabs| cards.ties(tabs, card, own_end))
 }

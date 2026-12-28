@@ -6,11 +6,15 @@ import { packageFacts } from './package-facts.ts';
 import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section } from '../kernel/index.ts';
+import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
 
 const STEP = 100;
 const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
 const SECTIONS = Object.keys(SECTION_LABEL) as Section[];
+// The lists of the details. The first ones start with a few lines, so that the members of the card stay near the top.
+const FEW = 5;
+const FIRST_SHOWN = { needs: FEW, neededBy: FEW, installed: STEP, build: STEP, sources: STEP, distribution: STEP };
+type Part = keyof typeof FIRST_SHOWN;
 
 type Item = Card & Partial<Pick<Child, 'via'> & Pick<OutsideCard, 'inside'>>;
 type List = CardList<Item>;
@@ -42,7 +46,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   let version = -1, facts: CardFacts, treeKey = '', detailsKey = '', wasShown = false;
   // The cards of each open place.
   const open = new Map<string, List>();
-  let chosen: { path: string; item: Item; members: Record<Section, Member[]>; shown: Record<Section, number> } | null = null;
+  let chosen: { path: string; item: Item; members: Record<Section, Member[]>; ties: Record<'needs' | 'neededBy', Tie[]>; shown: Record<Part, number> } | null = null;
   let rows = new Map<string, HTMLElement>(), marked: HTMLElement | undefined;
 
   function ask(path: string, from: number): List {
@@ -68,7 +72,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
 
   function choose(path: string, item: Item): void {
     if (chosen?.item.card !== item.card) detailsHost.scrollTop = 0;
-    chosen = { path, item, members: sectionsOf(side, item.card), shown: { installed: STEP, build: STEP, sources: STEP, distribution: STEP } };
+    chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, shown: { ...FIRST_SHOWN } };
   }
 
   // Opens the cards above a card, and shows it. The way ends with the card.
@@ -249,26 +253,49 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return made;
   }
 
+  const showCard = user((node: number) => {
+    page.showInPackages(node);
+    page.afterDrawing(() => { if (chosen) rows.get(chosen.path)?.focus(); });
+  });
+
+  function tieRow({ node, name, version, via, kinds }: Tie): HTMLElement {
+    const made = el(owner, 'li', { dataRole: 'card-tie' }), go = action(owner, 'card-tie-card', say('tieCard'), () => showCard(node), 'link');
+    const notes = [...kinds.map(({ type, scope }) => `${type} ${scope}`.trimEnd()), ...(via === null ? [] : [say('cardVia', { name: via })])];
+    go.setAttribute('aria-label', `${say('tieCard')}: ${name}`);
+    made.append(el(owner, 'span', { className: 'card-member-name', text: `${name} ${version}`.trimEnd() }), el(owner, 'span', { className: 'card-member-kind', text: notes.join(', ') }), go);
+    return made;
+  }
+
+  // One list of the details, or nothing for an empty one. Each row has one button.
+  function part<T>(id: Part, label: CopyKey, all: readonly T[], draw: (item: T) => HTMLElement): HTMLElement[] {
+    if (!chosen || all.length === 0) return [];
+    const { shown } = chosen, count = shown[id], made = el(owner, 'section'), list = el(owner, 'ul');
+    made.dataset['section'] = id;
+    list.append(...all.slice(0, count).map(draw));
+    made.append(el(owner, 'h3', { text: `${say(label)} ${all.length}` }), list);
+    if (count < all.length) {
+      made.append(action(owner, 'card-members-more', say('cardsMore', { count: all.length - count }), drawing(() => {
+        shown[id] += STEP;
+        page.afterDrawing(() => detailsHost.querySelectorAll<HTMLElement>(`[data-section="${id}"] li button`)[count]?.focus());
+      }), 'link'));
+    }
+    return [made];
+  }
+
   function drawDetails(selected: number | null): void {
     if (!chosen) {
       const isEmpty = facts.cards === 0 && selected === null;
       return detailsHost.replaceChildren(...(isEmpty ? [] : [el(owner, 'p', { dataRole: 'card-none', text: selected === null ? say('cardChoose') : say('cardAbsent', { name: displayName(elementAt(side, selected)) }) })]));
     }
-    const { item, members, shown } = chosen, heading = el(owner, 'h2', { text: item.name });
+    const { item, members, ties } = chosen, heading = el(owner, 'h2', { text: item.name });
     if (item.version !== '') heading.append(' ', el(owner, 'span', { className: 'card-version', text: item.version }));
-    detailsHost.replaceChildren(heading, packageFacts(owner, page.lang(), elementAt(side, item.node), cellsOf(side, item.node, edits.given()), showRow), ...SECTIONS.filter((section) => members[section].length > 0).map((section) => {
-      const all = members[section], count = shown[section], part = el(owner, 'section'), title = el(owner, 'h3', { text: `${say(SECTION_LABEL[section])} ${all.length}` }), list = el(owner, 'ul');
-      part.dataset['section'] = section;
-      list.append(...all.slice(0, count).map(memberRow));
-      part.append(title, list);
-      if (count < all.length) {
-        part.append(action(owner, 'card-members-more', say('cardsMore', { count: all.length - count }), drawing(() => {
-          shown[section] += STEP;
-          page.afterDrawing(() => detailsHost.querySelectorAll<HTMLElement>(`[data-section="${section}"] [data-role="card-member-row"]`)[count]?.focus());
-        }), 'link'));
-      }
-      return part;
-    }));
+    detailsHost.replaceChildren(
+      heading,
+      packageFacts(owner, page.lang(), elementAt(side, item.node), cellsOf(side, item.node, edits.given()), showRow),
+      ...part('needs', 'sectionNeeds', ties.needs, tieRow),
+      ...part('neededBy', 'sectionNeededBy', ties.neededBy, tieRow),
+      ...SECTIONS.flatMap((section) => part(section, SECTION_LABEL[section], members[section], memberRow)),
+    );
   }
 
   return {

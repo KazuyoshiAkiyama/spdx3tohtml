@@ -9,6 +9,19 @@ use crate::tabs::{Property, Tabs, distinct, seconds};
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+/// The types of the relationships by which a package depends on another one.
+pub const DEPENDENCIES: [&str; 9] = [
+    "dependsOn",
+    "DEPENDS_ON",
+    "hasPrerequisite",
+    "hasStaticLink",
+    "hasDynamicLink",
+    "hasOptionalDependency",
+    "hasProvidedDependency",
+    "hasOptionalComponent",
+    "hasRequirement",
+];
+
 /// Pairs of nodes or of cards, sorted.
 pub type Pairs = Vec<(u32, u32)>;
 
@@ -56,15 +69,9 @@ impl Links {
                 "hasInput" => (&mut links.inputs, build, any, false),
                 "packagedBy" => (&mut links.packaged, any, package, true),
                 "contains" => (&mut links.holders, package, package, true),
-                "dependsOn"
-                | "DEPENDS_ON"
-                | "hasPrerequisite"
-                | "hasStaticLink"
-                | "hasDynamicLink"
-                | "hasOptionalDependency"
-                | "hasProvidedDependency"
-                | "hasOptionalComponent"
-                | "hasRequirement" => (&mut links.dependencies, package, package, false),
+                kind if DEPENDENCIES.contains(&kind) => {
+                    (&mut links.dependencies, package, package, false)
+                }
                 _ => continue,
             };
             let ends = node.relationship().expect("its kind says so");

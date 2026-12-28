@@ -12,6 +12,8 @@ export interface OutsideCard extends Card { inside: string | null }
 export interface CardList<T> { items: T[]; total: number }
 // Beside the numbers of cards, those of the recipes and the sources that are on no card.
 export interface CardFacts { cards: number; outside: number; idleRecipes: number; unusedSources: number }
+// Another card that a card depends on, or that depends on it, with the relationships between them. `scope` is '' for one without a scope, and `via` is as in `Child`.
+export interface Tie { node: number; name: string; version: string; via: string | null; kinds: { type: string; scope: string }[] }
 export interface Member { node: number; isInferred: boolean }
 
 // The first question about a version makes its cards.
@@ -42,3 +44,6 @@ export const cardOf = (kernel: Kernel, node: number): number | null => ask(kerne
 // The shortest way from a root with both ends, or only the card if no root leads to it.
 export const pathTo = (kernel: Kernel, card: number): number[] => ask(kernel, 'path_to_card', [card]);
 export const sectionsOf = (kernel: Kernel, card: number): Record<Section, Member[]> => ask(kernel, 'card_sections', [card]);
+// Those that only one split package causes come last.
+export const needsOf = (kernel: Kernel, card: number): Tie[] => ask(kernel, 'card_ties', [card, 0]);
+export const neededBy = (kernel: Kernel, card: number): Tie[] => ask(kernel, 'card_ties', [card, 1]);
