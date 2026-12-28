@@ -2251,7 +2251,7 @@ async function keyboard(page, name, shotPrefix) {
     while (!(await on('.column-title[data-column="spdxId"], .column-title[data-column="id"]'))) await press('ArrowRight');
     await press('Shift+F10');
     await audit(page, name, 'column menu');
-    await press('ArrowDown');
+    for (let at = 0; at < 12 && !(await on('[data-role="column-menu-hide"]')); at++) await press('ArrowDown');
     await press('Enter');
     await expectOn('[data-role="column-strip"]', 'after a column is hidden');
     await press('Enter');
