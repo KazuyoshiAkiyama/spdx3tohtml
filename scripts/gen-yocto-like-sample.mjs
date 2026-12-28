@@ -124,7 +124,7 @@ const LICENSE = {
     summary: 'A custom identifier, mapped to its text by customIdToUri.',
     simplelicensing_customIdToUri: [entry('LicenseRef-Aurora-Proprietary', id('license/text/aurora-proprietary'))],
   }),
-  firmware: licenseExpression('firmware-combined', 'GPL-2.0-only AND Apache-2.0 AND MIT AND LicenseRef-Aurora-Proprietary', {
+  firmware: licenseExpression('firmware-combined', 'GPL-2.0-only AND LGPL-2.1-or-later AND MPL-2.0 AND Apache-2.0 AND BSD-3-Clause AND ISC AND MIT AND LicenseRef-Aurora-Proprietary', {
     name: 'Firmware image (combined)',
     summary: 'The conjunction that covers the whole firmware image.',
     simplelicensing_customIdToUri: [entry('LicenseRef-Aurora-Proprietary', id('license/text/aurora-proprietary'))],

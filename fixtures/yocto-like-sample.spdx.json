@@ -263,7 +263,7 @@
       "spdxId": "https://example.org/spdx/yocto-like-sample/license/firmware-combined",
       "creationInfo": "_:creationinfo-release",
       "name": "Firmware image (combined)",
-      "simplelicensing_licenseExpression": "GPL-2.0-only AND Apache-2.0 AND MIT AND LicenseRef-Aurora-Proprietary",
+      "simplelicensing_licenseExpression": "GPL-2.0-only AND LGPL-2.1-or-later AND MPL-2.0 AND Apache-2.0 AND BSD-3-Clause AND ISC AND MIT AND LicenseRef-Aurora-Proprietary",
       "simplelicensing_licenseListVersion": "3.25.0",
       "summary": "The conjunction that covers the whole firmware image.",
       "simplelicensing_customIdToUri": [
