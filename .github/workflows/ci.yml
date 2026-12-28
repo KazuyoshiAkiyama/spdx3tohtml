@@ -108,10 +108,11 @@ jobs:
             node dist/cli.js fixtures/incomplete-sample.spdx.json --lang en --view "$view" -o "$RUNNER_TEMP/incomplete-$view.html"
             node scripts/browser-smoke.mjs "$RUNNER_TEMP/incomplete-$view.html" "$RUNNER_TEMP/smoke-$view" jump
           done
-      - name: The VEX column, which only a configuration shows
+      - name: The VEX column, which only a configuration shows, a row of an OpenVEX file, and the text of a license
         run: |
           node dist/cli.js --print-default-config | sed 's/# vex: {}/vex: {}/' > "$RUNNER_TEMP/vex.yaml"
-          node dist/cli.js fixtures/rich-sample.spdx.json --lang en --config "$RUNNER_TEMP/vex.yaml" -o "$RUNNER_TEMP/vex-column.html"
+          sed 's|pkg:npm/alpha@1.0.0|pkg:generic/aurora-example/aurora-init@3.1.0|' fixtures/vex/distributor.openvex.json > "$RUNNER_TEMP/vex.json"
+          node dist/cli.js fixtures/rich-sample.spdx.json --lang en --config "$RUNNER_TEMP/vex.yaml" --vex "$RUNNER_TEMP/vex.json" -o "$RUNNER_TEMP/vex-column.html"
           node scripts/browser-smoke.mjs "$RUNNER_TEMP/vex-column.html" "$RUNNER_TEMP/smoke-vex" vex
       - name: The page of a diff, with one element of each change
         run: |
