@@ -213,18 +213,22 @@ describe('the conversion with the kernel', () => {
     setFlagsFromString('--expose-gc');
     const gc = runInNewContext('gc') as () => void, text = many(100_000);
     const held = async (): Promise<number> => {
-      await converted([text]);
-      // Node frees buffers in the background after a collection, and the next collection waits for that.
-      for (let i = 0; i < 2; i += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        gc();
-      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      gc();
       const { external, arrayBuffers } = process.memoryUsage();
       return (external + arrayBuffers) / 2 ** 20;
     };
-    const first = await held();
-    for (let i = 0; i < 5; i += 1) await held();
-    const last = await held();
+    // Node frees buffers in the background after a collection, on a busy computer much later. What leaks stays after each collection.
+    const least = async (isEnough: (now: number) => boolean): Promise<number> => {
+      let now = await held();
+      for (let i = 0; i < 100 && !isEnough(now); i += 1) now = Math.min(now, await held());
+      return now;
+    };
+    await converted([text]);
+    let settled = Infinity;
+    const first = await least((now) => { const isSame = Math.abs(settled - now) < 0.01; settled = now; return isSame; });
+    for (let i = 0; i < 6; i += 1) await converted([text]);
+    const last = await least((now) => now - first < 2);
     assert.ok(last - first < 2, `${first} MiB, then ${last} MiB`);
   });
 });
