@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { kernelRows, type Question } from '../src/app/kernel-rows.ts';
-import { fromBase64 } from '../src/app/open-kernel.ts';
+import { fromBase64, lengthInside } from '../src/app/open-kernel.ts';
 import { change, copiedOf, detailsOf, editing, encoding, exportPieces, giveCells, impactOf, legalClassesOf, legalTypesOf, opening, perVersion, readFindings, removalOf, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
@@ -579,6 +580,12 @@ describe('the image in the page', () => {
   });
 });
 
+it('takes the length from the end of gzip, and refuses one that a damaged text cannot have', () => {
+  const zeros = gzipSync(Buffer.alloc(1 << 20)).toString('base64');
+  assert.equal(lengthInside(zeros), 1 << 20);
+  assert.throws(() => lengthInside(gzipSync(Buffer.from('ab'.repeat(5000))).toString('base64').slice(0, 24)), /damaged/);
+});
+
 it('gives cells that are read late to the right rows, and none to the rows of a document that has changed', () => {
   const side = openText(JSON.stringify({ '@graph': Array.from({ length: 200 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:p${i}`, name: `p${i}` })) }));
   const edits = editingOf(side), shown = kernelRows(side, edits.given);
@@ -589,6 +596,7 @@ it('gives cells that are read late to the right rows, and none to the rows of a 
   assert.deepEqual([names(0), names(1)], [['p0', 'p7'], ['p1', 'p70']]);
   const rows = rowsOf(question), name = (at: number): string => cellText(rows[at]!.cells().name);
   rowsOf({ ...question, query: 'p7' });
+  assert.equal(shown({ ...question, query: ' P7 ' }).rows, shown({ ...question, query: 'p7' }).rows, 'a space keeps the rows, so the table stays at its place');
   assert.equal(name(150), 'p150');
   edits.remove(10);
   assert.throws(() => name(60), /not read before the document changed/);

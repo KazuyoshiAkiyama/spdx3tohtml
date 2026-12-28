@@ -4,7 +4,7 @@ import type { OlderDocument } from './page-context.ts';
 import { IMAGE_ID, KERNEL_ID } from '../html/documents.ts';
 import { comparison, opening, openingOlder, readFindings, seedHashes, type Findings, type Kernel } from '../kernel/index.ts';
 import type { VexStatement } from '../model/vex.ts';
-import { base64Bytes, inflated } from '../parts/index.ts';
+import { base64Bytes, DAMAGED, inflated } from '../parts/index.ts';
 
 function take(id: string): HTMLElement | null {
   const script = document.getElementById(id);
@@ -13,10 +13,11 @@ function take(id: string): HTMLElement | null {
 }
 const takeText = (id: string): string => take(id)!.textContent;
 
-// The last four bytes of gzip are the length of what it holds.
-function lengthInside(gzipText: string): number {
-  const end = base64Bytes(gzipText.slice(-8));
-  return new DataView(end.buffer).getUint32(end.length - 4, true);
+// The last four bytes of gzip are the length of what it holds. Deflate makes nothing more than 1032 times smaller, so a larger number is that of a damaged text.
+export function lengthInside(gzipText: string): number {
+  const end = base64Bytes(gzipText.slice(-8)), length = new DataView(end.buffer).getUint32(end.length - 4, true);
+  if (length > gzipText.length * 1032) throw new Error(DAMAGED);
+  return length;
 }
 
 export function messageOf(error: unknown): 'noWebAssembly' | 'stopped' | 'unreadable' {

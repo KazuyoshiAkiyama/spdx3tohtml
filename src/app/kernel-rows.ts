@@ -3,7 +3,7 @@ import type { PagedRows } from './table-pager.ts';
 import type { MarkedChange } from '../model/diff.ts';
 import type { Facet, Row } from '../model/tables.ts';
 import type { GridTab } from '../model/tabs.ts';
-import { rowsOf, tableView, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
+import { needle, rowsOf, tableView, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
 
 const VERSIONS_DRAWN = 10;
 
@@ -15,7 +15,7 @@ interface Shown {
   changeCounts(): Readonly<Record<MarkedChange, number>>;
 }
 
-const isSame = (a: Question, b: Question): boolean => (Object.keys(a) as (keyof Question)[]).every((part) => a[part] === b[part]);
+const isSame = (a: Question, b: Question): boolean => (Object.keys(a) as (keyof Question)[]).every((part) => a[part] === b[part] || (part === 'query' || part === 'within') && needle(a[part]) === needle(b[part]));
 
 // The grid draws again what is another object, so the rows stay the same one until the question changes. Undo comes back to those of the last VERSIONS_DRAWN versions.
 export function kernelRows(side: Kernel, given: () => Given, givenOlder?: Given): (question: Question) => Shown {

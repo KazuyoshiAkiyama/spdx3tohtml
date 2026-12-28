@@ -175,9 +175,12 @@ export function showProperties(kernel: Kernel, keys: PropertyKeys): void {
 const TEXTS_AT_ONCE = 1 << 16;
 
 // A question about the rows of a tab. It goes with each call about them, and the kernel keeps its answer to the last question about each version.
+// What a search looks for.
+export const needle = (text: string): string => text.trim().toLowerCase();
+
 export function tableView<Tab extends TabId>(kernel: Kernel, { tab, scope = null, type = '', sort = null, query = '', within = '', filters = {} }: ViewAsk & { tab: Tab }) {
   const { call, put, list, bytes } = kernel.calls;
-  const needle = (text: string): string => text.trim().toLowerCase(), order = sort ? columnAt(kernel, tab, sort.column) : NONE, filtered = activeColumns(filters);
+  const order = sort ? columnAt(kernel, tab, sort.column) : NONE, filtered = activeColumns(filters);
   const isSearched = needle(query) !== '' || needle(within) !== '';
   const made = kernel.columnsOf(tab).flatMap(({ name }, at) => (isSearched || at === order || filtered.includes(name as ColumnId) ? [at] : []));
   // The columns whose texts come from here.

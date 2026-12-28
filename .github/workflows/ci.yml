@@ -125,6 +125,8 @@ jobs:
           node dist-kernel/cli.js fixtures/rich-sample.spdx.json --lang en --view table -o "$RUNNER_TEMP/kernel.html"
           node scripts/kernel-drive.mjs "$RUNNER_TEMP/today.html" "$RUNNER_TEMP/kernel.html" "$RUNNER_TEMP/kernel-shots"
           node scripts/kernel-trap.mjs "$RUNNER_TEMP/kernel.html"
+          for page in dist dist-kernel; do node $page/cli.js fixtures/diff/after.spdx.json --diff fixtures/diff/before.spdx.json --lang en --view table -o "$RUNNER_TEMP/diff-$page.html"; done
+          node scripts/kernel-drive.mjs "$RUNNER_TEMP/diff-dist.html" "$RUNNER_TEMP/diff-dist-kernel.html" "$RUNNER_TEMP/diff-shots"
 
   measure:
     runs-on: ubuntu-latest

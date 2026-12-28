@@ -32,6 +32,16 @@ describe('the tables of the kernel show a comparison as those of today do', () =
     }
   });
 
+  it('for removed packages with a structured property and with statuses of vulnerabilities', () => {
+    const pack = (name: string, more: object = {}): object => ({ type: 'software_Package', spdxId: `urn:${name}`, name, ...more });
+    const shown = [pack('b', { verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'bb' }] })], removed = ['c', 'a'].map((name) => pack(name, { verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: name + name }] }));
+    const vex = [
+      { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'CVE-2024-0001' },
+      { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v', to: ['urn:a'], relationshipType: 'fixedIn' },
+    ];
+    compareDocument('removed packages', JSON.stringify({ '@graph': shown }), { before: JSON.stringify({ '@graph': [...shown, ...removed, ...vex] }) });
+  });
+
   it('for a type that is an empty text, which a sort puts last', () => {
     const { before, after } = nastyPair(2105);
     compareDocument('nasty pair, seed 2105', after, { before });
