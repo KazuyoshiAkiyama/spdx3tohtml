@@ -52,8 +52,9 @@ export function factProblems(doc: SpdxDocument): string[] {
   }
   const outside = (build: JsonObject, time: string): boolean => time < str(build, 'build_buildStartTime') || time > str(build, 'build_buildEndTime');
   for (const [build, output] of pairs('hasOutput')) {
-    const time = str(byId.get(output) ?? {}, 'builtTime');
+    const time = str(byId.get(output) ?? {}, 'builtTime'), released = str(byId.get(output) ?? {}, 'releaseTime');
     if (time !== '' && outside(byId.get(build) ?? {}, time)) problems.push(`${nameOf(output)} was built outside its Build`);
+    if (released !== '' && released < str(byId.get(build) ?? {}, 'build_buildEndTime')) problems.push(`${nameOf(output)} was released before its Build ended`);
   }
   for (const [build, needed] of pairs('dependsOn').filter(([from, to]) => is(from, 'build_Build') && byId.has(to))) {
     if (str(byId.get(build) ?? {}, 'build_buildStartTime') < str(byId.get(needed) ?? {}, 'build_buildEndTime')) problems.push(`${nameOf(build)} started before ${nameOf(needed)} ended`);

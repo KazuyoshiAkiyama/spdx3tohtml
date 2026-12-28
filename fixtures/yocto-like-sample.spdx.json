@@ -11127,7 +11127,7 @@
       "originatedBy": [
         "https://example.org/spdx/yocto-like-sample/agent/aurora-devices"
       ],
-      "releaseTime": "2026-10-30T00:00:00Z",
+      "releaseTime": "2026-10-30T12:00:00Z",
       "verifiedUsing": [
         {
           "type": "Hash",

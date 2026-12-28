@@ -510,7 +510,7 @@ const MODEL = element('ai_AIPackage', 'ai/aurora-detect', {
   software_copyrightText: 'Copyright (c) 2026 Aurora Devices Example Corp.',
   suppliedBy: ORG.aurora,
   originatedBy: [ORG.aurora],
-  releaseTime: '2026-10-30T00:00:00Z',
+  releaseTime: '2026-10-30T12:00:00Z',
   verifiedUsing: [hash('sha256', sha256('aurora-detect@2.1.0'))],
   ai_typeOfModel: ['single-stage object detector', 'convolutional neural network'],
   ai_domain: ['computer vision', 'industrial safety'],

@@ -6,6 +6,7 @@ import { olderEdition } from '../scripts/gen-yocto-like-sample-old.mjs';
 import { SUPPORTED_CLASSES } from '../src/model/catalog.ts';
 import { primaryType } from '../src/model/classify.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
+import type { JsonObject } from '../src/model/json.ts';
 import { fixture, repoPath } from './fixture.ts';
 import { baseScore, factProblems } from './support/sample-facts.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
@@ -24,6 +25,22 @@ describe('Yocto-like sample', () => {
     assert.equal(baseScore('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H'), 9.8);
     const older = parseDocument(JSON.stringify(olderEdition(JSON.parse(fixture('yocto-like-sample.spdx.json')))));
     for (const edition of [doc, older]) assert.deepEqual([...validateDocument(edition), ...checkModelConformance(edition), ...factProblems(edition)], []);
+  });
+
+  // Each breaks one fact of the sample, which has none broken.
+  const problemsWith = (change: (find: (slug: string, relationshipType?: string) => JsonObject) => void): string[] => {
+    const copy = parseDocument(fixture('yocto-like-sample.spdx.json'));
+    change((slug, relationshipType) => {
+      const found = graphOf(copy).find((obj) => (relationshipType === undefined ? obj['spdxId'] : obj['from']) === `https://example.org/spdx/yocto-like-sample/${slug}` && obj['relationshipType'] === relationshipType);
+      assert.ok(found, slug);
+      return found;
+    });
+    return factProblems(copy);
+  };
+
+  it('finds a release before the end of the Build', () => {
+    const problems = problemsWith((find) => { find('ai/aurora-detect')['releaseTime'] = '2026-10-30T00:00:00Z'; });
+    assert.deepEqual(problems, ['aurora-detect was released before its Build ended']);
   });
 
   it('has the package that the browser job of ci.yml gives a VEX statement', () => {
