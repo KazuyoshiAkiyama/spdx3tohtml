@@ -153,6 +153,15 @@ describe('Back and Forward between the screens', () => {
     assert.match(page.past.host.hash(), /page=graph/);
   });
 
+  it('has the entry of a chosen row before the table is drawn, so that a quick Back goes back one step', () => {
+    const page = open(SAMPLE, '', { schedule: { soon() {}, afterPaint() {} } });
+    page.tab('files');
+    page.choose('lib.c');
+    page.tab('packages');
+    page.past.back();
+    assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: 'lib.c' });
+  });
+
   it('keeps the chosen row of an element with several rows through its neighbors', () => {
     const affects = (id: string, to: string) => ({ ...rel(id, 'urn:cve', 'affects', [to]), type: 'security_VexAffectedVulnAssessmentRelationship' });
     const page = open(JSON.stringify({ '@graph': [

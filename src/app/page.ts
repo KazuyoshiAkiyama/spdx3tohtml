@@ -154,8 +154,8 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
       }
     });
     render();
-    // The first graph draws for a second or more, and Back in that time must find the entry.
-  }, (write) => (schedule && screen.page.kind === 'table' ? schedule.afterPaint(write) : write()));
+    // Back finds only an entry that is written. So only an address that takes long, one with many values of a filter, waits for the drawing of the table.
+  }, (write) => (schedule && screen.page.kind === 'table' && hasLongAddress() ? schedule.afterPaint(write) : write()));
   const drawing = <A extends unknown[]>(action: (...args: A) => void) => (...args: A): void => {
     action(...args);
     render();
@@ -257,6 +257,11 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     if (query !== state.view().query) state.change({ query });
     graph?.showMatch(step);
   };
+
+  // 1,000 values take about 1 ms, and 80,000 take 170 ms.
+  function hasLongAddress(): boolean {
+    return Object.values(tables?.filters() ?? {}).some((columns) => Object.values(columns).some((filter) => (filter?.values?.length ?? 0) > 1000));
+  }
 
   function currentNav(): Nav {
     const { selected, selectedRow, scope, type, breadcrumb } = state.view(), { tab } = screen;
