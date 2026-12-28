@@ -2,7 +2,7 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
-## 0.15.0 - 2026-12-28
+## 0.15.0 - 2026-12-29
 
 The page has a third view, the package tree. It shows which packages belong together and what they depend on.
 
@@ -23,6 +23,8 @@ The page has a third view, the package tree. It shows which packages belong toge
 ### Known limits
 
 - While a filter with many thousand values is set, a step takes longer than in 0.14.0, because the page stores the whole filter with each step. With 78,000 values, a click on a row takes 0.17 s in place of 0.04 s.
+- The package tree opens slowly for a document whose root packages contain each other in a long chain, because each of them lists everything below it. A chain of 1,000 packages takes 0.3 s, and one of 3,000 takes 2.6 s. None of the 64 real documents that were tried has such a chain.
+- Safari itself, and a real phone, were not tried. The page was checked in Chromium, in Firefox 162, and in WebKit 27.2, the engine of Safari, all on Linux.
 
 ## 0.14.0 - 2026-12-28
 

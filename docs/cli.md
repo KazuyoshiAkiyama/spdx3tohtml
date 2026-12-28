@@ -217,6 +217,8 @@ A large document gets much smaller: a generated document of 300,000 objects, 85 
 
 The page needs Chrome 100, Edge 100, Firefox 113, Safari 16.4, or newer. A browser that lacks `DecompressionStream` or `CompressionStream` shows `This browser cannot open or export this page. Open it in a newer browser` in place of the page.
 
+The graph needs WebGL. Without it, the page says `The graph cannot be drawn`, and the table and the package tree work as usual. In Firefox and Safari, a paste from the menu can first ask for your permission. If the browser refuses to read the clipboard, the page opens a box to paste into.
+
 ## Convert a large input
 
 The command reads the input in pieces, and no step keeps the document or the page as one string. A file and standard input take the same path, and there is no option.
