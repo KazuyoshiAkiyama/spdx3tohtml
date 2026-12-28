@@ -25,7 +25,7 @@ if (!target) {
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const mode = process.argv[4] ?? '';
-// With PAGE=kernel the file is one of dist-kernel/cli.js, and the parts of the run that ask for !onKernel are left out. WAITING_SMOKE of test/support/not-yet.ts says what they wait for.
+// With PAGE=kernel the file is one of dist-kernel/cli.js, and the parts of the run that ask for !onKernel are left out.
 const onKernel = process.env.PAGE === 'kernel';
 const COMMAND = fileURLToPath(new URL(onKernel ? '../dist-kernel/cli.js' : '../dist/cli.js', import.meta.url));
 if (!['', 'interact', 'jump', 'keyboard', 'diff', 'vex'].includes(mode)) {

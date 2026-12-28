@@ -7,11 +7,3 @@ export const WAITING_QUESTIONS: Readonly<Record<string, string>> = {
   searches: 'graph and edits',
   edits: 'edits',
 };
-
-// The answers about documents that were read with --diff.
-export const WAITING_EXTRAS = 'diff';
-
-// The functions of scripts/browser-smoke.mjs that PAGE=kernel leaves out, and what they wait for.
-export const WAITING_SMOKE: Readonly<Record<string, readonly string[]>> = {
-  diff: ['diff'],
-};

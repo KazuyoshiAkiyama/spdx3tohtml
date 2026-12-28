@@ -26,11 +26,12 @@ async function shown(page) {
 const drawnRows = () => [...document.querySelectorAll('.tabulator-row')].filter((row) => {
   const box = row.closest('.tabulator-tableholder').getBoundingClientRect(), { top, bottom } = row.getBoundingClientRect();
   return bottom > box.top && top < box.bottom;
-}).map((row) => [...row.querySelectorAll('.tabulator-cell')].map((cell) => `${cell.innerText}|${cell.title || ''}|${cell.querySelectorAll('a,button').length}`).join('\t'));
+}).map((row) => [row.dataset.change, ...[...row.querySelectorAll('.tabulator-cell')].map((cell) => `${cell.innerText}|${cell.title || ''}|${cell.querySelectorAll('a,button').length}`)].join('\t'));
 
 function around() {
   return {
     status: document.querySelector('[data-role="table-shown"]')?.innerText,
+    changes: [...document.querySelectorAll('[data-role="change-switch"] > *')].map((part) => [part.innerText, part.getAttribute('aria-pressed')]),
     tabs: [...document.querySelectorAll('[role=tab]')].map((tab) => tab.innerText),
     panel: document.querySelector('[data-role="document-tab"]')?.innerText,
     validation: document.querySelector('#validation').innerText,
@@ -151,6 +152,31 @@ async function driveRelated({ page }) {
   console.log(`went to ${Math.min(count, 5)} of ${count} related elements and back`);
 }
 
+// The rows of each kind of change in a tab, with the details and the full list of changes of the first and the last one.
+async function driveChanges({ page, role, note, shot }, tab) {
+  for (const kind of ['added', 'removed', 'changed']) {
+    await role(`show-${kind}`).click();
+    await note(`${tab}: rows that were ${kind}`);
+    await shot(`${tab}-${kind}`);
+    const rows = page.locator('.tabulator-row');
+    for (const at of await rows.count() ? ['first', 'last'] : []) {
+      await rows[at]().locator('.tabulator-cell').nth(3).click({ position: { x: 8, y: 4 } });
+      await note(`${tab}: details of the ${at} row that was ${kind}`, () => page.evaluate(panel));
+      const open = rows[at]().locator('.cell-change button');
+      if (await open.count() === 0) continue;
+      await open.click();
+      await note(`${tab}: changes of the ${at} row`, () => page.locator('[data-role="cell-popup"]').innerText());
+      await role('cell-popup-close').click();
+    }
+    await page.goBack();
+    await note(`${tab}: back from a row that was ${kind}`);
+    await page.goForward();
+    await note(`${tab}: forward to it`);
+    await role(`show-${kind}`).click();
+  }
+  await note(`${tab}: all changes`);
+}
+
 async function drive(browser, side, file) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage(), log = [], errors = [], { keyboard } = page;
@@ -166,6 +192,7 @@ async function drive(browser, side, file) {
 
   await page.goto(pathToFileURL(resolve(file)).href);
   await page.waitForSelector('.tabulator-row');
+  const isDiff = await page.locator('[data-role="change-switch"]').count() > 0;
   const save = async () => {
     const [saved] = await Promise.all([page.waitForEvent('download'), role('export-json').click()]), path = `${shots}/${side}-${part}.json`;
     await saved.saveAs(path);
@@ -191,6 +218,11 @@ async function drive(browser, side, file) {
     await note(tab);
     await shot(tab);
     if (await page.locator('.tabulator-row').count() === 0) continue;
+    if (isDiff) {
+      await driveChanges({ page, role, note, shot }, tab);
+      sorts.push('change');
+      filters.push('change');
+    }
     for (const id of sorts) {
       await head(id).locator('.column-title').click();
       await note(`${tab}: sort by ${id}`);
@@ -269,7 +301,7 @@ async function drive(browser, side, file) {
   await note('forward');
   await role('scope-clear').click();
   await note('scope cleared');
-  await save();
+  if (!isDiff) await save();
   await role('menu').click();
   await page.locator('[data-lang="ja"]:visible').click();
   await role('menu').click();
