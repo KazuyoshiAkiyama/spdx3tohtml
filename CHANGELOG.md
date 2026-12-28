@@ -4,10 +4,20 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 
 ## Unreleased
 
-The page, the command, and the documents use one plain word for each thing, in English and in Japanese. A page of a document over the heap limit shows the details of an element. Every table shows a comment column, edits on the full graph are faster, and the license of each file of the project is declared.
+The page and the command run on a kernel in WebAssembly, written in Rust. The page of the AGL image SBOM, 83 MB, shows its rows in a third of the time, and the command converts it in half the time and memory. A document of up to the 4 GB of memory of WebAssembly opens with every feature. The page, the command, and the documents use one plain word for each thing, in English and in Japanese. The menu of a column heading sorts, copies, and clears a column.
 
 ### Breaking changes
 
+- The page needs WebAssembly. Every browser that 0.13.0 supported has it, unless a policy turns it off. The page then says so. If a server sends a `Content-Security-Policy` header with the page, that header must allow `'wasm-unsafe-eval'` in `script-src`. The page no longer needs `worker-src blob:`.
+- The command and `convert` need WebAssembly in Node.js. They do not run with `--jitless`. Under a limit of the address space (`ulimit -v`), allow about 12 GB for each conversion that runs at once. Where the kernel cannot start, the command says why and exits with code 3.
+- The command refuses these inputs with exit code 2. 0.13.0 converted them.
+  - An object in `@graph` that has a property twice. 0.13.0 kept the last value and warned.
+  - More than 64 levels of objects and arrays inside each other. The limit was 2,000.
+  - More than 4 MiB in one property, 32 KiB in an id, 64 characters in a number, or 1,024 bytes in a property name.
+  - More than 256 properties or 100 types in an object, 4,096 different property names in a document, or 512 MB in one object of `@graph`.
+  - Two byte order marks at the start.
+- A page stores its document in an internal form, which can change with each version. The parts format of 0.12.0 and 0.13.0 is gone, and so is its description. A program that read the parts of a page can read the file of **Export JSON-LD**.
+- A document that needs more than the 4 GB of memory of WebAssembly does not open. 0.13.0 opened such a page in Chromium with tables only. Divide the document into smaller ones.
 - The names in the markup of the page follow the words on the screen. No old name is kept, so a script or a stylesheet that finds a part of the page by one of these names needs the new name. The markup of the page is not promised, and its names can change between versions, as [the roadmap](docs/roadmap-v1.md#the-compatibility-promise-of-10) says.
 
   | Kind | 0.13.0 | Now |
@@ -80,7 +90,6 @@ The page, the command, and the documents use one plain word for each thing, in E
 
 ### Added
 
-- A page of a document over the heap limit shows the details of an element when you click its row, or **Details** on the Document tab. The heap limit is the JavaScript memory that the browser gives the page, and only Chromium tells it. The details panel shows the properties, the relationships, the license texts, and the related elements, and nothing can be edited. It has no **Copy element**, no reference warning, and no **Neighbors**. When the details need more than 64 parts of the document, or when the reference index did not fit in memory, the panel says that the relationships are not available and shows the rest. In 0.13.0 a click on a row showed nothing. [Convert a large input](docs/cli.md#convert-a-large-input) lists what such a page lacks.
 - Packages, Vulnerabilities, Files, Licenses, and Other show the comment of the element in a column, as Relationships did. The cell shows the first line. The details panel and a copy of the cell have the whole comment. A configuration file that lists the columns of a table shows the column only when it lists `comment`.
 - The menu that a right-click on a column heading opens has **Sort ascending**, **Sort descending**, **Copy column**, and **Show or hide columns**, and **Clear filter** when the column has a filter. **Copy column** copies the values of all pages of the table, as **Select column** and Ctrl+C do.
 - In Edit mode, the same menu has **Clear values**. It removes the values of the column from the rows that the table shows, on all pages. The page asks first and says how many elements lose a value. Names, ids, types, required values, and read-only elements stay. One **Undo** brings all values back.
@@ -112,7 +121,11 @@ The page, the command, and the documents use one plain word for each thing, in E
   | **Supplier** in Japanese, 供給者 | サプライヤー |
 
 - Japanese text says 文書, 要素, 関係, プロパティ, and 詳細パネル in place of ドキュメント, Element, Relationship, Property, and 詳細欄. The names of SPDX properties and classes stay in English.
-- While the page reads its parts, it says `Reading the document… (3 of 40 parts)` in place of `Reading part 3 of 40…`.
+- While the page opens, it names each step, such as `Preparing the tables… (step 2 of 2)`, in place of `Reading part 3 of 40…`.
+- A page that is damaged or cut off says `Cannot read the input. The file is damaged or cut off. Get it again`. In 0.13.0 a page whose download stopped early said that it was loading, without end.
+- The details panel of a page with `--view table` lists the names of the related elements, and a click on one goes to it. In 0.13.0 it gave only their number for each type of relationship.
+- An error in the input gives its place, such as `The input is not JSON, at byte 67` or `Each item of @graph must be an object, and item 2 is not`. The place follows the text of 0.13.0, except for a repeated key of the root, whose message is new.
+- A root key that is a whole number is accepted after other keys. It goes before them in the page and in each export, as in `JSON.parse`.
 - Messages of the command have new words. A script that searches standard error for the old text needs the new text. The exit codes do not change.
 
   | 0.13.0 | Now |
@@ -127,27 +140,17 @@ The page, the command, and the documents use one plain word for each thing, in E
 - The columns **Files** and **Dependencies** of Packages are wider by default, 120 and 164 pixels in place of 72 and 110, so that their headings fit. A configuration file that sets a width keeps it.
 - A configuration that lists `comment` now gets the built-in column in every table. Its cell shows the first line of the comment.
 - The icons of **Undo** and **Redo** are drawn anew, because their paths nearly matched those of another icon set.
-- Edits on the full graph, validation of a document with many issues, and the start of the page are faster. Each row compares one or two changes with the code just before them, so **Before** is not always the time of 0.13.0. The rows of the graph are medians of 5 runs in Chromium, and the others were measured in Node.js.
+- Large documents open and convert faster, with less memory. The times are medians of 7 runs, and of 5 runs for the 300,000 objects, in Chromium and in Node.js 26 on an AMD Ryzen 7 PRO 4750G. The AGL image SBOM has 83 MB, and the 300,000 objects come from `scripts/gen-large-fixture.mjs`.
 
-  | Step | Before | After |
+  | Step | 0.13.0 | Now |
   | --- | --- | --- |
-  | An edit on the full graph of the AGL image SBOM, 83 MB | 944 ms | 765 ms |
-  | Undo of that edit | 720 ms | 544 ms |
-  | Redo of that edit | 679 ms | 523 ms |
-  | Open the graph of a scope while the full graph is shown | 1,022 ms | 280 ms |
-  | Validation of 20,000 packages with 80,000 issues | 6.5 s | 2.2 s |
-  | The index of the AGL image SBOM when the page opens | 553 ms | 413 ms |
-  | The first list of suggestions for a name in a cell editor | 37 ms | 57 ms |
+  | Open the page of the AGL image SBOM until the rows show | 1,999 ms | 655 ms |
+  | Convert the AGL image SBOM | 1.37 s, 352 MiB | 0.74 s, 164 MiB |
+  | `rehash` of the AGL image SBOM | 1.66 s, 390 MiB | 0.63 s, 175 MiB |
+  | Convert 300,000 objects, 85 MB | 1.76 s, 315 MiB | 1.05 s, 187 MiB |
+  | Size of the page of the AGL image SBOM | 10.9 MB | 8.6 MB |
 
-  The last step is slower, because the page now builds a list when you open it and not before. The computation of three rare sequences of steps that switch between the full graph, the simplified graph, and other scopes is 0.09 to 0.21 s slower on the AGL image SBOM.
-- The table appears sooner, because the page checks the document only after it shows the rows. In return, the result of the validation comes 10 to 13 ms later on small documents, which say `Validating` for a moment first, and up to a second later in a tab that is not visible. On the AGL image SBOM the time of the result did not change by more than the runs differ. The times are medians in Chromium from the start of the load: 25 runs for the first two documents, and 15 runs on a machine with other work for the AGL image SBOM.
-
-  | Document | Rows before | Rows now | Result before | Result now |
-  | --- | --- | --- | --- | --- |
-  | `fixtures/minimum-elements.spdx.json`, 8 KB | 181 ms | 170 ms | 177 ms | 188 ms |
-  | `fixtures/rich-sample.spdx.json` | 178 ms | 155 ms | 178 ms | 188 ms |
-  | The AGL image SBOM, 83 MB | 1,288 ms | 1,227 ms | 1,722 ms | 1,730 ms |
-
+  Small documents are a little slower and larger, because each page contains the kernel. The rows of `fixtures/rich-sample.spdx.json` show after 304 ms in place of 283 ms, and its page has 2.5 MB in place of 2.1 MB. The command takes about 10 ms longer for a document of 8 KB. On a document of 1.4 GB, the longest stop while the page opens and a jump to a related element take 7 to 11 ms longer.
 - [REUSE.toml](REUSE.toml) gives the copyright holder and the license of each file, and the npm package contains the texts in `LICENSES/`. The dialog **Licenses** of the page and [THIRD-PARTY.md](THIRD-PARTY.md) now credit spdx3-spreadsheet under CC-BY-4.0, the cardinality rules of the SPDX 3.0.1 model, and the OpenVEX schema. The front page of the examples states the licenses of the pages.
 
 ### Fixed
@@ -155,7 +158,6 @@ The page, the command, and the documents use one plain word for each thing, in E
 - A table with rows of unequal height, such as rows with and without a chip, no longer goes blank when you scroll back up.
 - A type that you choose in the type filter less than 200 ms after you type in the search field is no longer lost.
 - A table keeps its sideways place when two columns are hidden in quick succession.
-- **Copy cell** on the page of a document over the heap limit says that the cell was copied, or that the browser did not allow the copy.
 - A relationship with very many licenses no longer slows the tables. One with 50,000 declared licenses took 3.7 s.
 - When you choose the root elements of a collection after a delete, the page no longer replaces a `rootElement` that has a read-only element written inside it. The page keeps the value and says that elements of the Security profile are read-only. In 0.13.0 the page replaced the value, and that element was lost without a message.
 - An export that fails says so, with the reason. Before, nothing happened on the page. When the chosen file cannot be written, the page also says that the browser was asked to download the page instead.

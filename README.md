@@ -13,9 +13,11 @@ Try the [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/).
 
 ## Install
 
-The command needs Node.js 22 or later.
+The command needs Node.js 22 or later, with WebAssembly, so it does not run with `--jitless`.
 
-The page stores the document compressed with gzip and needs Chrome 100, Edge 100, Firefox 113, Safari 16.4, or newer. See [The page is compressed](docs/cli.md#the-page-is-compressed).
+The page needs Chrome 100, Edge 100, Firefox 113, Safari 16.4, or newer, with WebAssembly. If a server sends the page with a `Content-Security-Policy` header of its own, that header must allow `'wasm-unsafe-eval'`. See [The page is compressed](docs/cli.md#the-page-is-compressed).
+
+The page and the command read the document with a kernel that is written in Rust and compiled to WebAssembly. Each page contains it. A document can use up to 4 GB of the memory of the kernel. See [Convert a large input](docs/cli.md#convert-a-large-input).
 
 ```sh
 npx spdx3tohtml input.spdx3.json     # run without installing
@@ -49,7 +51,7 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 
 ## Input
 
-The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown properties and extension-profile keys as they are. It does not read SPDX 2.x.
+The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown properties and extension-profile keys as they are. It does not read SPDX 2.x. It refuses input that no real SBOM has, such as more than 64 levels of nesting or a property that an object has twice. See [the limits](docs/cli.md#convert-a-large-input).
 
 ## The page
 
