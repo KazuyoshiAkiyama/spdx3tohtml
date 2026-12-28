@@ -331,6 +331,56 @@ fn name_card(members: &[Member], names: &[Cow<str>], ranks: &[u32], roles: &Role
     }
 }
 
+/// The packages with one maker, and what each card has beside them. `Member::name` is a place in the names.
+fn gather<'a>(tabs: &'a Tabs, links: &Links, roles: &Roles) -> (Vec<Member>, Vec<Cow<'a, str>>) {
+    let main = roles.nodes(Role::Main);
+    let mut sets = Sets((0..tabs.node_end() as u32).collect());
+    for &package in &main {
+        let recipes = joined_to(&links.recipes, package);
+        for maker in recipes.into_iter().chain(links.builds(package)) {
+            sets.join(package, maker);
+        }
+    }
+    let mut in_sets: Pairs = main.iter().map(|&node| (sets.find(node), node)).collect();
+    in_sets.sort_unstable();
+    let (mut members, mut names) = (Vec::new(), Vec::new());
+    for (card, set) in (0..).zip(in_sets.chunk_by(|a, b| a.0 == b.0)) {
+        let mut joined: [Vec<u32>; SECTIONS.len()] = Default::default();
+        for &(_, node) in set {
+            joined[INSTALLED as usize].push(node);
+            joined[BUILD as usize].extend(joined_to(&links.recipes, node));
+            joined[BUILD as usize].extend(links.builds(node));
+            joined[SOURCES as usize].extend(joined_to(&links.packaged, node));
+            joined[DISTRIBUTION as usize].extend(joined_to(&links.artifacts, node));
+        }
+        let builds = distinct(joined[BUILD as usize].iter().copied());
+        for build in builds {
+            let mut inputs = joined_to(&links.inputs, build);
+            inputs.retain(|&input| !links.is_product(tabs, input));
+            joined[SOURCES as usize].extend(inputs);
+        }
+        for (section, nodes) in (0..).zip(joined) {
+            for node in distinct(nodes.into_iter()) {
+                let label = tabs.node_label(node).map(|label| label.to_str());
+                let label = label.unwrap_or_default();
+                let is_build = section == BUILD && roles.0[node as usize].is_none();
+                let of_recipe =
+                    is_build.then(|| label.split(':').next().unwrap_or_default().to_string());
+                members.push(Member {
+                    card,
+                    section,
+                    node,
+                    is_inferred: false,
+                    name: names.len() as u32,
+                });
+                names.push(label);
+                names.extend(of_recipe.map(Cow::from));
+            }
+        }
+    }
+    (members, names)
+}
+
 impl Cards {
     /// Without ranks, the answer is the names that need them.
     pub fn new<'a>(
@@ -354,51 +404,7 @@ impl Cards {
         roots.retain(|&root| is_package[root as usize]);
         let (roles, guesses) = Roles::new(tabs, &mut links, &packages, &roots);
 
-        let mut sets = Sets((0..tabs.node_end() as u32).collect());
-        let main = roles.nodes(Role::Main);
-        for &package in &main {
-            let recipes = joined_to(&links.recipes, package);
-            for maker in recipes.into_iter().chain(links.builds(package)) {
-                sets.join(package, maker);
-            }
-        }
-        let mut in_sets: Pairs = main.iter().map(|&node| (sets.find(node), node)).collect();
-        in_sets.sort_unstable();
-        let (mut members, mut names) = (Vec::new(), Vec::new());
-        for (card, set) in (0..).zip(in_sets.chunk_by(|a, b| a.0 == b.0)) {
-            let mut joined: [Vec<u32>; SECTIONS.len()] = Default::default();
-            for &(_, node) in set {
-                joined[INSTALLED as usize].push(node);
-                joined[BUILD as usize].extend(joined_to(&links.recipes, node));
-                joined[BUILD as usize].extend(links.builds(node));
-                joined[SOURCES as usize].extend(joined_to(&links.packaged, node));
-                joined[DISTRIBUTION as usize].extend(joined_to(&links.artifacts, node));
-            }
-            let builds = distinct(joined[BUILD as usize].iter().copied());
-            for build in builds {
-                let mut inputs = joined_to(&links.inputs, build);
-                inputs.retain(|&input| !links.is_product(tabs, input));
-                joined[SOURCES as usize].extend(inputs);
-            }
-            for (section, nodes) in (0..).zip(joined) {
-                for node in distinct(nodes.into_iter()) {
-                    let label = tabs.node_label(node).map(|label| label.to_str());
-                    let label = label.unwrap_or_default();
-                    let is_build = section == BUILD && !is_package[node as usize];
-                    let of_recipe =
-                        is_build.then(|| label.split(':').next().unwrap_or_default().to_string());
-                    members.push(Member {
-                        card,
-                        section,
-                        node,
-                        is_inferred: false,
-                        name: names.len() as u32,
-                    });
-                    names.push(label);
-                    names.extend(of_recipe.map(Cow::from));
-                }
-            }
-        }
+        let (mut members, names) = gather(tabs, &links, &roles);
         let Some(ranks) = rank(&names) else {
             return Err(names);
         };
