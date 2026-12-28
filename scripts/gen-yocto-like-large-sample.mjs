@@ -395,7 +395,7 @@ VULNERABILITIES.forEach(({ number, statements }, index) => {
   }, CI_SECURITY);
   for (const { name, status } of statements) {
     relate(RECIPE[name], 'hasAssociatedVulnerability', node, {}, 'Relationship', CI_SECURITY);
-    const to = [RECIPE[name], ...PACKAGES[name].slice(0, 4)];
+    const to = RECIPE[name];
     if (status === 'patched') {
       const fix = vex('Fixed', 'fixedIn', node, to, { security_statusNotes: `fix-file-included: ${number}.patch` });
       relate(fix, 'patchedBy', PATCHES.get(`${name} ${number}`), { scope: 'build' }, 'LifecycleScopedRelationship', CI_SECURITY);
@@ -410,7 +410,7 @@ VULNERABILITIES.forEach(({ number, statements }, index) => {
   }
   if (index % 4 !== 3) {
     const [vector, score, severity] = pick(`vector ${number}`, VECTORS);
-    assess('CvssV3', 'hasAssessmentFor', node, PACKAGES[statements[0].name][0], { security_score: score, security_severity: severity, security_vectorString: `CVSS:3.1/${vector}` });
+    assess('CvssV3', 'hasAssessmentFor', node, RECIPE[statements[0].name], { security_score: score, security_severity: severity, security_vectorString: `CVSS:3.1/${vector}` });
   }
 });
 
