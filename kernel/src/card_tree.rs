@@ -4,12 +4,13 @@ use crate::cards::{Card, Cards, INSTALLED, Links, Member, Pairs, SECTIONS, joine
 use crate::graph::NONE;
 use crate::packages::nodes_of;
 use crate::state::{weights_of, with, words_of};
-use crate::tabs::{Fact, Property, Tabs, join, seconds};
+use crate::tabs::{Fact, Property, Tabs, join};
 use spdx3_rs::json_string;
+use std::cell::Cell;
 use std::collections::BTreeSet;
 
-/// How many more nodes than the document has the search for the contents of the roots can visit.
-const MOST_REPEATED: usize = 1_000_000;
+/// How many steps the search for the contents of the roots can take more than once.
+const MOST_REPEATED: usize = 4_000_000;
 
 pub struct Tree {
     /// A card and one below it.
@@ -40,6 +41,108 @@ fn tops(mut cards: Vec<u32>, next: &dyn Fn(u32) -> Vec<u32>) -> Vec<u32> {
         cards.reverse();
     }
     cards
+}
+
+/// What the contents of the roots depend on.
+struct Roots<'a> {
+    tabs: &'a Tabs,
+    links: &'a Links,
+    card_of: &'a [u32],
+    /// A card and a root on it, sorted.
+    in_cards: &'a Pairs,
+    /// A card and one that it depends on, sorted.
+    children: &'a Pairs,
+}
+
+impl Roots<'_> {
+    fn by_card(&self) -> impl Iterator<Item = (u32, Vec<u32>)> {
+        let of_cards = self.in_cards.chunk_by(|a, b| a.0 == b.0);
+        of_cards.map(|roots| (roots[0].0, roots.iter().map(|&(_, root)| root).collect()))
+    }
+
+    fn contained(&self, node: u32) -> Vec<u32> {
+        nodes_of(self.tabs.joined(node, Fact::Contains)).collect()
+    }
+
+    fn products(&self, roots: &[u32]) -> impl Iterator<Item = u32> {
+        let inputs = self.links.inputs(roots).into_iter();
+        inputs.filter(|&input| self.links.is_product(self.tabs, input))
+    }
+
+    /// Each card with a root and all that its roots contain, at any depth. None if the roots share so much that this takes too long.
+    fn contents(&self, is_child: &[bool]) -> Option<Pairs> {
+        let steps = Cell::new(0);
+        let count = |list: Vec<u32>| {
+            steps.set(steps.get() + 1 + list.len());
+            list
+        };
+        // One search over the whole document takes up to four steps for each of its parts.
+        let most = 4 * (self.card_of.len() + self.children.len()) + MOST_REPEATED;
+        let mut pairs = Vec::new();
+        for (card, roots) in self.by_card() {
+            let mut held = BTreeSet::new();
+            for &root in &roots {
+                walk(root, &mut held, &|node| count(self.contained(node)));
+            }
+            held.extend(self.products(&roots));
+            let mut contents: BTreeSet<u32> = held
+                .into_iter()
+                .map(|node| self.card_of[node as usize])
+                .filter(|&other| other != NONE && other != card)
+                .collect();
+            // What the card depends on is no content. The search ends when only cards are left that nothing depends on.
+            let mut sought = contents
+                .iter()
+                .filter(|&&card| is_child[card as usize])
+                .count();
+            let (mut reached, mut at) = (vec![card], 0);
+            let mut seen = BTreeSet::from([card]);
+            while let Some(&card) = reached.get(at)
+                && sought > 0
+            {
+                sought -= contents.remove(&card) as usize;
+                let children = count(joined_to(self.children, card)).into_iter();
+                reached.extend(children.filter(|&child| seen.insert(child)));
+                at += 1;
+            }
+            let first = tops(contents.iter().copied().collect(), &|card| {
+                let mut inside = count(joined_to(self.children, card));
+                inside.retain(|child| contents.contains(child));
+                inside
+            });
+            pairs.extend(first.into_iter().map(|child| (card, child)));
+            if steps.get() > most {
+                return None;
+            }
+        }
+        Some(pairs)
+    }
+
+    /// Each card in a root and what it contains itself. A node without a card is passed through once.
+    fn steps(&self) -> Pairs {
+        let mut pairs = Vec::new();
+        for (card, roots) in self.by_card() {
+            let products = self.products(&roots);
+            pairs.extend(products.map(|node| (card, self.card_of[node as usize])));
+        }
+        let mut open = self.in_cards.clone();
+        let mut seen: BTreeSet<u32> = open.iter().map(|&(_, root)| root).collect();
+        while let Some((card, node)) = open.pop() {
+            for inner in self.contained(node) {
+                let own = self.card_of[inner as usize];
+                pairs.push((card, own));
+                if seen.insert(inner) {
+                    open.push((if own == NONE { card } else { own }, inner));
+                }
+            }
+        }
+        pairs.retain(|&(card, child)| {
+            child != NONE && child != card && self.children.binary_search(&(card, child)).is_err()
+        });
+        pairs.sort_unstable();
+        pairs.dedup();
+        pairs
+    }
 }
 
 impl Tree {
@@ -76,64 +179,21 @@ impl Tree {
             .map(|&root| (card_of[root as usize], root))
             .collect();
         in_cards.sort_unstable();
-        let is_root: BTreeSet<u32> = roots.iter().copied().collect();
-        let most = card_of.len() + MOST_REPEATED;
-        // Below each card with a root, what its roots contain. None if that visits more than `most` nodes.
-        let contents = |most: usize, stops_at_roots: bool| {
-            let mut visited = 0;
-            let of_cards = in_cards.chunk_by(|a, b| a.0 == b.0).map(|of_card| {
-                let card = of_card[0].0;
-                let mut held = BTreeSet::new();
-                for &(_, root) in of_card {
-                    walk(root, &mut held, &|node| {
-                        let is_other = card_of[node as usize] != card && is_root.contains(&node);
-                        match stops_at_roots && is_other {
-                            true => Vec::new(),
-                            false => nodes_of(tabs.joined(node, Fact::Contains)).collect(),
-                        }
-                    });
-                }
-                visited += held.len();
-                (visited <= most).then_some((of_card, held))
-            });
-            of_cards.collect::<Option<Vec<_>>>()
+        let mut tops_of_roots: Vec<u32> = in_cards.iter().map(|&(card, _)| card).collect();
+        tops_of_roots.dedup();
+        let roots = Roots {
+            tabs,
+            links,
+            card_of,
+            in_cards: &in_cards,
+            children: &children,
         };
-        let contents = contents(most, false)
-            .or_else(|| contents(usize::MAX, true))
-            .expect("the second search has no limit");
-        let mut tops_of_roots = Vec::new();
-        for (of_card, mut held) in contents {
-            let card = of_card[0].0;
-            tops_of_roots.push(card);
-            let of_card: Vec<u32> = of_card.iter().map(|&(_, root)| root).collect();
-            let inputs = links.inputs(&of_card).into_iter();
-            held.extend(inputs.filter(|&input| links.is_product(tabs, input)));
-            let mut contents: BTreeSet<u32> = held
+        let contents = roots.contents(&is_child).unwrap_or_else(|| roots.steps());
+        edges.extend(
+            contents
                 .into_iter()
-                .map(|node| card_of[node as usize])
-                .filter(|&other| other != NONE && other != card)
-                .collect();
-            // What the card depends on is no content. The search ends when only cards are left that nothing depends on.
-            let mut sought = contents
-                .iter()
-                .filter(|&&card| is_child[card as usize])
-                .count();
-            let (mut reached, mut at) = (vec![card], 0);
-            let mut seen = BTreeSet::from([card]);
-            while let Some(&card) = reached.get(at)
-                && sought > 0
-            {
-                sought -= contents.remove(&card) as usize;
-                reached.extend(seconds(&children, card).filter(|&child| seen.insert(child)));
-                at += 1;
-            }
-            let first = tops(contents.iter().copied().collect(), &|card| {
-                let mut inside = joined_to(&children, card);
-                inside.retain(|child| contents.contains(child));
-                inside
-            });
-            edges.extend(first.into_iter().map(|child| (card, child, NONE)));
-        }
+                .map(|(card, child)| (card, child, NONE)),
+        );
         edges.sort_unstable();
         children = edges
             .iter()

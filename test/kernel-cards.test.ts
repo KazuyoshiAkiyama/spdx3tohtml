@@ -341,19 +341,25 @@ describe('the tree', () => {
     }
   });
 
-  it('has the contents of an inner root only below it if thousands of roots contain each other', () => {
+  it('has below each card only what it contains itself if thousands of roots share their contents', () => {
     const ids = (count: number, name: string) => Array.from({ length: count }, (_, at) => `${name}${at}`);
-    const nested = (roots: string[], parts: string[], ...contains: Item[][]) => opened(root(...roots), installs(...roots, ...parts), ...contains);
-    const chain = (count: number) => { const all = ids(count, 'd'); return nested(all, [], all.slice(1).map((id, at) => joins(all[at]!, 'contains', id))); };
-    assert.equal(chain(1000).below('d0').length, 999);
-    const tops = ids(1000, 't'), parts = ids(10_000, 'p');
-    const large = [chain(17_000), nested(['box', ...tops], parts, [joins('box', 'contains', ...parts), ...tops.map((id) => joins(id, 'contains', 'box'))])];
-    for (const [at, first, inner] of [[0, 'd0', 'd1'], [1, 't0', 'box']] as const) {
-      const doc = large[at]!, start = performance.now();
+    const chain = (count: number) => { const all = ids(count, 'd'); return opened(root(...all), installs(...all), all.slice(1).map((id, at) => joins(all[at]!, 'contains', id))); };
+    const full = chain(1000);
+    assert.equal(childrenOf(full.kernel, cardOf(full.kernel, full.node('d0'))!, 0, 1).total, 999);
+    // Roots over one box, which can be a root too. Each part depends on the next ones.
+    const box = (roots: number, count: number, isRoot: boolean, dependencies = 0) => {
+      const tops = ids(roots, 't'), parts = ids(count, 'p');
+      return opened(root(...tops, ...(isRoot ? ['box'] : [])), installs('box', ...tops, ...parts), joins('box', 'contains', ...parts), tops.map((id) => joins(id, 'contains', 'box')),
+        dependencies === 0 ? [] : parts.map((id, at) => joins(id, 'dependsOn', ...ids(dependencies, '').map((_, by) => parts[(at + by + 1) % count]!))));
+    };
+    for (const [make, first, inner] of [[() => chain(17_000), 'd0', 'd1'], [() => box(1000, 10_000, true), 't0', 'box'], [() => box(8200, 17_000, false), 't0', 'box'], [() => box(95, 10_000, true, 20), 't0', 'box']] as const) {
+      const doc = make(), start = performance.now();
       assert.equal(cardFacts(doc.kernel).outside, 0);
-      // 0.1 s. Without a limit, the chain ends in a trap and the other takes 4 s.
-      assert.ok(performance.now() - start < 2000, first);
-      assert.deepEqual(doc.names(childrenOf(doc.kernel, cardOf(doc.kernel, doc.node(first))!, 0, 5)), [inner]);
+      // 0.1 to 0.7 s. Without a limit, 4 s to a trap.
+      assert.ok(performance.now() - start < 2500, `${first} ${performance.now() - start}`);
+      const card = (id: string) => cardOf(doc.kernel, doc.node(id))!;
+      assert.deepEqual(doc.names(childrenOf(doc.kernel, card(first), 0, 5)), [inner]);
+      if (inner === 'box') assert.ok(childrenOf(doc.kernel, card('box'), 0, 5).total >= 10_000);
     }
   });
 
