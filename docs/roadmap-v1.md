@@ -18,11 +18,12 @@ A point that the owner did not decide is listed under [Open questions](#open-que
 | [0.11.0](#0110-optimization-fixes-and-the-audit) | Released with a part of its plan. The stream conversion of large inputs, the browser history, adding and deleting rows and moving a node in Edit mode, the strict root, the light and heavy tests, and some optimizations. The fuzz testing and the compatibility audit did not run, and [open question 46](#open-questions) asks where the rest of the plan goes. |
 | [0.12.0](#0120-the-page-in-parts-and-the-fixes-of-the-bug-hunt) | The page in parts, the tables in pages, the conversion that always streams, and the fixes of the defect search of 2026-12-21. The features that a document over the heap limit still lacks are not in it. |
 | [0.13.0](#0130-export-the-javascript-api-and-a-very-large-page) | The Export names, the JavaScript API, the page in a frame, `rehash` through a temporary file, and a faster page for a very large document. The features that a document over the heap limit still lacks are not in it. |
+| [0.14.0](#0140-the-kernel-in-webassembly) | The page and the command on a kernel in WebAssembly, every feature for a document over the heap limit, and the menu of a column heading. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
 Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. 0.11.0 is released with no part complete. Each of its parts also keeps its plan and starts with its status.
 
-0.12.0 and 0.13.0 have no parts. Each section says what the release delivers and what remains.
+0.12.0, 0.13.0, and 0.14.0 have no parts. Each section says what the release delivers and what remains.
 
 Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
@@ -618,6 +619,21 @@ A question for later, not for 0.14.0: whether to document the form in which a pa
 - The page of the AGL SBOM 17 times, 1.4 GB, opens its large tabs without a crash, and a large page searches, switches tabs, and validates faster.
 
 The work on the page in parts that the section of 0.12.0 lists remains. The owner has given it no release and no date.
+
+## 0.14.0: The kernel in WebAssembly
+
+**Status.** The plan is to release 0.14.0 when the page and the command run on the kernel alone. They do. [CHANGELOG.md](../CHANGELOG.md) lists what 0.14.0 contains.
+
+0.14.0 delivers these parts:
+
+- One kernel, written in Rust and compiled to WebAssembly, reads the document for the page, the command, and `convert`. The code in TypeScript that it replaced is only in the tests.
+- A document that needs up to the 4 GB of memory of WebAssembly opens with every feature. A larger one does not open.
+- The menu of a column heading sorts, copies, and clears a column.
+
+These points remain:
+
+- The view of packages comes after 0.14.0.
+- An address with more than 1,000 values of a filter is written after the table is drawn, so a **Back** before that goes back one step too far.
 
 ## 1.0.0: the compatibility declaration
 
