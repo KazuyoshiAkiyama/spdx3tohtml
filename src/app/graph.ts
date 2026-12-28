@@ -681,7 +681,7 @@ function connectLayer(
   let pending = false;
   let pressed: Point | null = null;
 
-  const pointOf = (event: PointerEvent): Point => {
+  const pointOf = (event: MouseEvent): Point => {
     const bounds = container.getBoundingClientRect();
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   };
@@ -750,6 +750,18 @@ function connectLayer(
     handle.setPointerCapture(event.pointerId);
     start();
     track(pressed);
+  });
+  // It comes only without a pointerdown, which cancels it. WebKit sends none for the first press after a drag from the palette.
+  handle.addEventListener('mousedown', (event) => {
+    if (source === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (pending) {
+      stop();
+      return;
+    }
+    start();
+    track(pointOf(event));
   });
   handle.addEventListener('pointermove', (event) => {
     if (pending && pressed) track(pointOf(event));
