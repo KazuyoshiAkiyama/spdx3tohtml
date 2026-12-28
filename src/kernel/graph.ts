@@ -100,7 +100,6 @@ function drawnGraph({ calls: { list, text: allText } }: Kernel, kind: GraphStyle
   // Those of neighbors come in no order. The order is that of localeCompare, which only JavaScript has.
   const places = Array.from({ length: edges.length / 4 }, (_, at) => 4 * at), indexOf = (at: number): number => (edges[at + 3] === NONE ? -1 : edges[at + 3]!);
   if (isNeighbors) places.sort((a, b) => edges[a]! - edges[b]! || edges[a + 1]! - edges[b + 1]! || labels[edges[a + 2]!]!.localeCompare(labels[edges[b + 2]!]!) || indexOf(a) - indexOf(b));
-  // The ids are those of src/model/presentation.ts and neighbor-graph.ts.
   const endsOf = (source: string, target: string, relationship: number): string => {
     if (kind === 'full') return source === `n${relationship}` ? `t-${target}` : `f-${source}`;
     return isNeighbors || !source.startsWith('n') || !target.startsWith('n') ? `${source}-${target}` : `${source.slice(1)}-${target.slice(1)}`;

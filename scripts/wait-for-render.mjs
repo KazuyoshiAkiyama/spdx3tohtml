@@ -40,7 +40,7 @@ export function trackPending() {
       reject(new Error(`the page did not stop changing in ${limit} ms, still pending: ${left.join(' | ') || (drawn() ? 'nothing, but it draws no frames' : 'the shell of the page')}`));
     }, limit);
     // The page decompresses its document before it draws its shell, and nothing here tracks that work.
-    const drawn = () => document.querySelector('[data-role="app-title"], .large-notice') !== null;
+    const drawn = () => document.querySelector('[data-role="app-title"]') !== null;
     let quiet = 0;
     const look = () => {
       quiet = pending.size === 0 && drawn() ? quiet + 1 : 0;

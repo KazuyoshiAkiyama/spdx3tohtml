@@ -599,16 +599,7 @@ Risks:
 - 13 of the 14 defects of the bug hunt of 2026-12-21 have fixes. The owner accepted the last one, an edited text that gets LF line breaks, as it is.
 - The page runs the code of the graph only when it first draws the graph. [Size limits](size-limits.md) derives the limits of the page bundles, and over a limit means cutting code.
 
-This work on the page in parts remains. The owner has given it no release and no date. Each item makes a feature work on a document over the heap limit:
-
-- The neighbor graph, the copy of the whole element, and the relationships of an element that very many relationships refer to. The details panel itself, with the related elements and the license texts, is done and is not released yet.
-- Search, sort, filter, the values of a column filter, and the suggestions of the cell editor.
-- The graph.
-- Validation.
-- The VEX tab and the VEX badges.
-- Edit and export.
-- The comparison of `--diff`.
-- Last, the removal of the check of the heap limit and of the second way of reading a document.
+0.14.0 replaces the page in parts with the page on the kernel, which has every feature on a document of any size that fits the 4 GB of memory of WebAssembly.
 
 1.0.0 is a separate, later release.
 

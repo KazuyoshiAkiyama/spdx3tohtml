@@ -186,7 +186,7 @@ describe('run', () => {
   it('writes nothing more after a signal', async () => {
     const cwd = tempDir('spdx3-signal-'), controller = new AbortController(), kernel = assets.kernel(), { exports } = kernel.start(), io = streams();
     let images = 0;
-    // Only the conversion on the kernel makes an image, and it makes it while it writes.
+    // The image is made while the page is written.
     const image = (): void => { images += 1; (exports['image'] as () => void)(); };
     const counting = { ...assets, kernel: () => ({ ...kernel, start: () => ({ exports: { ...exports, image } }) as WebAssembly.Instance }) };
     async function* stdin(): AsyncGenerator<string> {
@@ -199,7 +199,6 @@ describe('run', () => {
 
   it('says why WebAssembly cannot start, with exit code 3', async () => {
     const cwd = tempDir('spdx3-start-'), io = streams();
-    // Only the conversion on the kernel starts it. The other one fails at the license texts.
     const failing = (): never => { throw new StartError('Start Node.js without --jitless'); };
     const text = JSON.stringify({ '@graph': [{ type: 'simplelicensing_LicenseExpression', simplelicensing_licenseExpression: 'MIT' }] });
     const code = await run(['-o', 'out.html'], { stdin: [text], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false }, { ...assets, kernel: failing, licenseTexts: failing });

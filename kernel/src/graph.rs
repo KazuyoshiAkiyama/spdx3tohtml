@@ -1,4 +1,4 @@
-//! The nodes and edges of a graph, with the rules of src/model/presentation.ts and scope.ts.
+//! The nodes and edges of a graph, with the rules of presentation.ts and scope.ts in the TypeScript that the tests compare it with.
 //! A node has a key: the number of an element, or one from `Tabs::node_end` on for an `Outside`.
 
 use crate::labels::Labels;

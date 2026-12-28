@@ -221,13 +221,13 @@ The command reads the input in pieces, and no step keeps the document or the pag
 
 The page opens a document of any size with every feature, as long as the kernel holds it in memory. The memory of WebAssembly is at most 4 GB, and undo steps and a comparison need memory too. When the memory is full, the page says `The page stopped because of a fault or because the memory was full. Reload it to go on. Changes that were not exported are lost`.
 
-These are the times and the peak memory of the command for two documents that `scripts/gen-large-fixture.mjs` writes, for version 0.13.0 and for version 0.14.0. Each is the median of 5 runs, with the two versions run in turn, on an AMD Ryzen 7 PRO 4750G under Linux with Node.js 26.15.1. The `rehash` row is one run.
+These are the times and the peak memory of the command for two documents that `scripts/gen-large-fixture.mjs` writes, for version 0.13.0 and for version 0.14.0. Each is the median of 5 runs, with the two versions run in turn, on an AMD Ryzen 7 PRO 4750G under Linux with Node.js 26.15.1.
 
 | Input | 0.13.0 | 0.14.0 |
 | --- | --- | --- |
-| 10,000 objects, 2.8 MB | 220 ms, 128 MiB | 220 ms, 114 MiB |
-| 300,000 objects, 85 MB | 1.86 s, 328 MiB | 2.49 s, 186 MiB |
-| `rehash` of the 300,000 objects | 2.24 s, 369 MiB | 1.03 s, 212 MiB |
+| 10,000 objects, 2.8 MB | 200 ms, 124 MiB | 160 ms, 115 MiB |
+| 300,000 objects, 85 MB | 1.76 s, 315 MiB | 1.05 s, 187 MiB |
+| `rehash` of the 300,000 objects | 2.77 s, 478 MiB | 1.01 s, 211 MiB |
 
 Node.js needs address space for the kernel: with a limit of the address space (`ulimit -v`), allow about 12 GB for each conversion that runs at once. The command does not run with `--jitless`, which turns WebAssembly off.
 
@@ -304,8 +304,8 @@ A code covers every file that the package contains, including a file inside a di
 | --- | --- |
 | 0 | Success. |
 | 1 | The arguments are wrong. |
-| 2 | The input is wrong: it cannot be read, it is not JSON, a key of the root repeats or is a whole number out of order, `@graph` is not an array of objects, or a value is nested more than 2,000 levels deep. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. The input is too large for one string: see [Convert a large input](#convert-a-large-input). Nothing is written. |
+| 2 | The input is wrong: it cannot be read, it is not JSON, a key repeats in an object, `@graph` is not an array of objects, or a value is over a limit, such as 64 levels of nesting. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
 | 3 | Writing or serving failed. For example, the output path is a folder or a loop of symbolic links, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full: see [Convert a large input](#convert-a-large-input). |
 | 130 | SIGINT stopped the command before it wrote the output. |
-| 134 | Node.js ran out of memory and aborted. `rehash` and the older document of `--diff` keep the whole document in memory. [Convert a large input](#convert-a-large-input) gives the memory that they need. |
+| 134 | Node.js ran out of memory and aborted. |
 | 143 | SIGTERM stopped the command before it wrote the output. |
