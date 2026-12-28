@@ -304,7 +304,7 @@ export async function mountStoredDocument(root: HTMLElement, doc: StoredDocument
 
   function model(): TablePageModel {
     const rows = rowListOf(current);
-    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'detailsPanel' }), sort: null, selected, selectedRowKey: null, scope: null, graphFilter: NO_GRAPH_FILTER, panel: panel ?? [], document: doc.columns.tabRows.document[0] ?? null, diff: null };
+    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'detailsPanel' }), sort: null, selected, selectedRowKey: null, scope: null, graphFilter: NO_GRAPH_FILTER, panel: panel ?? [], document: doc.columns.tabRows.document[0] ?? null, scopeAt: null, diff: null };
   }
 
   function draw(): void {

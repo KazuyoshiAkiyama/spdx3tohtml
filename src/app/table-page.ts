@@ -131,6 +131,8 @@ export interface TablePageModel {
   selected: number | null;
   selectedRowKey: string | null;
   scope: string | null;
+  // The scope as a place in the document, which a new name leaves as it is.
+  scopeAt: number | null;
   graphFilter: Filter;
   panel: readonly DocumentSection[];
   document: number | null;
@@ -252,7 +254,7 @@ export function columnCheck(layout: TableLayout): (tab: GridTab, id: string) => 
 
 function resetsPage(before: TablePageModel | null, next: TablePageModel): boolean {
   return before === null || before.tab !== next.tab || before.filters !== next.filters || before.search !== next.search || before.sort !== next.sort
-    || before.scope !== next.scope || before.graphFilter.query !== next.graphFilter.query || before.graphFilter.type !== next.graphFilter.type;
+    || (before.scope !== next.scope && before.scopeAt !== next.scopeAt) || before.graphFilter.query !== next.graphFilter.query || before.graphFilter.type !== next.graphFilter.type;
 }
 
 export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout: TableLayout, handlers: TablePageHandlers): TablePage {

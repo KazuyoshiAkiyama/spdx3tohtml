@@ -28,7 +28,7 @@ interface Picked {
   written: string | null;
 }
 
-function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null, title = 'spdx3tohtml', source = SOURCE, framed = false, writeError?: Error) {
+function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null, title = 'spdx3tohtml', source = SOURCE, framed = false, write?: () => Promise<void>) {
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
@@ -44,7 +44,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
       pick: async (proposed) => {
         const pick: Picked = { proposed, written: null };
         picks.push(pick);
-        if (writeError) return { name: 'mine.html', write: () => Promise.reject(writeError) };
+        if (write) return { name: 'mine.html', write };
         const name = choose(proposed);
         return name === null ? null : { name, write: async (content) => { pick.written = await content.text(); } };
       },
@@ -706,7 +706,7 @@ describe('Export as', () => {
     try {
       edit('2.0');
       for (const [kind, name] of [['export-json', 'spdx3tohtml.json'], ['export-html', 'spdx3tohtml.html'], ['export-as', 'report.edited.html']] as const) {
-        assert.equal(await failing(kind), `Nothing was exported to ${name}, because of an error: Out of space`);
+        assert.equal(await failing(kind), `Nothing was exported to ${name}, because of an error: Out of space.`);
         assert.equal(find('[data-role="export-notice"]').hidden, false);
         assert.equal(find('button[data-role="export-notice-received"]').hidden, true);
         assert.equal(find('[data-role="not-exported"]').hidden, false);
@@ -714,7 +714,7 @@ describe('Export as', () => {
       assert.deepEqual(seen.names, []);
       assert.equal(dialog.hasAttribute('open'), false);
       click('button[data-lang="ja"]');
-      assert.equal(notice(find), 'エラーのため、report.edited.html には何もエクスポートしていません: Out of space');
+      assert.equal(notice(find), 'エラーのため、report.edited.html には何もエクスポートしていません: Out of space。');
       click('button[data-lang="en"]');
       click('header button[data-role="export-json"]');
       await settle();
@@ -726,7 +726,7 @@ describe('Export as', () => {
   });
 
   it('says that the chosen file could not be written when it downloads instead', async () => {
-    const { click, edit, settle, dialog, find } = open('/work/report.html', 'file:', (name) => name, undefined, undefined, false, new Error('The disk is full'));
+    const { click, edit, settle, dialog, find } = open('/work/report.html', 'file:', (name) => name, undefined, undefined, false, () => Promise.reject(new Error('The disk is full')));
     const seen = downloads(globalThis.document);
     try {
       edit('2.0');
@@ -736,6 +736,44 @@ describe('Export as', () => {
       assert.match(notice(find) ?? '', /^mine\.html could not be written, because of an error: The disk is full\. The browser was asked to download the page instead\./);
       assert.equal(dialog.dataset['kind'], 'other');
     } finally {
+      seen.restore();
+    }
+  });
+
+  it('says that the chosen file could not be written also after an edit during the export', async () => {
+    let refuse = (_error: Error): void => {};
+    const { click, edit, settle, find } = open('/work/report.html', 'file:', (name) => name, undefined, undefined, false, () => new Promise((_, reject) => { refuse = reject; }));
+    const seen = downloads(globalThis.document);
+    try {
+      edit('2.0');
+      click('header button[data-role="export-as"]');
+      await settle();
+      edit('3.0');
+      refuse(new Error('The disk is full.'));
+      await settle();
+      assert.equal(notice(find), 'mine.html could not be written, because of an error: The disk is full. The browser was asked to download the page instead.');
+      assert.equal(find('[data-role="not-exported"]').hidden, false);
+    } finally {
+      seen.restore();
+    }
+  });
+
+  it('keeps the button for the file of an earlier export when a later export fails', async () => {
+    const { click, edit, settle, find } = open('/work/report.html', 'file:', undefined, undefined, undefined, true);
+    const seen = downloads(globalThis.document), { CompressionStream: packs } = globalThis;
+    try {
+      edit('2.0');
+      click('header button[data-role="export-json"]');
+      await settle();
+      Object.assign(globalThis, { CompressionStream: class { constructor() { throw new RangeError('Out of space'); } } });
+      click('header button[data-role="export-html"]');
+      await settle();
+      assert.match(notice(find) ?? '', /^Nothing was exported to spdx3tohtml\.html, .* The browser was asked to download spdx3tohtml\.json/);
+      click('button[data-role="export-notice-received"]');
+      assert.equal(find('[data-role="not-exported"]').hidden, true);
+      assert.doesNotMatch(notice(find) ?? '', /Nothing was exported/);
+    } finally {
+      Object.assign(globalThis, { CompressionStream: packs });
       seen.restore();
     }
   });

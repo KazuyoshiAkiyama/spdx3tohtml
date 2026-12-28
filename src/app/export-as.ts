@@ -115,9 +115,9 @@ interface Problem {
   key: Extract<CopyKey, 'exportFailed' | 'exportNotWritten'>;
   name: string;
   reason: string;
+  // The shown document when it happened. An export can end after an edit.
+  version: unknown;
 }
-
-const problemOf = (key: Problem['key'], name: string, error: unknown): Problem => ({ key, name, reason: error instanceof Error ? error.message : String(error) });
 
 interface ExportCommands {
   dialog: QuestionDialog;
@@ -149,10 +149,14 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
     problem = null;
   }
 
+  const problemOf = (key: Problem['key'], name: string, error: unknown): Problem => ({
+    key, name, version: source.version(), reason: (error instanceof Error ? error.message : String(error)).replace(/[.。]+$/, ''),
+  });
+
   function failed(name: string, error: unknown): void {
-    forget();
+    // The button that says that an earlier file arrived stays.
+    if (unconfirmed === null) forget();
     problem = problemOf('exportFailed', name, error);
-    noticeVersion = source.version();
     render();
   }
 
@@ -176,7 +180,7 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
 
   async function exportAs(): Promise<void> {
     const current = locationFileName(host.location.pathname), stem = htmlStem(current) ?? fileStem(title);
-    let name = `${stem}.html`;
+    let wanted = `${stem}.html`;
     try {
       const version = source.version();
       const written = write(), { edits } = written;
@@ -184,12 +188,13 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
       const page = written.page();
       // The page is awaited after the picker, and an error before that is no unhandled one.
       page.catch(() => {});
-      name = `${editedStem(stem, edits !== null)}.html`;
+      const name = wanted = `${editedStem(stem, edits !== null)}.html`;
       let chosen = name;
       let picked = false;
       let unwritten: Problem | null = null;
       const target = await host.pick?.(name).catch(() => undefined);
       if (target === null) return;
+      if (target) wanted = target.name;
       const html = await page;
       if (target) {
         try {
@@ -208,7 +213,7 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
         else host.open(URL.createObjectURL(html));
       }));
     } catch (error) {
-      failed(name, error);
+      failed(wanted, error);
     }
   }
 
@@ -236,8 +241,9 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
     dialog,
     notExported: () => source.version() !== exportedVersion,
     notice() {
-      if (source.version() !== noticeVersion) return { text: '', unconfirmed: false };
-      const parts = problem === null ? [] : [text(lang(), problem.key, { name: problem.name, reason: problem.reason })];
+      const version = source.version();
+      const parts = problem !== null && problem.version === version ? [text(lang(), problem.key, { name: problem.name, reason: problem.reason })] : [];
+      if (version !== noticeVersion) return { text: parts.join(' '), unconfirmed: false };
       if (unconfirmed !== null) parts.push(text(lang(), 'exportUnconfirmed', { name: unconfirmed, button: text(lang(), 'exportReceived') }));
       if (lastExport) {
         if (lastExport.newInfo === 'none') parts.push(text(lang(), 'exportedWithoutNewCreationInfo'));

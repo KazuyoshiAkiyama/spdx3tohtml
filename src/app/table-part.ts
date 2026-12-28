@@ -173,6 +173,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
         editor: edits.editor,
         selectedRowKey: selectedRow?.tab === tab ? selectedRow.key : null,
         scope: scope === null ? null : displayName(elementAt(side, scope)),
+        scopeAt: scope,
         graphFilter: { query, type },
         panel: asked ? [] : documentPanel(), document, diff: null,
       });

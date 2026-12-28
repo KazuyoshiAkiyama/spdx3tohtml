@@ -302,6 +302,7 @@ export function mount(options: MountOptions): Mounted {
       selected: state.selected,
       selectedRowKey: selectedRowKey(),
       scope: scopeName(),
+      scopeAt: scopeAt(),
       graphFilter: { query: state.query, type: state.type },
       document: tableIndexOf(state.doc).document,
       diff: null,
