@@ -307,8 +307,8 @@ impl Cells {
     }
     pub fn is_blank(&self, tabs: &Tabs, cell: Cell) -> bool {
         match cell {
-            Cell::Text(_) | Cell::Hash(..) => false,
-            Cell::Id(id) => tabs.document.text(id).is_some_and(|id| id == ""),
+            Cell::Hash(..) => false,
+            Cell::Text(id) | Cell::Id(id) => tabs.document.text(id).is_some_and(|id| id == ""),
             _ => self.text(tabs, cell).is_empty(),
         }
     }
