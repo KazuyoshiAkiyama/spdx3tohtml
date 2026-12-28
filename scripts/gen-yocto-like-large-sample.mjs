@@ -339,11 +339,12 @@ for (const { name, kind, needs, splits } of RECIPES.values()) {
   const [main, ...parts] = PACKAGES[name];
   const stated = Map.groupBy(needs.flatMap(([target, how]) => KINDS[how].relationships.map(([type, scope]) => ({ target, type, scope }))), ({ type }) => type);
   for (const [type, group] of stated) scoped(main, type, unique(group.map(({ target }) => PACKAGES[target][0])), group[0].scope);
-  // A part needs the main package. The interpreter alone needs its core.
+  // A part needs the main package, and the interpreter needs its core.
   parts.forEach((part, index) => {
     if (kind !== 'kernel' && splits[index] !== 'core') scoped(part, 'dependsOn', [main], 'runtime');
   });
 }
+scoped(PACKAGES[INTERPRETER][0], 'dependsOn', [PACKAGES[INTERPRETER][1]], 'runtime');
 scoped(PACKAGES[INTERPRETER][0], 'hasOptionalDependency', PACKAGES[INTERPRETER].slice(2), 'runtime');
 
 // --- the image
