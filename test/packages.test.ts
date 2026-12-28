@@ -124,6 +124,12 @@ describe('the package tree', () => {
     assert.equal(page.rows().length, 251);
   });
 
+  it('can be 2,000 cards deep', () => {
+    const ids = Array.from({ length: 2000 }, (_, at) => `d${at}`);
+    const page = open(documentOf([...ids.map((id) => packaged(id)), ...ids.slice(1).map((id, at) => joins(ids[at]!, 'dependsOn', id))], 'd0'), '#page=packages&el=urn%3Ad1999');
+    assert.deepEqual([page.rows().length, page.chosen(), page.row('d1999').getAttribute('aria-level')], [2000, ['d1999'], '2000']);
+  });
+
   it('counts the recipes and the sources that are on no card, and leads to their table', () => {
     const page = open();
     assert.match(page.find('[data-role="cards-unused"]').textContent!, /1 recipes that install nothing, 0 unused sources/);

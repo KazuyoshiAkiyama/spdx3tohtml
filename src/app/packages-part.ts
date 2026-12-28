@@ -158,12 +158,10 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return made;
   }
 
-  // The rows of a place, with those of the open places below it.
-  function rowsOf(path: string, level: number): HTMLElement[] {
-    const list = open.get(path);
-    if (!list) return [];
+  // The rows of one list.
+  function rowsOf(path: string, list: List, level: number): HTMLElement[] {
     const { items, total } = list, hasOutside = path === ROOTS && facts.outside > 0, size = total + Number(hasOutside);
-    const made = items.flatMap((item, at) => [cardRow(path, item, { level, size, at: at + 1 }), ...(isSearch(path) ? [] : rowsOf(`${path}/${item.card}`, level + 1))]);
+    const made = items.map((item, at) => cardRow(path, item, { level, size, at: at + 1 }));
     if (items.length < total) {
       const more = redrawing(() => {
         const next = longer(path, list), first = next.items[items.length];
@@ -174,21 +172,33 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     }
     if (hasOutside) {
       const toggle = toggled(OUTSIDE);
-      made.push(row({ path: OUTSIDE, level, size, at: size, mark: open.has(OUTSIDE) ? '▾' : '▸', act: toggle, toggle }, [el(owner, 'span', { className: 'cards-outside', text: `${say('cardsOutside')} ${facts.outside}` })]), ...rowsOf(OUTSIDE, level + 1));
+      made.push(row({ path: OUTSIDE, level, size, at: size, mark: open.has(OUTSIDE) ? '▾' : '▸', act: toggle, toggle }, [el(owner, 'span', { className: 'cards-outside', text: `${say('cardsOutside')} ${facts.outside}` })]));
     }
     return made;
   }
 
+  // Adds the rows of a list, each with those of the open lists below it.
+  function fill(tree: HTMLElement, path: string, list: List): void {
+    // The rest of the list of each level. The tree can be too deep for a recursion.
+    const rest = [rowsOf(path, list, 1).reverse()];
+    for (let level = rest.at(-1); level; level = rest.at(-1)) {
+      const next = level.pop(), below = next && open.get(next.dataset['path']!);
+      if (next) tree.append(next);
+      else rest.pop();
+      if (below) rest.push(rowsOf(next.dataset['path']!, below, rest.length + 1).reverse());
+    }
+  }
+
   function drawTree(query: string): void {
-    const path = query === '' ? ROOTS : searchPath(query), { cards, idleRecipes, unusedSources } = facts;
-    if (!open.has(path)) open.set(path, ask(path, 0));
+    const path = query === '' ? ROOTS : searchPath(query), { cards, idleRecipes, unusedSources } = facts, list = open.get(path) ?? ask(path, 0);
+    open.set(path, list);
     rows = new Map();
-    const parts: HTMLElement[] = [], items = rowsOf(path, 1);
-    if (items.length > 0) {
-      const tree = el(owner, 'div', { dataRole: 'card-tree' });
+    const parts: HTMLElement[] = [], tree = el(owner, 'div', { dataRole: 'card-tree' });
+    fill(tree, path, list);
+    if (rows.size > 0) {
       tree.setAttribute('role', 'tree');
       tree.setAttribute('aria-label', say('packagesView'));
-      tree.append(...items);
+      arrowKeyStops(tree, '[role="treeitem"]', 'column');
       parts.push(tree);
     } else if (cards > 0 || idleRecipes + unusedSources === 0) parts.push(el(owner, 'p', { dataRole: 'cards-empty', text: say(cards > 0 ? 'cardsNoMatch' : 'cardsNone') }));
     if (query === '' && idleRecipes + unusedSources > 0) {
@@ -200,7 +210,6 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       parts.push(line);
     }
     treeHost.replaceChildren(...parts);
-    for (const part of parts) if (part.getAttribute('role') === 'tree') arrowKeyStops(part, '[role="treeitem"]', 'column');
   }
 
   const showRow = user((node: number) => {
