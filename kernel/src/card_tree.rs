@@ -1,8 +1,6 @@
 //! The tree of the cards of packages, and the questions about the cards.
 
-use crate::cards::{
-    Card, Cards, INSTALLED, Links, Member, Pairs, SECTIONS, SOURCES, joined_to, ranked,
-};
+use crate::cards::{Card, Cards, INSTALLED, Links, Member, Pairs, SECTIONS, joined_to, ranked};
 use crate::graph::NONE;
 use crate::packages::nodes_of;
 use crate::state::{weights_of, with, words_of};
@@ -217,11 +215,9 @@ impl Cards {
     /// The cards whose name or whose joined elements hold a text in lower case.
     fn search(&self, tabs: &Tabs, text: &str) -> Vec<u32> {
         let holds = |name: &str| name.to_lowercase().contains(text);
-        // A source that has a card of its own is not joined.
-        let is_joined = |member: &Member| {
-            member.section != SOURCES
-                || [NONE, member.card].contains(&self.card_of[member.node as usize])
-        };
+        // A member that has a card of its own is not joined.
+        let is_joined =
+            |member: &Member| [NONE, member.card].contains(&self.card_of[member.node as usize]);
         let cards = self.members.chunk_by(|a, b| a.card == b.card);
         let found = cards.filter(|members| {
             holds(&self.cards[members[0].card as usize].name)

@@ -128,6 +128,37 @@ describe('what has no card', () => {
   });
 });
 
+describe('a package that a package with a card depends on', () => {
+  // In the order of the document and in reverse.
+  const both = (graph: Item[], check: (doc: ReturnType<typeof opened>) => void): void => { for (const items of [graph, [...graph].reverse()]) check(opened(items)); };
+
+  it('has a card of its own, also if it was packaged into another one or generates one', () => {
+    for (const type of ['packagedBy', 'generates']) {
+      both([root('app'), ...packages('app', 'lib', 'pkg'), joins('app', 'dependsOn', 'lib'), joins('lib', type, 'pkg')], (doc) => {
+        assert.deepEqual([doc.cards(), doc.below('app'), doc.outside()], [['app', 'lib', 'pkg'], ['lib'], ['pkg']], type);
+        assert.deepEqual(doc.parts('lib')['installed'], ['lib']);
+        assert.deepEqual(doc.parts('pkg')[type === 'generates' ? 'build' : 'sources'], ['lib']);
+        assert.deepEqual([doc.with('lib'), doc.found('lib')], ['lib', ['lib']]);
+      });
+    }
+  });
+
+  it('has one at each step of a chain', () => {
+    for (const type of ['packagedBy', 'generates']) {
+      const ids = ['a', 'b', 'c', 'd'];
+      both([root('a'), ...packages(...ids, 'x', 'y', 'z'), ...ids.slice(1).map((id, at) => joins(ids[at]!, 'dependsOn', id)), joins('b', type, 'x'), joins('c', type, 'y'), joins('d', type, 'z')], (doc) => {
+        assert.deepEqual([doc.cards(), doc.way('d')], [[...ids, 'x', 'y', 'z'], ids], type);
+      });
+    }
+  });
+
+  it('has none if only a recipe depends on it', () => {
+    both([recipe('r1'), recipe('r2'), ...installs('a', 'b'), joins('r1', 'generates', 'a'), joins('r2', 'generates', 'b'), joins('r1', 'dependsOn', 'r2')], (doc) => {
+      assert.deepEqual([doc.cards(), doc.with('r2')], [['a', 'b'], 'b']);
+    });
+  });
+});
+
 describe('the name of a card', () => {
   it('is that of the package with the name of the maker', () => {
     const doc = opened(recipe('zlib'), installs('a-zlib', 'libz'), packaged('p', 'install', { name: 'zlib', software_packageVersion: '1.3' }), joins('zlib', 'generates', 'a-zlib', 'libz', 'p'));

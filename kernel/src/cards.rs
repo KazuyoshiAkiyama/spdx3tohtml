@@ -134,7 +134,7 @@ enum Role {
 pub const SECTIONS: [&str; 4] = ["installed", "build", "sources", "distribution"];
 pub const INSTALLED: u8 = 0;
 const BUILD: u8 = 1;
-pub const SOURCES: u8 = 2;
+const SOURCES: u8 = 2;
 const DISTRIBUTION: u8 = 3;
 
 pub struct Member {
@@ -247,12 +247,8 @@ impl Roles {
             roles.0[package as usize] = Some(role);
         }
         let mut stays = vec![false; tabs.node_end()];
-        for &(package, other) in &links.dependencies {
+        for &(package, _) in links.dependencies.iter().chain(&links.holders) {
             stays[package as usize] = true;
-            stays[other as usize] = true;
-        }
-        for &(held, _) in &links.holders {
-            stays[held as usize] = true;
         }
         for &(_, input) in &links.inputs {
             if !stays[input as usize] && !links.is_product(tabs, input) {
@@ -265,6 +261,7 @@ impl Roles {
         for &(_, recipe) in &links.recipes {
             roles.set(recipe, Role::Recipe);
         }
+        roles.keep_dependencies(links);
         let mut without_maker = roles.nodes(Role::Main);
         without_maker.retain(|&package| {
             joined_to(&links.recipes, package).is_empty() && links.builds(package).is_empty()
@@ -283,6 +280,7 @@ impl Roles {
     }
     /// Gives a card to each recipe and source that would be on none, except the sources that only the Builds of idle recipes use. Such a Build has no output, and nothing else tells whose it is.
     fn give_places(&mut self, links: &Links) {
+        self.keep_dependencies(links);
         let mut has_output = vec![false; self.0.len()];
         for &(_, build) in &links.outputs {
             has_output[build as usize] = true;
@@ -307,6 +305,19 @@ impl Roles {
             for node in self.nodes(role) {
                 if needs_place[node as usize] {
                     self.set(node, Role::Main);
+                }
+            }
+        }
+        self.keep_dependencies(links);
+    }
+    /// Gives a card to all that a package with a card depends on, also if it is a recipe or a source.
+    fn keep_dependencies(&mut self, links: &Links) {
+        let mut open = self.nodes(Role::Main);
+        while let Some(package) = open.pop() {
+            for other in seconds(&links.dependencies, package) {
+                if self.0[other as usize] != Some(Role::Main) {
+                    self.set(other, Role::Main);
+                    open.push(other);
                 }
             }
         }
@@ -367,11 +378,13 @@ fn name_card(members: &[Member], names: &[Cow<str>], ranks: &[u32], roles: &Role
 /// The packages with one maker, and what each card has beside them. `Member::name` is a place in the names.
 fn gather<'a>(tabs: &'a Tabs, links: &Links, roles: &Roles) -> (Vec<Member>, Vec<Cow<'a, str>>) {
     let main = roles.nodes(Role::Main);
-    let mut sets = Sets((0..tabs.node_end() as u32).collect());
+    // As a maker, a node has a second place, because a recipe can have a card of its own.
+    let end = tabs.node_end() as u32;
+    let mut sets = Sets((0..2 * end).collect());
     for &package in &main {
         let recipes = joined_to(&links.recipes, package);
         for maker in recipes.into_iter().chain(links.builds(package)) {
-            sets.join(package, maker);
+            sets.join(package, end + maker);
         }
     }
     let mut in_sets: Pairs = main.iter().map(|&node| (sets.find(node), node)).collect();
