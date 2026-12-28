@@ -3566,7 +3566,11 @@ for (const view of [
     if (!(await packageFindings(page, view.name, shotPrefix))) problems.push(`[${view.name}] the Packages table has no VEX column`);
     await page.click('[data-role="tab"][data-tab="vulnerabilities"]');
     await waitForRender(page);
+    // The table draws only the rows that show, and the rows of the document come first.
+    await page.fill('[data-role="table-search"]', 'CVE-2026-1001');
+    await waitForRender(page);
     if ((await page.locator('.tabulator-cell[tabulator-field="c-vulnerability"]', { hasText: 'CVE-2026-1001' }).count()) === 0) problems.push(`[${view.name}] the Vulnerabilities tab has no row of the OpenVEX file`);
+    await page.fill('[data-role="table-search"]', '');
     await page.click('[data-role="tab"][data-tab="licenses"]');
     await waitForRender(page);
     await page.locator('.tabulator-row', { hasText: 'Apache-2.0' }).first().click();
