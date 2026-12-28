@@ -227,6 +227,31 @@ describe('the address of the package tree', () => {
     assert.deepEqual(open(SAMPLE, '#page=packages&el=urn%3Alone').tree(), ['image', '>app', '>ssl', 'Packages not in the tree 1', '>lone']);
   });
 
+  it('opens what was closed above the chosen card, each time the view is shown', () => {
+    const page = open(), choose = (): void => {
+      page.toggle('app');
+      page.choose('ssl');
+      page.toggle('app');
+      page.click('button[data-role="table-view"]');
+    };
+    const isSeen = (how: string): void => assert.deepEqual([page.tree(), page.chosen()], [['image', '>app', '>>ssl', '>ssl', 'Packages not in the tree 1'], ['ssl']], how);
+    choose();
+    page.click('button[data-role="packages-view"]');
+    isSeen('the switch of the view');
+    page.toggle('app');
+    choose();
+    page.click('button[data-role="show-packages"]');
+    isSeen('Show in package tree');
+    page.toggle('app');
+    choose();
+    page.past.back();
+    isSeen('Back');
+    page.toggle('app');
+    page.past.back();
+    page.past.forward();
+    isSeen('Forward');
+  });
+
   it('says that an element is on no card', () => {
     assert.equal(open(SAMPLE, '#page=packages&el=urn%3Aidle').find('[data-role="card-none"]').textContent, 'idle is on no card');
   });

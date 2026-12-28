@@ -38,7 +38,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   const say = (key: CopyKey, vars?: Record<string, string | number>): string => text(page.lang(), key, vars);
 
   // The numbers of the cards are those of one version, so another version starts anew.
-  let version = -1, facts: CardFacts, treeKey = '', detailsKey = '';
+  let version = -1, facts: CardFacts, treeKey = '', detailsKey = '', wasShown = false;
   // The cards of each open place.
   const open = new Map<string, List>();
   let chosen: { path: string; item: Item; members: Record<Section, Member[]>; shown: Record<Section, number> } | null = null;
@@ -78,13 +78,13 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       path = `${path}/${step}`;
     }
     if (!item) throw new Error('The tree does not have the way to its card');
-    choose(path, item);
+    if (chosen?.path !== path) choose(path, item);
     treeKey = '';
     page.afterDrawing(() => rows.get(path)?.scrollIntoView({ block: 'nearest' }));
   }
 
   // The selected element of the page says which card is chosen.
-  function settle(): void {
+  function settle(isOpening: boolean): void {
     const now = side.facts().version, { selected } = state.view();
     if (now !== version) {
       version = now;
@@ -100,6 +100,10 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     else if (chosen?.item.card !== card) {
       const way = pathTo(side, card);
       openWay(reach(ROOTS, way[0]!) ? ROOTS : OUTSIDE, way);
+    } else if (isOpening) {
+      // The user can have closed a card above it.
+      const [list, ...way] = chosen.path.split('/');
+      openWay(list!, way.map(Number));
     }
   }
 
@@ -268,8 +272,10 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
 
   return {
     draw(): void {
-      if (page.screen().page.kind !== 'packages') return;
-      settle();
+      const isShown = page.screen().page.kind === 'packages', isOpening = isShown && !wasShown;
+      wasShown = isShown;
+      if (!isShown) return;
+      settle(isOpening);
       const { selected, query } = state.view(), wanted = query.trim(), lang = page.lang();
       const nextTree = JSON.stringify([version, lang, wanted]), nextDetails = JSON.stringify([version, lang, selected, chosen?.path, chosen?.shown]);
       if (nextTree === treeKey) markChosen(wanted);
