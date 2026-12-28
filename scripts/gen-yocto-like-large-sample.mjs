@@ -162,7 +162,7 @@ for (const layer of LAYERS) {
   ring.forEach((name, place) => RECIPES.get(name).needs.push([ring[(place + 1) % ring.length], 'partner']));
   recipe(`packagegroup-cockpit-${layer.name}`, { kind: 'group', layer: layer.name, from: 'meridian', license: 'MIT', version: VERSION, needs: layer.words.map((_, index) => [programOf(layer, index), 'needs']) });
 }
-recipe('packagegroup-cockpit-optional-field-test-and-dealer-workshop-tools-with-remote-assistance', { kind: 'group', layer: 'diagnostics', from: 'meridian', license: 'MIT', version: VERSION, needs: ['diag-workshopd', 'diag-remoted', 'svc-telemetryd', 'py-report-tool'].map((name) => [name, 'needs']) });
+recipe('packagegroup-cockpit-optional-field-test-and-dealer-workshop-tools-with-remote-assistance', { kind: 'group', layer: 'diagnostics', from: 'meridian', summary: 'Tools of several layers for field tests and dealer workshops.', license: 'MIT', version: VERSION, needs: ['diag-workshopd', 'diag-remoted', 'svc-telemetryd', 'py-report-tool'].map((name) => [name, 'needs']) });
 recipe('gfx-fonts-world', { kind: 'data', layer: 'graphics', from: 'quill', license: `OFL-1.1 AND ${FONTS}`, needs: [['libgfx-font', 'prerequisite']] });
 recipe('nav-map-europe', { kind: 'data', layer: 'navigation', from: 'cartographie', license: 'ODbL-1.0', needs: [['nav-tiled', 'prerequisite']] });
 RECIPES.get('libgfx-font').needs.push(['gfx-fonts-world', 'partner']);
@@ -209,13 +209,14 @@ const REASONS = [
   ['not-applicable-config', 'inlineMitigationsAlreadyExist', 'The recipe turns on a check that stops the flaw.'],
 ];
 const STATUSES = ['patched', 'notAffected', 'upgraded', 'affected', 'patched', 'notAffected', 'underInvestigation'];
-const buildable = [...RECIPES.values()].filter(({ kind }) => !['group', 'native'].includes(kind)).map(({ name }) => name);
+// The recipes with code, which can have a flaw.
+const coded = [...RECIPES.values()].filter(({ kind }) => !['group', 'native', 'data'].includes(kind)).map(({ name }) => name);
 const HUBS = [LIBC, 'meridian-kernel', 'libsec-tls', 'libnet-http', 'libsys-base'];
 const VULNERABILITIES = Array.from({ length: 90 }, (_, index) => {
   const number = `SYN-2026-${1001 + index}`;
-  const first = index % 3 === 0 ? HUBS[(index / 3) % HUBS.length] : pick(`flaw ${number}`, buildable);
+  const first = index % 3 === 0 ? HUBS[(index / 3) % HUBS.length] : pick(`flaw ${number}`, coded);
   // Each sixth one is in three recipes, with a status of its own in each.
-  const recipes = index % 6 === 0 ? unique([first, pick(`second ${number}`, buildable), pick(`third ${number}`, buildable)]) : [first];
+  const recipes = index % 6 === 0 ? unique([first, pick(`second ${number}`, coded), pick(`third ${number}`, coded)]) : [first];
   return { number, statements: recipes.map((name, place) => ({ name, status: STATUSES[(index + place) % STATUSES.length] })) };
 });
 const PATCHES = new Map();
@@ -318,7 +319,7 @@ for (const self of RECIPES.values()) {
       verifiedUsing: [hash('sha256', sha256(`${own}@${version}`)), ...(split ? [] : [hash('sha512', sha512(`${own}@${version}`))])],
       software_downloadLocation: `https://feeds.meridian.example.org/cockpit/${VERSION}/${own}_${version}-r0_arm64.ipk`,
       builtTime: times.end, releaseTime: RELEASED,
-      ...kept('summary', own, 0.9, split ? `The ${split} part of ${name}.` : `${kind === 'group' ? 'All programs' : `The ${kind}`} ${kind === 'group' ? `of the ${layer} layer` : name} of the invented Meridian cockpit.`),
+      ...kept('summary', own, 0.9, self.summary ?? (split ? `The ${split} part of ${name}.` : `${kind === 'group' ? 'All programs' : `The ${kind}`} ${kind === 'group' ? `of the ${layer} layer` : name} of the invented Meridian cockpit.`)),
       ...kept('suppliedBy', own, 0.88, chance(`third party ${name}`) < 0.2 ? ORG[from] : ORG.meridian), ...kept('originatedBy', own, 0.8, [ORG[from]]),
       ...kept('software_copyrightText', own, 0.7, copyright), ...kept('software_homePage', own, 0.75, home), ...identifiers,
     });
