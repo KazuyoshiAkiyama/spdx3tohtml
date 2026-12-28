@@ -130,6 +130,11 @@ describe('the package tree', () => {
     assert.deepEqual([page.rows().length, page.chosen(), page.row('d1999').getAttribute('aria-level')], [2000, ['d1999'], '2000']);
   });
 
+  it('says of each row its place in its list and how many the list has', () => {
+    const page = open(), place = (row: HTMLElement): (string | null)[] => ['aria-posinset', 'aria-setsize'].map((name) => row.getAttribute(name));
+    assert.deepEqual(page.rows().map(place), [['1', '2'], ['1', '2'], ['2', '2'], ['2', '2']]);
+  });
+
   it('counts the recipes and the sources that are on no card, and leads to their table', () => {
     const page = open();
     assert.match(page.find('[data-role="cards-unused"]').textContent!, /1 recipes that install nothing, 0 unused sources/);
@@ -160,6 +165,8 @@ describe('the package tree', () => {
     page.choose('ssl');
     assert.equal(page.find('[data-role="packages-view"]').getAttribute('aria-label'), 'パッケージツリー');
     assert.deepEqual(Object.keys(page.details()), ['インストール 3', 'ビルド 1', 'ソース 1']);
+    page.click('button[data-lang="en"]');
+    assert.deepEqual([Object.keys(page.details()), page.tree().at(-1)], [['Installed 3', 'Build 1', 'Sources 1'], 'Packages not in the tree 1']);
   });
 });
 
@@ -178,6 +185,7 @@ describe('the details of a card', () => {
     assert.equal(page.details()['Installed 130']!.length, 100);
     page.click('button[data-role="card-members-more"]');
     assert.equal(page.details()['Installed 130']!.length, 130);
+    assert.equal(globalThis.document.activeElement, page.root.querySelectorAll('button[data-role="card-member-row"]')[100]);
   });
 
   it('change without new rows in the tree', () => {
@@ -266,6 +274,12 @@ describe('the address of the package tree', () => {
     isSeen('Forward');
   });
 
+  it('opens a list as far as the chosen card', () => {
+    const many = Array.from({ length: 350 }, (_, at) => `p${String(at).padStart(3, '0')}`);
+    const page = open(documentOf([packaged('a'), ...many.map((id) => packaged(id)), joins('a', 'dependsOn', ...many)], 'a'), '#page=packages&el=urn%3Ap200');
+    assert.deepEqual([page.chosen(), page.tree().length, page.tree().at(-1)], [['p200'], 302, '>Show more (50 remain)']);
+  });
+
   it('says that an element is on no card', () => {
     assert.equal(open(SAMPLE, '#page=packages&el=urn%3Aidle').find('[data-role="card-none"]').textContent, 'idle is on no card');
   });
@@ -332,6 +346,18 @@ describe('the keys in the package tree', () => {
     assert.equal(page.focused(), 'Packages not in the tree 1');
     page.press('Home');
     assert.equal(page.focused(), 'image');
+  });
+
+  it('do nothing with Alt, Ctrl, or Command', () => {
+    const page = open(), view = globalThis.document.defaultView!;
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      for (const key of ['Enter', 'ArrowRight']) {
+        const event = new view.Event('keydown', { bubbles: true, cancelable: true });
+        Object.assign(event, { key, [modifier]: true });
+        page.row('app').dispatchEvent(event);
+        assert.deepEqual([page.chosen(), page.tree().length, event.defaultPrevented], [[], 4, false], `${modifier} ${key}`);
+      }
+    }
   });
 
   it('do not delete the chosen package', () => {

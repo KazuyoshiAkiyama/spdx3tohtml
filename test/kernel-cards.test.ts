@@ -119,6 +119,18 @@ describe('what has no card', () => {
     }
   });
 
+  it('a relationship of a package with itself changes nothing', () => {
+    const doc = opened(packages('a', 'b'), ['dependsOn', 'contains', 'generates', 'packagedBy'].map((type) => joins('a', type, 'a')));
+    assert.deepEqual([doc.cards(), doc.below('a')], [['a', 'b'], []]);
+    assert.deepEqual(doc.parts('a'), { installed: ['a'], build: [], sources: [], distribution: [] });
+  });
+
+  it('two packages with one id are one, which is the first', () => {
+    const doc = opened(root('app'), packages('app'), packaged('twin', undefined, { name: 'first' }), packaged('twin', undefined, { name: 'second' }), joins('app', 'dependsOn', 'twin'));
+    assert.deepEqual([doc.cards(), doc.below('app')], [['app', 'first'], ['first']]);
+    assert.equal(cardOf(doc.kernel, 3), doc.card('first').card);
+  });
+
   it('an element that is not there has none', () => {
     const doc = opened(packages('a'));
     assert.equal(cardOf(doc.kernel, 99), null);
@@ -269,6 +281,11 @@ describe('the tree', () => {
     const doc = opened(root('a'), packages('a', 'b', 'openssl', 'lone'), joins('a', 'dependsOn', 'b'), joins('b', 'contains', 'openssl'));
     assert.deepEqual(outsideCards(doc.kernel, 0, ALL).items.map(({ name, inside }) => [name, inside]), [['lone', null], ['openssl', 'b']]);
     assert.equal(cardFacts(doc.kernel).outside, 2);
+  });
+
+  it('names no holder that is on the same card', () => {
+    const doc = opened(root('a'), packages('a', 'b', 'part'), build('do'), joins('do', 'hasOutput', 'b', 'part'), joins('b', 'contains', 'part'));
+    assert.deepEqual(outsideCards(doc.kernel, 0, ALL).items.map(({ name, inside }) => [name, inside]), [['do', null]]);
   });
 
   it('follows each type of dependency, but not that of recipes and Builds', () => {
