@@ -136,9 +136,9 @@ Config tables.packages.columns.name.minWidth: must not be greater than maxWidth 
 
 Hiding is a feature of the page. The file has no setting for it, and `hidable` is an unknown setting.
 
-A right click on a heading opens a menu that sorts, filters, copies, selects, and hides the column, and opens the Columns picker. In Edit mode it also has Add row and Clear values. Hide column leaves the column as a thin button, the column strip, and a click on the strip, or Enter on the strip, shows the column again. The first column cannot be hidden. Its Hide column is disabled. Show all in the Columns picker opens every strip.
+A right click on a heading, or a touch hold of half a second, opens a menu that sorts, filters, copies, selects, and hides the column, and opens the Columns picker. In Edit mode it also has Add row and Clear values. Hide column leaves the column as a thin button, the column strip, and a click on the strip, or Enter on the strip, shows the column again. The first column cannot be hidden. Its Hide column is disabled. Show all in the Columns picker opens every strip.
 
-The page does not keep the state, a reload shows every column, and the exported document never contains it. A touch screen has no way to hide a column.
+The page does not keep the state, a reload shows every column, and the exported document never contains it.
 
 ## A file for one job
 

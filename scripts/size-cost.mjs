@@ -3,7 +3,7 @@
 //   app | app4x             the inline app script of a page of fixtures/minimum-elements.spdx.json (4x: CPU throttled)
 //   style                   the style element of the same page
 //   graph                   the element that contains the graph code as text, which the page does not run at load
-//   validator               from before the graph element to after the app script, with 0, 1 and 2 copies of the validator text
+//   validator               from before the app script to after the validator element, the last script, with 0, 1 and 2 copies of the validator text
 //   lcp | fcp               largest contentful paint; whether the app script ends before first contentful paint
 //   inline-pad1 | inline-pad2 | inline-code   sweeps across memory and cache boundaries
 //   split                   a script near 1 MiB placed before and after the 1 MiB offset of the file
@@ -79,6 +79,7 @@ function probePage() {
   writeFileSync(file, head + '<script>' + inlineBody(MiB, 'code') + '</script>' + tail);
   return file;
 }
+const APP_SCRIPT = ['<script id="app-script">', '</script>', 'app.js'];
 const textScript = ({ id, file }) => [`<script type="text/plain" id="${id}">`, '</script>', file];
 
 try {
@@ -98,10 +99,10 @@ try {
   } else if (mode === 'validator') {
     const html = tinyPage();
     const [open, close, bundle] = textScript(VALIDATOR_SCRIPT);
-    const before = html.indexOf(textScript(GRAPH_SCRIPT)[0]);
+    const before = html.indexOf(APP_SCRIPT[0]);
     const at = html.indexOf(open) + open.length;
     const end = html.indexOf(close, at);
-    const after = html.lastIndexOf(close) + close.length;
+    const after = end + close.length;
     const probeFile = probePage();
     const probe = [];
     const points = [0, 1, 2].map((copies) => {
@@ -117,7 +118,7 @@ try {
     for (const { copies, ts } of points) print({ bundle, bundleBytes, copies, ...stats(ts), probe: stats(probe) });
   } else if (['app', 'app4x', 'style', 'graph', 'fcp'].includes(mode)) {
     const html = tinyPage();
-    const [open, close, bundle] = { style: ['<style>', '</style>', 'app.css'], graph: textScript(GRAPH_SCRIPT) }[mode] ?? ['<script id="app-script">', '</script>', 'app.js'];
+    const [open, close, bundle] = { style: ['<style>', '</style>', 'app.css'], graph: textScript(GRAPH_SCRIPT) }[mode] ?? APP_SCRIPT;
     const at = html.indexOf(open);
     const end = html.indexOf(close, at) + close.length;
     const element = html.slice(at, end);

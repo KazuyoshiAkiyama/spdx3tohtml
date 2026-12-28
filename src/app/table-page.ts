@@ -109,8 +109,6 @@ function clampWidth(width: number, { minWidth = 0, maxWidth = Infinity }: Column
 const FILTER_WIDTH = 288;
 const FACET_LIMIT = 300;
 const DOUBLE_CLICK = 600;
-// A touch that lifts after a long press clicks where the finger was, so the menu starts below that point.
-const TOUCH_CLEARANCE = 12;
 
 function inView(at: number, room: number, size: number): number {
   return Math.max(4, room > 0 ? Math.min(at, room - size) : at);
@@ -416,7 +414,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
       const { width, height } = viewSize();
       menu.style.left = `${inView(at.x, width, 232)}px`;
-      menu.style.top = `${inView(at.y + TOUCH_CLEARANCE, height, 24 + 38 * menu.children.length)}px`;
+      menu.style.top = `${inView(at.y, height, 24 + 38 * menu.children.length)}px`;
     }
     float(menu, focusedInGrid());
     menu.querySelector('button')?.focus();

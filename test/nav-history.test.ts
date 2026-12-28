@@ -214,7 +214,7 @@ describe('the step over an entry with the screen that is shown', () => {
 });
 
 describe('the entries of the history', () => {
-  function open(initial = '', options: { keepsState?: boolean; later?: (work: () => void) => void } = {}) {
+  function open(initial = '', options: { keepsState?: boolean } = {}) {
     const past = fakeHistory(initial, options);
     let screen = START_NAV;
     const applied: string[] = [];
@@ -222,7 +222,7 @@ describe('the entries of the history', () => {
       applied.push(hash);
       screen = decodeNav(hash, isColumn);
       sync.drawn();
-    }, options.later);
+    });
     const show = (next: Partial<Nav>): void => {
       screen = { ...screen, ...next };
       sync.drawn();
@@ -258,29 +258,6 @@ describe('the entries of the history', () => {
     page.show({ element: 'urn:a' });
     page.show({ element: 'urn:b' });
     assert.deepEqual(page.past.entries, ['', '#tab=files&el=urn%3Ab']);
-  });
-
-  it('writes after the drawing if it can, one entry for each action and none after a step back', () => {
-    const work: (() => void)[] = [], page = open('', { later: (run) => void work.push(run) }), draw = (): void => work.splice(0).forEach((run) => run());
-    page.sync.start();
-    page.sync.navigate(() => page.show({ tab: 'files' }));
-    assert.deepEqual(page.past.entries, ['']);
-    page.show({ element: 'urn:a' });
-    draw();
-    assert.deepEqual(page.past.entries, ['', '#tab=files&el=urn%3Aa']);
-    page.show({ element: 'urn:b' });
-    page.sync.navigate(() => page.show({ tab: 'packages' }));
-    page.sync.navigate(() => page.show({ tab: 'files' }));
-    draw();
-    assert.deepEqual(page.past.entries, ['', '#tab=files&el=urn%3Ab', '#el=urn%3Ab', '#tab=files&el=urn%3Ab']);
-    page.sync.navigate(() => page.show({ element: null }));
-    page.past.back();
-    draw();
-    assert.deepEqual([page.past.entries.length, page.past.at(), page.screen().tab], [4, 2, 'packages']);
-    page.sync.navigate(() => page.show({ tab: 'licenses' }));
-    page.past.go(2);
-    draw();
-    assert.deepEqual(page.past.entries.slice(2), ['#el=urn%3Ab', '#tab=licenses&el=urn%3Ab']);
   });
 
   it('ignores the hash that it wrote itself, as the hashchange of the fallback sends it back', () => {

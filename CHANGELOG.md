@@ -2,6 +2,14 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
+## Unreleased
+
+### Fixed
+
+- A quick **Back** of the browser after a filter with more than 1,000 values goes back one step. It went back two.
+- To open the menu of a column heading on a touch screen, touch and hold the heading for half a second. The menu needed a right click before, and iOS Safari sends none.
+- When a long press opens the menu of a row under the finger, lifting the finger chooses nothing. Near an edge of the screen it could choose the item under the finger.
+
 ## 0.14.0 - 2026-12-28
 
 The page and the command run on a kernel in WebAssembly, written in Rust. The page of the AGL image SBOM, 83 MB, shows its rows in a third of the time, and the command converts it in half the time and memory. A document of up to the 4 GB of memory of WebAssembly opens with every feature. The page, the command, and the documents use one plain word for each thing, in English and in Japanese. The menu of a column heading sorts, copies, and clears a column.

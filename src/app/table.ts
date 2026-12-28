@@ -217,9 +217,45 @@ export function focusRowElement(cause: FocusCause, row: HTMLElement): void {
   }
 }
 
-export function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>, cause: FocusCause, pastRendered: (step: 1 | -1) => void): void {
-  let pressed = false;
+// Opens a menu once for a finger that rests: iOS Safari sends no contextmenu for it, and Android sends one.
+export function onLongPress(element: HTMLElement, open: (at: GridPoint, target: EventTarget | null) => void): void {
+  let isOpened = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  const release = (): void => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  };
+  element.addEventListener('contextmenu', (event) => {
+    if (isOpened) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    if (timer !== null) isOpened = true;
+    release();
+  }, true);
+  element.addEventListener('touchstart', (event) => {
+    release();
+    const touch = event.touches[0];
+    if (!touch || event.touches.length > 1) return;
+    const at = { x: touch.clientX, y: touch.clientY }, { target } = event;
+    timer = setTimeout(() => {
+      timer = null;
+      isOpened = true;
+      open(at, target);
+    }, LONG_PRESS);
+  }, { passive: true });
+  element.addEventListener('touchmove', release, { passive: true });
+  for (const type of ['touchend', 'touchcancel'] as const) {
+    element.addEventListener(type, (event) => {
+      release();
+      // The menu can be under the finger, and without this the browser clicks what is there.
+      if (isOpened && event.cancelable) event.preventDefault();
+      isOpened = false;
+    }, { passive: false });
+  }
+}
+
+export function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>, cause: FocusCause, pastRendered: (step: 1 | -1) => void): void {
   const choose = (): void => {
     const row = current();
     if (row) handlers.select(row, cause.how);
@@ -228,17 +264,8 @@ export function wireRow<R extends GridRow>(element: HTMLElement, current: () => 
     const row = current();
     if (row) handlers.menu(row, at, column);
   };
-  const release = (): void => {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-  };
-  element.addEventListener('click', () => {
-    if (pressed) {
-      pressed = false;
-      return;
-    }
-    choose();
-  });
+  onLongPress(element, (at, target) => openMenu(at, columnOf(target)));
+  element.addEventListener('click', choose);
   element.addEventListener('focus', choose);
   element.addEventListener('keydown', (event) => {
     if (event.target !== event.currentTarget) return;
@@ -266,19 +293,6 @@ export function wireRow<R extends GridRow>(element: HTMLElement, current: () => 
     event.preventDefault();
     openMenu({ x: event.clientX, y: event.clientY }, columnOf(event.target));
   });
-  element.addEventListener('touchstart', (event) => {
-    release();
-    const touch = event.touches[0];
-    if (!touch) return;
-    const at = { x: touch.clientX, y: touch.clientY };
-    const column = columnOf(event.target);
-    timer = setTimeout(() => {
-      timer = null;
-      pressed = true;
-      openMenu(at, column);
-    }, LONG_PRESS);
-  }, { passive: true });
-  for (const type of ['touchend', 'touchmove', 'touchcancel'] as const) element.addEventListener(type, release, { passive: true });
 }
 
 export function menuButton<R extends GridRow>(owner: Document, label: string, current: () => R | undefined, handlers: GridHandlers<R>): HTMLButtonElement {
@@ -681,6 +695,10 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     holder.setAttribute('aria-owns', header.id);
     header.removeAttribute('tabindex');
     arrowKeyStops(header, '.column-title, .column-filter, .column-strip', 'row');
+    for (const [id, { funnel }] of heads) {
+      const heading = funnel.closest<HTMLElement>('.tabulator-col');
+      if (heading) onLongPress(heading, (at) => handlers.columnMenu(id, at, funnel));
+    }
     header.addEventListener('keydown', (event) => {
       if (!opensMenu(event) || !(event.target instanceof Element)) return;
       const field = event.target.closest('.tabulator-col')?.getAttribute('tabulator-field') ?? '';

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import { mountTabulator, type Grid, type GridColumn, type GridHandlers, type GridModel, type GridMount, type GridRow, type GridSpec } from '../src/app/table.ts';
 import { freshRoot } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
@@ -139,6 +139,18 @@ async function both<T>(read: (page: Mounted) => T, spec?: Partial<GridSpec>): Pr
   return { real: out[0] as T, test: out[1] as T };
 }
 
+function press(target: Element): void {
+  const event = target.ownerDocument.createEvent('Event');
+  event.initEvent('touchstart', true, true);
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    target.dispatchEvent(Object.assign(event, { touches: [{ clientX: 10, clientY: 20 }] }));
+    mock.timers.tick(500);
+  } finally {
+    mock.timers.reset();
+  }
+}
+
 const GESTURES: Record<string, { act(page: Mounted): void; calls: unknown[][] }> = {
   'a click on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="b"]`), 'click'), calls: [['select', 'row b', 'press']] },
   'Enter on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="c"]`), 'keydown', 'Enter'), calls: [['select', 'row c', 'press']] },
@@ -155,6 +167,7 @@ const GESTURES: Record<string, { act(page: Mounted): void; calls: unknown[][] }>
   'a click on a funnel': { act: ({ find }) => fire(find('.tabulator-header button[data-role="column-filter"][data-filter-column="files"]'), 'click'), calls: [['filter', 'files', { x: 0, y: 0 }, '<column-filter>']] },
   'a click on a heading': { act: ({ find }) => fire(find('.tabulator-header button[data-column="size"]'), 'click'), calls: [['sort', 'size']] },
   'a context menu on a heading': { act: ({ find }) => fire(find('.tabulator-header button[data-column="name"]').parentElement as Element, 'contextmenu'), calls: [['columnMenu', 'name', { x: undefined, y: undefined }, '<column-filter>']] },
+  'a long press on a heading': { act: ({ find }) => press(find('.tabulator-header button[data-column="name"]')), calls: [['columnMenu', 'name', { x: 10, y: 20 }, '<column-filter>']] },
   'a click on the strip of a hidden column': { act: ({ find }) => fire(find('.tabulator-header button[data-role="column-strip"]'), 'click'), calls: [['expand', 'hidden']] },
 };
 

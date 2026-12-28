@@ -384,29 +384,97 @@ describe('cell menu', () => {
 });
 
 describe('long press', () => {
-  const hold = (page: ReturnType<typeof open>, target: Element): void => {
-    held(() => page.fire(target, 'touchstart', { touches: [{ clientX: 10, clientY: 20 }] }));
-    page.fire(target, 'touchend');
+  const FINGER = { clientX: 10, clientY: 20 };
+  const HEADING = '.tabulator-header .tabulator-col[tabulator-field="c-name"]';
+  type Page = ReturnType<typeof open>;
+  const press = (page: Page, target: Element): void => held(() => page.fire(target, 'touchstart', { touches: [FINGER] }));
+  // A browser clicks what is under the finger, unless the page prevents it at touchend.
+  const lift = (page: Page, target: Element, under = target): void => {
+    if (!page.fire(target, 'touchend').defaultPrevented) page.fire(under, 'click');
   };
+  const columnMenus = (page: Page): number => page.root.querySelectorAll('[data-role="column-menu"]').length;
+  const isSorted = (page: Page): boolean => page.find(HEADING).getAttribute('aria-sort') !== 'none';
 
-  it('ignores the click that ends the press, and takes the next one', () => {
+  it('ignores the click that ends the press on a row, and takes the next one', () => {
     const page = open('edit', 'table');
     page.fire(page.rowOf('library'), 'click');
     const label = (): string => page.find('[data-role="details-panel-label"]').textContent ?? '';
     const before = label();
-    hold(page, page.rowOf('firmware').querySelector(cellSelector('version')) as Element);
-    assert.ok(page.items().length > 0);
-    page.fire(page.rowOf('firmware'), 'click');
+    const cell = page.rowOf('firmware').querySelector(cellSelector('version')) as Element;
+    press(page, cell);
+    lift(page, cell);
     assert.equal(label(), before);
     assert.ok(page.items().length > 0);
-    page.fire(page.rowOf('firmware'), 'click');
+    page.fire(cell, 'click');
     assert.notEqual(label(), before);
   });
 
-  it('opens the column menu on a heading', { todo: 'only contextmenu opens the column menu, and iOS Safari fires none on a long press, so Hide column and Select column cannot be reached by touch' }, () => {
+  it('opens the column menu on a heading, and the click that ends the press does not sort', () => {
     const page = open('edit', 'table');
-    hold(page, page.find('.tabulator-header button[data-column="name"]').closest('.tabulator-col') as Element);
-    assert.ok(page.root.querySelector('[data-role="column-menu"]'), 'no column menu after a long press on a heading');
+    const title = page.find(`${HEADING} .column-title`);
+    press(page, title);
+    lift(page, title);
+    assert.deepEqual([columnMenus(page), isSorted(page)], [1, false]);
+    page.fire(title, 'touchstart', { touches: [FINGER] });
+    lift(page, title);
+    assert.equal(isSorted(page), true);
+  });
+
+  for (const [where, target, item] of [['row', `${ROW} ${cellSelector('version')}`, 'menu-details'], ['heading', `${HEADING} .column-title`, 'column-menu-sort-asc']] as const) {
+    it(`does nothing when the finger lifts over the menu of a ${where}`, () => {
+      const page = open('edit', 'table');
+      press(page, page.find(target));
+      const button = page.find(`button[data-role="${item}"]`);
+      lift(page, page.find(target), button);
+      assert.equal(button.isConnected, true);
+      page.fire(button, 'click');
+      assert.equal(button.isConnected, false);
+    });
+  }
+
+  it('opens no menu for two fingers', () => {
+    const page = open('edit', 'table');
+    const title = page.find(`${HEADING} .column-title`);
+    held(() => {
+      page.fire(title, 'touchstart', { touches: [FINGER] });
+      page.fire(title, 'touchstart', { touches: [FINGER, FINGER] });
+    });
+    assert.equal(columnMenus(page), 0);
+  });
+
+  for (const end of ['touchmove', 'touchend', 'touchcancel']) {
+    it(`opens no column menu when ${end} comes before 500 ms`, () => {
+      const page = open('edit', 'table');
+      const title = page.find(`${HEADING} .column-title`);
+      held(() => {
+        page.fire(title, 'touchstart', { touches: [{ clientX: 10, clientY: 20 }] });
+        page.fire(title, end);
+      });
+      page.fire(title, 'click');
+      assert.deepEqual([columnMenus(page), isSorted(page)], [0, true]);
+    });
+  }
+
+  it('opens the column menu once when the browser sends contextmenu too, before or after 500 ms', () => {
+    for (const isFirst of [true, false]) {
+      const page = open('edit', 'table');
+      const title = page.find(`${HEADING} .column-title`);
+      const menu = (): Element | null => page.root.querySelector('[data-role="column-menu"]');
+      let opened: Element | null = null;
+      held(() => {
+        page.fire(title, 'touchstart', { touches: [{ clientX: 10, clientY: 20 }] });
+        if (!isFirst) return;
+        page.fire(title, 'contextmenu', { clientX: 10, clientY: 20 });
+        opened = menu();
+        assert.ok(opened);
+      });
+      opened ??= menu();
+      if (!isFirst) page.fire(title, 'contextmenu', { clientX: 10, clientY: 20 });
+      assert.ok(opened);
+      assert.equal(menu(), opened, 'the menu is not opened again');
+      lift(page, title);
+      assert.equal(isSorted(page), false);
+    }
   });
 });
 

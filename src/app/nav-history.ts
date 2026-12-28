@@ -33,6 +33,22 @@ function sortedFilters(filters: ColumnFilters): ColumnFilters {
   return Object.fromEntries(activeColumns(filters).sort().map((column) => [column, filters[column]]));
 }
 
+// 80,000 values take 100 ms, and most steps keep the filters.
+const filterTexts = new WeakMap<Nav['filters'], string>();
+
+function filterText(filters: Nav['filters']): string {
+  let made = filterTexts.get(filters);
+  if (made === undefined) {
+    const held = TAB_IDS.flatMap((tab) => {
+      const columns = filters[tab];
+      return columns !== undefined && activeColumns(columns).length > 0 ? [[tab, sortedFilters(columns)] as const] : [];
+    });
+    made = held.length > 0 ? new URLSearchParams({ f: JSON.stringify(Object.fromEntries(held)) }).toString() : '';
+    filterTexts.set(filters, made);
+  }
+  return made;
+}
+
 export function encodeNav(nav: Nav): string {
   const params = new URLSearchParams();
   if (nav.page !== START_NAV.page) params.set('page', nav.page);
@@ -42,13 +58,7 @@ export function encodeNav(nav: Nav): string {
   if (nav.scope !== null) params.set('scope', nav.scope);
   for (const id of nav.breadcrumb) params.append('trail', id);
   if (nav.type !== '') params.set('type', nav.type);
-  const filters = TAB_IDS.flatMap((tab) => {
-    const held = nav.filters[tab];
-    return held !== undefined && activeColumns(held).length > 0 ? [[tab, sortedFilters(held)] as const] : [];
-  });
-  if (filters.length > 0) params.set('f', JSON.stringify(Object.fromEntries(filters)));
-  if (nav.graphReturnsToTable) params.set('from', 'table');
-  const text = params.toString();
+  const text = [params.toString(), filterText(nav.filters), nav.graphReturnsToTable ? 'from=table' : ''].filter((part) => part !== '').join('&');
   return text === '' ? '' : `#${text}`;
 }
 
@@ -94,38 +104,64 @@ export function decodeNav(hash: string, isColumn: IsColumn): Nav {
   };
 }
 
-export function browserNavHost(view: Window): NavHost {
-  const write = (hash: string, replace: boolean, position: number): void => {
-    const url = hash === view.location.hash ? undefined : hash === '' ? '#' : hash;
+interface EntryState {
+  readonly nav: number;
+  // The whole address, while the entry has a short one.
+  readonly hash?: string;
+}
+
+// About 1,000 values of a filter.
+const LONG_HASH = 30_000;
+// A quick reload can lose the state, so the short address keeps the rest of the screen.
+const withoutFilters = (hash: string): string => hash.replace(/(?<=[#&])f=[^&]*&?/, '');
+
+// `later` runs work after the drawing. The browser takes long to write a long address, so until then the state of the entry holds it.
+export function browserNavHost(view: Window, later?: (work: () => void) => void): NavHost {
+  const entry = (): EntryState | null => {
+    const state: unknown = view.history.state;
+    return isJsonObjectDeep(state) && typeof state['nav'] === 'number' ? state as unknown as EntryState : null;
+  };
+  const write = (hash: string, replace: boolean, nav: number, isNow = later === undefined): void => {
+    const isShown = hash === view.location.hash;
+    const isLong = !isNow && !isShown && hash.length > LONG_HASH;
+    const state: EntryState = isLong ? { nav, hash } : { nav };
+    const url = isShown ? undefined : isLong ? withoutFilters(hash) : hash || '#';
     try {
-      if (replace) view.history.replaceState({ nav: position }, '', url);
-      else view.history.pushState({ nav: position }, '', url);
+      if (replace) view.history.replaceState(state, '', url);
+      else view.history.pushState(state, '', url);
+      if (isLong) writeWhole();
       return;
     } catch {
       // pushState or replaceState may throw a SecurityError, or be missing. The hash of the location then contains the screen.
     }
-    if (url === undefined) return;
-    if (replace) view.location.replace(url);
+    if (isShown) return;
+    if (replace) view.location.replace(hash || '#');
     else view.location.hash = hash;
   };
+  // The user can go to another entry before the drawing ends. So this writes the entry that is shown then, and a later visit writes the other.
+  const writeWhole = (): void => later?.(() => {
+    const state = entry();
+    if (state?.hash !== undefined) write(state.hash, true, state.nav, true);
+  });
+  const shownHash = (): string => entry()?.hash ?? view.location.hash;
   return {
-    hash: () => view.location.hash,
-    position() {
-      const state: unknown = view.history.state;
-      const position = isJsonObjectDeep(state) ? state['nav'] : undefined;
-      return typeof position === 'number' ? position : null;
-    },
+    hash: shownHash,
+    position: () => entry()?.nav ?? null,
     push: (hash, position) => write(hash, false, position),
     replace: (hash, position) => write(hash, true, position),
     go: (delta) => view.history.go(delta),
     listen(onChange, onRestore) {
-      const changed = (): void => onChange(view.location.hash);
+      const changed = (): void => {
+        onChange(shownHash());
+        writeWhole();
+      };
       const shown = (event: PageTransitionEvent): void => {
         if (event.persisted) onRestore();
       };
       view.addEventListener('popstate', changed);
       view.addEventListener('hashchange', changed);
       view.addEventListener('pageshow', shown);
+      writeWhole();
       return () => {
         view.removeEventListener('popstate', changed);
         view.removeEventListener('hashchange', changed);
@@ -135,9 +171,9 @@ export function browserNavHost(view: Window): NavHost {
   };
 }
 
-export function navHostOf(nav: NavHost | null | undefined, view: Window | null): NavHost | null {
+export function navHostOf(nav: NavHost | null | undefined, view: Window | null, later?: (work: () => void) => void): NavHost | null {
   if (nav !== undefined) return nav;
-  return view?.history ? browserNavHost(view) : null;
+  return view?.history ? browserNavHost(view, later) : null;
 }
 
 interface NavSync {
@@ -153,14 +189,12 @@ export function stepOver(from: number, to: number, lastPageIndex: number): -1 | 
   return 0;
 }
 
-// `later` runs a write after the drawing, because an address with many values of a filter takes long.
-export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: string) => void, later: (work: () => void) => void = (work) => work()): NavSync {
+export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: string) => void): NavSync {
   let last = '';
   let depth = 0;
   let shownIndex = 0;
   let lastPageIndex = 0;
   let unlisten: (() => void) | null = null;
-  let waiting: 'push' | 'replace' | null = null;
   const write = (how: 'push' | 'replace'): void => {
     const hash = encodeNav(current());
     if (host === null || hash === last) return;
@@ -168,16 +202,6 @@ export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: 
     // A push cuts the entries after the one shown.
     if (how === 'push') shownIndex = lastPageIndex = shownIndex + 1;
     host[how](hash, shownIndex);
-  };
-  const writeWaiting = (): void => {
-    const how = waiting;
-    waiting = null;
-    if (how) write(how);
-  };
-  const writeLater = (how: 'push' | 'replace'): void => {
-    const isPlanned = waiting !== null;
-    if (waiting !== 'push') waiting = how;
-    if (!isPlanned) later(writeWaiting);
   };
   const within = (action: () => void): void => {
     depth += 1;
@@ -189,7 +213,6 @@ export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: 
   };
   const restore = (hash: string): void => {
     last = hash;
-    waiting = null;
     within(() => apply(hash));
     write('replace');
   };
@@ -226,17 +249,15 @@ export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: 
       return true;
     },
     stop() {
-      writeWaiting();
       unlisten?.();
       unlisten = null;
     },
     navigate(action) {
-      writeWaiting();
       within(action);
-      if (depth === 0) writeLater('push');
+      if (depth === 0) write('push');
     },
     drawn() {
-      if (depth === 0) writeLater('replace');
+      if (depth === 0) write('replace');
     },
   };
 }

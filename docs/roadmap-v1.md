@@ -630,10 +630,7 @@ The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that
 - A document that needs up to the 4 GB of memory of WebAssembly opens with every feature. A larger one does not open.
 - The menu of a column heading sorts, copies, and clears a column.
 
-These points remain:
-
-- The view of packages comes after 0.14.0.
-- An address with more than 1,000 values of a filter is written after the table is drawn, so a **Back** before that goes back one step too far.
+The view of packages comes after 0.14.0.
 
 ## 1.0.0: the compatibility declaration
 

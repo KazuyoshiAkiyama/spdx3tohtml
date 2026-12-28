@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, type TestContext } from 'node:test';
 import { parseOpenVex } from '../src/model/openvex.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from './support/mount.ts';
@@ -115,6 +115,47 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
 
 type Page = ReturnType<typeof open>;
 
+// The history and the location of a browser, on the window of the tests. `draw` runs what waits for the drawing.
+function browserWindow(t: TestContext, { isSrcdoc = false } = {}) {
+  const view = globalThis.document.defaultView;
+  assert.ok(view);
+  const entries: { hash: string; state: unknown }[] = [{ hash: '', state: null }];
+  const work: (() => void)[] = [];
+  const loaded: string[] = [];
+  let at = 0;
+  const shown = () => entries[at] ?? assert.fail('no entry');
+  const visit = (to: number): void => {
+    at = to;
+    for (const type of ['popstate', 'hashchange']) view.dispatchEvent(new view.Event(type));
+  };
+  const type = (hash: string): void => {
+    entries.splice(at + 1, Infinity, { hash, state: null });
+    visit(at + 1);
+  };
+  const write = (isPush: boolean) => (state: unknown, _title: string, url?: string): void => {
+    if (isSrcdoc && url !== undefined) throw new DOMException('denied', 'SecurityError');
+    const hash = url === undefined ? shown().hash : url === '#' ? '' : url;
+    if (isPush) at += 1;
+    entries.splice(at, isPush ? Infinity : 1, { hash, state: structuredClone(state) });
+  };
+  const fakes = {
+    history: { get state() { return shown().state; }, pushState: write(true), replaceState: write(false), go: (delta: number) => visit(at + delta) },
+    location: { get hash() { return shown().hash; }, set hash(hash: string) { type(hash); }, replace: (url: string) => void loaded.push(url) },
+  };
+  for (const [name, value] of Object.entries(fakes)) Object.defineProperty(view, name, { value, configurable: true });
+  t.after(() => {
+    for (const name of Object.keys(fakes)) Reflect.deleteProperty(view, name);
+  });
+  return {
+    loaded, type,
+    loseState: (): void => { shown().state = null; },
+    hash: (): string => shown().hash,
+    go: (delta: number): void => visit(at + delta),
+    draw: (): void => work.splice(0).forEach((run) => run()),
+    schedule: { soon() {}, afterPaint: (run: () => void) => void work.push(run) },
+  };
+}
+
 function filterSupplier(page: Page): void {
   page.click('button[data-role="column-filter"][data-filter-column="supplier"]');
   const blank = page.find<HTMLInputElement>('[data-role="filter-popup"] input[data-role="filter-value"][data-value=""]');
@@ -160,6 +201,94 @@ describe('Back and Forward between the screens', () => {
     page.tab('packages');
     page.past.back();
     assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: 'lib.c' });
+  });
+
+  describe('with a filter whose address is long', () => {
+    const files = Array.from({ length: 10 }, (_, at) => ({ type: 'software_File', spdxId: `urn:${at}`, name: `${'folder/'.repeat(500)}${at}.c` }));
+    const source = JSON.stringify({ '@graph': [{ type: 'software_File', spdxId: 'urn:other', name: 'a.c' }, ...files] });
+    const total = (page: Page): string | null => page.find('[data-role="table-shown"]').textContent;
+    function openFiltered(t: TestContext, options?: { isSrcdoc: boolean }) {
+      const browser = browserWindow(t, options);
+      const load = (): Page => open(source, '', { nav: undefined, schedule: browser.schedule });
+      const page = load();
+      page.tab('files');
+      const whole = total(page);
+      page.click('button[data-role="column-filter"][data-filter-column="name"]');
+      const other = page.find<HTMLInputElement>('[data-role="filter-popup"] input[data-role="filter-value"][data-value="a.c"]');
+      other.checked = false;
+      page.fire(other, 'change');
+      page.fire(page.find('[data-role="filter-popup"]'), 'submit');
+      const filtered = total(page);
+      assert.notEqual(filtered, whole);
+      return { browser, load, page, whole, filtered };
+    }
+
+    it('goes back one step before the drawing, and forward to the filter and its address', (t) => {
+      const { browser, page, whole, filtered } = openFiltered(t);
+      browser.go(-1);
+      browser.draw();
+      assert.deepEqual([page.screen().tab, total(page), browser.hash()], ['files', whole, '#tab=files']);
+      browser.go(1);
+      assert.equal(total(page), filtered);
+      browser.draw();
+      assert.match(browser.hash(), /^#tab=files&f=/);
+    });
+
+    it('opens an address that the user types after a quick Back', (t) => {
+      const { browser, page } = openFiltered(t);
+      browser.go(-1);
+      browser.type('#tab=licenses');
+      browser.draw();
+      assert.deepEqual([page.screen().tab, browser.hash()], ['licenses', '#tab=licenses']);
+    });
+
+    it('goes forward to the filter after a quick Back and a reload', (t) => {
+      const { browser, load, filtered } = openFiltered(t);
+      browser.go(-1);
+      const page = load();
+      browser.go(1);
+      assert.equal(total(page), filtered);
+    });
+
+    it('opens the rest of the screen when a quick reload loses the state', (t) => {
+      const { browser, load } = openFiltered(t);
+      browser.loseState();
+      assert.equal(load().screen().tab, 'files');
+    });
+
+    it('stays in a frame whose address cannot change, as one of srcdoc', (t) => {
+      const { browser, page, whole, filtered } = openFiltered(t, { isSrcdoc: true });
+      browser.draw();
+      assert.deepEqual([browser.loaded, total(page)], [[], filtered]);
+      browser.go(-1);
+      assert.equal(total(page), whole);
+    });
+  });
+
+  it('marks the chosen one of several rows after a reload in the graph, and after a jump to the graph', () => {
+    const affects = (id: string, to: string) => ({ ...rel(id, 'urn:cve', 'affects', [to]), type: 'security_VexAffectedVulnAssessmentRelationship' });
+    const source = JSON.stringify({ '@graph': [
+      { type: 'software_Package', spdxId: 'urn:fw', name: 'firmware' }, { type: 'software_Package', spdxId: 'urn:lib', name: 'library' }, { type: 'security_Vulnerability', spdxId: 'urn:cve', name: 'CVE-1' },
+      affects('urn:v1', 'urn:fw'), affects('urn:v2', 'urn:lib'),
+    ] });
+    const marked = (page: Page): string | undefined => page.root.querySelector<HTMLElement>(`${ROW}[aria-selected="true"]`)?.dataset['key'];
+    const page = open(source);
+    page.tab('vulnerabilities');
+    const [first, second] = page.root.querySelectorAll(ROW);
+    assert.ok(first && second);
+    page.fire(first, 'click');
+    page.fire(second, 'click');
+    const chosen = marked(page);
+    page.click('button[data-role="graph-view"]');
+    page.past.go(page.past.at() - 2);
+    assert.notEqual(marked(page), chosen);
+    page.past.go(page.past.at() + 2);
+    page.click('button[data-role="table-view"]');
+    assert.equal(marked(page), chosen, 'after a jump');
+    page.past.back();
+    const again = open(source, '', {}, page.past);
+    again.click('button[data-role="table-view"]');
+    assert.equal(marked(again), chosen, 'after a reload');
   });
 
   it('keeps the chosen row of an element with several rows through its neighbors', () => {

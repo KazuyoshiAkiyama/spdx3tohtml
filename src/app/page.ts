@@ -133,7 +133,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     tables?.flush();
   };
   const isColumn = columnCheck(layout);
-  const nav = navSync(navHostOf(navHost, window), currentNav, (hash) => {
+  const nav = navSync(navHostOf(navHost, window, schedule?.afterPaint), currentNav, (hash) => {
     const want = decodeNav(hash, isColumn);
     flush();
     if (document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) document.activeElement.blur();
@@ -154,8 +154,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
       }
     });
     render();
-    // Back finds only an entry that is written. So only an address that takes long, one with many values of a filter, waits for the drawing of the table.
-  }, (write) => (schedule && screen.page.kind === 'table' && hasLongAddress() ? schedule.afterPaint(write) : write()));
+  });
   const drawing = <A extends unknown[]>(action: (...args: A) => void) => (...args: A): void => {
     action(...args);
     render();
@@ -257,11 +256,6 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     if (query !== state.view().query) state.change({ query });
     graph?.showMatch(step);
   };
-
-  // 1,000 values take about 1 ms, and 80,000 take 170 ms.
-  function hasLongAddress(): boolean {
-    return Object.values(tables?.filters() ?? {}).some((columns) => Object.values(columns).some((filter) => (filter?.values?.length ?? 0) > 1000));
-  }
 
   function currentNav(): Nav {
     const { selected, selectedRow, scope, type, breadcrumb } = state.view(), { tab } = screen;

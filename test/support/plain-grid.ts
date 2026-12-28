@@ -1,4 +1,4 @@
-import { aligned, cellClasses, funnelButton, isMarked, menuButton, setStops, stripButton, focusRowElement, wireRow, writeHead, writeStrip, type FocusCause, type Grid, type GridHandlers, type GridModel, type GridRow, type GridSpec, type Head } from '../../src/app/table.ts';
+import { aligned, cellClasses, funnelButton, isMarked, menuButton, setStops, stripButton, focusRowElement, onLongPress, wireRow, writeHead, writeStrip, type FocusCause, type Grid, type GridHandlers, type GridModel, type GridRow, type GridSpec, type Head } from '../../src/app/table.ts';
 
 // Draws every row at once and without a wait, in the elements, classes and attributes that Tabulator gives the table of the page.
 // test/grid-contract.test.ts holds the two to the same picture and the same answers to a gesture.
@@ -47,6 +47,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
     holder.append(title, funnel);
     heads.set(column.id, { title, funnel, level: column.level });
     const cell = heading(fieldOf(column.id), classes(...cellClasses(column), frozen(place)), holder);
+    onLongPress(cell, (at) => handlers.columnMenu(column.id, at, funnel));
     cell.addEventListener('click', () => handlers.sort(column.id));
     cell.addEventListener('contextmenu', (event) => {
       event.preventDefault();
