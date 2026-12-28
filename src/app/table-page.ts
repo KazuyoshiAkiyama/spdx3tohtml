@@ -589,7 +589,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
       const { width, height } = viewSize();
       menu.style.left = `${inView(at.x, width, 232)}px`;
-      menu.style.top = `${inView(at.y, height, 100)}px`;
+      menu.style.top = `${inView(at.y, height, handlers.editing() ? 176 : 138)}px`;
     }
     const filter = action(owner, 'column-menu-filter', text(lang, 'columnFilter'), () => {
       dismiss();
@@ -612,6 +612,15 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     }, '');
     select.setAttribute('role', 'menuitem');
     menu.append(filter, hide, select);
+    if (handlers.editing()) {
+      const add = action(owner, 'column-menu-add-row', text(lang, 'addRow'), () => {
+        close();
+        handlers.add(tab);
+      }, '');
+      add.prepend(icon(owner, 'plus'));
+      add.setAttribute('role', 'menuitem');
+      menu.append(add);
+    }
     float(menu, anchor);
     filter.focus();
   }

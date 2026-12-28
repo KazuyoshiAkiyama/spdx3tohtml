@@ -190,6 +190,55 @@ describe('Add row of the row menu', () => {
   });
 });
 
+describe('Add row of the menu of a heading', () => {
+  const items = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll<HTMLElement>('[data-role="column-menu"] button')].map((item) => item.dataset['role'] ?? '');
+  const menuOf = (page: ReturnType<typeof open>): void => page.fire(page.find('.tabulator-header button[data-column]').parentElement as Element, 'contextmenu');
+
+  it('does on every tab what the icon of the status line does', () => {
+    const shown = (tab: string, press: (page: ReturnType<typeof open>) => void): unknown => {
+      const page = open({ source: EVERY_TAB });
+      page.tab(tab);
+      press(page);
+      return [page.names(), page.selected(), [...page.root.querySelectorAll<HTMLElement>('dialog[open]')].map((dialog) => dialog.dataset['role']), page.objects().length];
+    };
+    for (const tab of GRID_TABS) {
+      const before = shown(tab, () => {});
+      const icon = shown(tab, (page) => page.click('button[data-role="table-add"]'));
+      assert.notDeepEqual(icon, before, tab);
+      assert.deepEqual(shown(tab, (page) => {
+        menuOf(page);
+        page.click('button[data-role="column-menu-add-row"]');
+      }), icon, tab);
+    }
+  });
+
+  it('is the last item, closes the menu, and is one step of Undo', () => {
+    const page = open();
+    menuOf(page);
+    assert.deepEqual(items(page), ['column-menu-filter', 'column-menu-hide', 'column-menu-select', 'column-menu-add-row']);
+    const add = page.find('button[data-role="column-menu-add-row"]');
+    assert.equal(add.textContent, 'Add row');
+    assert.ok(add.querySelector('svg.icon'));
+    page.fire(add, 'click');
+    assert.deepEqual(items(page), []);
+    assert.deepEqual(page.selected(), ['New software_Package']);
+    page.undo();
+    assert.deepEqual(page.typed('software_Package'), ['firmware', 'tool']);
+  });
+
+  it('is there for a tab with no rows, and not in View mode or on a page without Edit mode', () => {
+    const empty = open({ source: EMPTY });
+    menuOf(empty);
+    empty.click('button[data-role="column-menu-add-row"]');
+    assert.deepEqual(empty.names(), ['New software_Package']);
+    for (const options of [{ mode: 'view' }, { edit: false }] as const) {
+      const page = open(options);
+      menuOf(page);
+      assert.deepEqual(items(page), ['column-menu-filter', 'column-menu-hide', 'column-menu-select']);
+    }
+  });
+});
+
 describe('the Add row icon of the table', () => {
   const button = (page: ReturnType<typeof open>): HTMLElement | null => page.root.querySelector<HTMLElement>('.table-status button[data-role="table-add"]');
   const search = (page: ReturnType<typeof open>, query: string): void => {

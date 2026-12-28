@@ -2945,7 +2945,7 @@ async function graphDrag(page, name, shotPrefix) {
   console.log(name, 'graph drag in View mode:', JSON.stringify({ at: viewNode, panned }));
 }
 
-const ROWS_RAN = ['row menu', 'add and delete', 'place', 'cascade', 'view mode'];
+const ROWS_RAN = ['row menu', 'add and delete', 'place', 'add from a heading', 'cascade', 'view mode'];
 const ROWS_ON_EMPTY_TABS_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'empty Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'the Delete key on several rows', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
 
 function rowTools(page, fail) {
@@ -3061,6 +3061,18 @@ async function tableRows(page, name, shotPrefix) {
   if ((await place()).top === 0) fail('the Tab key into the grid left the active cell out of view');
   if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail('Undo left the last file deleted');
   ran.push('place');
+
+  await open('packages');
+  const heading = page.locator('.tabulator-col[tabulator-field="c-name"]');
+  await heading.click({ button: 'right' });
+  await page.screenshot({ path: `${shotPrefix}-${name}-heading-menu-edit.png` });
+  await page.click('[data-role="column-menu-add-row"]');
+  await waitForRender(page);
+  if ((await counts()).packages !== start.packages + 1 || (await inspected()) !== 'New software_Package') fail('Add row of the menu of a heading made no selected package');
+  await page.click('[data-role="undo"]');
+  await waitForRender(page);
+  if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail('Undo left the row that the menu of a heading added');
+  ran.push('add from a heading');
 
   await open('other');
   const others = (await counts()).other;
