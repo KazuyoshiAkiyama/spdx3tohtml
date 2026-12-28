@@ -310,6 +310,7 @@ describe('the facts of a package', () => {
     const family = '👨‍👩‍👧‍👦', shown = (description: string): string => factsOf({ description }).lines()['Description']!.replace(/Show the whole text$/, '');
     assert.equal(shown(`${'a'.repeat(199)}${family}${family}`), `${'a'.repeat(199)}${family}…`);
     assert.equal(shown(family.repeat(200)), family.repeat(200));
+    assert.equal(shown(`e${'\u0301'.repeat(5000)}`), `e${'\u0301'.repeat(3999)}…`, 'one character that is longer than what is read');
     // An accent for each code point that is read for the cut.
     assert.equal(shown(`ab${'\u0301'.repeat(5000)}c`), 'a…');
     const start = performance.now();

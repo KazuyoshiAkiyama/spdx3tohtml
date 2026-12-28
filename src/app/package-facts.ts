@@ -21,8 +21,8 @@ const startsOf = (text: string): number[] => ('Segmenter' in Intl ? Array.from(n
 
 function startOf(whole: string): string {
   const near = NEAR.exec(whole)![0], places = startsOf(near);
-  // The last character of `near` can go on after it.
-  return near.slice(0, places[SHOWN] ?? (near === whole ? near.length : places.at(-1)));
+  // The last character of `near` can go on after it, and can be the only one.
+  return near.slice(0, places[SHOWN] ?? (near === whole ? near.length : places.at(-1) || near.length));
 }
 // These have a line for each identifier, which holds no space, and show at most this many lines at first.
 const IDENTIFIERS: readonly string[] = ['purl', 'cpe'];
