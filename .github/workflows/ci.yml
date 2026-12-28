@@ -94,6 +94,8 @@ jobs:
       - name: Every task with the keyboard alone, and axe-core, which fails on a serious or critical violation
         run: |
           node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-keyboard" keyboard
+          # A table that shows few rows scrolls the active cell out of view sooner.
+          SMOKE_HEIGHT=560 node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-keyboard-low" keyboard
           for view in both table graph; do
             node dist/cli.js fixtures/incomplete-sample.spdx.json --lang en --view "$view" -o "$RUNNER_TEMP/keyboard-$view.html"
             node scripts/browser-smoke.mjs "$RUNNER_TEMP/keyboard-$view.html" "$RUNNER_TEMP/smoke-keyboard-$view" keyboard

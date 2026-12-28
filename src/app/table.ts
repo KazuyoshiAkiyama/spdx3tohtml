@@ -530,23 +530,22 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     const active = owner.activeElement;
     if (!holder) return () => {};
     const { scrollLeft, scrollTop } = holder;
-    if (!active || !holder.contains(active)) return () => {
-      if (!keepsScroll) return;
-      holder.scrollTop = scrollTop;
-      holder.scrollLeft = scrollLeft;
-    };
-    const key = active.closest<HTMLElement>('.tabulator-row')?.dataset['key'];
+    const isInside = active !== null && holder.contains(active);
+    if (!isInside && !keepsScroll) return () => {};
+    const key = isInside ? active.closest<HTMLElement>('.tabulator-row')?.dataset['key'] : undefined;
     const at = activeCell();
+    const place = at ? table.getRows().indexOf(at.row) : -1;
     const cellKey = at?.row.getData().key;
     const field = at?.cell.getField() ?? '';
     return () => {
       holder.scrollTop = scrollTop;
       holder.scrollLeft = scrollLeft;
       const row = shownRow(key);
-      const cellRow = shownRow(cellKey);
+      // Without its row, the active cell goes to the one that took its place, and not out of view to the first.
+      const cellRow = shownRow(cellKey) || (at !== null && keepsScroll && table.getRows().at(Math.min(place, byKey.size - 1)));
       const cell = cellRow && cellRow.getCell(field);
       if (cell) table.getRanges()[0]?.setBounds(cell, cell);
-      if (!focusIsFree(holder)) return;
+      if (!isInside || !focusIsFree(holder)) return;
       holder.focus({ preventScroll: true });
       const target = row || cellRow;
       if (!target) return;
@@ -667,12 +666,15 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     const { key, focus, column } = wanted;
     wanted = null;
     void Promise.resolve(table.scrollToRow(key, 'center', false)).then(() => {
-      const row = focus ? table.getRow(key) : false;
-      const cell = row && column !== undefined ? row.getCell(`${FIELD_PREFIX}${column}`) : false;
-      if (cell) {
-        table.getRanges()[0]?.setBounds(cell, cell);
-        tableHolder()?.focus({ preventScroll: true });
-      } else if (row) focusRowElement(cause, row.getElement());
+      const row = table.getRow(key);
+      if (!row) return;
+      // The active cell comes along, or the grid would take the focus out of view.
+      const cell = row.getCell(column === undefined ? activeCell()?.cell.getField() ?? '' : `${FIELD_PREFIX}${column}`);
+      if (cell) table.getRanges()[0]?.setBounds(cell, cell);
+      nameActiveCell();
+      if (!focus) return;
+      if (cell && column !== undefined) tableHolder()?.focus({ preventScroll: true });
+      else focusRowElement(cause, row.getElement());
     }).catch(() => undefined);
   }
 

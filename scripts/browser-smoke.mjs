@@ -3045,6 +3045,11 @@ async function tableRows(page, name, shotPrefix) {
   console.log(name, 'tableRows, the place after Undo of a deleted last row:', JSON.stringify({ shorter, back }));
   if (shorter.top === 0) fail('not tested: the Files tab does not scroll');
   else if (back.top !== shorter.top) fail(`Undo of a deleted last row moved the table from ${shorter.top} to ${back.top}`);
+  const isCellSeen = await page.evaluate(() => {
+    const cell = document.getElementById('grid-active-cell')?.getBoundingClientRect(), box = document.querySelector('.tabulator-tableholder').getBoundingClientRect();
+    return cell !== undefined && cell.bottom > box.top && cell.top < box.bottom;
+  });
+  if (!isCellSeen) fail('Undo of a deleted last row left the active cell out of view');
   if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail('Undo left the last file deleted');
   ran.push('place');
 
@@ -3427,7 +3432,7 @@ process.on('exit', () => {
 });
 const browser = await chromium.launch();
 for (const view of [
-  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'desktop', width: 1280, height: Number(process.env.SMOKE_HEIGHT ?? 800) },
   { name: 'iphone', width: 390, height: 844, isMobile: true },
 ]) {
   const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true, hasTouch: view.isMobile === true });
