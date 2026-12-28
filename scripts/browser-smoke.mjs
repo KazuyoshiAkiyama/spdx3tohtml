@@ -3126,6 +3126,7 @@ async function tableRows(page, name, shotPrefix) {
   const back = await place();
   console.log(name, 'tableRows, the place after Undo of a deleted last row:', JSON.stringify({ shorter, back }));
   if (shorter.top === 0) fail('not tested: the Files tab does not scroll');
+  else if (shorter.top < shorter.end - 1) fail(`deleting the last row left the table at ${shorter.top}, above its end at ${shorter.end}`);
   else if (back.top !== shorter.top) fail(`Undo of a deleted last row moved the table from ${shorter.top} to ${back.top}`);
   const isCellSeen = await page.evaluate(() => {
     const cell = document.getElementById('grid-active-cell')?.getBoundingClientRect(), box = document.querySelector('.tabulator-tableholder').getBoundingClientRect();

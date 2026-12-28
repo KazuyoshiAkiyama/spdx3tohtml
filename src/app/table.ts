@@ -583,6 +583,8 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     const field = at?.cell.getField() ?? '';
     return () => {
       holder.scrollTop = scrollTop;
+      // Tabulator guesses the height of the rows that it has not drawn, and a guess that is too low stops the scroll above the last row.
+      if (holder.scrollTop < scrollTop) holder.addEventListener('scroll', () => { holder.scrollTop = scrollTop; }, { once: true });
       holder.scrollLeft = scrollLeft;
       const row = shownRow(key);
       // Without its row, the active cell goes to the one that took its place, and not out of view to the first.
