@@ -22,10 +22,6 @@ export function tabOfClass(type: string): GridTab {
 
 export const gridTabFor = (obj: JsonObject): GridTab => (isRelationship(obj) ? 'relationships' : tabOfClass(primaryType(obj)));
 
-export function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
-  return firstDocument && !isRelationship(obj) && isKindOf(primaryType(obj), 'SpdxDocument') ? 'document' : gridTabFor(obj);
-}
-
 export function nodeLabel(obj: JsonObject): string {
   if (typeof obj['name'] === 'string' && obj['name'] !== '') return obj['name'];
   return elementId(obj) ?? primaryType(obj);

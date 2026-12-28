@@ -1,5 +1,4 @@
 import type { ErrorObject, ValidateFunction } from 'ajv';
-import { graphOf, type SpdxDocument } from './document.ts';
 import type { JsonObject } from './json.ts';
 import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
 import { modelIssuesOf, type ModelIssue } from './conformance.ts';
@@ -23,14 +22,6 @@ export interface ValidationSource {
   // The members of @graph in their order, `size` at a time. A document without members gives one empty list.
   members(size: number): Iterable<readonly JsonObject[]>;
 }
-
-export const sourceOf = (doc: SpdxDocument): ValidationSource => ({
-  root: doc.root,
-  * members(size) {
-    const graph = graphOf(doc);
-    for (let from = 0; from === 0 || from < graph.length; from += size) yield graph.slice(from, from + size);
-  },
-});
 
 const findingsByRoot = new WeakMap<JsonObject, Findings>();
 

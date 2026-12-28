@@ -1,8 +1,19 @@
 import type { Change, Detail } from './diff.ts';
-import { groupBy } from './diff-match.ts';
 import { overriddenClaims, type Finding, type VexStatus } from './vex.ts';
 
 export type DocumentSide = 'before' | 'after';
+
+export function groupBy<T>(values: Iterable<T>, keysOf: (value: T) => readonly string[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const value of values) {
+    for (const key of new Set(keysOf(value))) {
+      const group = groups.get(key);
+      if (group) group.push(value);
+      else groups.set(key, [value]);
+    }
+  }
+  return groups;
+}
 
 export function pairOff<T>(olds: readonly T[], news: readonly T[], keyOf: (value: T, side: DocumentSide) => string, paired?: (old: T, other: T) => void): [T[], T[]] {
   const waiting = groupBy(news, (value) => [keyOf(value, 'after')]);

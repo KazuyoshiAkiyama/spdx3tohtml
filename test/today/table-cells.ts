@@ -1,7 +1,4 @@
-import type { Cell } from './cell.ts';
-import type { ColumnId, Row } from './tables.ts';
-
-export type Cells = Readonly<Partial<Record<ColumnId, Cell>>>;
+import type { Cells, Row } from '../../src/model/tables.ts';
 
 export interface BuiltRow {
   key: string;

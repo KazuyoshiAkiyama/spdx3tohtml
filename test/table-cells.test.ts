@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { diffRows } from '../src/model/diff-rows.ts';
 import { parseDocument } from '../src/model/document.ts';
-import { cellText, scopeIndex, tabRows, type ColumnId } from '../src/model/tables.ts';
+import { cellText, type ColumnId } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { fixture } from './fixture.ts';
+import { diffRows } from './today/diff-rows.ts';
+import { scopeIndex, tabRows } from './today/tables.ts';
 
 setFlagsFromString('--expose-gc');
 const collect = runInNewContext('gc') as () => void;

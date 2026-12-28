@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { cellEditor } from '../src/model/cell-edit.ts';
 import { parseDocument } from '../src/model/document.ts';
-import { cellSource, tabRows } from '../src/model/tables.ts';
+import { cellSource } from '../src/model/tables.ts';
+import { tabRows } from './today/tables.ts';
 
 const DOC = parseDocument(JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',

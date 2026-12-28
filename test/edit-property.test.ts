@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
-import { createElement, deleteImpact, setProperty } from '../src/model/edit.ts';
+import { createElement, setProperty } from '../src/model/edit.ts';
 import { fixture } from './fixture.ts';
 import { EDITS } from './random-edits.ts';
 import { editProperty, FIRST, intendedOf, problems, runCase } from './support/edit-property.ts';
 import { validateDocument } from './support/validation.ts';
+import { deleteImpact } from './today/edit.ts';
 
 editProperty([1, 2], 'test/edit-property.test.ts');
 

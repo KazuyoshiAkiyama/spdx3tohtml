@@ -4,13 +4,13 @@ import type { ClipboardApi } from '../src/app/clipboard.ts';
 import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import { mount } from './support/mount.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
-import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
+import { removeElementCascade } from './today/edit.ts';
 
 type Obj = Record<string, unknown>;
 

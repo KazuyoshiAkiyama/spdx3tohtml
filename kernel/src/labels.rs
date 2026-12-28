@@ -93,7 +93,7 @@ impl Labels {
         }
         class
     }
-    /// The place of the type in `classes`, and nodeOrder of src/model/presentation.ts: 0 for a document.
+    /// The place of the type in `classes`, and nodeOrder of test/today/presentation.ts: 0 for a document.
     pub fn class_and_order(&mut self, tabs: &Tabs, number: u32) -> (u32, u32) {
         let class = self.class(tabs, tabs.node(number));
         let is_document = self.is_document[class as usize];

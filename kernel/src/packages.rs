@@ -1,4 +1,4 @@
-//! What a package contains and which packages a file belongs to, with the rules of src/model/table-index.ts.
+//! What a package contains and which packages a file belongs to, with the rules of test/today/table-index.ts.
 
 use crate::tabs::*;
 

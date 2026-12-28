@@ -459,7 +459,7 @@ impl Tabs {
         self.users.get_or_init(|| self.count_users())
     }
 
-    /// As licenseUsers of src/model/table-index.ts.
+    /// As licenseUsers of test/today/table-index.ts.
     fn count_users(&self) -> Vec<u32> {
         let mut counts = vec![0; self.node_end()];
         let mut pairs: HashSet<(u32, End), Seeded> = HashSet::default();

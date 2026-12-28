@@ -185,7 +185,7 @@ extern "C" fn known() {
     })
 }
 
-/// The answer is relationshipEnds of src/model/edit.ts for the nodes from `from` and before `to`, as JSON. 1 if the document has more nodes.
+/// The answer is relationshipEnds of test/today/edit.ts for the nodes from `from` and before `to`, as JSON. 1 if the document has more nodes.
 #[unsafe(no_mangle)]
 extern "C" fn relationship_ends(from: u32, to: u32) -> u32 {
     with(|state| {

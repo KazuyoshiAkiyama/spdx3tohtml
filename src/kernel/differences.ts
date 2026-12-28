@@ -1,9 +1,8 @@
 // The comparison with an older document, which is kernel/src/difference.rs.
 import { classAndSuperclasses } from '../model/classify.ts';
-import type { Change, ChangeKind, ChangesAt, Detail, DiffSide } from '../model/diff.ts';
+import type { Change, ChangeKind, ChangesAt, Detail, DiffSide, MatchKey } from '../model/diff.ts';
 import { changeOf } from '../model/diff-rows.ts';
 import { compareFindings, type DocumentSide } from '../model/diff-findings.ts';
-import type { MatchKey } from '../model/diff-match.ts';
 import { parseDocument } from '../model/document.ts';
 import { CLASS_PARENTS } from '../model/schema-facts.generated.ts';
 import { NO_VEX, vexFindings, type Finding, type VexStatement } from '../model/vex.ts';

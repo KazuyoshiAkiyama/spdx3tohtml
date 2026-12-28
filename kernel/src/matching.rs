@@ -1,4 +1,4 @@
-//! Which element of the older document is which one of the document that is shown, with the rules of src/model/diff-match.ts. Two texts are equal here if they are equal there, because they are made in the same way. Only their hashes are kept.
+//! Which element of the older document is which one of the document that is shown, with the rules of test/today/diff-match.ts. Two texts are equal here if they are equal there, because they are made in the same way. Only their hashes are kept.
 
 use crate::labels::Names;
 use crate::purl::PurlParts;

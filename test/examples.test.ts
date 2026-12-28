@@ -5,11 +5,11 @@ import { describe, it } from 'node:test';
 import { CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
 import { olderEdition } from '../scripts/gen-rich-sample-old.mjs';
 import { THEME_NAMES } from '../src/html/themes.ts';
-import { diffDocuments } from '../src/model/diff.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { NO_VEX } from '../src/model/vex.ts';
 import { fixture, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
+import { diffDocuments } from './today/diff.ts';
 
 describe('examples', () => {
   it('holds a sample of each document in both languages, of each theme, and of a title with an icon', () => {

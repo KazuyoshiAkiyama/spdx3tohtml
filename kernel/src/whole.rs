@@ -1,4 +1,4 @@
-//! The graph of all elements in its two styles, and what a filter leaves of it, with the rules of src/model/presentation.ts and query.ts.
+//! The graph of all elements in its two styles, and what a filter leaves of it, with the rules of test/today/presentation.ts and query.ts.
 //! In the simplified style, relationships are edges. In the full one each relationship is a node and each reference an edge.
 
 use crate::graph::{Edge, Graph, NONE, Outside, individual};

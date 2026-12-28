@@ -1,4 +1,4 @@
-//! What the export of an edited document needs of it, with the rules of src/model/edited-export.ts. src/kernel/export.ts makes the operations.
+//! What the export of an edited document needs of it, with the rules of test/today/edited-export.ts. src/kernel/export.ts makes the operations.
 
 use crate::state::{Renames, State, Version, ids_in, with};
 use crate::tabs::{Property, Tabs};
@@ -7,7 +7,7 @@ use spdx3_rs::{Node, NodeId, json_string};
 use std::collections::BTreeSet;
 
 impl State {
-    /// sameDocument of src/model/edited-export.ts.
+    /// sameDocument of test/today/edited-export.ts.
     fn is_as_read(&self) -> bool {
         let (first, now) = (&self.first, &self.document);
         let is_same = |(before, after): (Node, Node)| {
@@ -28,7 +28,7 @@ impl State {
     }
 }
 
-/// referencesTo of src/model/edited-export.ts.
+/// referencesTo of test/today/edited-export.ts.
 fn references_to(tabs: &Tabs, renames: &Renames) -> usize {
     if renames.is_empty() {
         return 0;

@@ -15,14 +15,17 @@ import { CONTENT_SECURITY_POLICY, GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
-import { eachReferrer, relationshipsOf } from '../src/model/links.ts';
+import { relationshipsOf } from '../src/model/links.ts';
 import { NEIGHBOR_SIDE_LIMIT, neighborElements, neighborGraph } from './today/neighbor-graph.ts';
-import { popupModel, relatedOf, type RelatedKind } from '../src/model/popup.ts';
-import { DEFAULT_EDGE_COLOR, edgeColor, graphElements, legendEntries } from '../src/model/presentation.ts';
-import { visibleGraph } from '../src/model/query.ts';
+import { popupModel, type RelatedKind } from '../src/model/popup.ts';
+import { DEFAULT_EDGE_COLOR, edgeColor, legendEntries } from '../src/model/presentation.ts';
 import { fixture, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 import { validateDocument } from './support/validation.ts';
+import { eachReferrer } from './today/links.ts';
+import { relatedOf } from './today/popup.ts';
+import { graphElements } from './today/presentation.ts';
+import { visibleGraph } from './today/query.ts';
 
 const ALL = { query: '', type: '' };
 const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense';

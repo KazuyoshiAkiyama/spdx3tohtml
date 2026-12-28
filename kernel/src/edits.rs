@@ -1,4 +1,4 @@
-//! Edits as changes of the library, with the rules of src/model/edit.ts.
+//! Edits as changes of the library, with the rules of src/model/edit.ts and test/today/edit.ts.
 
 use crate::argument::Argument;
 use crate::scope::id_of;
@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write;
 use std::mem::replace;
 
-/// The ends of a relationship, and the members of a collection: MEMBER_KEYS of src/model/integrity.ts.
+/// The ends of a relationship, and the members of a collection: MEMBER_KEYS of test/today/integrity.ts.
 const LISTS: [Property; 4] = [
     Property::From,
     Property::To,
@@ -25,7 +25,7 @@ const COLLECTIONS: usize = 2;
 struct Cascade<'a> {
     /// The node, the relationships that have no `from` or no `to` left, and the nodes of `named`.
     removed: BTreeSet<u32>,
-    /// The nodes that go because they refer to an id of `gone`, with the properties that do, in the order of src/model/edit.ts.
+    /// The nodes that go because they refer to an id of `gone`, with the properties that do, in the order of test/today/edit.ts.
     named: BTreeMap<u32, Vec<Key>>,
     /// The other relationships and the collections that name an id of `gone`, with the place of the property in `LISTS`, once for each id, sorted.
     changed: Vec<(u32, u32)>,
@@ -129,7 +129,7 @@ impl Tabs {
         }
     }
 
-    /// planDelete of src/model/edit.ts. If another node has its id too, only the node goes.
+    /// planDelete of test/today/edit.ts. If another node has its id too, only the node goes.
     fn cascade(&self, node: u32, with_referrers: bool) -> Cascade<'_> {
         let mut removed = BTreeSet::from([node]);
         let mut named: BTreeMap<u32, Vec<Key>> = BTreeMap::new();
@@ -273,7 +273,7 @@ impl Tabs {
         format!("[{}]", all.join(","))
     }
 
-    /// rootCandidates of src/model/edit.ts, as JSON.
+    /// rootCandidates of test/today/edit.ts, as JSON.
     fn root_candidates(&self, collection: u32) -> String {
         let ids = distinct(self.ids(collection, Property::Element).into_iter());
         let all: Vec<String> = ids
@@ -408,7 +408,7 @@ extern "C" fn impact(node: u32) {
     })
 }
 
-/// What the dialog of a removal says. The answer is `impact`, how many nodes go with those that refer to the node, and deleteReferrers of src/model/edit.ts as `Tabs::referrers_json` gives it.
+/// What the dialog of a removal says. The answer is `impact`, how many nodes go with those that refer to the node, and deleteReferrers of test/today/edit.ts as `Tabs::referrers_json` gives it.
 #[unsafe(no_mangle)]
 extern "C" fn removal(node: u32) {
     with(|state| {
@@ -421,7 +421,7 @@ extern "C" fn removal(node: u32) {
     })
 }
 
-/// Removes a node as removeElementCascade of src/model/edit.ts. The answer is the impact, the number of nodes that went because they referred to it, and the collections without a root element, or with 1 the reason why it is refused.
+/// Removes a node as removeElementCascade of test/today/edit.ts. The answer is the impact, the number of nodes that went because they referred to it, and the collections without a root element, or with 1 the reason why it is refused.
 #[unsafe(no_mangle)]
 extern "C" fn remove_node(node: u32, with_referrers: u32) -> u32 {
     with(|state| {

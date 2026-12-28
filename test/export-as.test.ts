@@ -3,7 +3,6 @@ import { constants } from 'node:buffer';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { renameElement, setProperty } from '../src/model/edit.ts';
-import { withNewCreationInfo } from '../src/model/edited-export.ts';
 import { mount, type MountOptions } from './support/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, compressionsSettled } from './fixture.ts';
@@ -12,6 +11,7 @@ import { checkModelConformance, loadValidator, validateDocument } from './suppor
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { withNewCreationInfo } from './today/edited-export.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',

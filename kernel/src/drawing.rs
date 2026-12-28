@@ -89,7 +89,7 @@ impl Style {
     }
 }
 
-/// The name of a node in the simplified graph, which is its id in src/model/presentation.ts.
+/// The name of a node in the simplified graph, which is its id in test/today/presentation.ts.
 fn name_of(tabs: &Tabs, outsides: &[Outside], key: u32) -> String {
     let Some(at) = (key as usize).checked_sub(tabs.node_end()) else {
         return format!("n{key}");

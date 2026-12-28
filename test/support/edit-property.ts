@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { TODO_IRI } from '../../src/model/catalog.ts';
 import { isKindOf, primaryType } from '../../src/model/classify.ts';
-import { elementId, graphOf, parseDocument, refIds, rootJson, withGraph, type SpdxDocument } from '../../src/model/document.ts';
+import { elementId, graphOf, parseDocument, refIds, withGraph, type SpdxDocument } from '../../src/model/document.ts';
 import type { Json, JsonObject } from '../../src/model/json.ts';
 import { REFERENCE_KEYS } from '../../src/model/schema-facts.generated.ts';
-import { withNewCreationInfo } from '../../src/model/edited-export.ts';
 import { isFetched, isValid, SAMPLES, sampleText, type Sample } from '../corpus.ts';
 import { countOf, makeRandom, nextEdit, type Applied } from '../random-edits.ts';
 import { indented } from '../fixture.ts';
 import { checkModelConformance, validateDocument } from './validation.ts';
+import { rootJson } from '../today/document.ts';
+import { withNewCreationInfo } from '../today/edited-export.ts';
 
 const STEPS = 20;
 export const EXPORTED_AT = new Date('2026-02-03T04:05:06Z');

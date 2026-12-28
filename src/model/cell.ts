@@ -1,8 +1,7 @@
 import { refIds } from './document.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
-import type { MatchKey } from './diff-match.ts';
-import type { ChangeKind, DiffLine } from './diff.ts';
+import type { ChangeKind, DiffLine, MatchKey } from './diff.ts';
 import type { VexStatus } from './vex.ts';
 
 const SUMMARY_FIELDS = 4;

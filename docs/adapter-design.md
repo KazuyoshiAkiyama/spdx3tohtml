@@ -25,7 +25,7 @@ The design changes the behavior in this table. Each row names the file that hold
 | The page reads that element once and gives the text to `parseDocument`. A failure replaces the page with one line of text. | `src/app/main.ts` |
 | `parseDocument` calls `JSON.parse` and copies the result into objects that have no prototype. | `src/model/document.ts`, `bareObject` in `src/model/json.ts` |
 | The page saves through **Save as**, **Save JSON-LD**, and **Save HTML**. Each one writes a file through the browser. | `exportAs`, `exportJson`, and `exportHtml` in `src/app/export-as.ts` |
-| A save of an edited document first gives the document a new identity. | `written` in `src/app/export-as.ts`, `withNewCreationInfo` in `src/model/edited-export.ts` |
+| A save of an edited document first gives the document a new identity. | `newCreationInfo` in `src/kernel/export.ts` |
 | The page shows a **Not exported** mark, and `beforeunload` warns while the mark is set. | `notExported` in `src/app/export-as.ts`, `onBeforeUnload` in `src/app/page.ts` |
 | The validation panel shows the schema issues and the model issues of the open document. An invalid document still opens. | `schemaIssuesInChunks` in `src/model/validate.ts`, `modelIssuesInChunks` in `src/model/conformance.ts` |
 | The Content Security Policy of the page is one constant. It has `connect-src 'none'`, so the page can reach no server. | `CONTENT_SECURITY_POLICY` in `src/html/page.ts` |

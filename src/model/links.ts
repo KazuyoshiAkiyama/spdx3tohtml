@@ -5,7 +5,7 @@ import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 
 export const FROM = 0;
 export const TO = 1;
-const LINK_KEYS: readonly string[] = REFERENCE_KEYS.filter((key) => key !== 'from' && key !== 'to');
+export const LINK_KEYS: readonly string[] = REFERENCE_KEYS.filter((key) => key !== 'from' && key !== 'to');
 const CODE_OF_KEY = new Map(LINK_KEYS.map((key, at) => [key, 2 + at]));
 
 export type LinkCode = number;
@@ -103,12 +103,8 @@ function withIncoming({ start, target, code }: Edges, targets: number): Links {
   return { start, target, code, incomingStart, incoming, incomingCode };
 }
 
-export function edgesFrom(links: Links, position: number): { start: number; end: number } {
-  return { start: links.start[position]!, end: links.start[position + 1]! };
-}
-
 // The last target, which no edge enters, stands for an id that nothing names.
-function targetOf({ first, links }: Pick<DocumentIndex, 'first' | 'links'>, id: string): number {
+export function targetOf({ first, links }: Pick<DocumentIndex, 'first' | 'links'>, id: string): number {
   return first(id) ?? links.unknownAt.get(id) ?? links.incomingStart.length - 2;
 }
 
@@ -121,31 +117,6 @@ export function relationshipsOf(source: Pick<DocumentIndex, 'first' | 'links'>, 
     if (found.at(-1) !== links.incoming[at]) found.push(links.incoming[at]!);
   }
   return found;
-}
-
-// The property references to id, one for each element and key, in document order and then in the order of propertyRefs.
-// A visit and not a list, because every element of a document may refer to one id.
-export function eachReferrer(source: Pick<DocumentIndex, 'first' | 'links'>, id: string, visit: (at: number, key: string) => void): void {
-  const { links } = source;
-  const target = targetOf(source, id);
-  for (let at = links.incomingStart[target]!; at < links.incomingStart[target + 1]!; at++) {
-    if (links.incomingCode[at]! > TO) visit(links.incoming[at]!, keyOf(links.incomingCode[at]!));
-  }
-}
-
-export function eachEnd(links: Links, relationship: number, end: typeof FROM | typeof TO, visit: (target: number) => void): void {
-  for (let edge = links.start[relationship]!; edge < links.start[relationship + 1]! && links.code[edge]! <= end; edge++) {
-    if (links.code[edge] === end) visit(links.target[edge]!);
-  }
-}
-
-export function idOf(links: NamedLinks, graph: readonly JsonObject[], target: number): string | undefined {
-  const n = links.start.length - 1;
-  return target < n ? elementId(graph[target]!) : links.unknown[target - n];
-}
-
-export function keyOf(code: LinkCode): string {
-  return code === FROM ? 'from' : code === TO ? 'to' : LINK_KEYS[code - 2]!;
 }
 
 export function propertyRefs(obj: JsonObject): PropertyRef[] {

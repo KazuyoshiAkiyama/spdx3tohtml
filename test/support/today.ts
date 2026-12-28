@@ -1,25 +1,29 @@
 import assert from 'node:assert/strict';
-import { changesReadOnly, assignRelationships, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
-import { readOnlyAt } from '../../src/model/classify.ts';
-import { ancestorsOf } from '../../src/model/depth.ts';
-import { diffCounts, diffRows, elementChange } from '../../src/model/diff-rows.ts';
+import { changesReadOnly, assignRelationships, createElement, createRelationship, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
 import { DocumentError, elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
 import { elementsToDraw, scopeDepth } from '../today/drawn-graph.ts';
-import { withNewCreationInfo, type Renames } from '../../src/model/edited-export.ts';
+import type { Renames } from '../../src/model/edited-export.ts';
 import { copyFragment, pasteFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { inspect } from '../today/inspect.ts';
 import { parseOpenVex } from '../../src/model/openvex.ts';
-import { popupModel, relatedOf } from '../../src/model/popup.ts';
+import { popupModel } from '../../src/model/popup.ts';
 import { propertyCandidates } from '../../src/model/suggest.ts';
 import { columnFacets, filterRows, viewRows } from '../today/table-view.ts';
-import { documentTabSections, NO_FILTERS, scopeIndex, tabCounts, tabRows, wholeText, type PropertyKeys } from '../../src/model/tables.ts';
+import { NO_FILTERS, wholeText, type PropertyKeys } from '../../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../../src/model/tabs.ts';
 import { NO_VEX, unmatchedProducts, type VexStatement } from '../../src/model/vex.ts';
 import { indented } from '../fixture.ts';
 import { chooseDelete, choosePaste, chooseRename, makeRandom, nextEdit } from '../random-edits.ts';
 import { apply, CREATED_AT, type Answers, type Choose, type Edit, type Extra, type Open, type Step, type TableAsk } from './expected.ts';
 import { checkModelConformance, validateDocument } from './validation.ts';
+import { readOnlyAt } from '../today/classify.ts';
+import { ancestorsOf } from '../today/depth.ts';
+import { diffCounts, diffRows, elementChange } from '../today/diff-rows.ts';
+import { deleteImpact, deleteReferrers, removeElementCascade } from '../today/edit.ts';
+import { withNewCreationInfo } from '../today/edited-export.ts';
+import { relatedOf } from '../today/popup.ts';
+import { documentTabSections, scopeIndex, tabCounts, tabRows } from '../today/tables.ts';
 
 function placesOf({ at, about, selected = [], target, places = [] }: { do: string; at?: number; about?: number; selected?: number[]; target?: number; places?: number[] }): number[] {
   return [...places, ...selected, ...[target, at, about].filter((place) => place !== undefined)];

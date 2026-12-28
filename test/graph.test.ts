@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
-import { graphElements, FAMILY_COLOR, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
+import { FAMILY_COLOR, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
 import { indexesInRect, isClick, nearestNode } from '../src/app/hit.ts';
 import { DAGRE_NODE_LIMIT, flowDirection, layoutEngine, layoutPositions } from '../src/app/layout.ts';
 import { DASH, HALO_COLOR, HALO_OPACITY, INK } from '../src/app/paint.ts';
 import { fixture } from './fixture.ts';
+import { graphElements } from './today/presentation.ts';
 
 function node(id: string, index: number, more: Partial<GraphNodeData> = {}): { data: GraphNodeData } {
   return { data: { id, key: id, label: id, color: '#4d5560', shape: 'ellipse', size: 30, index, degree: 1, order: 5, ...more } };

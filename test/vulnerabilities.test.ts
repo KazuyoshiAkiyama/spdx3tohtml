@@ -4,12 +4,13 @@ import { parseOpenVex } from '../src/model/openvex.ts';
 import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { popupModel } from '../src/model/popup.ts';
-import { cellSource, cellText, propertyColumnId, scopeIndex, tabCounts, tabRows, wholeText, type Row } from '../src/model/tables.ts';
+import { cellSource, cellText, propertyColumnId, wholeText, type Row } from '../src/model/tables.ts';
 import { filterRows, shownRows } from './today/table-view.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
 import type { Cell } from '../src/model/cell.ts';
 import { NO_VEX } from '../src/model/vex.ts';
 import { fixture } from './fixture.ts';
+import { scopeIndex, tabCounts, tabRows } from './today/tables.ts';
 
 const doc = parseDocument(fixture('vex/sbom.spdx.json'));
 const vex = [

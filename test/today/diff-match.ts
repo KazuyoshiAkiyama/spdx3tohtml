@@ -1,10 +1,10 @@
-import { isKindOf, primaryType } from './classify.ts';
-import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, referenceOf, valueNode, type NodeLookup } from './index.ts';
-import { isNode, str, type Json, type JsonObject } from './json.ts';
-import { purlParts, type PurlParts } from './vex.ts';
-
-export type MatchKey = 'spdxId' | 'packageUrl' | 'name' | 'content' | 'root';
+import { isKindOf, primaryType } from '../../src/model/classify.ts';
+import { groupBy } from '../../src/model/diff-findings.ts';
+import type { MatchKey } from '../../src/model/diff.ts';
+import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from '../../src/model/document.ts';
+import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, referenceOf, valueNode, type NodeLookup } from '../../src/model/index.ts';
+import { isNode, str, type Json, type JsonObject } from '../../src/model/json.ts';
+import { purlParts, type PurlParts } from '../../src/model/vex.ts';
 
 export const NOT_COMPARED = new Set(['spdxId', '@id', 'creationInfo']);
 // Blank nodes and relationships can name each other, and without a limit a small document takes minutes.
@@ -69,18 +69,6 @@ function canonicalTextOf(source: ComparedDocument, sameAs: (id: string) => strin
     return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalText(value[key] ?? null)}`).join(',')}}`;
   };
   return canonicalText;
-}
-
-export function groupBy<T>(values: Iterable<T>, keysOf: (value: T) => readonly string[]): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const value of values) {
-    for (const key of new Set(keysOf(value))) {
-      const group = groups.get(key);
-      if (group) group.push(value);
-      else groups.set(key, [value]);
-    }
-  }
-  return groups;
 }
 
 export interface ComparedRelationship {

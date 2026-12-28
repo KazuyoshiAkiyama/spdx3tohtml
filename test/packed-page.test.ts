@@ -9,8 +9,7 @@ import { mount } from './support/mount.ts';
 import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
 import { dataStart, IMAGE_ID, KERNEL_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
-import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
-import { withNewCreationInfo } from '../src/model/edited-export.ts';
+import { createElement, setProperty } from '../src/model/edit.ts';
 import { loadAssets } from '../src/assets.ts';
 import { embeddedJson, fixture, indented, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
@@ -19,6 +18,8 @@ import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { loadValidator } from './support/validation.ts';
+import { removeElementCascade } from './today/edit.ts';
+import { withNewCreationInfo } from './today/edited-export.ts';
 
 const assets = loadAssets(repoPath('dist'));
 const RICH = fixture('rich-sample.spdx.json');

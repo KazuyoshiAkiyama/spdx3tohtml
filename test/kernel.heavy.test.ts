@@ -4,7 +4,6 @@ import { setImmediate } from 'node:timers/promises';
 import { encoding, removeNode } from '../src/kernel/index.ts';
 import { newInstance, openText } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { aglDocument, documents } from './support/expected.ts';
 import { answersOf as answersOfKernel } from './support/kernel-answers.ts';
@@ -13,8 +12,9 @@ import { compareEdits, tangled, tangledVex } from './support/kernel-edits.ts';
 import { compareGraphs } from './support/kernel-graphs.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 import { openToday } from './support/today.ts';
+import { removeElementCascade } from './today/edit.ts';
 
-// The runner goes from case to case in microtasks, and until those end each table behind a WeakRef of src/model/table-cells.ts stays in the memory, with its document.
+// The runner goes from case to case in microtasks, and until those end each table behind a WeakRef of test/today/table-cells.ts stays in the memory, with its document.
 afterEach(() => setImmediate());
 
 describe('the kernel gives what the code of today gives', () => {

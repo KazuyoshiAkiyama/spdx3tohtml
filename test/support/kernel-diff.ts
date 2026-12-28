@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { changesOf, comparison, detailsOfChange, exportPieces, graphNodes, type Kernel } from '../../src/kernel/index.ts';
 import { encode, openImage, runThrough } from '../../src/kernel/node.ts';
 import type { DocumentSide } from '../../src/model/diff-findings.ts';
-import { diffDocuments, type Change, type DocumentDiff, type DiffSide } from '../../src/model/diff.ts';
+import type { Change, DocumentDiff, DiffSide } from '../../src/model/diff.ts';
 import { parseDocument } from '../../src/model/document.ts';
 import { NO_VEX, type VexStatement } from '../../src/model/vex.ts';
 import { openOlder } from './kernel-older.ts';
+import { diffDocuments } from '../today/diff.ts';
 
 // Every change of both sides with the match and each detail in its order. Only the order of the maps, which no reader sees, is left out.
 export function* diffLines(diff: DocumentDiff): Generator<string> {

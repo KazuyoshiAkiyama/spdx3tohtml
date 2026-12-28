@@ -5,8 +5,6 @@ import { documentIndex } from './index.ts';
 import { bareObject, isNode, type Json, type JsonObject } from './json.ts';
 import { CLASS_PROPERTIES, REFERENCE_KEYS } from './schema-facts.generated.ts';
 
-export const MEMBER_KEYS: ReadonlySet<string> = new Set(['element', 'rootElement']);
-
 function documentAt(graph: readonly JsonObject[]): number {
   return graph.findIndex((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
 }
@@ -19,11 +17,6 @@ export function withKey(obj: JsonObject, key: string, value: Json): JsonObject {
   }
   if (!Object.hasOwn(obj, key)) copy[key] = value;
   return copy;
-}
-
-export function withoutMember(value: Json | undefined, id: string): Json | undefined {
-  if (Array.isArray(value)) return value.includes(id) ? value.filter((item) => item !== id) : value;
-  return value === id ? [] : value;
 }
 
 export function listInDocument(doc: SpdxDocument, ids: readonly string[]): SpdxDocument {

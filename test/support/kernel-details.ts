@@ -1,15 +1,16 @@
 import { candidatesOf, copyOf, detailsOf, hasCandidates, idOfNode, impactOf, popupOf, removalOf, rootCandidatesOf, type Kernel } from '../../src/kernel/index.ts';
 import { primaryType } from '../../src/model/classify.ts';
 import { elementId, graphOf, parseDocument, type SpdxDocument } from '../../src/model/document.ts';
-import { deleteImpact, deleteReferrers, removeElementCascade, rootCandidates } from '../../src/model/edit.ts';
 import { copyFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import type { Inspected } from '../../src/model/inspect.ts';
 import { inspect } from '../today/inspect.ts';
-import { popupModel, relatedOf, type RelatedList } from '../../src/model/popup.ts';
+import { popupModel, type RelatedList } from '../../src/model/popup.ts';
 import { hasPropertyCandidates, propertyCandidates } from '../../src/model/suggest.ts';
 import { nodeLabel } from '../../src/model/tabs.ts';
 import { same } from './kernel-views.ts';
+import { deleteImpact, deleteReferrers, removeElementCascade, rootCandidates } from '../today/edit.ts';
+import { relatedOf } from '../today/popup.ts';
 
 const MOST = 400;
 

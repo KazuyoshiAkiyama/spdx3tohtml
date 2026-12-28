@@ -1,4 +1,4 @@
-//! The columns of each tab and what a cell of them is, with the rules of cellsFor, relationshipRows and vulnerabilityRows in src/model/tables.ts.
+//! The columns of each tab and what a cell of them is, with the rules of cellsFor, relationshipRows and vulnerabilityRows in test/today/tables.ts.
 
 use crate::cells::{
     ADDITION_TEXT, Between, Cell, Cells, DIRECTORY, FILE, Given, LICENSE_TEXT, SNIPPET, first_line,
@@ -313,7 +313,7 @@ fn only_id(object: Object<'_>) -> Option<Text<'_>> {
     }
 }
 
-/// Is it one of NO_TEXT in src/model/tables.ts, with white space of JavaScript around it?
+/// Is it one of NO_TEXT in test/today/tables.ts, with white space of JavaScript around it?
 fn says_nothing(text: &str) -> bool {
     let is_space = |character: char| {
         character == '\u{feff}' || character != '\u{85}' && character.is_whitespace()

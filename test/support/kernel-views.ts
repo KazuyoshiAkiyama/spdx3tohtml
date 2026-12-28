@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { offersValues, propertyColumnId, TAB_CELL_KINDS, tabProperties, type ColumnFilters, type ColumnId } from '../../src/model/tables.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
-import { tableIndexOf } from '../../src/model/table-index.ts';
 import { readFindings } from '../../src/kernel/index.ts';
 import { openText, runThrough } from '../../src/kernel/node.ts';
 import { indented } from '../fixture.ts';
@@ -14,6 +13,7 @@ import { compareWith } from './kernel-older.ts';
 import { compareDetails } from './kernel-details.ts';
 import { NEEDLES } from './kernel-documents.ts';
 import { answersOf, statementsOf } from './today.ts';
+import { tableIndexOf } from '../today/table-index.ts';
 
 const MOST_MS = 1000;
 

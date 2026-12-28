@@ -1,8 +1,3 @@
-import { isKindOf, primaryType } from './classify.ts';
-import { elementId, graphOf, rootJson, withGraph, type SpdxDocument } from './document.ts';
-import { documentIndex } from './index.ts';
-import { renameReferences, withKey } from './integrity.ts';
-import { eachReferrer, relationshipsOf } from './links.ts';
 import { bareObject, isNode, type JsonObject } from './json.ts';
 import { editedStem } from './export-name.ts';
 
@@ -19,10 +14,6 @@ export interface ExportClock {
   version: string;
 }
 
-interface EditedExportInput extends ExportClock {
-  renames: Renames;
-}
-
 // What the notice after an export says of an edited document.
 export interface ExportedEdits {
   newInfo: 'document' | 'created' | 'none';
@@ -31,18 +22,7 @@ export interface ExportedEdits {
   references: number;
 }
 
-export interface EditedExport {
-  document: SpdxDocument;
-  edits: ExportedEdits;
-}
-
 export const NO_NEW_INFO = { newInfo: 'none', documentId: null } as const;
-
-export function sameDocument(initial: SpdxDocument, current: SpdxDocument): boolean {
-  if (initial === current) return true;
-  const [before, after] = [graphOf(initial), graphOf(current)];
-  return before.length === after.length && rootJson(initial, []) === rootJson(current, []) && before.every((obj, at) => obj === after[at] || JSON.stringify(obj) === JSON.stringify(after[at]));
-}
 
 interface TakenIds {
   has(id: string): boolean;
@@ -122,63 +102,4 @@ export function exportedParts({ formerId, firstId, renamed, specVersion, taken }
   tool['creationInfo'] = infoId;
   tool['name'] = `${TOOL_NAME} ${version}`;
   return { names, documentId, infoId, added: [info, agent, tool], listed: [agentId, toolId] };
-}
-
-function referencesTo(doc: SpdxDocument, ids: Iterable<string>): number {
-  const index = documentIndex(doc);
-  let count = 0;
-  for (const id of ids) {
-    count += relationshipsOf(index, id).length;
-    eachReferrer(index, id, () => {
-      count += 1;
-    });
-  }
-  return count;
-}
-
-export function withNewCreationInfo(initial: SpdxDocument, current: SpdxDocument, input: EditedExportInput): EditedExport | null {
-  if (sameDocument(initial, current)) return null;
-  const graph = graphOf(current);
-  const documentAt = graph.findIndex((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
-  const holder = graph[documentAt];
-  const formerId = (holder && elementId(holder)) ?? null;
-  const verified = graph.some((obj) => obj['verifiedUsing'] !== undefined);
-  const references = input.renames.size === 0 ? 0 : referencesTo(current, input.renames.keys());
-
-  const known = new Set<string>();
-  for (const obj of graphOf(initial)) {
-    const id = elementId(obj);
-    if (id !== undefined) known.add(id);
-  }
-  const originOf = (id: string): string => input.renames.get(id) ?? id;
-  const takesInfo = (obj: JsonObject, at: number): boolean => at === documentAt || (typeof obj['spdxId'] === 'string' && !known.has(originOf(obj['spdxId'])));
-  if (!holder && !graph.some(takesInfo)) return { document: current, edits: { ...NO_NEW_INFO, verified, references } };
-
-  const taken = new Set<string>();
-  for (const obj of graph) {
-    const id = elementId(obj);
-    if (id !== undefined) taken.add(id);
-  }
-  const renamed = holder ? graph.filter((obj, at) => at === documentAt || isKindOf(primaryType(obj), 'software_Sbom')).flatMap((obj) => elementId(obj) ?? []) : [];
-  const { names, documentId, infoId, added, listed } = exportedParts({
-    formerId,
-    firstId: formerId === null ? null : originOf(formerId),
-    renamed,
-    specVersion: specVersionIn(holder ?? graph.find((obj) => obj['creationInfo'] !== undefined), (id) => graph.find((obj) => obj['@id'] === id)),
-    taken,
-  }, input);
-
-  const graphWithNewCreationInfo = graphOf(renameReferences(withGraph(current, graph.map((obj, at) => {
-    const id = elementId(obj);
-    const name = id === undefined ? undefined : names.get(id);
-    let copy = takesInfo(obj, at) ? withKey(obj, 'creationInfo', infoId) : obj;
-    if (name !== undefined) copy = withKey(copy, typeof obj['spdxId'] === 'string' ? 'spdxId' : '@id', name);
-    return copy;
-  })), names)).slice();
-
-  const documentObject = graphWithNewCreationInfo[documentAt];
-  const elements = documentObject?.['element'];
-  if (documentObject && Array.isArray(elements)) graphWithNewCreationInfo[documentAt] = withKey(documentObject, 'element', [...elements, ...listed]);
-
-  return { document: withGraph(current, [...graphWithNewCreationInfo, ...added]), edits: { newInfo: holder ? 'document' : 'created', documentId, verified, references } };
 }

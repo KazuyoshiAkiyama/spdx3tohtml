@@ -6,10 +6,10 @@ import type { ViewName } from '../../src/app/screen.ts';
 import { exportPieces, perVersion, readFindings, type Kernel } from '../../src/kernel/index.ts';
 import { newInstance, openText, runThrough } from '../../src/kernel/node.ts';
 import { parseDocument, type SpdxDocument } from '../../src/model/document.ts';
-import type { DiffBase } from '../../src/model/diff-rows.ts';
 import type { VexStatement } from '../../src/model/vex.ts';
 import { indented, repoPath } from '../fixture.ts';
 import { compareWith } from './kernel-older.ts';
+import type { DiffBase } from '../today/diff-rows.ts';
 
 export interface MountOptions extends Pick<PageOptions, 'root' | 'parts' | 'attachGraph' | 'loadValidator' | 'grid'>, Partial<Pick<PageOptions, 'lang' | 'mode' | 'layout' | 'licenseTexts' | 'host' | 'now' | 'searchDelay' | 'schedule' | 'nav'>> {
   document: SpdxDocument;

@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
-import { buildLinks, eachReferrer, edgesFrom, FROM, idOf, keyOf, relationshipsOf, TO, type NamedLinks } from '../src/model/links.ts';
+import { buildLinks, FROM, relationshipsOf, TO, type NamedLinks } from '../src/model/links.ts';
 import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
 import { linkMaps } from './support/link-maps.ts';
+import { eachReferrer, edgesFrom, idOf, keyOf } from './today/links.ts';
 
 interface Derived {
   relationships: Map<string, number[]>;

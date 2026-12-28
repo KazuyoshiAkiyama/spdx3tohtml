@@ -1,6 +1,6 @@
 import { ancestorsIn, askGraph, drawsElement, inlineObjectsOf, matchesOf, neighborsOf, pinsFor, type GraphAsk, type Kernel } from '../../src/kernel/index.ts';
 import { runThrough } from '../../src/kernel/node.ts';
-import { ancestorsOf, drawnAt, NO_EXPANSION, type Expansion } from '../../src/model/depth.ts';
+import { NO_EXPANSION, type Expansion } from '../../src/model/depth.ts';
 import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
 import { depthElements, elementsToDraw, scopeDepth, scopedElements } from '../today/drawn-graph.ts';
 import { documentIndex } from '../../src/model/index.ts';
@@ -10,6 +10,7 @@ import { listedTypes } from '../../src/model/classify.ts';
 import { makeRandom } from '../random-edits.ts';
 import { placedGraph, placedId } from './kernel-answers.ts';
 import { same } from './kernel-views.ts';
+import { ancestorsOf, drawnAt } from '../today/depth.ts';
 
 const QUERIES = ['a', 'e', '1', ' LIB ', 'contains', 'no such text'];
 

@@ -1,4 +1,3 @@
-import { graphOf, type SpdxDocument } from './document.ts';
 import type { JsonObject } from './json.ts';
 import { CLASS_PARENTS } from './schema-facts.generated.ts';
 
@@ -113,11 +112,6 @@ export const CREATABLE_SECURITY_CLASS = 'security_Vulnerability';
 
 export function isReadOnly(obj: JsonObject): boolean {
   return listedTypes(obj).some(isReadOnlyClass);
-}
-
-export function readOnlyAt(doc: SpdxDocument, index: number): boolean {
-  const obj = graphOf(doc)[index];
-  return obj !== undefined && isReadOnly(obj);
 }
 
 export function typeFamily(type: string): TypeFamily {

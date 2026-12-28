@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from './support/mount.ts';
 import { shownRows, viewRows } from './today/table-view.ts';
-import { tabRows } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
 import { openableDialogs, question, finder } from './support/page.ts';
@@ -11,6 +10,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
+import { tabRows } from './today/tables.ts';
 
 const rel = (id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> => ({ type: 'Relationship', spdxId: id, from, relationshipType, to });
 

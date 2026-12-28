@@ -1,7 +1,8 @@
 import type { ValidateFunction } from 'ajv';
 import type { SpdxDocument } from '../../src/model/document.ts';
 import validateSpdx from '../../src/model/validate-spdx.generated.js';
-import { findingsInChunks, sourceOf, type Findings } from '../../src/model/validate.ts';
+import { findingsInChunks, type Findings } from '../../src/model/validate.ts';
+import { sourceOf } from '../today/validate.ts';
 
 export function drain<R>(run: Generator<unknown, R>): R {
   for (;;) {

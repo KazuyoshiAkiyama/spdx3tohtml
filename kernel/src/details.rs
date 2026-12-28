@@ -7,17 +7,17 @@ use crate::state::with;
 use crate::tabs::{End, Property, Tabs, items_of, join};
 use spdx3_rs::{LinkKey, TextId, json_string};
 
-/// RELATED_LIST_LIMIT of src/model/popup.ts.
+/// RELATED_LIST_LIMIT of test/today/popup.ts.
 const LISTED: usize = 50;
 
 /// CANDIDATE_LENGTH_LIMIT of src/model/suggest.ts.
 const VALUE_LENGTH: usize = 200;
 
-/// EDGE_PROPERTY_KEYS of src/model/query.ts.
+/// EDGE_PROPERTY_KEYS of test/today/query.ts.
 const EDGES: [Property; 2] = [Property::RootElement, Property::Subject];
 
 impl Tabs {
-    /// The license relationships from the node with the licenses that they name, the relationships from only the node to itself, and the JSON of relationLines and relatedOf of src/model/popup.ts.
+    /// The license relationships from the node with the licenses that they name, the relationships from only the node to itself, and the JSON of relationLines of src/model/popup.ts and relatedOf of test/today/popup.ts.
     fn details(&self, node: u32) -> ([Vec<u32>; 2], String) {
         let id = self.node(node).id();
         let own = End::Node(self.first(self.node(node)));

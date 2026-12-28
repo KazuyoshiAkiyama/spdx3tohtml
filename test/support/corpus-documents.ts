@@ -5,7 +5,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { parseDocument } from '../../src/model/document.ts';
-import { findingsInChunks, sourceOf } from '../../src/model/validate.ts';
+import { findingsInChunks } from '../../src/model/validate.ts';
 import { mount } from './mount.ts';
 import { embeddedJson, repoPath } from '../fixture.ts';
 import { isValid, presentOrSkip, sampleText, type Sample } from '../corpus.ts';
@@ -16,6 +16,7 @@ import { checkModelConformance, drain, loadValidator, validateDocument } from '.
 import { freshRoot, pageParts } from './page.ts';
 import { mountPlainGrid } from './plain-grid.ts';
 import { ROW } from './table-page.ts';
+import { sourceOf } from '../today/validate.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;

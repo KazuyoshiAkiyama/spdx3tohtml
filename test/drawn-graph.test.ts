@@ -3,12 +3,13 @@ import { describe, it } from 'node:test';
 import { depthOf } from '../src/model/depth.ts';
 import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
-import { graphElements, type GraphStyle } from '../src/model/presentation.ts';
+import type { GraphStyle } from '../src/model/presentation.ts';
 import { scopeDepth, scopedElements } from './today/drawn-graph.ts';
 import { scopeElements } from './today/scope.ts';
-import { positionsIn, tableIndexOf } from '../src/model/table-index.ts';
 import { fixture } from './fixture.ts';
 import { NESTED } from './support/table-page.ts';
+import { graphElements } from './today/presentation.ts';
+import { positionsIn, tableIndexOf } from './today/table-index.ts';
 
 function fromScratch(doc: SpdxDocument, scope: number, graphStyle: GraphStyle) {
   const fresh = parseDocument(JSON.stringify(doc.root));

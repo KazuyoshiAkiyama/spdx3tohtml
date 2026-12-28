@@ -3,12 +3,12 @@ import { describe, it } from 'node:test';
 import { ROOT_LIST_LIMIT } from '../src/app/delete-dialog.ts';
 import { mount } from './support/mount.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
-import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, loadValidator } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { removeElementCascade } from './today/edit.ts';
 
 type Obj = Record<string, unknown>;
 

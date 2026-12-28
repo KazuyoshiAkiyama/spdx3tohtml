@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { diffDocuments } from '../src/model/diff.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { NO_VEX } from '../src/model/vex.ts';
 import { isFetched, presentOrSkip, SAMPLES, sampleText } from './corpus.ts';
 import { marked, withNewIdsReversed } from './support/diff.ts';
 import { editedPair } from './support/diff-cases.ts';
 import { compareDiffs } from './support/kernel-diff.ts';
+import { diffDocuments } from './today/diff.ts';
 
 describe('the diff of a document with itself', () => {
   for (const sample of SAMPLES.filter((item) => item.expect.exit === 0 && isFetched(item))) {

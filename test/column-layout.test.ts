@@ -6,7 +6,7 @@ import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import type { ColumnConfig } from '../src/config/schema.ts';
 import { mount } from './support/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
-import { cellText, tabRows, type TableLayout, wholeText } from '../src/model/tables.ts';
+import { cellText, wholeText, type TableLayout } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
 import { compressionsSettled, repoPath } from './fixture.ts';
@@ -15,6 +15,7 @@ import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
+import { tabRows } from './today/tables.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
   packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'comment', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],

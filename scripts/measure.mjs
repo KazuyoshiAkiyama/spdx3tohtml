@@ -25,7 +25,7 @@ import { arch, cpus, platform, release, tmpdir, totalmem } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { tabFor } from '../src/model/tabs.ts';
+import { gridTabFor } from '../src/model/tabs.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('./node_modules/playwright');
@@ -191,7 +191,7 @@ try {
   for (const path of mode === 'page' ? [values.page] : positionals) {
     const input = resolve(path);
     const graph = mode === 'page' ? null : JSON.parse(readFileSync(input, 'utf8'))['@graph'];
-    const packages = graph?.filter((obj) => tabFor(obj, false) === 'packages').length ?? null;
+    const packages = graph?.filter((obj) => gridTabFor(obj) === 'packages').length ?? null;
     const label = `${basename(path)}${values.diff ? ` --diff ${basename(values.diff)}` : ''}${values.option.map((option) => ` ${option}`).join('')}`;
     const samples = [];
     let browser = '';

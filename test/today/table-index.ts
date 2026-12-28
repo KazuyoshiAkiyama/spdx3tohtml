@@ -1,9 +1,11 @@
-import { isKindOf, primaryType } from './classify.ts';
-import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, type DocumentIndex, type NodeLookup } from './index.ts';
-import type { JsonObject } from './json.ts';
-import { eachEnd, FROM, TO, type NamedLinks } from './links.ts';
-import { TAB_IDS, tabFor, type TabId } from './tabs.ts';
+import { isKindOf, primaryType } from '../../src/model/classify.ts';
+import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from '../../src/model/document.ts';
+import { documentIndex, type DocumentIndex, type NodeLookup } from '../../src/model/index.ts';
+import type { JsonObject } from '../../src/model/json.ts';
+import { FROM, TO, type NamedLinks } from '../../src/model/links.ts';
+import { TAB_IDS, type TabId } from '../../src/model/tabs.ts';
+import { eachEnd } from './links.ts';
+import { tabFor } from './tabs.ts';
 
 // The items of a position are start[position] to start[position + 1] - 1 of items.
 interface Relation {

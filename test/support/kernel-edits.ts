@@ -6,12 +6,11 @@ import { PALETTE_CLASSES, RELATIONSHIP_CLASSES } from '../../src/model/catalog.t
 import { PROTECTED } from '../../src/model/cell-edit.ts';
 import { isReadOnly, primaryType } from '../../src/model/classify.ts';
 import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
-import { assignRelationships, changesReadOnly, createElement, createRelationship, relationshipEnds, removeElementCascade, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
-import { withNewCreationInfo, type ExportedEdits, type Renames } from '../../src/model/edited-export.ts';
+import { assignRelationships, changesReadOnly, createElement, createRelationship, removeProperty, renameElement, setProperty } from '../../src/model/edit.ts';
+import type { ExportedEdits, Renames } from '../../src/model/edited-export.ts';
 import { CLIPBOARD_KEY, copyFragment, pasteFragment } from '../../src/model/fragment.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../../src/model/relationship-rules.ts';
-import { tableIndexOf } from '../../src/model/table-index.ts';
 import { indented } from '../fixture.ts';
 import { makeRandom } from '../random-edits.ts';
 import { answersOf as answersOfKernel } from './kernel-answers.ts';
@@ -20,6 +19,9 @@ import { withKnownIds, type Extra } from './expected.ts';
 import { compareGraphs } from './kernel-graphs.ts';
 import { compareViews, same } from './kernel-views.ts';
 import { answersOf, nodesLeft, statementsOf } from './today.ts';
+import { relationshipEnds, removeElementCascade } from '../today/edit.ts';
+import { withNewCreationInfo } from '../today/edited-export.ts';
+import { tableIndexOf } from '../today/table-index.ts';
 
 const idsOf = (document: SpdxDocument, id: unknown): readonly number[] => (typeof id === 'string' ? documentIndex(document).byId.get(id) ?? [] : []);
 

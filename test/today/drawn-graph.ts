@@ -1,9 +1,11 @@
-import { depthOf, limitDepth, withDepth, type DepthInfo, type Expansion } from '../../src/model/depth.ts';
+import { depthOf, type DepthInfo, type Expansion } from '../../src/model/depth.ts';
 import { neighborElements } from './neighbor-graph.ts';
 import type { SpdxDocument } from '../../src/model/document.ts';
-import { graphElements, simplifiedElements, type GraphStyle, type GraphElements } from '../../src/model/presentation.ts';
+import type { GraphStyle, GraphElements } from '../../src/model/presentation.ts';
 import type { Filter } from '../../src/model/query.ts';
 import { scopeElements, scopeMembers } from './scope.ts';
+import { limitDepth, withDepth } from './depth.ts';
+import { graphElements, simplifiedElements } from './presentation.ts';
 
 export interface DrawnGraphInput {
   doc: SpdxDocument;

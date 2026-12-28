@@ -1,10 +1,11 @@
 import { classProperties, PALETTE_CLASSES, type ClassProperty } from '../src/model/catalog.ts';
 import { isKindOf, primaryType } from '../src/model/classify.ts';
-import { assignRelationships, createElement, createRelationship, deleteReferrers, removeElementCascade, removeProperty, rootCandidates, setProperty } from '../src/model/edit.ts';
+import { assignRelationships, createElement, createRelationship, removeProperty, setProperty } from '../src/model/edit.ts';
 import { elementId, graphOf, isRelatable, type SpdxDocument } from '../src/model/document.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../src/model/relationship-rules.ts';
 import type { KeptEdit } from './support/expected.ts';
+import { deleteReferrers, removeElementCascade, rootCandidates } from './today/edit.ts';
 
 const NOW = '2026-01-01T00:00:00Z';
 

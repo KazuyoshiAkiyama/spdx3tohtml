@@ -1,4 +1,4 @@
-//! What changed from the older document to the one that is shown, with the rules of src/model/diff.ts. The findings about vulnerabilities are compared in TypeScript, which gives the changes of their statuses back.
+//! What changed from the older document to the one that is shown, with the rules of test/today/diff.ts. The findings about vulnerabilities are compared in TypeScript, which gives the changes of their statuses back.
 
 use crate::argument::Argument;
 use crate::matching::{
@@ -165,7 +165,7 @@ async fn edge_hashes(
     hashes
 }
 
-/// byInterest of src/model/diff.ts.
+/// byInterest of test/today/diff.ts.
 fn interest(key: &str) -> usize {
     let first = ["software_packageVersion", "name"];
     first

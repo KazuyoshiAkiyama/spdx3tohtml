@@ -1,8 +1,10 @@
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from '../../src/model/document.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { str } from '../../src/model/json.ts';
-import { eachReferrer, propertyRefs, relationshipsOf } from '../../src/model/links.ts';
-import { edgeRecord, elementKey, FAMILY_COLOR, nodeRecord, nodeSize, type NeighborSide, type GraphElements } from '../../src/model/presentation.ts';
+import { propertyRefs, relationshipsOf } from '../../src/model/links.ts';
+import { edgeRecord, FAMILY_COLOR, nodeSize, type NeighborSide, type GraphElements } from '../../src/model/presentation.ts';
+import { eachReferrer } from './links.ts';
+import { elementKey, nodeRecord } from './presentation.ts';
 
 interface NeighborNode {
   index: number;
