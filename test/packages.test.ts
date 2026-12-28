@@ -382,7 +382,7 @@ describe('the vulnerabilities of a card', () => {
 
   it('are those of its packages and its recipe, the most severe status first', () => {
     const page = open(documentOf(graph), '#page=packages&el=urn%3Aa');
-    assert.deepEqual(lines(page), ['CVE-2 affected in a-recipe', 'CVE-1 fixed in a-recipe', 'CVE-3 in a-dev']);
+    assert.deepEqual(lines(page), ['CVE-2 affected in a-recipe · Build', 'CVE-1 fixed in a-recipe · Build', 'CVE-3 in a-dev']);
   });
 
   it('lead to their rows in one step', () => {

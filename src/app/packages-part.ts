@@ -17,7 +17,7 @@ const SECTIONS = Object.keys(SECTION_LABEL) as Section[];
 const FEW = 5;
 const FIRST_SHOWN = { needs: FEW, neededBy: FEW, vulnerabilities: FEW, installed: STEP, build: STEP, sources: STEP, distribution: STEP };
 type Part = keyof typeof FIRST_SHOWN;
-// `name` is that of the package or recipe that has the vulnerability.
+// `name` is that of the package or recipe that has the vulnerability. A recipe says so, because it often has the name of its package.
 interface Vulnerability { key: string | null; label: string; status?: VexStatus; name: string }
 
 type Item = Card & Partial<Pick<Child, 'via'> & Pick<OutsideCard, 'inside'>>;
@@ -300,7 +300,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return [...new Set([...installed, ...build].map(({ node }) => node))].flatMap((node) => {
       const cell = cellAt(node);
       if (cell.kind !== 'findings' || cell.findings.length === 0) return [];
-      const name = nodeLabel(elementAt(side, node));
+      const label = nodeLabel(elementAt(side, node)), name = build.some((member) => member.node === node) ? `${label} · ${say('sectionBuild')}` : label;
       return cell.findings.map((finding) => ({ ...finding, name }));
     }).sort((a, b) => severity(a) - severity(b));
   }
