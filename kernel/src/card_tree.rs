@@ -164,7 +164,8 @@ impl Tree {
         let mut edges = Vec::new();
         for causes in causes.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
             let (card, child, cause) = causes[0];
-            let is_alone = causes.len() == 1 && label(tabs, cause) != cards[card as usize].name;
+            let Card { node, name } = &cards[card as usize];
+            let is_alone = causes.len() == 1 && cause != *node && label(tabs, cause) != *name;
             edges.push((card, child, if is_alone { cause } else { NONE }));
         }
         let mut children: Pairs = edges

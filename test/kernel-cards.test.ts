@@ -312,6 +312,11 @@ describe('the tree', () => {
     assert.deepEqual(childrenOf(doc.kernel, doc.card('acl').card, 0, ALL).items.map(({ name, via }) => [name, via]), [['libc', null], ['man', null], ['perl', 'acl-ptest']]);
   });
 
+  it('names no package that stands for its card, also if the card has the name of a recipe', () => {
+    const doc = opened(root('tool-bin'), recipe('tool'), installs('tool-bin', 'tool-dev', 'libc', 'perl'), joins('tool', 'generates', 'tool-bin', 'tool-dev'), joins('tool-bin', 'dependsOn', 'libc'), joins('tool-dev', 'dependsOn', 'perl'));
+    assert.deepEqual(childrenOf(doc.kernel, doc.card('tool').card, 0, ALL).items.map(({ name, via }) => [name, via]), [['libc', null], ['perl', 'tool-dev']]);
+  });
+
   it('gives a shared card below each one that needs it, and the shortest way to it', () => {
     const doc = opened(root('a'), packages('a', 'b', 'c', 'd', 'lone'), joins('a', 'dependsOn', 'b', 'd'), joins('b', 'dependsOn', 'c'), joins('c', 'dependsOn', 'd', 'a'), joins('d', 'dependsOn', 'c'));
     assert.deepEqual([doc.below('b'), doc.below('d'), doc.below('c')], [['c'], ['c'], ['a', 'd']]);
