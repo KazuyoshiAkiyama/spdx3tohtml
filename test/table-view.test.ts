@@ -758,10 +758,28 @@ describe('hiding a column from its heading', () => {
     const event = new (page.document.defaultView as Window & typeof globalThis).Event('contextmenu', { bubbles: true, cancelable: true });
     heading.dispatchEvent(event);
     assert.equal(event.defaultPrevented, true);
-    assert.deepEqual([...page.root.querySelectorAll('[data-role="column-menu"] button')].map((button) => button.getAttribute('data-role')), ['column-menu-filter', 'column-menu-hide', 'column-menu-select']);
+    assert.deepEqual([...page.root.querySelectorAll('[data-role="column-menu"] button')].map((button) => button.getAttribute('data-role')), ['column-menu-sort-asc', 'column-menu-sort-desc', 'column-menu-filter', 'column-menu-copy', 'column-menu-select', 'column-menu-hide', 'column-menu-columns']);
     const elsewhere = new (page.document.defaultView as Window & typeof globalThis).Event('contextmenu', { bubbles: true, cancelable: true });
     page.find('.table-status').dispatchEvent(elsewhere);
     assert.equal(elsewhere.defaultPrevented, false);
+  });
+
+  it('sorts in the direction of the item, whatever the order was', () => {
+    const page = open();
+    const sorted = (item: string): (string | null | undefined)[] => {
+      menuOf(page, 'name');
+      page.click(`button[data-role="column-menu-${item}"]`);
+      return [page.root.querySelector('[data-role="column-menu"]')?.tagName, page.find('.tabulator-header button[data-column="name"]').closest('.tabulator-col')?.getAttribute('aria-sort')];
+    };
+    assert.deepEqual(['sort-desc', 'sort-desc', 'sort-asc', 'sort-asc'].map(sorted), ['descending', 'descending', 'ascending', 'ascending'].map((order) => [undefined, order]));
+  });
+
+  it('opens the picker of the columns', () => {
+    const page = open();
+    menuOf(page, 'supplier');
+    page.click('button[data-role="column-menu-columns"]');
+    assert.equal(page.root.querySelector('[data-role="column-menu"]'), null);
+    assert.ok(page.find('[data-role="column-picker"] input[data-column="supplier"]'));
   });
 
   it('closes the menu on Select column and leaves the column in place', () => {

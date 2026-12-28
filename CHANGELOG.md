@@ -82,7 +82,8 @@ The page, the command, and the documents use one plain word for each thing, in E
 
 - A page of a document over the heap limit shows the details of an element when you click its row, or **Details** on the Document tab. The heap limit is the JavaScript memory that the browser gives the page, and only Chromium tells it. The details panel shows the properties, the relationships, the license texts, and the related elements, and nothing can be edited. It has no **Copy element**, no reference warning, and no **Neighbors**. When the details need more than 64 parts of the document, or when the reference index did not fit in memory, the panel says that the relationships are not available and shows the rest. In 0.13.0 a click on a row showed nothing. [Convert a large input](docs/cli.md#convert-a-large-input) lists what such a page lacks.
 - Packages, Vulnerabilities, Files, Licenses, and Other show the comment of the element in a column, as Relationships did. The cell shows the first line. The details panel and a copy of the cell have the whole comment. A configuration file that lists the columns of a table shows the column only when it lists `comment`.
-- In Edit mode, the menu that a right-click on a column heading opens has **Add row**. It does the same as the **Add row** icon of the status line, also on a tab with no rows.
+- The menu that a right-click on a column heading opens has **Sort ascending**, **Sort descending**, **Copy column**, and **Show or hide columns**, and **Clear filter** when the column has a filter. **Copy column** copies the values of all pages of the table, as **Select column** and Ctrl+C do.
+- In Edit mode, the same menu has **Add row**. It does the same as the **Add row** icon of the status line, also on a tab with no rows.
 
 ### Changed
 

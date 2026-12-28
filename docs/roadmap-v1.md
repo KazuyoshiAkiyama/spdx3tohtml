@@ -601,6 +601,8 @@ Risks:
 
 0.14.0 replaces the page in parts with the page on the kernel, which has every feature on a document of any size that fits the 4 GB of memory of WebAssembly.
 
+A question for later, not for 0.14.0: whether to document the form in which a page stores its document, so that other programs can read it. In 0.14.0 that form is internal, and Export JSON-LD gives the JSON. **Decided on 2026-12-28:** consider it when somebody needs it.
+
 1.0.0 is a separate, later release.
 
 ## 0.13.0: Export, the JavaScript API, and a very large page

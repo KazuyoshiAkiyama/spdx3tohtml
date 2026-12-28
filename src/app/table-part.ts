@@ -97,9 +97,9 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
     tab: user((tab: TabId) => page.send({ type: 'tab', tab })),
     select: chosen<number>(state.select),
     selectRow: chosen<Row>(selectRow),
-    sort: drawing((column) => {
+    sort: drawing((column, direction) => {
       const { tab } = page.screen(), sort = sorts[tab];
-      sorts = { ...sorts, [tab]: { column, direction: sort?.column === column && sort.direction === 'asc' ? 'desc' : 'asc' } };
+      sorts = { ...sorts, [tab]: { column, direction: direction ?? (sort?.column === column && sort.direction === 'asc' ? 'desc' : 'asc') } };
     }),
     filter: user((column, filter) => {
       const { tab } = page.screen(), next = withFilter(filters[tab] ?? NO_FILTERS, column, filter);

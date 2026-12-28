@@ -49,6 +49,21 @@ describe('column filters', () => {
     assert.deepEqual(values(), ['Acme2', '(blank)1']);
   });
 
+  it('clears the filter of one column from the menu of its heading, which has the item only then', () => {
+    const { funnel, check, apply, names, fire, find, root } = openFiltered();
+    const menuOf = (column: string): void => void fire(find(`.tabulator-header button[data-column="${column}"]`).parentElement!, 'contextmenu');
+    fire(funnel('purpose'), 'click');
+    check('install', false);
+    apply();
+    assert.equal(names().length, 2);
+    menuOf('supplier');
+    assert.equal(root.querySelector('[data-role="column-menu-filter-clear"]'), null);
+    menuOf('purpose');
+    fire(find('button[data-role="column-menu-filter-clear"]'), 'click');
+    assert.equal(names().length, 3);
+    assert.equal(funnel('purpose').getAttribute('aria-pressed'), 'false');
+  });
+
   it('lists the values of a column in numeric order', () => {
     const { funnel, values, fire } = openFiltered();
     fire(funnel('version'), 'click');

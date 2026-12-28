@@ -61,11 +61,11 @@ async function filled<T>(image: { add(chunk: Uint8Array): void; steps(): Generat
   return image.steps();
 }
 
-async function openOlder(side: Kernel, statements: readonly VexStatement[]): Promise<OlderDocument | undefined> {
-  const script = take(IMAGE_ID.base);
-  if (!script) return undefined;
+async function openOlder(script: HTMLElement, side: Kernel, statements: readonly VexStatement[], onStage: () => void): Promise<OlderDocument> {
+  onStage();
   const text = script.textContent;
   await inTurns(await filled(openingOlder(side, lengthInside(text)), text));
+  onStage();
   await turn();
   const { given } = await inTurns(readFindings(side, statements, 'before'));
   await turn();
@@ -73,12 +73,19 @@ async function openOlder(side: Kernel, statements: readonly VexStatement[]): Pro
   return { name: script.dataset['name'] ?? '', given };
 }
 
-export async function openKernel(statements: readonly VexStatement[], onTrap: (error: unknown) => void): Promise<{ side: Kernel; findings: Findings; older: OlderDocument | undefined; kernel: PackedKernel }> {
+const STAGES = ['openRead', 'openPrepare', 'openReadOlder', 'openCompare'] as const;
+
+export async function openKernel(statements: readonly VexStatement[], onTrap: (error: unknown) => void, say: (stage: typeof STAGES[number], step: number, steps: number) => void): Promise<{ side: Kernel; findings: Findings; older: OlderDocument | undefined; kernel: PackedKernel }> {
+  const base = take(IMAGE_ID.base), steps = base ? 4 : 2;
+  let step = 0;
+  const onStage = (): void => { say(STAGES[step]!, step += 1, steps); };
+  onStage();
   const packed = takeText(KERNEL_ID), { instance, module } = await WebAssembly.instantiate(await new Response(new Blob([base64Bytes(packed)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), text = takeText(IMAGE_ID.main);
   seedHashes(instance);
   const side = await inTurns(await filled(opening(instance, lengthInside(text), onTrap), text));
+  onStage();
   await turn();
   const findings = await inTurns(readFindings(side, statements));
   await turn();
-  return { side, findings, older: await openOlder(side, statements), kernel: { packed, start: () => WebAssembly.instantiate(module) } };
+  return { side, findings, older: base ? await openOlder(base, side, statements, onStage) : undefined, kernel: { packed, start: () => WebAssembly.instantiate(module) } };
 }

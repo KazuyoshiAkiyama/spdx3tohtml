@@ -1369,6 +1369,12 @@ async function rangeCopy(page, name, shotPrefix) {
   console.log(name, 'select column:', JSON.stringify({ shown, lines: column.length, fields: column[0]?.length }));
   if (!numbers.includes(String(column.length))) fail(`Select column pasted ${column.length} lines while the table shows "${shown}"`);
   if (column.some((line) => line.length !== 1)) fail('Select column pasted more than one field per line');
+  await primeClipboard(page, 'smoke-copy-column');
+  await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
+  await page.screenshot({ path: `${shotPrefix}-${name}-heading-menu.png` });
+  await page.click('[data-role="column-menu-copy"]');
+  await waitForRender(page);
+  if (JSON.stringify(parseTsv(await pasted(page))) !== JSON.stringify(column)) fail('Copy column copied something else than Select column and Ctrl+C');
 
   if (width < 2) return;
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });

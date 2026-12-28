@@ -24,10 +24,11 @@ async function start(root: HTMLElement): Promise<void> {
     return;
   }
   const parts = pagePartsIn(document), { columns, licenseTexts, vex } = parts;
+  const status = root.querySelector('[role="status"]')!;
   try {
     // The script, the opening and the first drawing are tasks of their own, so that none of them is long.
     await turn();
-    const opened = await openKernel(vex ? JSON.parse(vex) as VexStatement[] : NO_VEX, say);
+    const opened = await openKernel(vex ? JSON.parse(vex) as VexStatement[] : NO_VEX, say, (stage, step, steps) => { status.textContent = text(lang, 'opening', { stage: text(lang, stage), step, steps }); });
     await turn();
     mount({ root, ...opened, parts, lang, attachGraph: graphAttach(parts.graph), loadValidator: validatorLoader(parts.validator), turn, schedule: { soon: (task) => setTimeout(task, 0), afterPaint: afterRows }, grid: mountTabulator, clipboard: () => navigator.clipboard, ...(columns && { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) }), ...(licenseTexts && { licenseTexts: JSON.parse(licenseTexts) as LicenseTexts }) });
   } catch (error) {

@@ -209,7 +209,9 @@ The Content Security Policy of the page allows `'wasm-unsafe-eval'`, which a bro
 
 Export HTML and Export as compress the document again. An exported page contains the same document as the command's, but the browser compresses it with its own gzip, so an exported page is not byte-identical to the page that the command wrote, also without an edit. Export JSON-LD writes the document as indented JSON, in pieces, so it needs no string as long as the document.
 
-The page removes its data once it has read it, to save memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has no document and shows `Cannot read the input`. Use Export HTML or Export as.
+The page removes its data once it has read it, to save memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has no document and shows `Cannot read the input. The file is damaged or cut off. Get it again`. Use Export HTML or Export as.
+
+While the page opens, it names each step, such as `Preparing the tables… (step 2 of 2)`. A page of `--diff` has four steps.
 
 A large document gets much smaller: a generated document of 300,000 objects, 85 MB, makes a page of 4.4 MB.
 

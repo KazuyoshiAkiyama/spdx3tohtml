@@ -145,7 +145,8 @@ export interface TablePageHandlers {
   selectRow(row: Row, how?: SelectHow): void;
   finding(key: string, within: number | null): void;
   editing(): boolean;
-  sort(column: ColumnId): void;
+  // Without a direction, each press turns the order around.
+  sort(column: ColumnId, direction?: 'asc' | 'desc'): void;
   filter(column: ColumnId, filter: ColumnFilter | null): void;
   clearFilters(): void;
   search(query: string): void;
@@ -586,43 +587,65 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     const menu = el(owner, 'div', { className: 'row-menu', dataRole: 'column-menu' });
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', text(lang, 'columnMenu', { column: columnTitle(lang, column) }));
-    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
-      const { width, height } = viewSize();
-      menu.style.left = `${inView(at.x, width, 232)}px`;
-      menu.style.top = `${inView(at.y, height, handlers.editing() ? 176 : 138)}px`;
-    }
-    const filter = action(owner, 'column-menu-filter', text(lang, 'columnFilter'), () => {
+    const item = (dataRole: string, key: CopyKey, act: () => void, mark?: IconName): HTMLButtonElement => {
+      const entry = action(owner, dataRole, text(lang, key), act, '');
+      if (mark) entry.prepend(icon(owner, mark));
+      entry.setAttribute('role', 'menuitem');
+      menu.append(entry);
+      return entry;
+    };
+    const { rows, filters } = model;
+    const sort = (direction: 'asc' | 'desc') => (): void => {
+      close();
+      handlers.sort(column, direction);
+    };
+    item('column-menu-sort-asc', 'columnSortAscending', sort('asc'));
+    item('column-menu-sort-desc', 'columnSortDescending', sort('desc'));
+    item('column-menu-filter', 'columnFilter', () => {
       dismiss();
       openFilter(column, at, anchor);
-    }, '');
-    filter.setAttribute('role', 'menuitem');
-    const hide = action(owner, 'column-menu-hide', text(lang, 'columnHide'), () => {
+    });
+    if (filters[column]) {
+      item('column-menu-filter-clear', 'filterClear', () => {
+        close();
+        handlers.filter(column, null);
+      });
+    }
+    item('column-menu-copy', 'columnCopy', () => {
+      close();
+      const clip = clipOf(rows.texts(column).map((value) => [value]));
+      void handlers.copyClip(clip, text(lang, 'blockCopied', { count: clip.count }));
+    }).disabled = rows.length === 0;
+    item('column-menu-select', 'columnSelect', () => {
+      dismiss();
+      grid?.grid.selectColumn(column);
+    });
+    const hide = item('column-menu-hide', 'columnHide', () => {
       dismiss();
       setCollapsed(tab, column, true);
-    }, '');
-    hide.setAttribute('role', 'menuitem');
+    });
     if (layout[tab].columns[0]?.id === column) {
       hide.disabled = true;
       hide.setAttribute('aria-disabled', 'true');
       hide.title = text(lang, 'columnHideFirst');
     }
-    const select = action(owner, 'column-menu-select', text(lang, 'columnSelect'), () => {
+    item('column-menu-columns', 'columnsPickMenu', () => {
       dismiss();
-      grid?.grid.selectColumn(column);
-    }, '');
-    select.setAttribute('role', 'menuitem');
-    menu.append(filter, hide, select);
+      openPicker(tab, anchor);
+    });
     if (handlers.editing()) {
-      const add = action(owner, 'column-menu-add-row', text(lang, 'addRow'), () => {
+      item('column-menu-add-row', 'addRow', () => {
         close();
         handlers.add(tab);
-      }, '');
-      add.prepend(icon(owner, 'plus'));
-      add.setAttribute('role', 'menuitem');
-      menu.append(add);
+      }, 'plus');
+    }
+    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
+      const { width, height } = viewSize();
+      menu.style.left = `${inView(at.x, width, 232)}px`;
+      menu.style.top = `${inView(at.y, height, 24 + 38 * menu.children.length)}px`;
     }
     float(menu, anchor);
-    filter.focus();
+    menu.querySelector('button')?.focus();
   }
 
   function openPicker(tab: GridTab, anchor: HTMLElement): void {

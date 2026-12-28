@@ -215,7 +215,7 @@ describe('Add row of the menu of a heading', () => {
   it('is the last item, closes the menu, and is one step of Undo', () => {
     const page = open();
     menuOf(page);
-    assert.deepEqual(items(page), ['column-menu-filter', 'column-menu-hide', 'column-menu-select', 'column-menu-add-row']);
+    assert.deepEqual(items(page), ['column-menu-sort-asc', 'column-menu-sort-desc', 'column-menu-filter', 'column-menu-copy', 'column-menu-select', 'column-menu-hide', 'column-menu-columns', 'column-menu-add-row']);
     const add = page.find('button[data-role="column-menu-add-row"]');
     assert.equal(add.textContent, 'Add row');
     assert.ok(add.querySelector('svg.icon'));
@@ -234,7 +234,7 @@ describe('Add row of the menu of a heading', () => {
     for (const options of [{ mode: 'view' }, { edit: false }] as const) {
       const page = open(options);
       menuOf(page);
-      assert.deepEqual(items(page), ['column-menu-filter', 'column-menu-hide', 'column-menu-select']);
+      assert.deepEqual(items(page), ['column-menu-sort-asc', 'column-menu-sort-desc', 'column-menu-filter', 'column-menu-copy', 'column-menu-select', 'column-menu-hide', 'column-menu-columns']);
     }
   });
 });

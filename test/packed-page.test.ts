@@ -74,11 +74,12 @@ async function written(json: string, options: { lang?: 'ja' } = {}): Promise<str
   return out;
 }
 
-async function opened(html: string, name: string): Promise<HTMLElement> {
+async function opened(html: string, name: string, onStatus: (line: string) => void = () => undefined): Promise<HTMLElement> {
   const parsed = parseHTML(html).document;
   document.documentElement.lang = parsed.documentElement.lang;
   document.body.innerHTML = parsed.body.innerHTML.replace(/<script id="app-script">[\s\S]*?<\/script>/, '');
   const status = document.querySelector('#app [role="status"]');
+  if (status) Object.defineProperty(status, 'textContent', { set: onStatus });
   // main.ts imports the graph, whose library reads WebGL constants when it loads.
   Object.assign(globalThis, { WebGL2RenderingContext: {}, requestAnimationFrame: () => 0, cancelAnimationFrame: () => undefined });
   await import(`../src/app/main.ts?${name}`);
@@ -101,6 +102,16 @@ describe('the page', () => {
       const app = await opened(html, `status-${line}`);
       assert.ok(app.querySelector('header'), app.textContent);
     }
+  });
+
+  it('names each step of the opening', async () => {
+    const steps = async (args: string[], name: string): Promise<string[]> => {
+      const seen: string[] = [];
+      await opened(await convert(args), name, (line) => seen.push(line));
+      return seen;
+    };
+    assert.deepEqual(await steps(['rich.json'], 'steps'), ['Reading the document… (step 1 of 2)', 'Preparing the tables… (step 2 of 2)']);
+    assert.deepEqual(await steps(['new.json', '--diff', 'old &"<>.json', '--lang', 'ja'], 'steps-diff'), ['文書を読み込んでいます… (4 段階中 1)', '表を準備しています… (4 段階中 2)', '古い文書を読み込んでいます… (4 段階中 3)', '文書を比較しています… (4 段階中 4)']);
   });
 
   it('removes its data, and Export JSON-LD and Export HTML write the document in input order', async () => {
@@ -144,7 +155,7 @@ describe('the page', () => {
     for (const [name, data] of [['empty', ''], ['not base64', 'not*base64'], ['truncated', page.slice(at, at + 200)], ['another byte', `${page.slice(at, at + 400)}AAAA${page.slice(at + 404, end)}`]] as const) {
       shown.push((await opened(page.slice(0, at) + data + page.slice(end), `damaged-${name}`)).textContent);
     }
-    assert.deepEqual(shown, Array.from({ length: 4 }, () => 'Cannot read the input'));
+    assert.deepEqual(shown, Array.from({ length: 4 }, () => 'Cannot read the input. The file is damaged or cut off. Get it again'));
     assert.equal(logged.mock.callCount(), 4);
   });
 
