@@ -191,15 +191,15 @@ spdx3tohtml input.spdx3.json --view table --edit off
 
 Use `--view` to embed only the tables or only the graph in another page, for example in an `iframe`. The HTML file is self-contained with every value of the option.
 
-A page written with `--view table` has the seven tables and the details panel. It has no Graph view and no control that opens one. The page leaves out the switch between Table and Graph, the layout choice, and the menu entries of the graph. A package name is text, not a link to the graph of the package.
+A page written with `--view table` has the seven tables and the details panel. It has no Graph view and no control that opens one. It has no package tree either. The page leaves out the switch between the views, the layout choice, and the menu entries of the graph. A package name is text, not a link to the graph of the package.
 
-A page written with `--view graph` opens on the graph and has the details panel. It has no Table view, no tabs in the menu, and no **Show in table**.
+A page written with `--view graph` opens on the graph and has the details panel. It has no Table view, no package tree, no tabs in the menu, and no **Show in table**.
 
 `--view` and `--edit` combine. With `--edit on`, Edit mode works in the view that the page has. A `--view table` page has no palette and no controls that create relationships for the selected nodes, because they are part of the Graph view. **Create element** and **Create relationship** stay in the menu.
 
 **Export HTML** and **Export as** write a page with the same view.
 
-The option removes the other view from the page. It does not remove data. The page still contains the whole document and the code of both views.
+The option removes the other views from the page. It does not remove data. The page still contains the whole document and the code of every view.
 
 ## The page is compressed
 

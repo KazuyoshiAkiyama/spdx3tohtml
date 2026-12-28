@@ -1,16 +1,16 @@
 # Package tree: cards, details, and search
 
-The package tree shows the packages that one maker, a recipe or a build, produced as one card, with the cards that it depends on below it. A user opens cards, reads the members of a card, and goes from a member to its row in the table. Nothing can be edited in it.
+The package tree shows the packages that one maker, a recipe or a build, produced as one card, with the cards that it depends on below it. A user opens cards, reads the members of a card, and goes from a member to its row in the table. The tree itself edits nothing. In Edit mode, the details panel edits the element of the chosen card.
 
 ## Sub-features
 
 - `tree-cards` draws the root cards, and 100 cards at a time below an open card. A row that says how many remain gives the next 100. The only root is open at the start. A card shows its name, its version, its purpose, and the number of members of each section.
 - `tree-shared` draws a card below each card that depends on it. A card below itself has the mark `↻`, says to which card it goes back, and does not open. A dependency that only one split package causes says `through <package>`.
 - `tree-outside` lists the cards that no root leads to under **Packages not in the tree**, with the package that contains each one. A line below the tree counts the recipes and the sources that are on no card, and leads to the Packages tab.
-- `tree-search` searches the cards with the search field of the header, by their names and by the names of the elements in them. It gives a flat list. Choosing a card empties the search and opens the shortest way to the card.
+- `tree-search` searches the cards with the search field of the header, by their names and by the names of the elements in them. It gives a flat list. Choosing a card, and **Show in package tree**, empty the search and open the shortest way to the card.
 - `tree-details` lists the members of the chosen card as installed, build, sources, and distribution. It leaves out empty sections, and shows 100 members at a time. **Go to row** is one step of the browser, and Back returns to the card.
 - `tree-guess` draws a dashed border around a member that only its name and version or its package URL join to the card, and around its card.
-- `tree-address` stores the view as `page=packages` and the card as `el`. An `el` that is another element of a card opens that card.
+- `tree-address` stores the view as `page=packages` and the card as `el`. An `el` that is another element of a card opens that card. Each time the view is shown, it opens the cards above the chosen one.
 - `tree-keys` makes the tree one stop of the Tab key. The arrow keys, Home, and End move, Right and Left open and close, and Enter chooses.
 
 ## How to get to it (user POV)
