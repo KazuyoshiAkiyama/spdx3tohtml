@@ -432,15 +432,18 @@ describe('long press', () => {
     });
   }
 
-  it('opens no menu for two fingers', () => {
-    const page = open('edit', 'table');
-    const title = page.find(`${HEADING} .column-title`);
-    held(() => {
-      page.fire(title, 'touchstart', { touches: [FINGER] });
-      page.fire(title, 'touchstart', { touches: [FINGER, FINGER] });
+  for (const first of [`${ROW} ${cellSelector('version')}`, `${HEADING} .column-title`]) {
+    it(`opens no menu for two fingers, the first on ${first}`, () => {
+      for (const second of [first, '.tabulator-header .tabulator-col[tabulator-field="c-version"]']) {
+        const page = open('edit', 'table');
+        held(() => {
+          page.fire(page.find(first), 'touchstart', { touches: [FINGER] });
+          page.fire(page.find(second), 'touchstart', { touches: [FINGER, FINGER] });
+        });
+        assert.deepEqual([columnMenus(page), page.items().length], [0, 0]);
+      }
     });
-    assert.equal(columnMenus(page), 0);
-  });
+  }
 
   for (const end of ['touchmove', 'touchend', 'touchcancel']) {
     it(`opens no column menu when ${end} comes before 500 ms`, () => {

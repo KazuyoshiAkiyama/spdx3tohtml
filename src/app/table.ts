@@ -219,11 +219,17 @@ export function focusRowElement(cause: FocusCause, row: HTMLElement): void {
 
 // Opens a menu once for a finger that rests: iOS Safari sends no contextmenu for it, and Android sends one.
 export function onLongPress(element: HTMLElement, open: (at: GridPoint, target: EventTarget | null) => void): void {
+  const page = element.ownerDocument;
   let isOpened = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const release = (): void => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
+    page.removeEventListener('touchstart', endAtPinch, true);
+  };
+  // The second finger can land anywhere on the page.
+  const endAtPinch = (event: TouchEvent): void => {
+    if (event.touches.length > 1) release();
   };
   element.addEventListener('contextmenu', (event) => {
     if (isOpened) {
@@ -237,9 +243,10 @@ export function onLongPress(element: HTMLElement, open: (at: GridPoint, target: 
     release();
     const touch = event.touches[0];
     if (!touch || event.touches.length > 1) return;
+    page.addEventListener('touchstart', endAtPinch, { capture: true, passive: true });
     const at = { x: touch.clientX, y: touch.clientY }, { target } = event;
     timer = setTimeout(() => {
-      timer = null;
+      release();
       isOpened = true;
       open(at, target);
     }, LONG_PRESS);
