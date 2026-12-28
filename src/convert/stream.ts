@@ -81,7 +81,7 @@ export async function read(source: ChunkSource, instance: WebAssembly.Instance):
 async function* packed(reading: Reading): AsyncGenerator<string> {
   const base64 = new StringDecoder('base64');
   // An error reaches the loop, so the callback has nothing to do.
-  for await (const bytes of pipeline(paced(reading.image()), createGzip({ level: 9, chunkSize: 1 << 18 }), () => {})) yield base64.write(bytes);
+  for await (const bytes of pipeline(paced(reading.image()), createGzip({ level: 7, chunkSize: 1 << 18 }), () => {})) yield base64.write(bytes);
   yield base64.end();
 }
 
