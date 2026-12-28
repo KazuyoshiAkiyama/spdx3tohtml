@@ -506,7 +506,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### sigma 4.1.2
+### sigma 4.1.4
 
 License: MIT. The generated page bundles this package.
 
