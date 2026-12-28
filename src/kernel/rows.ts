@@ -10,7 +10,7 @@ import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs
 import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexStatement } from '../model/vex.ts';
 import { webAddress } from '../model/web-address.ts';
 import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
-import { changeInRow, classesOf, giveCells, IDENTIFIER, keyOf, REMOVED, type GivenCell, type RowBatch, type TableView } from './view.ts';
+import { changeInRow, classesOf, elementAt, giveCells, IDENTIFIER, keyOf, REMOVED, tableView, type GivenCell, type RowBatch, type TableView } from './view.ts';
 
 interface Part {
   text: string;
@@ -111,6 +111,12 @@ export function rowsOf(side: Kernel, view: TableView<GridTab>, from: number, cou
     let made: Cells | undefined;
     return { ...known, marked: index !== null && index === scope && SCOPE_TABS.includes(tab), cells: () => (made ??= make(row, known)) };
   });
+}
+
+// The cells of the first row of an element in its tab.
+export function cellsOf(side: Kernel, node: number, given: Given): Cells {
+  const view = tableView(side, { tab: gridTabFor(elementAt(side, node)) }), { at } = view.find({ node })!;
+  return rowsOf(side, view, at, 1, given)[0]!.cells();
 }
 
 // What the kernel gives of the document for vexFindings, and the cells that come from it.

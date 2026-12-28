@@ -1796,9 +1796,9 @@ ul:has(> li.diff-line) { padding-left: 0; }
   font-size: 15px;
 }
 
-.document-tab dl { margin: 0; }
+.document-tab dl, .card-facts { margin: 0; }
 
-.document-tab dl > div {
+.document-tab dl > div, .card-facts > div {
   display: grid;
   grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
   gap: 8px;
@@ -1806,15 +1806,23 @@ ul:has(> li.diff-line) { padding-left: 0; }
   border-bottom: 1px solid var(--line);
 }
 
-.document-tab dt { color: var(--muted); }
+.card-facts > div { grid-template-columns: 7.5rem minmax(0, 1fr); }
 
-.document-tab dd { margin: 0; overflow-wrap: anywhere; }
+.document-tab dt, .card-facts dt { color: var(--muted); }
+
+.document-tab dd, .card-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.card-facts dd { white-space: pre-line; }
+
+.card-facts .link { display: block; }
+
+.card-facts .chip { border-radius: 10px; text-align: left; }
 
 .cell-line { display: block; }
 
-.document-tab .cell-chips { white-space: normal; }
+.document-tab .cell-chips, .card-facts .cell-chips { white-space: normal; }
 
-.document-tab .chip { max-width: 100%; margin-bottom: 2px; }
+.document-tab .chip, .card-facts .chip { max-width: 100%; margin-bottom: 2px; }
 
 
 .tabulator-row .tabulator-cell.cell-mono { font-family: var(--mono); font-size: 0.93em; }

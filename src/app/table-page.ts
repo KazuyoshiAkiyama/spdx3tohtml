@@ -82,6 +82,8 @@ const LEVEL_LABEL = {
   optional: 'levelOptional',
 } as const satisfies Record<ColumnLevel, CopyKey>;
 
+export const columnLabel = (lang: Lang, column: KnownColumnId): string => text(lang, COLUMN_LABEL[column]);
+
 export function columnTitle(lang: Lang, column: ColumnId): string {
   if (isPropertyColumn(column)) return propertyKeyOf(column);
   return (column === 'change' ? undefined : COLUMN_PROPERTY[column]) ?? text(lang, COLUMN_LABEL[column]);

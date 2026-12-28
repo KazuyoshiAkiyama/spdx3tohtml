@@ -2,10 +2,11 @@
 import { action, el } from './dom.ts';
 import { arrowKeyStops } from './focus.ts';
 import { text, type CopyKey } from './i18n.ts';
+import { packageFacts } from './package-facts.ts';
 import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { cardFacts, cardOf, childrenOf, elementAt, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section } from '../kernel/index.ts';
+import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section } from '../kernel/index.ts';
 
 const STEP = 100;
 const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
@@ -32,7 +33,7 @@ interface RowParts {
 }
 
 export function packagesPart(host: HTMLElement, page: PageContext) {
-  const { side, state, user, drawing } = page, owner = host.ownerDocument;
+  const { side, edits, state, user, drawing } = page, owner = host.ownerDocument;
   const treeHost = el(owner, 'div', { className: 'cards', dataRole: 'cards' }), detailsHost = el(owner, 'div', { className: 'card-details', dataRole: 'card-details' });
   host.append(treeHost, detailsHost);
   const say = (key: CopyKey, vars?: Record<string, string | number>): string => text(page.lang(), key, vars);
@@ -255,7 +256,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     }
     const { item, members, shown } = chosen, heading = el(owner, 'h2', { text: item.name });
     if (item.version !== '') heading.append(' ', el(owner, 'span', { className: 'card-version', text: item.version }));
-    detailsHost.replaceChildren(heading, ...SECTIONS.filter((section) => members[section].length > 0).map((section) => {
+    detailsHost.replaceChildren(heading, packageFacts(owner, page.lang(), elementAt(side, item.node), cellsOf(side, item.node, edits.given()), showRow), ...SECTIONS.filter((section) => members[section].length > 0).map((section) => {
       const all = members[section], count = shown[section], part = el(owner, 'section'), title = el(owner, 'h3', { text: `${say(SECTION_LABEL[section])} ${all.length}` }), list = el(owner, 'ul');
       part.dataset['section'] = section;
       list.append(...all.slice(0, count).map(memberRow));

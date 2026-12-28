@@ -8,7 +8,7 @@ The page has a third view, the package tree. It shows which packages belong toge
 
 ### Added
 
-- **Package tree**, a third view beside the table and the graph. It shows the packages that one recipe or build produced as one card, and the cards that each card depends on below it. A click on a card lists what is installed, its build, its sources, and its distribution files, and each of them leads to its row in the table. The search field of the header searches the cards. **Show in package tree** in the row menu, the details panel, and the popup of the graph leads to the card of a package. The tree itself edits nothing. In Edit mode, the details panel edits the element of the chosen card. A page of `--view table` or `--view graph` does not have the view.
+- **Package tree**, a third view beside the table and the graph. It shows the packages that one recipe or build produced as one card, and the cards that each card depends on below it. A click on a card shows the facts that the document has about its package, such as the description, the supplier, the licenses, and the package URL. It also lists what is installed, its build, its sources, and its distribution files, and each of them leads to its row in the table. The search field of the header searches the cards. **Show in package tree** in the row menu, the details panel, and the popup of the graph leads to the card of a package. The tree itself edits nothing. In Edit mode, the details panel edits the element of the chosen card. A page of `--view table` or `--view graph` does not have the view.
 
 ### Fixed
 

@@ -211,6 +211,73 @@ describe('the details of a card', () => {
   });
 });
 
+describe('the facts of a package', () => {
+  // The name of an element is another text than its id.
+  const named = (type: string, id: string): Item => ({ type, spdxId: `urn:${id}`, name: `The ${id}` });
+  const factsOf = (more: Item, others: Item[] = [], lang: 'en' | 'ja' = 'en') => {
+    const page = open(documentOf([packaged('a', more), ...others], 'a'), '#page=packages', { lang });
+    page.choose('a');
+    const lines = (): Record<string, string> => Object.fromEntries([...page.root.querySelectorAll('[data-role="card-facts"] > div')].map((line) => [line.querySelector('dt')!.textContent!, line.querySelector('dd')!.textContent!]));
+    return { ...page, lines };
+  };
+  const others = [named('Organization', 'maker'), named('Person', 'author'), { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT' }, joins('a', 'hasDeclaredLicense', 'mit'), joins('a', 'hasConcludedLicense', 'mit')];
+  const full = {
+    summary: 'A library', description: 'It reads files', suppliedBy: 'urn:maker', originatedBy: ['urn:author'], software_homePage: 'https://a.example/', software_downloadLocation: 'https://a.example/a.tar', software_packageUrl: 'pkg:generic/a@1',
+    externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier: 'cpe:2.3:a:a:a:1' }], verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab'.repeat(32) }],
+    software_copyrightText: 'Copyright A\nCopyright B', releaseTime: '2026-01-02T00:00:00Z', builtTime: '2026-01-01T00:00:00Z',
+  };
+
+  it('are a line each, with names in place of ids', () => {
+    assert.deepEqual(factsOf(full, others).lines(), {
+      Summary: 'A library', Description: 'It reads files', Supplier: 'The maker', Originator: 'The author', 'Declared license': 'MIT', 'Concluded license': 'MIT', 'Home page': 'https://a.example/', 'Download location': 'https://a.example/a.tar',
+      'Package URL': 'pkg:generic/a@1', CPE: 'cpe:2.3:a:a:a:1', Hashes: `sha256: ${'ab'.repeat(32)}`, Copyright: 'Copyright A\nCopyright B', Released: '2026-01-02T00:00:00Z', Built: '2026-01-01T00:00:00Z',
+    });
+    assert.deepEqual(Object.keys(factsOf(full, others, 'ja').lines()).slice(0, 4), ['概要', '説明', 'サプライヤー', '作成元']);
+  });
+
+  it('have no line for what the document does not say', () => {
+    assert.deepEqual(factsOf({}).lines(), {});
+    assert.deepEqual(factsOf({ summary: '', software_downloadLocation: 'NOASSERTION', software_copyrightText: 'NOASSERTION' }).lines(), {});
+  });
+
+  it('do not repeat a summary with which the description starts', () => {
+    assert.deepEqual(factsOf({ summary: 'A tool', description: 'A tool for files' }).lines(), { Description: 'A tool for files' });
+    assert.deepEqual(factsOf({ summary: 'A tool' }).lines(), { Summary: 'A tool' });
+  });
+
+  it('link only to a web address, and show markup as text', () => {
+    const page = factsOf({ description: '<img src=x>', software_homePage: 'javascript:alert(1)', software_downloadLocation: 'https://a.example/a.tar' });
+    assert.deepEqual([...page.root.querySelectorAll('[data-role="card-facts"] a')].map((link) => [link.getAttribute('href'), link.getAttribute('rel')]), [['https://a.example/a.tar', 'noopener noreferrer']]);
+    assert.equal(page.root.querySelector('[data-role="card-facts"] img'), null);
+    assert.equal(page.lines()['Description'], '<img src=x>');
+  });
+
+  it('cut a long text until the user asks for the whole', () => {
+    const whole = '😀'.repeat(201), page = factsOf({ description: whole });
+    assert.equal(page.lines()['Description'], `${'😀'.repeat(200)}…Show the whole text`);
+    page.click('button[data-role="card-fact-whole"]');
+    assert.equal(page.lines()['Description'], whole);
+    assert.equal(globalThis.document.activeElement!.textContent, whole);
+  });
+
+  it('lead from a license to its row', () => {
+    const page = factsOf({}, others);
+    page.click('[data-fact="declared"] button');
+    assert.equal(page.shown(), 'table');
+    assert.equal(page.root.querySelector(`${ROW}[aria-selected="true"] ${cellSelector('name')}`)?.textContent, 'MIT');
+  });
+
+  it('are those of the edited document', () => {
+    const page = factsOf({ software_copyrightText: 'Before' });
+    page.click('button[data-role="mode-edit"]');
+    const property = [...page.root.querySelectorAll('#side .property')].find((line) => line.querySelector('label')!.textContent!.startsWith('software_copyrightText'))!;
+    const field = property.querySelector<HTMLInputElement>('input, textarea')!;
+    field.value = 'After';
+    page.fire(field, 'change');
+    assert.equal(page.lines()['Copyright'], 'After');
+  });
+});
+
 describe('the table behind the package tree', () => {
   it('is made only when it is shown, because Tabulator loses the place of a hidden one', () => {
     let count = 0;

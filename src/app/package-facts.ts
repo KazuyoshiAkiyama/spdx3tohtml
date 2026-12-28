@@ -1,0 +1,54 @@
+// What the document says of the package of a card, one line for each fact that it has.
+import { drawFullCell, webLink } from './cells.ts';
+import { action, el } from './dom.ts';
+import { text } from './i18n.ts';
+import { columnLabel } from './table-page.ts';
+import type { Lang } from '../html/page.ts';
+import type { Cell } from '../model/cell.ts';
+import { str, type JsonObject } from '../model/json.ts';
+import { wholeText, type Cells } from '../model/tables.ts';
+import { webAddress } from '../model/web-address.ts';
+
+const COLUMNS = ['supplier', 'originator', 'declared', 'concluded', 'homePage', 'download', 'purl', 'cpe', 'hashes', 'copyright'] as const;
+const ADDRESSES: readonly string[] = ['homePage', 'download'];
+// At most this many characters of a text show at first. It cuts no character in two.
+const START = /^.{0,200}/su;
+
+// `cells` are those of the package in the table.
+export function packageFacts(owner: Document, lang: Lang, element: JsonObject, cells: Cells, goTo: (node: number) => void): HTMLElement {
+  const list = el(owner, 'dl', { className: 'card-facts cell-wrap', dataRole: 'card-facts' });
+
+  function add(id: string, label: string, content: HTMLElement | string): void {
+    const line = el(owner, 'div'), value = el(owner, 'dd');
+    line.dataset['fact'] = id;
+    value.append(content);
+    line.append(el(owner, 'dt', { text: label }), value);
+    list.append(line);
+  }
+  function addText(id: string, label: string, whole: string): void {
+    if (whole === '' || whole === 'NOASSERTION') return;
+    const href = ADDRESSES.includes(id) ? webAddress(whole) : null, start = START.exec(whole)![0];
+    if (href !== null) return add(id, label, webLink(owner, href, whole));
+    if (start === whole) return add(id, label, whole);
+    const content = el(owner, 'span', { text: `${start}…` });
+    content.tabIndex = -1;
+    content.append(action(owner, 'card-fact-whole', text(lang, 'factWhole'), () => {
+      content.textContent = whole;
+      content.focus();
+    }, 'link'));
+    add(id, label, content);
+  }
+  function addCell(id: typeof COLUMNS[number], cell: Cell | undefined): void {
+    const label = columnLabel(lang, id);
+    if (cell?.kind === 'chips' && cell.chips.length > 0 || cell?.kind === 'overflow' && cell.values.length > 0) add(id, label, drawFullCell(owner, cell, { lang, chip: goTo }));
+    else if (cell?.kind === 'text') addText(id, label, wholeText(cell));
+  }
+
+  const summary = str(element, 'summary'), description = str(element, 'description');
+  if (!description.startsWith(summary)) addText('summary', columnLabel(lang, 'summary'), summary);
+  addText('description', text(lang, 'factDescription'), description);
+  for (const id of COLUMNS) addCell(id, cells[id]);
+  addText('releaseTime', text(lang, 'factReleased'), str(element, 'releaseTime'));
+  addText('builtTime', text(lang, 'factBuilt'), str(element, 'builtTime'));
+  return list;
+}
