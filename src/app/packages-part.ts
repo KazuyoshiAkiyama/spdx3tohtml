@@ -6,6 +6,7 @@ import { packageFacts } from './package-facts.ts';
 import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
+import { VEX_STATUSES, type VexStatus } from '../model/vex.ts';
 import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
 
 const STEP = 100;
@@ -13,8 +14,10 @@ const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled',
 const SECTIONS = Object.keys(SECTION_LABEL) as Section[];
 // The lists of the details. The first ones start with a few lines, so that the members of the card stay near the top.
 const FEW = 5;
-const FIRST_SHOWN = { needs: FEW, neededBy: FEW, installed: STEP, build: STEP, sources: STEP, distribution: STEP };
+const FIRST_SHOWN = { needs: FEW, neededBy: FEW, vulnerabilities: FEW, installed: STEP, build: STEP, sources: STEP, distribution: STEP };
 type Part = keyof typeof FIRST_SHOWN;
+// `name` is that of the package or recipe that has the vulnerability.
+interface Vulnerability { key: string | null; label: string; status?: VexStatus; name: string }
 
 type Item = Card & Partial<Pick<Child, 'via'> & Pick<OutsideCard, 'inside'>>;
 type List = CardList<Item>;
@@ -266,6 +269,38 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return made;
   }
 
+  // Those of the packages and of the recipe, to which Yocto gives them. The most severe status comes first, and none last, as in a cell of the table.
+  function vulnerabilities({ installed, build }: Record<Section, Member[]>): Vulnerability[] {
+    const { vulnerabilities: cellAt } = edits.given(), severity = ({ status }: Vulnerability): number => (status ? VEX_STATUSES.indexOf(status) : VEX_STATUSES.length);
+    return [...new Set([...installed, ...build].map(({ node }) => node))].flatMap((node) => {
+      const cell = cellAt(node);
+      if (cell.kind !== 'findings' || cell.findings.length === 0) return [];
+      const name = nodeLabel(elementAt(side, node));
+      return cell.findings.map((finding) => ({ ...finding, name }));
+    }).sort((a, b) => severity(a) - severity(b));
+  }
+
+  const showFinding = user((key: string) => {
+    state.asOneStep(() => page.showFinding(key));
+    page.showView('table');
+  });
+
+  function vulnerabilityRow({ key, label, status, name }: Vulnerability): HTMLElement {
+    const made = el(owner, 'li', { dataRole: 'card-vulnerability' }), what = el(owner, 'span', { className: 'card-member-name', text: label });
+    if (status) {
+      const badge = el(owner, 'span', { className: 'vex-badge', text: status });
+      badge.dataset['status'] = status;
+      what.append(' ', badge);
+    }
+    made.append(what, el(owner, 'span', { className: 'card-member-kind', text: name }));
+    if (key !== null) {
+      const go = action(owner, 'card-vulnerability-row', say('memberRow'), () => showFinding(key), 'link');
+      go.setAttribute('aria-label', `${say('memberRow')}: ${label}`);
+      made.append(go);
+    }
+    return made;
+  }
+
   // One list of the details, or nothing for an empty one. Each row has one button.
   function part<T>(id: Part, label: CopyKey, all: readonly T[], draw: (item: T) => HTMLElement): HTMLElement[] {
     if (!chosen || all.length === 0) return [];
@@ -294,6 +329,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       packageFacts(owner, page.lang(), elementAt(side, item.node), cellsOf(side, item.node, edits.given()), showRow),
       ...part('needs', 'sectionNeeds', ties.needs, tieRow),
       ...part('neededBy', 'sectionNeededBy', ties.neededBy, tieRow),
+      ...part('vulnerabilities', 'tabVulnerabilities', vulnerabilities(members), vulnerabilityRow),
       ...SECTIONS.flatMap((section) => part(section, SECTION_LABEL[section], members[section], memberRow)),
     );
   }

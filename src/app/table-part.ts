@@ -137,6 +137,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
 
   return {
     reveal,
+    showFinding: (key: string): void => openFinding(key, null),
     rowsOfElement,
     flush: field.flush,
     stop: field.stop,

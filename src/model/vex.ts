@@ -3,7 +3,7 @@ import { elementId, endpoints, type SpdxDocument } from './document.ts';
 import { documentIndex, identifiersOf, PACKAGE_URL_TYPES, referenceOf } from './index.ts';
 import { isNode, str, type JsonObject } from './json.ts';
 
-const VEX_STATUSES = ['affected', 'under_investigation', 'fixed', 'not_affected'] as const;
+export const VEX_STATUSES = ['affected', 'under_investigation', 'fixed', 'not_affected'] as const;
 
 export type VexStatus = (typeof VEX_STATUSES)[number];
 

@@ -312,6 +312,36 @@ describe('the facts of a package', () => {
   });
 });
 
+describe('the vulnerabilities of a card', () => {
+  const vulnerability = (id: string): Item => ({ type: 'security_Vulnerability', spdxId: `urn:${id}`, name: id });
+  const says = (id: string, status: 'Fixed' | 'Affected', type: string, to: string): Item => ({ ...joins(id, type, to), type: `security_Vex${status}VulnAssessmentRelationship`, spdxId: `urn:${id}-${status}-${to}` });
+  const lines = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('[data-role="card-vulnerability"]')].map((line) => [...line.querySelectorAll('.card-member-name, .card-member-kind')].map((part) => part.textContent).join(' in '));
+  // The recipe has two, as in a Yocto image, and a split package has one without a status.
+  const graph = [
+    packaged('a'), packaged('a-dev'), packaged('other'), packaged('a-recipe', { software_primaryPurpose: 'specification' }), joins('a-recipe', 'generates', 'a', 'a-dev'),
+    vulnerability('CVE-1'), vulnerability('CVE-2'), vulnerability('CVE-3'), vulnerability('CVE-4'),
+    says('CVE-1', 'Fixed', 'fixedIn', 'a-recipe'), says('CVE-2', 'Affected', 'affects', 'a-recipe'), joins('a-dev', 'hasAssociatedVulnerability', 'CVE-3'), says('CVE-4', 'Affected', 'affects', 'other'),
+  ];
+
+  it('are those of its packages and its recipe, the most severe status first', () => {
+    const page = open(documentOf(graph), '#page=packages&el=urn%3Aa');
+    assert.deepEqual(lines(page), ['CVE-2 affected in a-recipe', 'CVE-1 fixed in a-recipe', 'CVE-3 in a-dev']);
+  });
+
+  it('lead to their rows in one step', () => {
+    const page = open(documentOf(graph), '#page=packages&el=urn%3Aa'), steps = page.past.entries.length;
+    page.fire(page.root.querySelectorAll('[data-role="card-vulnerability-row"]')[1]!, 'click');
+    assert.ok(page.root.querySelector('[data-role="tab"][data-tab="vulnerabilities"][aria-selected="true"]'));
+    assert.deepEqual([page.shown(), page.root.querySelector(`${ROW}[aria-selected="true"] ${cellSelector('vulnerability')}`)?.textContent, page.past.entries.length], ['table', 'CVE-1', steps + 1]);
+    page.past.back();
+    assert.deepEqual([page.shown(), page.chosen().length], ['packages', 1]);
+  });
+
+  it('have no list if there are none', () => {
+    assert.equal(open(SAMPLE, '#page=packages&el=urn%3Assl').root.querySelector('[data-section="vulnerabilities"]'), null);
+  });
+});
+
 describe('the table behind the package tree', () => {
   it('is made only when it is shown, because Tabulator loses the place of a hidden one', () => {
     let count = 0;

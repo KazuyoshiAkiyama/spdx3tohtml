@@ -42,6 +42,8 @@ export interface PageContext {
   goTo(node: number): void;
   // Shows the row of an element in its tab, and with `focus` gives it the focus.
   reveal(node: number, focus?: boolean): void;
+  // Shows the row of a finding about a vulnerability, by its key.
+  showFinding(key: string): void;
   showView(view: ViewName, popup?: PopupContent): void;
   popupOfSelection(): PopupContent;
   // Does the package tree offer the element?

@@ -436,6 +436,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
       report: (next) => { report = next; },
       elementCount: () => classesNow().elementCount,
       reveal: (node, focus) => tables?.reveal(node, focus),
+      showFinding: (key) => tables?.showFinding(key),
       goTo,
     };
     editor = editsPart({ root, chooserHost: api.graph?.chooserHost ?? null, clip, board: clipboard, turn }, page);
