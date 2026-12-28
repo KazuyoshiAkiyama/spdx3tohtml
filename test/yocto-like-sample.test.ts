@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { olderEdition } from '../scripts/gen-yocto-like-sample-old.mjs';
 import { SUPPORTED_CLASSES } from '../src/model/catalog.ts';
@@ -23,6 +24,11 @@ describe('Yocto-like sample', () => {
     assert.equal(baseScore('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H'), 9.8);
     const older = parseDocument(JSON.stringify(olderEdition(JSON.parse(fixture('yocto-like-sample.spdx.json')))));
     for (const edition of [doc, older]) assert.deepEqual([...validateDocument(edition), ...checkModelConformance(edition), ...factProblems(edition)], []);
+  });
+
+  it('has the package that the browser job of ci.yml gives a VEX statement', () => {
+    const purl = /sed 's\|pkg:npm\/alpha@1\.0\.0\|([^|]+)\|'/.exec(readFileSync(repoPath('.github', 'workflows', 'ci.yml'), 'utf8'))?.[1];
+    assert.ok(graph.some((obj) => obj['software_packageUrl'] === purl), `no package has the package URL ${purl}`);
   });
 
   it('validates and stays diverse and moderate in size', () => {

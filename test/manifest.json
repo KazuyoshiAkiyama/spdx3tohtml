@@ -172,7 +172,7 @@
     "test/reproducibility.test.ts": { "categories": ["cli", "release", "page"] },
     "test/review-view.test.ts": { "categories": ["page"] },
     "test/review.test.ts": { "categories": ["config", "cli", "model", "page"] },
-    "test/yocto-like-sample.test.ts": { "categories": ["model", "edit", "docs"] },
+    "test/yocto-like-sample.test.ts": { "categories": ["model", "edit", "docs", "release"] },
     "test/root-dialog.test.ts": { "categories": ["edit", "page"] },
     "test/rules.test.ts": { "categories": ["edit", "validate", "table"] },
     "test/expected.heavy.test.ts": { "categories": ["model", "table", "graph", "edit", "diff", "vex", "validate", "docs", "cli", "corpus"], "reads": ["fixtures/**"] },
