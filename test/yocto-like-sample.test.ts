@@ -48,6 +48,17 @@ describe('Yocto-like sample', () => {
     assert.ok(problems.includes('a second dependsOn of aurora-vision stands beside a complete one'), problems.join('\n'));
   });
 
+  it('finds a package that comes from no recipe, and a Build with another output than its recipe', () => {
+    const swapped = problemsWith((find) => {
+      const generates = find('recipe/aurora-libc', 'generates');
+      const [made] = generates['to'] as string[];
+      Object.assign(generates, { from: made, to: [generates['from']] });
+    });
+    assert.ok(swapped.includes('aurora-libc generates aurora-libc and is no recipe'), swapped.join('\n'));
+    const shorter = problemsWith((find) => { (find('build/libaurora-tls', 'hasOutput')['to'] as string[]).pop(); });
+    assert.deepEqual(shorter, ['the Build of libaurora-tls does not have the output that its recipe generates']);
+  });
+
   it('has the package that the browser job of ci.yml gives a VEX statement', () => {
     const purl = /sed 's\|pkg:npm\/alpha@1\.0\.0\|([^|]+)\|'/.exec(readFileSync(repoPath('.github', 'workflows', 'ci.yml'), 'utf8'))?.[1];
     assert.ok(graph.some((obj) => obj['software_packageUrl'] === purl), `no package has the package URL ${purl}`);

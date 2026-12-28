@@ -60,6 +60,17 @@ export function factProblems(doc: SpdxDocument): string[] {
     if (str(byId.get(build) ?? {}, 'build_buildStartTime') < str(byId.get(needed) ?? {}, 'build_buildEndTime')) problems.push(`${nameOf(build)} started before ${nameOf(needed)} ended`);
   }
 
+  // A file can generate a file. A package comes from a recipe.
+  const madeBy = (type: string): string[][] => graph.filter((obj) => obj['relationshipType'] === type).map((obj) => endpoints(obj).to);
+  for (const [recipe, made] of pairs('generates')) {
+    if (is(made, 'software_Package') && str(byId.get(recipe) ?? {}, 'software_primaryPurpose') !== 'specification') problems.push(`${nameOf(recipe)} generates ${nameOf(made)} and is no recipe`);
+  }
+  const generated = madeBy('generates').map((made) => new Set(made));
+  for (const output of madeBy('hasOutput')) {
+    const recipe = generated.find((made) => output.some((id) => byId.get(id)?.['type'] === 'software_Package' && made.has(id)));
+    if (recipe && (recipe.size !== output.length || output.some((id) => !recipe.has(id)))) problems.push(`the Build of ${nameOf(output[0] ?? '')} does not have the output that its recipe generates`);
+  }
+
   const listed = new Map<string, boolean>();
   for (const obj of graph.filter((item) => item['relationshipType'] !== undefined)) {
     const from = endpoints(obj).from.join(' '), type = str(obj, 'relationshipType'), key = `${from} ${type} ${str(obj, 'scope')}`;
