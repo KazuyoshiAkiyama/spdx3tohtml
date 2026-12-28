@@ -411,6 +411,13 @@ describe('what a card depends on, and what needs it', () => {
     assert.deepEqual(ties(neededBy(doc.kernel, doc.card('bash').card)), ['acl dependsOn/ via acl-ptest']);
   });
 
+  it('come soon for a card of 20,000 packages that one relationship names', () => {
+    const ids = Array.from({ length: 20_000 }, (_, at) => `p${at}`), doc = opened(packages(...ids, 'app'), build('b'), joins('b', 'hasOutput', ...ids), joins('app', 'dependsOn', ...ids));
+    const card = cardOf(doc.kernel, 0)!, start = performance.now();
+    assert.deepEqual(ties(neededBy(doc.kernel, card)), ['app dependsOn/']);
+    assert.ok(performance.now() - start < 3000);
+  });
+
   it('leave out what is no dependency, and what a recipe depends on', () => {
     const doc = opened(recipe('r'), recipe('other'), packages('a', 'inner'), joins('r', 'generates', 'a'), joins('r', 'dependsOn', 'other'), joins('a', 'contains', 'inner'));
     assert.deepEqual(needsOf(doc.kernel, doc.card('a').card), []);

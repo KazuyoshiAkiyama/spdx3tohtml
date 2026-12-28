@@ -338,10 +338,15 @@ impl Cards {
     fn ties(&self, tabs: &Tabs, card: u32, own_end: LinkKey) -> String {
         // The other cards, each with the types and the scopes of the relationships.
         let mut found: BTreeMap<u32, BTreeSet<[String; 2]>> = BTreeMap::new();
+        // One relationship can name many packages of the card.
+        let mut seen = BTreeSet::new();
         let installed = self.members_of(card).iter();
         for member in installed.filter(|member| member.section == INSTALLED) {
             let links = referrers(tabs.node(member.node)).filter(|link| link.key == own_end);
             for node in links.map(|link| link.from) {
+                if !seen.insert(u32::from(node.at())) {
+                    continue;
+                }
                 let [kind, scope] = [Property::RelationshipType, Property::Scope].map(|property| {
                     let text = tabs.text(node.object(), property);
                     text.map_or(String::new(), |text| text.to_string())
@@ -358,7 +363,8 @@ impl Cards {
                     LinkKey::From => [&ends[0], &ends[1]],
                     _ => [&ends[1], &ends[0]],
                 };
-                if !near.contains(&End::Node(member.node)) {
+                let mut near = nodes_of(near.iter().copied());
+                if !near.any(|own| self.card_of[own as usize] == card) {
                     continue;
                 }
                 for other in nodes_of(far.iter().copied()) {
