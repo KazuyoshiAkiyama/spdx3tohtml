@@ -214,15 +214,18 @@ describe('the conversion with the kernel', () => {
     const gc = runInNewContext('gc') as () => void, text = many(100_000);
     const held = async (): Promise<number> => {
       await converted([text]);
-      await new Promise((resolve) => setImmediate(resolve));
-      gc();
+      // Node frees buffers in the background after a collection, and the next collection waits for that.
+      for (let i = 0; i < 2; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        gc();
+      }
       const { external, arrayBuffers } = process.memoryUsage();
       return (external + arrayBuffers) / 2 ** 20;
     };
     const first = await held();
     for (let i = 0; i < 5; i += 1) await held();
     const last = await held();
-    assert.ok(last - first < 10, `${first} MiB, then ${last} MiB`);
+    assert.ok(last - first < 2, `${first} MiB, then ${last} MiB`);
   });
 });
 
