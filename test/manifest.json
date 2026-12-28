@@ -141,6 +141,7 @@
     "test/kernel.heavy.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel-answers.test.ts": { "categories": ["model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
+    "test/kernel-cards.test.ts": { "categories": ["model", "edit", "page"] },
     "test/kernel-diff.test.ts": { "categories": ["diff", "model", "table", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel-graph.test.ts": { "categories": ["model", "table", "graph", "edit", "page", "vex", "cli", "corpus", "docs"], "reads": ["fixtures/**"] },
     "test/kernel-command.test.ts": { "categories": ["cli", "stream", "page"] },

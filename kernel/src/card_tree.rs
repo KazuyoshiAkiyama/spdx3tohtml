@@ -1,0 +1,346 @@
+//! The tree of the cards of packages, and the questions about the cards.
+
+use crate::cards::{
+    Card, Cards, INSTALLED, Links, Member, Pairs, SECTIONS, SOURCES, joined_to, ranked,
+};
+use crate::graph::NONE;
+use crate::packages::nodes_of;
+use crate::state::{weights_of, with, words_of};
+use crate::tabs::{Fact, Property, Tabs, join};
+use spdx3_rs::json_string;
+use std::collections::BTreeSet;
+
+pub struct Tree {
+    /// A card and one below it.
+    children: Pairs,
+    /// For each of `children` the package that alone causes the dependency, if its card has another name, or NONE.
+    via: Vec<u32>,
+    roots: Vec<u32>,
+    /// The card above each one on the shortest way from a root, the card itself for a root, or NONE outside the tree.
+    above: Vec<u32>,
+}
+
+/// Adds what the start leads to, and the start. False if it was there.
+fn walk(start: u32, seen: &mut BTreeSet<u32>, next: &dyn Fn(u32) -> Vec<u32>) -> bool {
+    let is_new = seen.insert(start);
+    let mut open = Vec::from_iter(is_new.then_some(start));
+    while let Some(node) = open.pop() {
+        open.extend(next(node).into_iter().filter(|&other| seen.insert(other)));
+    }
+    is_new
+}
+
+/// Those that no other one leads to, and the first one of each cycle that no other one leads to. The cards are in their order.
+fn tops(mut cards: Vec<u32>, next: &dyn Fn(u32) -> Vec<u32>) -> Vec<u32> {
+    // After a round, no start leads to a later one, but it can lead to an earlier one. So the second round goes backwards.
+    for _ in 0..2 {
+        let mut seen = BTreeSet::new();
+        cards.retain(|&card| walk(card, &mut seen, next));
+        cards.reverse();
+    }
+    cards
+}
+
+impl Tree {
+    /// `roots` are packages.
+    pub fn new(tabs: &Tabs, links: &Links, roots: &[u32], cards: &[Card], card_of: &[u32]) -> Tree {
+        // Two cards and a package of the first one that causes the dependency.
+        let mut causes = Vec::new();
+        for &(from, to) in &links.dependencies {
+            let [a, b] = [from, to].map(|node| card_of[node as usize]);
+            if a != NONE && b != NONE && a != b {
+                causes.push((a, b, from));
+            }
+        }
+        causes.sort_unstable();
+        causes.dedup();
+        let mut edges = Vec::new();
+        for causes in causes.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
+            let (card, child, cause) = causes[0];
+            let is_alone = causes.len() == 1 && label(tabs, cause) != cards[card as usize].name;
+            edges.push((card, child, if is_alone { cause } else { NONE }));
+        }
+        let mut children: Pairs = edges
+            .iter()
+            .map(|&(card, child, _)| (card, child))
+            .collect();
+
+        let mut roots: Pairs = roots
+            .iter()
+            .map(|&root| (card_of[root as usize], root))
+            .collect();
+        roots.sort_unstable();
+        let mut tops_of_roots = Vec::new();
+        for of_card in roots.chunk_by(|a, b| a.0 == b.0) {
+            let card = of_card[0].0;
+            tops_of_roots.push(card);
+            let mut held = BTreeSet::new();
+            for &(_, root) in of_card {
+                walk(root, &mut held, &|node| {
+                    nodes_of(tabs.joined(node, Fact::Contains)).collect()
+                });
+            }
+            for &(_, root) in of_card {
+                held.extend(links.inputs(tabs, root, true));
+            }
+            let mut reached = BTreeSet::from([NONE]);
+            walk(card, &mut reached, &|card| joined_to(&children, card));
+            let contents: BTreeSet<u32> = held
+                .into_iter()
+                .map(|node| card_of[node as usize])
+                .filter(|card| !reached.contains(card))
+                .collect();
+            let first = tops(contents.iter().copied().collect(), &|card| {
+                let mut inside = joined_to(&children, card);
+                inside.retain(|child| contents.contains(child));
+                inside
+            });
+            edges.extend(first.into_iter().map(|child| (card, child, NONE)));
+        }
+        edges.sort_unstable();
+        children = edges
+            .iter()
+            .map(|&(card, child, _)| (card, child))
+            .collect();
+
+        if tops_of_roots.is_empty() {
+            tops_of_roots.extend(0..cards.len() as u32);
+        }
+        let roots = tops(tops_of_roots, &|card| joined_to(&children, card));
+        let mut above = vec![NONE; cards.len()];
+        for &root in &roots {
+            above[root as usize] = root;
+        }
+        let (mut queue, mut at) = (roots.clone(), 0);
+        while let Some(&card) = queue.get(at) {
+            for child in joined_to(&children, card) {
+                if above[child as usize] == NONE {
+                    above[child as usize] = card;
+                    queue.push(child);
+                }
+            }
+            at += 1;
+        }
+        Tree {
+            children,
+            via: edges.into_iter().map(|(.., via)| via).collect(),
+            roots,
+            above,
+        }
+    }
+
+    fn via(&self, card: u32, child: u32) -> Option<u32> {
+        let at = self.children.binary_search(&(card, child)).ok()?;
+        Some(self.via[at]).filter(|&via| via != NONE)
+    }
+
+    fn outside(&self) -> Vec<u32> {
+        let cards = (0..).zip(&self.above);
+        let cards = cards.filter(|&(_, &above)| above == NONE);
+        cards.map(|(card, _)| card).collect()
+    }
+}
+
+fn label(tabs: &Tabs, node: u32) -> String {
+    tabs.node_label(node)
+        .map_or(String::new(), |label| label.to_string())
+}
+
+impl Cards {
+    fn members_of(&self, card: u32) -> &[Member] {
+        let start = self.members.partition_point(|member| member.card < card);
+        let end = self.members.partition_point(|member| member.card <= card);
+        &self.members[start..end]
+    }
+
+    /// The JSON of a `CardList`. `more` gives the other members of an item.
+    fn list(
+        &self,
+        tabs: &Tabs,
+        cards: &[u32],
+        [from, count]: [usize; 2],
+        more: &dyn Fn(u32) -> String,
+    ) -> String {
+        let items = cards.iter().skip(from).take(count).map(|&card| {
+            let Card { node, name } = &self.cards[card as usize];
+            let version = tabs.text(tabs.node(*node).object(), Property::Version);
+            let version = version.map_or(String::new(), |version| version.to_string());
+            let [name, version] = [name, &version].map(|text| json_string(text));
+            let members = self.members_of(card);
+            let packages = members.partition_point(|member| member.section == INSTALLED);
+            let children = joined_to(&self.tree.children, card).len();
+            let is_inferred = members.iter().any(|member| member.is_inferred);
+            let more = more(card);
+            format!(r#"{{"card":{card},"node":{node},"name":{name},"version":{version},"packages":{packages},"children":{children},"isInferred":{is_inferred}{more}}}"#)
+        });
+        let items = items.collect::<Vec<_>>().join(",");
+        format!(r#"{{"items":[{items}],"total":{}}}"#, cards.len())
+    }
+
+    /// The name of the first package outside the card that contains one of the card.
+    fn holder(&self, tabs: &Tabs, card: u32) -> String {
+        let installed = self.members_of(card).iter();
+        let holder = installed
+            .filter(|member| member.section == INSTALLED)
+            .flat_map(|member| joined_to(&self.holders, member.node))
+            .find(|&holder| self.card_of[holder as usize] != card);
+        holder.map_or("null".into(), |holder| json_string(&label(tabs, holder)))
+    }
+
+    /// The cards whose name or whose joined elements hold a text in lower case.
+    fn search(&self, tabs: &Tabs, text: &str) -> Vec<u32> {
+        let holds = |name: &str| name.to_lowercase().contains(text);
+        // A source that has a card of its own is not joined.
+        let is_joined = |member: &Member| {
+            member.section != SOURCES
+                || [NONE, member.card].contains(&self.card_of[member.node as usize])
+        };
+        let cards = self.members.chunk_by(|a, b| a.card == b.card);
+        let found = cards.filter(|members| {
+            holds(&self.cards[members[0].card as usize].name)
+                || members
+                    .iter()
+                    .any(|member| is_joined(member) && holds(&label(tabs, member.node)))
+        });
+        found.map(|members| members[0].card).collect()
+    }
+
+    fn card_with(&self, tabs: &Tabs, node: u32) -> Option<u32> {
+        let node = tabs.first(tabs.document.node(node.into())?);
+        match self.card_of[node as usize] {
+            NONE => {
+                let member = self.members.iter().find(|member| member.node == node);
+                member.map(|member| member.card)
+            }
+            card => Some(card),
+        }
+    }
+
+    fn path_to(&self, card: u32) -> Vec<u32> {
+        let mut path = vec![card];
+        let mut last = card;
+        while let Some(&above) = self.tree.above.get(last as usize)
+            && above != NONE
+            && above != last
+        {
+            path.push(above);
+            last = above;
+        }
+        path.reverse();
+        path
+    }
+
+    fn sections(&self, card: u32) -> String {
+        let members = self.members_of(card);
+        let sections = (0..).zip(SECTIONS).map(|(section, name)| {
+            let members = members.iter().filter(|member| member.section == section);
+            let members = members.map(
+                |&Member {
+                     node, is_inferred, ..
+                 }| { format!(r#"{{"node":{node},"isInferred":{is_inferred}}}"#) },
+            );
+            format!(r#""{name}":[{}]"#, members.collect::<Vec<_>>().join(","))
+        });
+        format!("{{{}}}", sections.collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Answers with JSON from the cards, which `make_cards` made.
+fn answer(question: impl FnOnce(&Cards, &Tabs) -> String) {
+    with(|state| {
+        let tabs = state.made().tabs.clone();
+        let cards = state.cards.as_ref().expect("`make_cards` made them");
+        let json = question(cards, &tabs);
+        state.answer([], json);
+    })
+}
+
+/// Makes the cards of the version that is shown, if they are not there. The input is the weights of the characters. The answer is empty if that is done. Else it is the ends of the names that JS has to rank, and the names, and the input of a second call with `is_ranked` is their ranks.
+#[unsafe(no_mangle)]
+extern "C" fn make_cards(is_ranked: u32) {
+    with(|state| {
+        let (mut ends, mut texts) = (Vec::new(), String::new());
+        if state.cards.is_none() {
+            let input = std::mem::take(&mut state.input);
+            let tabs = state.made().tabs.clone();
+            let made = Cards::new(&tabs, |names| match is_ranked {
+                0 => ranked(names, &weights_of(&input)),
+                _ => Some(words_of(&input)),
+            });
+            match made {
+                Ok(cards) => state.cards = Some(cards),
+                Err(names) => ends = join(&mut texts, names.into_iter()),
+            }
+        }
+        state.answer([ends], texts);
+    })
+}
+
+/// The answer is the JSON of `CardFacts` of src/kernel/cards.ts, as those of the next functions are of what the function there gives.
+#[unsafe(no_mangle)]
+extern "C" fn card_facts() {
+    answer(|cards, _| {
+        format!(
+            r#"{{"cards":{},"outside":{},"idleRecipes":{},"unusedSources":{}}}"#,
+            cards.cards.len(),
+            cards.tree.outside().len(),
+            cards.idle_recipes,
+            cards.unused_sources
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn top_cards(from: usize, count: usize) {
+    answer(|cards, tabs| cards.list(tabs, &cards.tree.roots, [from, count], &|_| String::new()))
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn outside_cards(from: usize, count: usize) {
+    answer(|cards, tabs| {
+        cards.list(tabs, &cards.tree.outside(), [from, count], &|card| {
+            format!(r#","inside":{}"#, cards.holder(tabs, card))
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn child_cards(card: u32, from: usize, count: usize) {
+    answer(|cards, tabs| {
+        let children = joined_to(&cards.tree.children, card);
+        cards.list(tabs, &children, [from, count], &|child| {
+            let via = cards.tree.via(card, child);
+            let via = via.map_or("null".into(), |via| json_string(&label(tabs, via)));
+            format!(r#","via":{via}"#)
+        })
+    })
+}
+
+/// The input is the text, trimmed and in lower case.
+#[unsafe(no_mangle)]
+extern "C" fn search_cards(from: usize, count: usize) {
+    let input = with(|state| std::mem::take(&mut state.input));
+    let text = str::from_utf8(&input).expect("JS writes UTF-8");
+    answer(|cards, tabs| {
+        let found = cards.search(tabs, text);
+        cards.list(tabs, &found, [from, count], &|_| String::new())
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn card_with(node: u32) {
+    answer(|cards, tabs| {
+        let card = cards.card_with(tabs, node);
+        card.map_or("null".into(), |card| card.to_string())
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn path_to_card(card: u32) {
+    answer(|cards, _| format!("{:?}", cards.path_to(card)))
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn card_sections(card: u32) {
+    answer(|cards, _| cards.sections(card))
+}

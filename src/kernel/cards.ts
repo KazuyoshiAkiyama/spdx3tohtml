@@ -1,0 +1,44 @@
+// The questions of the package view about the cards of packages, which kernel/src/card_tree.rs answers.
+import { wordsAsBytes, type Kernel } from './kernel.ts';
+import { needle, ranksOf, textsAt, weights } from './view.ts';
+
+// The packages that one maker produced. `card` is a number that only this version of the document has, and `node` is the element that stands for the card.
+export interface Card { card: number; node: number; name: string; version: string; packages: number; children: number; isInferred: boolean }
+// `via` is the split package that alone causes the dependency.
+export interface Child extends Card { via: string | null }
+// `inside` is the package that contains the card.
+export interface OutsideCard extends Card { inside: string | null }
+export interface CardList<T> { items: T[]; total: number }
+// Beside the numbers of cards, those of the recipes and the sources that are on no card.
+export interface CardFacts { cards: number; outside: number; idleRecipes: number; unusedSources: number }
+export type Section = 'installed' | 'build' | 'sources' | 'distribution';
+export interface Member { node: number; isInferred: boolean }
+
+// The first question about a version makes its cards.
+function ask<T>(kernel: Kernel, name: string, args: readonly number[] = [], input?: string): T {
+  const { call, put, list, text } = kernel.calls;
+  put(weights());
+  call('make_cards', 0);
+  const ends = list(0);
+  if (ends.length > 0) {
+    put(wordsAsBytes(ranksOf(textsAt(kernel, ends))));
+    call('make_cards', 1);
+  }
+  if (input !== undefined) put(new TextEncoder().encode(input));
+  call(name, ...args);
+  return JSON.parse(text()) as T;
+}
+
+export const cardFacts = (kernel: Kernel): CardFacts => ask(kernel, 'card_facts');
+// The roots of the tree.
+export const topCards = (kernel: Kernel, from: number, count: number): CardList<Card> => ask(kernel, 'top_cards', [from, count]);
+// The cards that no root leads to.
+export const outsideCards = (kernel: Kernel, from: number, count: number): CardList<OutsideCard> => ask(kernel, 'outside_cards', [from, count]);
+export const childrenOf = (kernel: Kernel, card: number, from: number, count: number): CardList<Child> => ask(kernel, 'child_cards', [card, from, count]);
+// By the names of the cards and of the elements that are joined in them.
+export const searchCards = (kernel: Kernel, query: string, from: number, count: number): CardList<Card> => ask(kernel, 'search_cards', [from, count], needle(query));
+// The card with an element, or null.
+export const cardOf = (kernel: Kernel, node: number): number | null => ask(kernel, 'card_with', [node]);
+// The shortest way from a root with both ends, or only the card if no root leads to it.
+export const pathTo = (kernel: Kernel, card: number): number[] => ask(kernel, 'path_to_card', [card]);
+export const sectionsOf = (kernel: Kernel, card: number): Record<Section, Member[]> => ask(kernel, 'card_sections', [card]);

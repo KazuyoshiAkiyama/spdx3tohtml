@@ -282,6 +282,11 @@ impl Tabs {
     ) -> impl Iterator<Item = Text<'a>> + use<'a> {
         self.items(object, property).filter_map(Value::as_text)
     }
+    pub fn purls<'a>(&'a self, object: Object<'a>) -> Vec<Text<'a>> {
+        let own = self.strings(object, Property::PackageUrl);
+        let others = self.identifiers(object, &["packageUrl", "purl"]);
+        own.chain(others).collect()
+    }
     /// An edit gives a text a number of its own, also if the document has the same string already.
     fn distinct_texts<'a>(&'a self, texts: impl Iterator<Item = Text<'a>>) -> Vec<Cell> {
         let once = distinct(texts.map(Text::id)).into_iter();
@@ -466,11 +471,7 @@ impl Cells {
             Reads::Joined(fact) => distinct(tabs.joined(row, fact).map(Cell::from)),
             Reads::Dependencies => nodes(tabs.dependencies(row)),
             Reads::Packages => nodes(tabs.contents.owners(row).collect()),
-            Reads::PackageUrls => {
-                let own = tabs.strings(object, Property::PackageUrl);
-                let others = tabs.identifiers(object, &["packageUrl", "purl"]);
-                tabs.distinct_texts(own.chain(others))
-            }
+            Reads::PackageUrls => tabs.distinct_texts(tabs.purls(object).into_iter()),
             Reads::Identifiers(types) => {
                 let found = tabs.identifiers(object, types);
                 found.into_iter().map(text).collect()

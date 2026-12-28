@@ -52,7 +52,7 @@ export interface GivenCell {
 const ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 let known: Uint8Array | undefined;
 // `Weights` of kernel/src/collate.rs. The place of an ASCII character in the order counts from 1.
-function weights(): Uint8Array {
+export function weights(): Uint8Array {
   if (known) return known;
   const all = Array.from({ length: 384 }, (_, code) => String.fromCharCode(code)), ascii = all.slice(0, 128).filter((text) => ORDER.compare(text, '') !== 0).sort(ORDER.compare);
   const found = new Uint8Array(384);
@@ -65,7 +65,7 @@ interface Ranked { text: string; isNumber: boolean }
 const compared = (a: Ranked, b: Ranked): number => Number(b.isNumber) - Number(a.isNumber) || (a.isNumber ? Number(a.text) - Number(b.text) : ORDER.compare(a.text, b.text));
 
 // The place of each text in the order, numbers first. Texts that the collator holds equal share one.
-function ranksOf(texts: readonly string[], numbers?: Uint32Array): Uint32Array {
+export function ranksOf(texts: readonly string[], numbers?: Uint32Array): Uint32Array {
   const sorted = texts.map((text, at) => ({ text, at, isNumber: numbers?.[at] === 1 })).sort(compared), ranks = new Uint32Array(texts.length);
   sorted.forEach((item, i) => { const before = sorted[i - 1]; ranks[item.at] = before && compared(before, item) === 0 ? word(ranks, before.at) : i; });
   return ranks;

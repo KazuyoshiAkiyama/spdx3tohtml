@@ -2,6 +2,8 @@
 //! Each file has the functions that it exports at its end. An exported name must not be one of the C library, because `cargo test` links it into a program: `read` would take the place of its own.
 
 mod argument;
+mod card_tree;
+mod cards;
 mod cells;
 mod collate;
 mod columns;

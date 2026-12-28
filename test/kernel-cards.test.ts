@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { cardFacts, cardOf, change, childrenOf, outsideCards, pathTo, removeNode, searchCards, sectionsOf, topCards, type Kernel } from '../src/kernel/index.ts';
+import { openText } from '../src/kernel/node.ts';
+
+type Item = Record<string, unknown> & { spdxId: string };
+const ALL = 1000;
+const element = (type: string, spdxId: string, more: object = {}): Item => ({ type, spdxId, name: spdxId, ...more });
+const packaged = (spdxId: string, purpose?: string, more: object = {}): Item => element('software_Package', spdxId, { ...(purpose && { software_primaryPurpose: purpose }), ...more });
+const packages = (...ids: string[]): Item[] => ids.map((id) => packaged(id));
+const installs = (...ids: string[]): Item[] => ids.map((id) => packaged(id, 'install'));
+const recipe = (id: string, more: object = {}): Item => packaged(id, 'specification', more);
+const build = (id: string): Item => element('build_Build', id);
+const file = (id: string): Item => element('software_File', id);
+const root = (...ids: string[]): Item => element('SpdxDocument', 'doc', { rootElement: ids });
+let count = 0;
+const joins = (from: string, relationshipType: string, ...to: string[]): Item => ({ type: 'Relationship', spdxId: `r${count += 1}`, from, to, relationshipType });
+
+// A document with questions that take and give ids, because these small documents name each card once.
+function opened(...graph: (Item | Item[])[]) {
+  const nodes = graph.flat(), kernel: Kernel = openText(JSON.stringify({ '@context': 'c', '@graph': nodes }));
+  const node = (id: string): number => nodes.findIndex(({ spdxId }) => spdxId === id), id = (at: number): string => nodes[at]!.spdxId;
+  const all = () => searchCards(kernel, '', 0, ALL).items, card = (name: string) => all().find((one) => one.name === name)!;
+  const names = (list: { items: { name: string }[] }): string[] => list.items.map(({ name }) => name);
+  return {
+    kernel, node, card, names,
+    cards: () => names({ items: all() }),
+    roots: () => names(topCards(kernel, 0, ALL)),
+    outside: () => names(outsideCards(kernel, 0, ALL)),
+    below: (name: string) => names(childrenOf(kernel, card(name).card, 0, ALL)),
+    found: (query: string) => names(searchCards(kernel, query, 0, ALL)),
+    way: (name: string) => pathTo(kernel, card(name).card).map((at) => all().find((one) => one.card === at)!.name),
+    // The ids of the members of each section, with a ? after an inferred one.
+    parts: (name: string) => Object.fromEntries(Object.entries(sectionsOf(kernel, card(name).card)).map(([section, members]) => [section, members.map((member) => id(member.node) + (member.isInferred ? '?' : ''))])),
+    // The card of an element, by the id of the element that stands for it.
+    with: (of: string) => { const found = cardOf(kernel, node(of)); return found === null ? null : id(all().find((one) => one.card === found)!.node); },
+  };
+}
+
+describe('what one maker produced is one card', () => {
+  it('the outputs of a Build', () => {
+    const doc = opened(installs('acl', 'acl-dev', 'other'), build('acl:do'), joins('acl:do', 'hasOutput', 'acl', 'acl-dev'));
+    assert.deepEqual(doc.cards(), ['acl', 'other']);
+    assert.deepEqual(doc.parts('acl'), { installed: ['acl', 'acl-dev'], build: ['acl:do'], sources: [], distribution: [] });
+    assert.equal(doc.card('acl').packages, 2);
+  });
+
+  it('the packages that a recipe generates, but not those that a file generates', () => {
+    const doc = opened(recipe('r'), file('f'), packages('a', 'b', 'c', 'd'), joins('r', 'generates', 'a', 'b'), joins('f', 'generates', 'c', 'd'));
+    assert.deepEqual(doc.cards(), ['c', 'd', 'r']);
+    assert.deepEqual(doc.parts('r'), { installed: ['a', 'b'], build: ['r'], sources: [], distribution: [] });
+  });
+
+  it('the Build of a distribution artifact', () => {
+    const doc = opened(packages('app', 'lib'), file('app.bin'), file('lib.a'), build('app:link'), joins('app', 'hasDistributionArtifact', 'app.bin'), joins('lib', 'hasDistributionArtifact', 'lib.a'), joins('app:link', 'hasOutput', 'app.bin', 'lib.a'));
+    assert.deepEqual(doc.cards(), ['app']);
+    assert.deepEqual(doc.parts('app'), { installed: ['app', 'lib'], build: ['app:link'], sources: [], distribution: ['app.bin', 'lib.a'] });
+  });
+
+  it('a package without a maker has a card of its own', () => {
+    assert.deepEqual(opened(packages('b', 'a')).cards(), ['a', 'b']);
+  });
+});
+
+describe('the sources of a card', () => {
+  it('are the inputs of its Build, one step far', () => {
+    const doc = opened(installs('app'), packages('tar', 'patch', 'far'), file('fix'), build('b'), build('before'), joins('b', 'hasOutput', 'app'), joins('b', 'hasInput', 'tar', 'fix'), joins('patch', 'packagedBy', 'app'), joins('before', 'hasInput', 'far'), joins('b', 'dependsOn', 'before'));
+    assert.deepEqual(doc.cards(), ['app']);
+    assert.deepEqual(doc.parts('app')['sources'], ['fix', 'patch', 'tar']);
+    assert.equal(doc.with('far'), null);
+    assert.equal(cardFacts(doc.kernel).unusedSources, 1);
+  });
+
+  it('are not what a person or a tool packaged', () => {
+    assert.deepEqual(opened(packages('a'), element('Person', 'p'), joins('a', 'packagedBy', 'p')).cards(), ['a']);
+  });
+
+  it('do not contain a product, which has a card', () => {
+    const doc = opened(installs('app', 'installed'), packages('made'), build('b'), build('c'), joins('b', 'hasOutput', 'app'), joins('c', 'hasOutput', 'made'), joins('b', 'hasInput', 'installed', 'made'));
+    assert.deepEqual(doc.cards(), ['app', 'installed', 'made']);
+    assert.deepEqual(doc.parts('app')['sources'], []);
+  });
+
+  it('an input keeps its card if a package depends on it or contains it', () => {
+    const doc = opened(packages('app', 'lib', 'part', 'tar', 'box'), build('b'), joins('b', 'hasOutput', 'app'), joins('b', 'hasInput', 'lib', 'part', 'tar'), joins('app', 'hasStaticLink', 'lib'), joins('box', 'contains', 'part'));
+    assert.deepEqual(doc.cards(), ['app', 'box', 'lib', 'part']);
+    assert.deepEqual(doc.below('app'), ['lib']);
+    assert.deepEqual(doc.parts('app')['sources'], ['lib', 'part', 'tar']);
+    assert.equal(doc.with('lib'), 'lib');
+    assert.deepEqual(doc.found('lib'), ['lib']);
+  });
+});
+
+describe('what has no card', () => {
+  it('counts the recipes that generate nothing', () => {
+    const doc = opened(recipe('used'), recipe('idle-native'), installs('a'), joins('used', 'generates', 'a'), joins('used', 'dependsOn', 'idle-native'));
+    assert.deepEqual(cardFacts(doc.kernel), { cards: 1, outside: 0, idleRecipes: 1, unusedSources: 0 });
+    assert.equal(doc.with('idle-native'), null);
+    assert.equal(doc.with('used'), 'a');
+  });
+
+  it('but a rootElement always has one', () => {
+    const doc = opened(root('r', 's'), recipe('r'), packages('s', 'a'), build('b'), joins('b', 'hasOutput', 'a'), joins('b', 'hasInput', 's'));
+    assert.deepEqual(doc.cards(), ['a', 'r', 's']);
+    assert.deepEqual(doc.roots(), ['r', 's']);
+  });
+
+  it('an element that is not there has none', () => {
+    const doc = opened(packages('a'));
+    assert.equal(cardOf(doc.kernel, 99), null);
+    assert.deepEqual(childrenOf(doc.kernel, 99, 0, ALL), { items: [], total: 0 });
+    assert.deepEqual(sectionsOf(doc.kernel, 99), { installed: [], build: [], sources: [], distribution: [] });
+    assert.deepEqual(pathTo(doc.kernel, 99), [99]);
+  });
+});
+
+describe('the name of a card', () => {
+  it('is that of the package with the name of the maker', () => {
+    const doc = opened(recipe('zlib'), installs('a-zlib', 'libz'), packaged('p', 'install', { name: 'zlib', software_packageVersion: '1.3' }), joins('zlib', 'generates', 'a-zlib', 'libz', 'p'));
+    const { name, version, node } = doc.card('zlib');
+    assert.deepEqual([name, version, node], ['zlib', '1.3', doc.node('p')]);
+  });
+
+  it('is else that of the recipe, or that of the Build before its first colon', () => {
+    assert.deepEqual(opened(recipe('r'), installs('b', 'a'), joins('r', 'generates', 'a', 'b')).cards(), ['r']);
+    const doc = opened(build('zstd:do_x:y'), installs('b', 'a'), joins('zstd:do_x:y', 'hasOutput', 'a', 'b'));
+    assert.deepEqual(doc.cards(), ['zstd']);
+    assert.equal(doc.card('zstd').node, doc.node('a'));
+  });
+
+  it('is that of the package if there is only one', () => {
+    assert.deepEqual(opened(recipe('r'), installs('a'), joins('r', 'generates', 'a')).cards(), ['a']);
+  });
+
+  it('gives the order of the tables, also for names that only JavaScript can rank', () => {
+    const doc = opened(packages('p10', 'P2', 'い', 'あ', 'é', 'f'));
+    assert.deepEqual(doc.cards(), ['é', 'f', 'P2', 'p10', 'あ', 'い']);
+  });
+});
+
+describe('a recipe without a relationship to a package', () => {
+  const versioned = { name: 'acl', software_packageVersion: '2' }, purl = (software_packageUrl: string) => ({ software_packageUrl });
+  const inferred = (doc: ReturnType<typeof opened>): boolean => doc.card('acl').isInferred;
+
+  it('is joined by an equal name and version', () => {
+    const doc = opened(packaged('p', 'install', versioned), recipe('r', versioned), recipe('old', { ...versioned, software_packageVersion: '1' }));
+    assert.deepEqual(doc.parts('acl'), { installed: ['p'], build: ['r?'], sources: [], distribution: [] });
+    assert.equal(inferred(doc), true);
+    assert.equal(cardFacts(doc.kernel).idleRecipes, 1);
+  });
+
+  it('is not joined without a version or against its purl', () => {
+    assert.equal(inferred(opened(packaged('p', 'install', { name: 'acl' }), recipe('r', { name: 'acl' }))), false);
+    assert.equal(inferred(opened(packaged('p', 'install', { ...versioned, ...purl('pkg:deb/acl@2') }), recipe('r', { ...versioned, ...purl('pkg:rpm/acl@2') }))), false);
+  });
+
+  it('is joined by the purl before its ?, with all packages that have it', () => {
+    const doc = opened(packaged('acl', 'install', purl('pkg:yocto/acl@2?arch=x')), packaged('acl-dev', 'install', purl('pkg:yocto/acl@2')), recipe('r', { externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: 'pkg:yocto/acl@2?arch=y' }] }));
+    assert.deepEqual(doc.cards(), ['r']);
+    assert.deepEqual(doc.parts('r'), { installed: ['acl', 'acl-dev?'], build: ['r?'], sources: [], distribution: [] });
+  });
+
+  it('is not joined if there are several', () => {
+    const same = purl('pkg:yocto/acl@2');
+    for (const second of [versioned, { name: 'acl-native', ...same }]) {
+      const first = second === versioned ? versioned : { name: 'x', ...same };
+      const doc = opened(packaged('p', 'install', { ...versioned, ...same }), recipe('r', first), recipe('r2', second));
+      assert.equal(inferred(doc), false);
+      assert.equal(cardFacts(doc.kernel).idleRecipes, 2);
+    }
+  });
+
+  it('is not joined if a relationship tells the maker of either', () => {
+    const made = opened(packaged('p', 'install', versioned), build('b'), recipe('r', versioned), joins('b', 'hasOutput', 'p'));
+    assert.equal(inferred(made), false);
+    const busy = opened(packaged('p', 'install', versioned), installs('q'), recipe('r', versioned), joins('r', 'generates', 'q'));
+    assert.deepEqual(busy.cards(), ['acl', 'q']);
+  });
+});
+
+describe('the tree', () => {
+  it('starts from the rootElement, also through an Sbom', () => {
+    const doc = opened(root('sbom'), element('software_Sbom', 'sbom', { rootElement: ['a'] }), packages('a', 'b', 'c'), joins('a', 'dependsOn', 'b'));
+    assert.deepEqual([doc.roots(), doc.below('a'), doc.outside()], [['a'], ['b'], ['c']]);
+  });
+
+  it('starts without a rootElement from what nothing depends on, and from the first card of a cycle', () => {
+    const doc = opened(packages('a', 'b', 'x', 'y', 'z'), joins('a', 'dependsOn', 'b'), joins('z', 'dependsOn', 'y'), joins('y', 'dependsOn', 'x'), joins('x', 'dependsOn', 'z'));
+    assert.deepEqual([doc.roots(), doc.outside()], [['a', 'x'], []]);
+    assert.deepEqual(doc.below('y'), ['x']);
+  });
+
+  it('shows no root that another root leads to, also through others', () => {
+    const doc = opened(root('a', 'b', 'c'), packages('a', 'b', 'c', 'x'), joins('c', 'dependsOn', 'x'), joins('x', 'dependsOn', 'a'));
+    assert.deepEqual(doc.roots(), ['b', 'c']);
+  });
+
+  it('has the contents of a root that no dependency leads to, at any depth', () => {
+    const doc = opened(root('image'), packages('image', 'dep', 'box', 'inner', 'low'), file('f'), joins('image', 'dependsOn', 'dep'), joins('image', 'contains', 'dep', 'box', 'f'), joins('f', 'contains', 'inner', 'low'), joins('inner', 'dependsOn', 'low'));
+    assert.deepEqual(doc.below('image'), ['box', 'dep', 'inner']);
+    assert.deepEqual(doc.below('inner'), ['low']);
+    assert.equal(doc.card('image').children, 3);
+  });
+
+  it('has one card of contents that depend on each other in a cycle', () => {
+    const doc = opened(root('image'), packages('image', 'a', 'b'), joins('image', 'contains', 'b', 'a'), joins('a', 'dependsOn', 'b'), joins('b', 'dependsOn', 'a'));
+    assert.deepEqual([doc.below('image'), doc.below('a'), doc.below('b')], [['a'], ['b'], ['a']]);
+  });
+
+  it('has the products that went into the Build of a root', () => {
+    const doc = opened(root('image'), packages('image', 'tar'), installs('a', 'b'), build('b1'), joins('b1', 'hasOutput', 'image'), joins('b1', 'hasInput', 'a', 'b', 'tar'), joins('a', 'dependsOn', 'b'));
+    assert.deepEqual([doc.below('image'), doc.outside()], [['a'], []]);
+    assert.deepEqual(doc.parts('image')['sources'], ['tar']);
+  });
+
+  it('keeps what only a dependency contains outside, with the name of its holder', () => {
+    const doc = opened(root('a'), packages('a', 'b', 'openssl', 'lone'), joins('a', 'dependsOn', 'b'), joins('b', 'contains', 'openssl'));
+    assert.deepEqual(outsideCards(doc.kernel, 0, ALL).items.map(({ name, inside }) => [name, inside]), [['lone', null], ['openssl', 'b']]);
+    assert.equal(cardFacts(doc.kernel).outside, 2);
+  });
+
+  it('follows each type of dependency, but not that of recipes and Builds', () => {
+    const types = ['dependsOn', 'hasPrerequisite', 'hasStaticLink', 'hasDynamicLink', 'hasOptionalDependency', 'hasProvidedDependency', 'hasOptionalComponent', 'hasRequirement'];
+    const doc = opened(root('a'), packages('a', 'z', ...types), types.map((type) => joins('a', type, type)), joins('a', 'hasTest', 'z'), recipe('ra'), recipe('rz'), joins('ra', 'generates', 'a'), joins('rz', 'generates', 'z'), joins('ra', 'dependsOn', 'rz'));
+    assert.deepEqual(doc.below('a').sort(), [...types].sort());
+  });
+
+  it('names the split package that alone causes a dependency', () => {
+    const doc = opened(root('acl'), build('acl:do'), installs('acl', 'acl-ptest', 'acl-doc', 'perl', 'libc', 'man'), joins('acl:do', 'hasOutput', 'acl', 'acl-ptest', 'acl-doc'),
+      joins('acl-ptest', 'dependsOn', 'perl', 'libc', 'man', 'acl'), joins('acl', 'dependsOn', 'libc'), joins('acl-doc', 'dependsOn', 'man'));
+    assert.deepEqual(childrenOf(doc.kernel, doc.card('acl').card, 0, ALL).items.map(({ name, via }) => [name, via]), [['libc', null], ['man', null], ['perl', 'acl-ptest']]);
+  });
+
+  it('gives a shared card below each one that needs it, and the shortest way to it', () => {
+    const doc = opened(root('a'), packages('a', 'b', 'c', 'd', 'lone'), joins('a', 'dependsOn', 'b', 'd'), joins('b', 'dependsOn', 'c'), joins('c', 'dependsOn', 'd', 'a'), joins('d', 'dependsOn', 'c'));
+    assert.deepEqual([doc.below('b'), doc.below('d'), doc.below('c')], [['c'], ['c'], ['a', 'd']]);
+    assert.deepEqual([doc.way('d'), doc.way('c'), doc.way('a'), doc.way('lone')], [['a', 'd'], ['a', 'b', 'c'], ['a'], ['lone']]);
+  });
+
+  it('gives a part of a list with the number of all', () => {
+    const doc = opened(root('a'), packages('a', 'b', 'c', 'd'), joins('a', 'dependsOn', 'b', 'c', 'd'));
+    const { items, total } = childrenOf(doc.kernel, doc.card('a').card, 1, 1);
+    assert.deepEqual([items.map(({ name }) => name), total], [['c'], 3]);
+  });
+
+  it('can be 50,000 cards deep', () => {
+    const ids = Array.from({ length: 50_000 }, (_, at) => `d${at}`), chain = (type: string) => ids.slice(1).map((id, at) => joins(ids[at]!, type, id));
+    for (const type of ['dependsOn', 'contains']) {
+      const { kernel, node } = opened(root('d0'), packages(...ids), chain(type));
+      assert.equal(cardFacts(kernel).outside, 0);
+      assert.equal(pathTo(kernel, cardOf(kernel, node('d49999'))!).length, type === 'dependsOn' ? 50_000 : 2);
+    }
+  });
+});
+
+describe('the search', () => {
+  it('finds a card by its name and by each joined element', () => {
+    const doc = opened(recipe('openssl'), installs('libcrypto3', 'libssl3', 'other'), build('b'), packages('tarball'), joins('openssl', 'generates', 'libcrypto3', 'libssl3'), joins('b', 'hasOutput', 'libssl3'), joins('b', 'hasInput', 'tarball'));
+    for (const query of ['openssl', ' LibCrypto3 ', 'tarball']) assert.deepEqual(doc.found(query), ['openssl'], query);
+    assert.deepEqual(doc.found('nothing'), []);
+  });
+});
+
+describe('after an edit', () => {
+  it('the answers are new, and undo brings the former ones back', () => {
+    const relationship = joins('a', 'dependsOn', 'b'), doc = opened(root('a'), packages('a', 'b'), relationship), { kernel } = doc;
+    assert.deepEqual([doc.below('a'), doc.outside()], [['b'], []]);
+    removeNode(kernel, doc.node(relationship.spdxId));
+    assert.deepEqual([doc.below('a'), doc.outside()], [[], ['b']]);
+    kernel.step(false);
+    assert.deepEqual([doc.below('a'), doc.outside()], [['b'], []]);
+    change(kernel, [{ do: 'set', node: doc.node('b'), key: 'name', text: '"new"' }]);
+    assert.deepEqual(doc.below('a'), ['new']);
+  });
+});

@@ -1,5 +1,6 @@
 //! The one state of the kernel, and how each exported function gets it.
 
+use crate::cards::Cards;
 use crate::cells::Given;
 use crate::collate::Weights;
 use crate::columns::Reads;
@@ -99,6 +100,8 @@ pub struct State {
     pub given_older: Rc<Given>,
     /// The comparison of the older document with the version that is shown.
     pub comparing: Option<Comparing>,
+    /// The cards of the version that is shown, after the first question about them.
+    pub cards: Option<Cards>,
 }
 
 thread_local! {
@@ -219,6 +222,7 @@ impl State {
     pub fn show(&mut self, now: usize) {
         self.now = now;
         self.comparing = None;
+        self.cards = None;
         let near = NODES_MADE / self.document.len().max(1) + 1;
         for (at, version) in self.versions.iter_mut().enumerate() {
             version.made.take_if(|_| at.abs_diff(now) > near);
