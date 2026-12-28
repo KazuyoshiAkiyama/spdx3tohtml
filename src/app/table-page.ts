@@ -782,7 +782,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     return made;
   }
 
-  function drawGrid(next: TablePageModel, read: PageRows): void {
+  function drawGrid(next: TablePageModel, read: PageRows, keepsPlace = false): void {
     if (next.tab === 'document') return;
     const titles: Record<string, string> = {};
     const hints: Record<string, string> = {};
@@ -800,6 +800,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     made.update({
       rows,
       wholeColumn: columnTexts(next.rows),
+      keepsPlace,
       selected: next.selected,
       selectedRowKey: next.selectedRowKey,
       sort: next.sort,
@@ -825,7 +826,8 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         dismiss();
         arrowTurnEdge = null;
       }
-      if (resetsPage(before, next)) pager.reset();
+      const isReset = resetsPage(before, next);
+      if (isReset) pager.reset();
       model = next;
       tabs.draw(next.lang, next.tab, next.counts);
       const read = readPage(next);
@@ -839,7 +841,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         body.replaceChildren(panelView(owner, next.lang, next.panel, next.document, handlers.select));
         return;
       }
-      drawGrid(next, read);
+      drawGrid(next, read, !isReset);
     },
     scrollToElement(index) {
       const row = model && pager.turnToRow(model.rows, (row) => row.index === index);

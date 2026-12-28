@@ -2951,7 +2951,7 @@ async function graphDrag(page, name, shotPrefix) {
   console.log(name, 'graph drag in View mode:', JSON.stringify({ at: viewNode, panned }));
 }
 
-const ROWS_RAN = ['row menu', 'add and delete', 'cascade', 'view mode'];
+const ROWS_RAN = ['row menu', 'add and delete', 'place', 'cascade', 'view mode'];
 const ROWS_ON_EMPTY_TABS_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'empty Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'the Delete key on several rows', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
 
 function rowTools(page, fail) {
@@ -3027,6 +3027,26 @@ async function tableRows(page, name, shotPrefix) {
   await waitForRender(page);
   if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail(`Undo left ${JSON.stringify(await counts())}, not ${JSON.stringify(start)}`);
   ran.push('add and delete');
+
+  await open('files');
+  const place = () => page.locator('.tabulator-tableholder').evaluate((box) => ({ top: box.scrollTop, end: box.scrollHeight - box.clientHeight }));
+  await page.locator('.tabulator-tableholder').evaluate((box) => { box.scrollTop = box.scrollHeight; });
+  await waitForRender(page);
+  await menuOf(page.locator('.tabulator-row').last());
+  await page.click('[data-role="menu-delete-row"]');
+  await waitForRender(page);
+  const confirm = page.locator('dialog[open] :is([data-role="cascade-all"], button.primary)');
+  if (await confirm.count()) await confirm.first().click();
+  await waitForRender(page);
+  const shorter = await place();
+  await page.click('[data-role="undo"]');
+  await waitForRender(page);
+  const back = await place();
+  console.log(name, 'tableRows, the place after Undo of a deleted last row:', JSON.stringify({ shorter, back }));
+  if (shorter.top === 0) fail('not tested: the Files tab does not scroll');
+  else if (back.top !== shorter.top) fail(`Undo of a deleted last row moved the table from ${shorter.top} to ${back.top}`);
+  if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail('Undo left the last file deleted');
+  ran.push('place');
 
   await open('other');
   const others = (await counts()).other;

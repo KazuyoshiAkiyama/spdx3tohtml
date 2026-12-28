@@ -20,6 +20,7 @@ const ROWS: readonly GridRow[] = [
 const MODEL: GridModel<GridRow> = {
   rows: ROWS,
   wholeColumn: null,
+  keepsPlace: false,
   selected: 1,
   selectedRowKey: null,
   sort: { column: 'name', direction: 'desc' },
@@ -195,6 +196,22 @@ describe('the grid of the light tests and the table of the page', () => {
     }));
     assert.deepEqual(real, [true, true], 'the table of the page');
     assert.deepEqual(test, [true, true], 'the grid of the tests');
+  });
+
+  it('stay where they are scrolled to when an edit changed the rows, and start at the top for another question', async () => {
+    for (const keepsPlace of [true, false]) {
+      const page = await mounted(mountTabulator), holder = page.find('.tabulator-tableholder');
+      try {
+        holder.scrollTop = 40;
+        page.grid.update({ ...MODEL, rows: ROWS.slice(1), keepsPlace });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert.equal(page.host.querySelectorAll('.tabulator-row').length, ROWS.length - 1);
+        // Without a layout Tabulator scrolls to no number.
+        assert.equal(holder.scrollTop === 40, keepsPlace);
+      } finally {
+        page.grid.destroy();
+      }
+    }
   });
 
   it('say how far they are scrolled from the left, which starts as the place they were mounted with', async () => {

@@ -84,6 +84,8 @@ export interface GridModel<R extends GridRow> {
   rows: readonly R[];
   // The texts of a column in the rows of all pages, or null if not all of them are there.
   wholeColumn: ((column: string) => readonly string[]) | null;
+  // The rows answer the same question as the ones before, so an edit or its undo changed them.
+  keepsPlace: boolean;
   selected: number | null;
   // The key of the one row to mark, where several rows share an element or a row has none.
   selectedRowKey: string | null;
@@ -523,15 +525,20 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   }
 
   // New data replaces every row, so the focus and the active cell are put back by their keys.
-  function keepPlace(): () => void {
+  function keepPlace(keepsScroll: boolean): () => void {
     const holder = tableHolder();
     const active = owner.activeElement;
-    if (!holder || !active || !holder.contains(active)) return () => {};
+    if (!holder) return () => {};
+    const { scrollLeft, scrollTop } = holder;
+    if (!active || !holder.contains(active)) return () => {
+      if (!keepsScroll) return;
+      holder.scrollTop = scrollTop;
+      holder.scrollLeft = scrollLeft;
+    };
     const key = active.closest<HTMLElement>('.tabulator-row')?.dataset['key'];
     const at = activeCell();
     const cellKey = at?.row.getData().key;
     const field = at?.cell.getField() ?? '';
-    const { scrollLeft, scrollTop } = holder;
     return () => {
       holder.scrollTop = scrollTop;
       holder.scrollLeft = scrollLeft;
@@ -682,7 +689,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       return;
     }
     shown = model.rows;
-    const back = keepPlace();
+    const back = keepPlace(model.keepsPlace);
     byKey.clear();
     for (const row of model.rows) byKey.set(row.key, row);
     tabRow = null;
