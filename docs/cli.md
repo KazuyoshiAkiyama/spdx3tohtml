@@ -19,7 +19,7 @@ The input is a JSON object, the root, with an array `@graph` of objects. Each ke
 | Option | What it does | Default |
 | --- | --- | --- |
 | `-o, --output <path>` | Output path. `-` writes the HTML to standard output when the page is complete. | The input name with `.json` or `.jsonld` replaced by `.html`, in the current directory. `spdx3tohtml.html` for standard input. |
-| `-t, --title <text>` | Title of the page, in the browser tab and in the header. | The name of the input file, without its `.json` or `.jsonld` suffix; `spdx3tohtml` for standard input |
+| `-t, --title <text>` | Title of the page, in the browser tab and in the header. | The name of the input file, without its `.json` or `.jsonld` suffix. `spdx3tohtml` for standard input. |
 | `--lang <ja\|en>` | Language the page opens in. The page can switch later. | `en` |
 | `--icon <file>` | Favicon and header image: `.png`, `.svg`, `.jpg`, `.jpeg`, or `.ico`. The image is embedded in the HTML at its full size. | No icon |
 | `--theme <name>` | Colors of the page, one of [the themes](themes.md). The page cannot switch the theme later. | `default` |
@@ -46,7 +46,7 @@ spdx3tohtml --print-default-config > columns.yaml
 spdx3tohtml input.spdx3.json --config columns.yaml
 ```
 
-`--print-default-config` prints [config-reference.yaml](config-reference.yaml): the default columns, with a comment on every table, setting, and column. Copy it, delete what you do not want, and pass the copy to `--config`. A page written without the option is the same as a page written with the printed file. The command checks the file before it writes anything. On an error it prints one line that names the place in the file, writes no page, and exits with code 2.
+`--print-default-config` prints [config-reference.yaml](config-reference.yaml), which contains the default columns and a comment on every table, setting, and column. Copy it, delete what you do not want, and pass the copy to `--config`. A page written without the option is the same as a page written with the printed file. The command checks the file before it writes anything. On an error it prints one line that names the place in the file, writes no page, and exits with code 2.
 
 [config.md](config.md) gives the rules that the comments cannot: how a file combines with the default, how any SPDX property becomes a column, and what the errors say. [examples/licence-review.yaml](../examples/licence-review.yaml) is a file for one job, and [this page of the live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.licence-review.en.html) is the page that it gives.
 
@@ -90,7 +90,7 @@ Version 0.10.0 wrote the lines in the order of the rows of the Vulnerabilities t
 
 The statements stay beside the document. They do not become elements, so Export JSON-LD writes the document as the command read it, and the page does not count as edited. Export HTML keeps the statements, and it writes the base name of each file and not its path. Two files with the same base name therefore look like one source.
 
-The cells of the Vulnerabilities tab have no editor. Elements of the Security profile are read-only: the page does not change or delete them, in Edit mode too. It creates only `security_Vulnerability`, from **Add row** of the Vulnerabilities tab or from the element dialog, and only with a name. If you delete a package, the page removes it from the assessments that refer to it, and it deletes an assessment that refers to no other product.
+The cells of the Vulnerabilities tab have no editor. Elements of the Security profile are read-only. The page does not change or delete them, in Edit mode too. It creates only `security_Vulnerability`, from **Add row** of the Vulnerabilities tab or from the element dialog, and only with a name. If you delete a package, the page removes it from the assessments that refer to it, and it deletes an assessment that refers to no other product.
 
 `--vex` needs a table. With `--view graph` the command exits with code 2.
 
@@ -231,7 +231,7 @@ These are the times and the peak memory of the command for two documents that `s
 | 300,000 objects, 85 MB | 1.76 s, 315 MiB | 1.05 s, 187 MiB |
 | `rehash` of the 300,000 objects | 2.77 s, 478 MiB | 1.01 s, 211 MiB |
 
-Node.js needs address space for the kernel: with a limit of the address space (`ulimit -v`), allow about 12 GB for each conversion that runs at once. The command does not run with `--jitless`, which turns WebAssembly off.
+Node.js needs address space for the kernel. With a limit of the address space (`ulimit -v`), allow about 12 GB for each conversion that runs at once. The command does not run with `--jitless`, which turns WebAssembly off.
 
 The conversion has these limits:
 
@@ -307,7 +307,7 @@ A code covers every file that the package contains, including a file inside a di
 | 0 | Success. |
 | 1 | The arguments are wrong. |
 | 2 | The input is wrong: it cannot be read, it is not JSON, a key repeats in an object, `@graph` is not an array of objects, or a value is over a limit, such as 64 levels of nesting. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
-| 3 | Writing or serving failed. For example, the output path is a folder or a loop of symbolic links, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full: see [Convert a large input](#convert-a-large-input). |
+| 3 | Writing or serving failed. For example, the output path is a folder or a loop of symbolic links, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full, or WebAssembly cannot start in Node.js. See [Convert a large input](#convert-a-large-input). |
 | 130 | SIGINT stopped the command before it wrote the output. |
 | 134 | Node.js ran out of memory and aborted. |
 | 143 | SIGTERM stopped the command before it wrote the output. |

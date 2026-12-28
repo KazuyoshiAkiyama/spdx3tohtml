@@ -106,7 +106,7 @@ The parts run in this order.
 
 ### Check foundation
 
-**Status.** Complete. The size budget is final: the size at 0.7.0 with a margin of 5%.
+**Status.** Complete. The size budget is final. It is the size at 0.7.0 with a margin of 5%.
 
 **Goal.** A green CI run means the same thing on every run.
 
@@ -333,7 +333,7 @@ These are the risks.
 
 **Goal.** A person who sees that a package is affected reaches the vulnerability in one click.
 
-The owner added this part on 2026-12-14. The reason is the path of a reader: the Packages table says that a package is affected, and the next question is which vulnerability it is. Until 0.7.0 the table answered with a count for each status, and the reader had to open the Vulnerabilities tab and search for the package.
+The owner added this part on 2026-12-14. The reason is the path of a reader. The Packages table says that a package is affected, and the next question is which vulnerability it is. Until 0.7.0 the table answered with a count for each status, and the reader had to open the Vulnerabilities tab and search for the package.
 
 These items are in scope.
 
@@ -602,7 +602,7 @@ These are the risks.
 
 0.14.0 replaces the page in parts with the page on the kernel, which has every feature on a document of any size that fits the 4 GB of memory of WebAssembly.
 
-A question for later, not for 0.14.0: whether to document the form in which a page stores its document, so that other programs can read it. In 0.14.0 that form is internal, and Export JSON-LD gives the JSON. **Decided on 2026-12-28:** consider it when somebody needs it.
+One question is for later and not for 0.14.0. It is whether to document the form in which a page stores its document, so that other programs can read it. In 0.14.0 that form is internal, and Export JSON-LD gives the JSON. **Decided on 2026-12-28:** consider it when somebody needs it.
 
 1.0.0 is a separate, later release.
 
@@ -618,11 +618,11 @@ A question for later, not for 0.14.0: whether to document the form in which a pa
 - `rehash` and the older document of `--diff` are read in parts, and `rehash` writes through a temporary file as the conversion does.
 - The page of the AGL SBOM 17 times, 1.4 GB, opens its large tabs without a crash, and a large page searches, switches tabs, and validates faster.
 
-The work on the page in parts that the section of 0.12.0 lists remains. The owner has given it no release and no date.
+The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that page with the kernel, so the work is no longer needed.
 
 ## 0.14.0: The kernel in WebAssembly
 
-**Status.** The plan is to release 0.14.0 when the page and the command run on the kernel alone. They do. [CHANGELOG.md](../CHANGELOG.md) lists what 0.14.0 contains.
+**Status.** Released on 2026-12-28. The page and the command run on the kernel alone. [CHANGELOG.md](../CHANGELOG.md) lists what 0.14.0 contains.
 
 0.14.0 delivers these parts:
 
@@ -718,7 +718,7 @@ The owner has not decided these points, except the ones that say "Decided". Each
 
 ### Questions of 0.10.0
 
-43. What does a save do while validation still runs? [The exploration report](exploration-0100.md#a-save-before-validation-ends) compares four behaviors. 0.10.0 ships the recommended one: the save writes the document and the page says that the result of validation was not known. **Decided on 2026-12-15:** as recommended.
+43. What does a save do while validation still runs? [The exploration report](exploration-0100.md#a-save-before-validation-ends) compares four behaviors. 0.10.0 ships the recommended one. The save writes the document and the page says that the result of validation was not known. **Decided on 2026-12-15:** as recommended.
 44. Is the preparation of the graph split into slices in 0.11.0? On the AGL image it blocks the page for about 7 seconds behind its notice. The recommendation is yes, because it is the largest block that is left. **Decided on 2026-12-15:** as recommended. The owner decided before a fix of `depthOf` in 0.10.0 cut the graph opening on the AGL image from about 8 to about 2 seconds, so the gain of the split is smaller than the question assumed.
 45. Is chunked loading dropped, or kept as a question for later? No candidate was decisive. The recommendation is to drop it for 0.11.0. **Decided on 2026-12-15:** as recommended.
 

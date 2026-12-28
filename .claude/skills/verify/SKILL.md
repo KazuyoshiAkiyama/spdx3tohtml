@@ -52,7 +52,7 @@ On a machine that lacks the system libraries of Chromium, add `--with-deps` to t
 
 ## Drive
 
-The light tests and the check of `test/manifest.json`, which take about 20 seconds:
+The light tests and the check of `test/manifest.json`, which take about a minute:
 
 ```sh
 npm test
@@ -124,4 +124,4 @@ A run starts no process that outlives it, except `--serve`: stop that one by the
 
 ## Keeping the index correct
 
-Run `/maintain-verification-skill` after a series of changes. It rereads the source for each feature, operates each feature, and corrects this directory. It also fixes a statement of `README.md`, `docs/cli.md`, or `docs/themes.md` that the code contradicts. It never changes product code. `test/docs.test.ts` fails when a file of this directory names a path or a `data-role` that the repository no longer has, or when a feature file lacks one of its four sections.
+Run `/maintain-verification-skill` after a series of changes. It rereads the source for each feature, operates each feature, and corrects this directory. It also fixes a statement of `README.md`, `docs/cli.md`, or `docs/themes.md` that the code contradicts. It never changes product code.

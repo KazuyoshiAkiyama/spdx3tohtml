@@ -137,7 +137,7 @@ The command does not run the file and does not parse it as JavaScript. The comma
 
 The adapter is a classic script and not a module. Therefore the file cannot use `import` or `await` at its top level, and an author who writes the adapter in several files bundles them into one file first. Because the command does not parse the file, a syntax error appears only when the page opens.
 
-The command does not rewrite the file the way `escapeEmbeddedSource` rewrites the bundle of the page. That function turns every `</` into `<\/`. The change is safe in the bundle, which the build checks. In a file of an unknown author it can change the meaning: `a</b/.test(s)` compares `a` with a regular expression, and after the rewrite it does not compile.
+The command does not rewrite the file the way `escapeEmbeddedSource` rewrites the bundle of the page. That function turns every `</` into `<\/`. The change is safe in the bundle, which the build checks. In a file of an unknown author it can change the meaning. For example, `a</b/.test(s)` compares `a` with a regular expression, and after the rewrite it does not compile.
 
 With `--adapter` the input file becomes optional. A document that is given as a file is embedded as before, and an adapter without `load` opens it. A command line with `--adapter` and without an input file embeds no document, and the command does not read standard input. Without `--adapter`, such a command line reads standard input, as `docs/cli.md` says, and that behavior does not change.
 
@@ -232,7 +232,7 @@ The policy does not stop a navigation on either kind of page. A script can still
 
 An adapter page also runs in the origin of its server. If the page shares that origin with other applications, a defect in the page is a defect in all of them, and the page can use their cookies. Therefore the documentation recommends one of these setups. The first is an origin that serves only the page and its data. The second is a sandboxed `<iframe>` in a page of the application.
 
-The setups differ in how the adapter reaches the server. On an origin of its own, the browser sends the session cookie of that origin with each request of the page. In a sandboxed `<iframe>` without `allow-same-origin`, the page has an opaque origin. The browser then treats each request of the page as a request from another origin. The server sees the origin `null` and must allow it with a CORS header, and a cookie travels only when the adapter asks for credentials and the cookie permits use from another site.
+The setups differ in how the adapter reaches the server. On an origin of its own, the browser sends the session cookie of that origin with each request of the page. In a sandboxed `<iframe>` without `allow-same-origin`, the page has an opaque origin. The browser then treats each request of the page as a request from another origin. The server sees the origin `null` and must allow it with a CORS header, and the browser sends a cookie only when the adapter asks for credentials and the cookie permits use from another site.
 
 An adapter in that frame therefore talks to the parent page with `postMessage`, and the parent page talks to the server. The frame needs `allow-scripts` to run, `allow-downloads` for the file saves, `allow-modals` for the `beforeunload` warning, and `allow-popups` for **Open** in the dialog after **Save as**. These statements come from the definition of the `sandbox` attribute in the HTML Standard, and the browser test of the plan checks them.
 
@@ -260,7 +260,7 @@ The page of 0.6.0 has no limit on the size of a document, and the adapter adds n
 
 The graph of 0.6.0 has these defenses. Above `DAGRE_NODE_LIMIT` in `src/app/layout.ts`, which is 2,000 drawn nodes, the layout falls back to one column of nodes for each depth. `START_NODE_LIMIT` in `src/model/depth.ts` limits the nodes that a graph draws at first to 1,000. The defense of the tables is `renderVertical: 'virtual'` in `src/app/table.ts`, which draws only the rows in view. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds. That measurement is older than the fallback, and no later measurement of a large document exists.
 
-The adapter changes who pays. A standalone page is slow for the person who generated it from a file of a known size. An adapter page can receive any size from the server. A limit on the length of the loaded text would let the page refuse a longer text before it parses. Whether the first release has such a limit is an [open question](#open-questions), because no measurement supports a number.
+A standalone page is slow for the person who generated it from a file of a known size. An adapter page can receive any size from the server. A limit on the length of the loaded text would let the page refuse a longer text before it parses. Whether the first release has such a limit is an [open question](#open-questions), because no measurement supports a number.
 
 Neither the length in bytes nor the number of elements predicts the cost well. The table gives the time of the first run in a fresh process of Node.js 22 on the machine of this work. Each document was run in five processes.
 

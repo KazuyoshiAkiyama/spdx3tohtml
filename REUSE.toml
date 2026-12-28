@@ -9,6 +9,7 @@ path = [
   "*",
   ".claude/**",
   ".github/**",
+  ".suikou/**",
   "config/**",
   "docs/**",
   "examples/licence-review.yaml",

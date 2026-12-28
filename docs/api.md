@@ -12,7 +12,7 @@ The package is an ES module for Node.js 22 or later, with type declarations in `
 import { convert, InputError } from 'spdx3tohtml';
 ```
 
-`require('spdx3tohtml')` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`. In a CommonJS module, use `await import('spdx3tohtml')`. The package exports no other path: `spdx3tohtml/dist/index.js` and the other files of `dist` cannot be imported.
+`require('spdx3tohtml')` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`. In a CommonJS module, use `await import('spdx3tohtml')`. The package exports no other path. `spdx3tohtml/dist/index.js` and the other files of `dist` cannot be imported.
 
 Keep the package external when you bundle your server. `convert` reads the scripts and the stylesheet of the page from the folder of `dist/index.js` when the module loads, and a bundle moves the module away from that folder.
 
@@ -59,7 +59,7 @@ The command names an OpenVEX file and the older document by the last part of the
 
 Some messages name the option of the command, as in `--vex needs a table, and --view graph writes none`. The option `view: 'graph'` together with `vex` gives this message.
 
-The options are checked in the order of the command, so two wrong options give the error that the command gives. The options are checked before `write` receives its first piece. An input that is not valid can fail after `write` has received the start of the page, because `convert` reads the input while it writes the page.
+The options are checked in the order of the command, so two wrong options give the error that the command gives. The options are checked before `write` receives its first piece. `convert` also reads and checks the whole input before that piece, so for an input that is not valid it never calls `write`. After the first piece, `convert` gives an `InputError` only when the kernel stops, for example because its memory is full.
 
 `convert` also checks the type of each argument and each option when it runs, for callers in JavaScript without types. A wrong type, such as `edit: 'off'` or a `vex` that is not an array, gives an `InputError` before `write` receives its first piece. The command has no such messages, because it reads every option as text.
 
@@ -67,11 +67,11 @@ The options are checked in the order of the command, so two wrong options give t
 
 When `convert` rejects, `write` may have received part of a page. The command writes to a temporary file and renames it at the end, and a caller that must not leave part of a page does the same.
 
-`convert` has no option to stop. To stop a conversion, throw from `write`.
+`convert` has no option to stop. To stop a conversion, throw from the iteration of `input` or from `write`. `convert` calls `write` only after it has read the whole input.
 
 ## Warnings
 
-`convert` prints nothing. It returns the warnings in `warnings`: each is a line that the command prints after `Warning: `, in the same order. The warnings of the older document come first, and they start with its name.
+`convert` prints nothing. It returns the warnings in `warnings`. Each is a line that the command prints after `Warning: `, in the same order. The warnings of the older document come first, and they start with its name.
 
 ## Memory and streaming
 
@@ -107,7 +107,7 @@ createServer(async (request, response) => {
 }).listen(8080, '127.0.0.1');
 ```
 
-The status code goes out with the first piece. An input that fails later ends the connection without the end of the page. To send 400 for every refused input, convert into a temporary file first, then send the file.
+The status code goes out with the first piece. `convert` checks the whole input before that piece, so the server sends 400 for an input that is not valid. A failure after the first piece ends the connection without the end of the page. To send a status code for that failure too, convert into a temporary file first, then send the file.
 
 ### Write a page in a build script
 
@@ -149,7 +149,7 @@ The page is one self-contained HTML file. It loads nothing from the network, and
 
 The `allow` attribute is optional. Without it, Copy still works, and Paste in the graph opens the paste dialog.
 
-Do not add `allow-same-origin` when the page comes from the origin of your application. With both `allow-scripts` and `allow-same-origin`, the script of the page can reach the DOM of your application, and Chromium warns that the frame can escape its sandbox. Without `allow-same-origin`, the page has an opaque origin. It cannot read the cookies or the storage of your application, and your application cannot reach into its DOM. The page does not use `localStorage`, so the opaque origin costs it nothing.
+Do not add `allow-same-origin` when the page comes from the origin of your application. With both `allow-scripts` and `allow-same-origin`, the script of the page can reach the DOM of your application, and Chromium warns that the frame can escape its sandbox. Without `allow-same-origin`, the page has an opaque origin. It cannot read the cookies or the storage of your application, and your application cannot reach into its DOM. The page does not use `localStorage`, so it needs no storage from the origin.
 
 ### What works with which tokens
 

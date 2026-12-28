@@ -18,7 +18,7 @@ The document has 107,566 elements in 82.7 MB of compact JSON. Relationships are 
 
 By profile, core holds 20,717 elements and 41.8 MB, and software holds 84,732 elements and 38.7 MB. Security, build, and simple licensing together hold 2,117 elements and 2.1 MB.
 
-The package subtrees do not split the document. A subtree is a package with every element that it reaches through relationships. The median subtree has 5 elements, but the 99th percentile has 31,347, and 85,752 elements with 54.1 MB of the bytes belong to more than one subtree. Another 9,026 elements belong to none. The largest connected component holds 99.7% of the elements. In other words, the document is one graph with a few small islands, and the relationships that tie it together are half of its bytes.
+The package subtrees do not split the document. A subtree is a package with every element that it reaches through relationships. The median subtree has 5 elements, but the 99th percentile has 31,347, and 85,752 elements with 54.1 MB of the bytes belong to more than one subtree. Another 9,026 elements belong to none. The largest connected component holds 99.7% of the elements. The document is one graph with a few small separate parts, and the relationships that connect it are half of its bytes.
 
 ## Where the time went before 0.10.0
 
@@ -32,7 +32,7 @@ Each candidate started from the same commit and was built by its own agent. One 
 
 | Candidate | What it did | Result |
 | --- | --- | --- |
-| a1 | `--compress`: gzip in base64, decoded with `DecompressionStream` | Picked. Save HTML of a compressed page writes a compressed page, with a test. The owner later made it the only format; see [Compression in every page](#compression-in-every-page). |
+| a1 | `--compress`: gzip in base64, decoded with `DecompressionStream` | Picked. Save HTML of a compressed page writes a compressed page, with a test. The owner later made it the only format. See [Compression in every page](#compression-in-every-page). |
 | a2 | The same format, a second implementation | Not picked. It had no test of Save HTML. |
 | b1 | Validation in slices of 64 members of `@graph`, 12 ms at a time, after the first view | Picked. The page answers a click while validation runs. |
 | b2 | Validation in one task after the first view | Not picked. It blocked the AGL page for about 2.4 seconds after the rows appeared. |
@@ -40,7 +40,7 @@ Each candidate started from the same commit and was built by its own agent. One 
 | c2 | The Files tab deferred, with a stub per file | Not picked. The first view still needs 59% of the bytes, and the page grows by 16%. |
 | c3 | Chunks by package subtree, with a shared chunk and an index | Not picked. The shared chunk holds 77% of the bytes, and usable rose from 7.5 to 16.2 seconds in one run. |
 
-The chunk candidates failed for the reason that the shape predicts. For example, the Packages table shows dependencies, license chips, and file counts, and each of them reads relationships. As a result, the first view needs the relationships, which are half of the bytes, and a chunk that leaves them out shows wrong counts until the rest arrives. Most of the early rows that c1 and c3 gained came from deferring validation, which b1 also does without chunks. c1 measured this: with every profile in its first chunk, its rows came 0.25 seconds later than with its real split.
+The chunk candidates failed for the reason that the shape predicts. For example, the Packages table shows dependencies, license chips, and file counts, and each of them reads relationships. As a result, the first view needs the relationships, which are half of the bytes, and a chunk that leaves them out shows wrong counts until the rest arrives. Most of the early rows that c1 and c3 gained came from deferring validation, which b1 also does without chunks. c1 measured this. With every profile in its first chunk, its rows came 0.25 seconds later than with its real split.
 
 ## The measurements of what ships
 
@@ -66,7 +66,7 @@ The chunk candidates failed for the reason that the shape predicts. For example,
 | Validated | 438 [431–439] | 546 [540–575] | 533 [531–551] |
 | Graph | 1131 [1123–1144] | 1157 [1139–1170] | 1153 [1130–1173] |
 
-The AGL page is usable 29% sooner, because validation no longer runs before the first view. The load event moves by the same 2.2 seconds, which is the cost of the validation that 0.9.0 ran inside the start of the program. Validation itself ends 0.8 seconds later, because it yields to the page every 12 ms. That delay is the price of a page that answers: the longest task while validation runs is 39 ms.
+The AGL page is usable 29% sooner, because validation no longer runs before the first view. The load event moves by the same 2.2 seconds, which is the cost of the validation that 0.9.0 ran inside the start of the program. Validation itself ends 0.8 seconds later, because it yields to the page every 12 ms. In return, the page answers during validation. The longest task while validation runs is 39 ms.
 
 `--compress` makes the AGL page 8.6 times smaller and usable 0.4 seconds sooner again, because the browser parses 10.9 MiB of HTML instead of 93.8 MiB. The command takes 0.3 seconds longer to compress. The graph opens 1.1 seconds later on a compressed page, and no measurement of this round explains why. 0.11.0 has to find the cause before it trusts the option on a large document.
 
@@ -110,7 +110,7 @@ Prototypes of the first and third items exist on the branch `wasm-js`, together 
 
 ### WebAssembly
 
-The owner asked whether WebAssembly would be faster, and asked for the known optimizations of JavaScript first. After them, validation was the largest cost of JavaScript that was left, so one prototype compiled it to WebAssembly: the Rust crate `jsonschema` 0.66.1 with `serde_json`. It lost on every document.
+The owner asked whether WebAssembly would be faster, and asked for the known optimizations of JavaScript first. After them, validation was the largest cost of JavaScript that was left, so one prototype compiled it to WebAssembly. The prototype used the Rust crate `jsonschema` 0.66.1 with `serde_json`. It lost on every document.
 
 | Time of validation, Chromium | AGL document | 10,000 elements | rich-sample | Average |
 |---|---|---|---|---|
@@ -119,7 +119,7 @@ The owner asked whether WebAssembly would be faster, and asked for the known opt
 
 The WebAssembly time includes the compilation, the transfer of the text, and the parse of the JSON again inside WebAssembly. The build for speed is 3.5 MB, and the smallest build is 2.1 MB and took 4,081 ms on the AGL document. Either is over the size limit of the program. Its list of issues differs from that of Ajv on damaged documents, it runs as one call that would freeze the page, and it needs `'wasm-unsafe-eval'` in the policy of the page. JavaScript stays, and WebAssembly is not a candidate for 0.11.0.
 
-Chunked loading is not on the list. The shape of the document is the reason: the first view needs the relationships, and the relationships tie 99.7% of the elements into one component.
+Chunked loading is not on the list. The shape of the document is the reason. The first view needs the relationships, and the relationships connect 99.7% of the elements into one component.
 
 ## Defects found during the round
 
@@ -132,7 +132,7 @@ An adversarial review of the change found two defects. Both were reproduced befo
 
 The round ran every browser check in Chromium. Safari and WebKit were not available, so nothing in this report was measured on them.
 
-`scripts/browser-smoke.mjs` decodes `#spdx-data` in the page, so it drives every page, and every page is compressed. Since 2026-12-22 a page holds its document in parts (a format that 0.14.0 removed), and the script reads them through `readParts`.
+`scripts/browser-smoke.mjs` decodes `#spdx-data` in the page, so it drives every page, and every page is compressed. Since 2026-12-22 a page holds its document in parts, and the script reads them through `readParts`. 0.14.0 removed that format.
 
 ## Open questions
 
@@ -146,7 +146,7 @@ The open questions of this round are numbered with the other questions of [the r
 
 On 2026-12-15 the owner decided that every page stores its documents compressed, in one format, with no option. The decision replaced the explicit option `--compress`, which was off by default. The command, Save HTML, Save as, and the `--diff` page all write gzip in base64, and the page decodes it with `DecompressionStream`. The command compresses with `gzipSync` of Node at level 6, which gives the same bytes as the `CompressionStream` of the page and is faster.
 
-The owner set the rule for the format: the format that is fastest on average over the AGL document, the 10,000-element document, and the small samples wins, and a small margin goes to the simpler format. Three candidates were measured end to end, as the time of the command plus the usable time of `scripts/measure.mjs`, five interleaved runs each, with Save HTML. The scripts and the rows are kept outside the repository in the scratch folder `codecs` of the round.
+The owner set the rule for the format. The format that is fastest on average over the AGL document, the 10,000-element document, and the small samples wins, and a small margin goes to the simpler format. Three candidates were measured end to end, as the time of the command plus the usable time of `scripts/measure.mjs`, five interleaved runs each, with Save HTML. The scripts and the rows are kept outside the repository in the scratch folder `codecs` of the round.
 
 | Document | Plain | gzip, `gzipSync` | zstd 3 | zstd 3 without checksums |
 |---|---|---|---|---|
@@ -155,7 +155,9 @@ The owner set the rule for the format: the format that is fastest on average ove
 | 10,000 elements | 711 ms | 664 ms | 727 ms | 676 ms |
 | AGL document | 7,345 ms | 6,572 ms | 6,552 ms | 6,397 ms |
 
-gzip is 2,536 ms on average. zstd without checksums is 53 ms faster on average, but all of that comes from the AGL document, it skips the integrity check that gzip makes, and with Save HTML its interval of confidence crosses zero. brotli at quality 5 was 2,789 ms on average in the first round, and its decoder adds 1.41 MB to a program whose limit is 1.87 MB. Both zstd and brotli also need `'wasm-unsafe-eval'` in the policy of the page for their fast paths. gzip therefore stays. On the small samples, a compressed page is as fast as a plain one within the spread of the runs.
+gzip is 2,536 ms on average. zstd without checksums is 53 ms faster on average, but all of that comes from the AGL document. It skips the integrity check that gzip makes, and with Save HTML its interval of confidence crosses zero.
+
+brotli at quality 5 was 2,789 ms on average in the first round, and its decoder adds 1.41 MB to a program whose limit is 1.87 MB. Both zstd and brotli also need `'wasm-unsafe-eval'` in the policy of the page for their fast paths. gzip therefore stays. On the small samples, a compressed page is as fast as a plain one within the spread of the runs.
 
 The repetition in SPDX is real, but a window of 32 KiB already captures most of it. On the AGL document, references by spdxId are 67% of the bytes. gzip makes the document 14.2 times smaller, and zstd with a window of 1 MiB makes it 16.7 times smaller.
 

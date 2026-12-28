@@ -38,7 +38,7 @@ tables:
       attributionText: {width: 260, wrap: true}
 ```
 
-Every setting of a column works on a property column. `level` is never taken from the schema: without it the heading has no tint.
+Every setting of a column works on a property column. `level` is never taken from the schema. Without it the heading has no tint.
 
 | The value in the document | The cell |
 | --- | --- |

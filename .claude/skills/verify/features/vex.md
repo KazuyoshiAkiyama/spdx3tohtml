@@ -33,7 +33,7 @@ These are the preconditions.
 - `VERIFY_DIR/vex.html` is written with `node "$REPO/dist/cli.js" "$REPO/fixtures/vex/sbom.spdx.json" --vex "$REPO/fixtures/vex/vendor.openvex.json" --vex "$REPO/fixtures/vex/distributor.openvex.json" -o "$VERIFY_DIR/vex.html"`. The command writes three `Warning:` lines on standard error and exits 0.
 - The page is loaded in Chromium at 1280 by 800.
 
-Handles: `[data-role="tab"][data-tab=vulnerabilities]` with `.tab-count`, a cell `.tabulator-cell[tabulator-field="c-<column>"]` with the columns `vulnerability`, `status`, `conflict`, `product`, `justification`, `details`, `assessments`, `source`, and `id`, `.vex-badge[data-status]`, `.mark-unmatched`, `[data-role="column-filter"][data-filter-column=status]`, `[data-role="filter-popup"]`, `[data-role="package-graph"]` in the product cell, `[data-role="package-finding"]`, `[data-role="package-findings-more"]` and `[data-role="package-findings"]` (a badge) in a Packages row, and `#vex-statements`.
+Handles: `[data-role="tab"][data-tab=vulnerabilities]` with `.tab-count`, a cell `.tabulator-cell[tabulator-field="c-<column>"]` with the columns `vulnerability`, `status`, `conflict`, `product`, `justification`, `details`, `comment`, `assessments`, `source`, and `id`, `.vex-badge[data-status]`, `.mark-unmatched`, `[data-role="column-filter"][data-filter-column=status]`, `[data-role="filter-popup"]`, `[data-role="package-graph"]` in the product cell, `[data-role="package-finding"]`, `[data-role="package-findings-more"]` and `[data-role="package-findings"]` (a badge) in a Packages row, and `#vex-statements`.
 
 - **Tab.** The tab list is `packages`, `vulnerabilities`, `files`, `licenses`, `relationships`, `document`, `other`. `.tab-count` of the tab reads 13, and the grid has 13 rows.
 - **Last claim.** The row of `CVE-2026-1001` and `alpha` shows `not_affected`, and its Conflict cell starts with the warning mark and `affected · vendor.openvex.json`. Give the files in the other order and the row shows `affected`.
@@ -50,11 +50,11 @@ When the page has the VEX column, the smoke test also follows a badge to a row. 
 
 The smoke test misses a scope that adds or drops rows when the count stays lower than the count without a scope. It fails on a correct page where the scope of the first badge contains every row of the Vulnerabilities tab, such as a document with one package.
 
-The mode `vex` of the smoke test first runs the checks that every mode runs. Then it runs only the checks of the Vulnerabilities column and the VEX badges of the Packages table, at both viewports. It fails when the page has no VEX column. CI runs that mode on the rich sample written with a configuration that names `vex`.
+The mode `vex` of the smoke test first runs the checks that every mode runs. Then it runs only these checks, at both viewports: the Vulnerabilities column and the VEX badges of the Packages table, a row of `CVE-2026-1001` on the Vulnerabilities tab, and the text of the license `Apache-2.0` in the details panel. It fails when the page has no VEX column. CI runs that mode on the rich sample written with a configuration that names `vex` and with an OpenVEX file.
 
 ## Gotchas
 
-- `scripts/browser-smoke.mjs` cannot run on `vex.html` in its default mode, because the page has no file and the smoke test operates the Files tab. Run it on `rich.html`, which has vulnerability rows of its own. The mode `vex` does not operate the Files tab, and it runs on a `vex.html` written with a configuration that names `vex`.
+- `scripts/browser-smoke.mjs` cannot run on `vex.html` in its default mode, because the page has no file and the smoke test operates the Files tab. Run it on `rich.html`, which has vulnerability rows of its own. The mode `vex` does not operate the Files tab, but it fails on `vex.html` too, because the document has no license `Apache-2.0`. Run it on the page that the VEX step of `.github/workflows/ci.yml` writes.
 - A match needs a package URL with a version. A product without a version matches nothing, and the package URL of a package comes from `software_packageUrl` and from `externalIdentifier` of the type `packageUrl`. The package `eta` of the fixture has only the first, and the row of `CVE-2026-1001` and `eta` shows `not_affected`.
 - The Vulnerabilities count is the number of rows, not the number of Security elements.
 - A file that cannot be read is named as typed in its error, and a parse error names the base name of the file.

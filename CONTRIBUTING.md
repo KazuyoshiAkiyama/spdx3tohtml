@@ -25,7 +25,7 @@ suikou check --fail-on warning --budget 100000 README.md
 
 **Verify in the built page or command.** Before you claim a behavior, see it in a page or a command that the build wrote. A passing Node test does not cover the layout or the browser input. The [verify skill](.claude/skills/verify/SKILL.md) gives the setup and the steps for each feature.
 
-**Record decisions.** Add a row to the end of [docs/decisions.tsv](docs/decisions.tsv) for a choice that a later reader would question. Give the time in UTC, the area, the decision, the reason, the evidence, and the result. The result is `decided`, `open`, or `closed`.
+**Record decisions.** Add a row to the end of [docs/decisions.tsv](docs/decisions.tsv) for a choice that a later reader would question.
 
 **Check.** These commands pass, and the last one ends with `SMOKE OK`. [CI](.github/workflows/ci.yml) runs them too, with a second page. `test/docs.test.ts` checks the form of a decision row.
 
@@ -61,7 +61,7 @@ Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replace
 1. Download the artifact `kernel.wasm` of the job `kernel` from the last [CI run of `main`](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml?query=branch%3Amain), and unpack it to `kernel/kernel.wasm`. The download needs a login to GitHub, and GitHub deletes an artifact after 90 days.
 2. Run `npm run build:page` in place of `npm run build`, and `node scripts/tests.mjs` in place of `npm test`.
 
-**Change a rule of the kernel.** `test/today/` contains the TypeScript rules that the kernel replaced, as they were before 0.14.0: the tables, the graph, the comparison of two documents, the removal of elements, the new CreationInfo of an edited document, and `rehash`. No page and no command contains them. A file there with the name of a file of `src/model/` contains the rules that the product no longer uses from it. `test/today/` imports from `src/`, and `src/` never imports from `test/`. The tests ask them and the kernel the same questions and compare the answers.
+**Change a rule of the kernel.** `test/today/` contains the TypeScript rules that the kernel replaced, as they were before 0.14.0: the tables, the graph, the comparison of two documents, the removal of elements, the new CreationInfo of an edited document, and `rehash`. No page and no command contains them. A file there with the name of a file of `src/model/` contains the rules that the product no longer uses from it. The tests ask them and the kernel the same questions and compare the answers.
 
 When you change a rule, change it on both sides. `test/support/kernel-documents.ts` lists the documents for which the two differ on purpose.
 
@@ -88,7 +88,7 @@ CORPUS=all npm run test:heavy
 npm run test:all                    # light and heavy tests
 ```
 
-`test/manifest.json` gives each test file its categories, and maps each file that git tracks to categories. A test that lists a folder also has `reads`, the globs of the files that it can see.
+`test/manifest.json` gives each test file its categories, and maps each file that git tracks to categories.
 
 `npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. It also lists the steps of the CI job `browser-smoke` that the files select, with the command that runs them, because no light or heavy test runs the browser smoke test. A file of the category `all`, such as `package.json`, selects every test. A deleted or renamed file also selects the tests of `docs`, and each selection includes `test/manifest.test.ts`. The command fails on a file that no rule maps. These options change it:
 
@@ -98,7 +98,7 @@ npm run test:all                    # light and heavy tests
 
 `node scripts/ci-smoke.mjs --only <category>` runs only the steps of `browser-smoke` that share a category with the one you name.
 
-The selection saves the most on a change to the documents, to a configuration, or to tests alone. A change under `src/app` or `src/model` selects about two thirds of the light tests, because most light tests read the built bundle or mount the page. CI runs all light tests on each pull request, so a selection that misses a test still fails there.
+The selection saves the most on a change to the documents, to a configuration, or to tests alone. A change under `src/app` or `src/model` selects about four fifths of the light tests, because most light tests read the built bundle or mount the page. CI runs all light tests on each pull request, so a selection that misses a test still fails there.
 
 **Check.** `npm test` passes. It includes `test/manifest.test.ts`, whose rules fail when the manifest no longer matches the code, and whose messages name each file and the fix.
 
@@ -136,7 +136,7 @@ A theme is a color scheme and nothing else. It has no stylesheet of its own.
 
 1. Add the colors to `src/html/themes.ts`.
 2. Find the license of the color scheme, and add the credit to `THEME_CREDITS` in `src/notice/declared.ts`. Its `scheme` is the name of the theme.
-3. Add a row to [docs/themes.md](docs/themes.md), and add the name to the list in `test/theme.test.ts`. Update the number of combinations in `test/cli-contract.test.ts`.
+3. Add a row to [docs/themes.md](docs/themes.md), and add the name to the list in `test/theme.test.ts`. Update the number of combinations in `test/cli-contract.heavy.test.ts`.
 4. Run these commands. The last one draws the pictures of all themes. Commit only the new picture.
 
 ```sh
@@ -206,7 +206,7 @@ node scripts/gen-examples.mjs
 
 [docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top, including `validated`, the time until the validation section shows its result (`data-state="done"`). Close other programs first, because they change the times.
 
-To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --lang --option ja`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the stylesheet and the text of the app script, the graph code and the validator. A page that has none of one of these texts differs from a page that has it. It compares each document as its JSON, so the data that the command compresses compares with the data that the page compresses.
+To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --lang --option ja`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the stylesheet, the kernel, and the text of the app script, the graph code and the validator. A page that has none of one of these texts differs from a page that has it. It compares each document as its JSON, so the data that the command compresses compares with the data that the page compresses.
 
 1. Run these commands. The second one writes the document of 10,000 objects, the third one writes an older version of it for `--diff`, and the fourth one fetches the real documents.
 
@@ -244,7 +244,7 @@ curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/actions/runs/<
 curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/check-runs/<id>/annotations
 ```
 
-The job `measure` fails when the median of a measurement passes its limit in [scripts/measure-limits.json](scripts/measure-limits.json). Each limit is twice a baseline that `docs/measurements.tsv` records. Make the code faster, or ask a maintainer to raise the limit.
+The job `measure` fails when the median of a measurement passes its limit in [scripts/measure-limits.json](scripts/measure-limits.json). Make the code faster, or ask a maintainer to raise the limit.
 
 The AGL server keeps an image for about a week. After that, the fetch fails. Use the file of an earlier fetch, or pin a newer image in `scripts/measure-samples.json` and measure both versions of the command on it.
 
@@ -252,7 +252,7 @@ The AGL server keeps an image for about a week. After that, the fetch fails. Use
 
 ## License a new file
 
-[REUSE.toml](REUSE.toml) gives the copyright holder and the license of each file, by path. Do not add a license header to a file.
+[REUSE.toml](REUSE.toml) gives the copyright holder and the license of each file, by path.
 
 1. Install [reuse](https://github.com/fsfe/reuse-tool) in an environment outside the repository.
 
@@ -282,7 +282,7 @@ The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or 
 The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tests, packs the command, and then waits for the approval of the owner. After the approval it publishes to npm with provenance and creates the GitHub release. Nobody publishes by hand, and no npm token exists.
 
 1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
-2. Run `npm version <x.y.z> --no-git-tag-version`, and set `TOOL_VERSION` in `src/model/version.ts` to the same version. The page and the command take their version from that constant, and `npm test` fails when the two differ.
+2. Run `npm version <x.y.z> --no-git-tag-version`, and set `TOOL_VERSION` in `src/model/version.ts` to the same version.
 3. Run `npm run build`, `npm run generate-third-party`, `node scripts/gen-examples.mjs`, and `npm test`. Commit the result. Then run `node scripts/fetch-samples.mjs` and `CORPUS=all npm run test:heavy`.
 4. Run `node scripts/check-release.mjs v<x.y.z>` and `npm publish --dry-run`. The second command lists the contents of the package. Then run `node scripts/ci-smoke.mjs`. It runs each step of the CI job `browser-smoke` on your machine, and ends with `CI SMOKE OK`. It removes the folder of its pages when every step passes, and keeps it after a failure.
 5. Push `main`, and wait for CI. Then tag the commit `v<x.y.z>`, and push the tag.
@@ -296,7 +296,7 @@ Any other tag that starts with `v` is a dry run, and so is a run that is started
 - On GitHub, the environment `npm` has the owner as a required reviewer. Without a reviewer, the workflow stops before the publish.
 - On npm, the trusted publisher of the package names this repository, the workflow `release.yml`, and the environment `npm`, and it allows `npm publish`. A new trusted publisher expires if it does not publish within 2 days.
 
-**Check.** `node scripts/check-release.mjs v<x.y.z>` prints the release notes. It fails when the tag, `package.json`, `package-lock.json`, and the first entry of `CHANGELOG.md` do not have one version. `test/release.test.ts` covers the release scripts.
+**Check.** `node scripts/check-release.mjs v<x.y.z>` prints the release notes. It fails when the tag, `package.json`, `package-lock.json`, `TOOL_VERSION`, and the first entry of `CHANGELOG.md` do not have one version. `test/release.test.ts` covers the release scripts.
 
 ## Glossary
 
