@@ -36,7 +36,7 @@ import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import { gridTabFor, type TabId } from '../model/tabs.ts';
 import type { ValidationSource } from '../model/validate.ts';
 import { parseNotices } from '../notice/notices.ts';
-import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, graphNodes, newCreationInfo, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Kernel } from '../kernel/index.ts';
+import { cardFacts, classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, graphNodes, newCreationInfo, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Kernel } from '../kernel/index.ts';
 
 const SEARCH_DELAY = 200;
 // What takes the focus in each view when nothing else does.
@@ -335,9 +335,13 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     schedule?.afterPaint(prepare);
   }
 
-  // Makes what the first use of the details panel and of the tables of licenses and relationships would wait for, in short tasks.
+  // Makes what the first use of the details panel, of the package tree, and of the tables of licenses and relationships would wait for, in short tasks.
   async function prepare(): Promise<void> {
     while (!prepareReferences(side)) await turn?.();
+    if (packages) {
+      await turn?.();
+      cardFacts(side);
+    }
     if (!tables) return;
     await turn?.();
     prepareUsers(side);
