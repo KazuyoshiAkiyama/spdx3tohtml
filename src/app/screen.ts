@@ -2,9 +2,11 @@ import type { Views } from '../html/page.ts';
 import type { TabId } from '../model/tabs.ts';
 
 export type InteractionMode = 'view' | 'edit';
-export type ViewName = 'graph' | 'table';
+export const VIEW_NAMES = ['table', 'graph', 'packages'] as const;
+export type ViewName = typeof VIEW_NAMES[number];
 
 type TablePage = { readonly kind: 'table' };
+type PackagesPage = { readonly kind: 'packages' };
 type GraphPage = { readonly kind: 'graph'; readonly popup: PopupContent };
 
 interface ScreenBase {
@@ -19,7 +21,7 @@ interface ScreenBase {
 }
 
 export type Screen = ScreenBase & (
-  | { readonly views: 'both'; readonly page: TablePage | GraphPage }
+  | { readonly views: 'both'; readonly page: TablePage | GraphPage | PackagesPage }
   | { readonly views: 'table'; readonly page: TablePage }
   | { readonly views: 'graph'; readonly page: GraphPage });
 
@@ -29,7 +31,7 @@ export type ScreenEvent =
   | { readonly type: 'mode'; readonly mode: InteractionMode }
   | { readonly type: 'editAttempted' }
   | { readonly type: 'editNoticeClosed' }
-  | { readonly type: 'page'; readonly page: 'table' }
+  | { readonly type: 'page'; readonly page: 'table' | 'packages' }
   | { readonly type: 'page'; readonly page: 'graph'; readonly popup: PopupContent }
   | { readonly type: 'tab'; readonly tab: TabId }
   | { readonly type: 'popup'; readonly popup: PopupContent }
@@ -49,7 +51,7 @@ export function startScreen(mode: InteractionMode | 'viewOnly', page: ViewName, 
   };
   if (views === 'table') return { ...base, views, page: { kind: 'table' } };
   if (views === 'graph') return { ...base, views, page: { kind: 'graph', popup: 'none' } };
-  return { ...base, views, page: page === 'graph' ? { kind: 'graph', popup: 'none' } : { kind: 'table' } };
+  return { ...base, views, page: page === 'graph' ? { kind: page, popup: 'none' } : { kind: page } };
 }
 
 export function panelShown(screen: Screen): boolean {
@@ -87,8 +89,7 @@ function applied(settled: Screen, event: Exclude<ScreenEvent, { type: 'editAttem
       return { ...settled, mode: event.mode === 'edit' ? { kind: 'edit' } : { kind: 'view', editNotice: false } };
     case 'page':
       if (settled.views !== 'both' || settled.page.kind === event.page) return settled;
-      if (event.page === 'table') return { ...settled, page: { kind: 'table' } };
-      return { ...settled, page: { kind: 'graph', popup: event.popup } };
+      return { ...settled, page: event.page === 'graph' ? { kind: event.page, popup: event.popup } : { kind: event.page } };
     case 'tab':
       if (settled.views === 'graph') return settled;
       return settled.tab === event.tab ? settled : { ...settled, tab: event.tab };

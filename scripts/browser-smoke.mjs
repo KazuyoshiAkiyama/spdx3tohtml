@@ -1816,7 +1816,7 @@ async function tablePage(page, name, shotPrefix) {
   await first.locator('[data-role="row-menu-open"]').click();
   await waitForRender(page);
   const items = await page.locator('[data-role="row-menu"] [role="menuitem"]').count();
-  if (items !== 3) fail(`the row menu of a package offers ${items} items`);
+  if (items !== 4) fail(`the row menu of a package offers ${items} items`);
   await page.keyboard.press('Escape');
   await first.locator('.tabulator-cell').nth(2).click({ button: 'right' });
   await waitForRender(page);
@@ -2506,6 +2506,74 @@ async function diff(page, name, shotPrefix) {
     console.log(name, `diff, ${change}:`, JSON.stringify(found));
     if (found === null) fail(`no tab has an element that was ${change}`);
   }
+}
+
+// The view reads the document only, so it works on any page with both views.
+async function packageTree(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] packageTree: ${message}`);
+  await reloadPage(page);
+  await page.click('[data-role="packages-view"]');
+  await waitForRender(page);
+  const rows = page.locator('[data-role="card-row"]');
+  const facts = () => page.evaluate(() => {
+    const chosen = document.querySelector('[data-role="card-row"][aria-selected="true"]'), box = chosen?.getBoundingClientRect(), cards = document.querySelector('[data-role="cards"]').getBoundingClientRect();
+    return {
+      view: document.querySelector('.shell').dataset.shownView,
+      rows: document.querySelectorAll('[data-role="card-row"]').length,
+      stops: document.querySelectorAll('[data-role="card-row"][tabindex="0"]').length,
+      chosen: chosen?.querySelector('strong').textContent ?? null,
+      isSeen: !!box && box.top >= cards.top - 1 && box.top < cards.bottom,
+      details: document.querySelector('[data-role="card-details"] h2')?.firstChild.textContent ?? null,
+      focus: document.activeElement?.dataset.path ?? null,
+      sideways: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  const start = await facts();
+  if (start.rows === 0 || start.stops !== 1 || start.sideways > 0) fail(`the tree does not start with cards, one stop of the Tab key, and no sideways scroll: ${JSON.stringify(start)}`);
+  await audit(page, name, 'package tree');
+
+  const press = async (key) => {
+    await page.keyboard.press(key);
+    await waitForRender(page);
+    return facts();
+  };
+  await page.locator('[data-role="card-row"][tabindex="0"]').focus();
+  const last = await press('End'), first = await press('Home');
+  if (start.rows > 1 && (last.focus === first.focus || first.focus !== await rows.first().getAttribute('data-path'))) fail(`Home and End do not go to the ends: ${JSON.stringify({ last: last.focus, first: first.focus })}`);
+  const closed = page.locator('[data-role="card-row"][aria-expanded="false"]').first();
+  if ((await closed.count()) > 0) {
+    const path = await closed.getAttribute('data-path');
+    await closed.focus();
+    const before = await facts(), opened = await press('ArrowRight'), below = await press('ArrowRight'), above = await press('ArrowLeft'), shut = await press('ArrowLeft');
+    if (opened.rows <= before.rows || opened.focus !== path || below.focus === path || above.focus !== path || shut.rows !== before.rows) fail(`the arrow keys do not open and close a card: ${JSON.stringify({ before, opened, below, above, shut })}`);
+  }
+
+  const wanted = await rows.first().locator('strong').textContent();
+  await rows.first().locator('.card').click();
+  await waitForRender(page);
+  const chosen = await facts();
+  if (chosen.chosen !== wanted || chosen.details !== wanted) fail(`a click on ${wanted} does not show its details: ${JSON.stringify(chosen)}`);
+  await audit(page, name, 'details of a card');
+  await page.screenshot({ path: `${shotPrefix}-${name}-packages.png` });
+  await page.locator('[data-role="card-member-row"]').first().click();
+  await waitForRender(page);
+  const table = await page.evaluate(() => ({ view: document.querySelector('.shell').dataset.shownView, details: document.querySelector('#details-panel [data-key="name"]')?.value }));
+  if (table.view !== 'table' || !table.details) fail(`a member does not lead to its row: ${JSON.stringify(table)}`);
+  await page.goBack();
+  await waitForRender(page);
+  const back = await facts();
+  if (back.view !== 'packages' || back.chosen !== wanted || !back.isSeen) fail(`Back does not return to the card: ${JSON.stringify(back)}`);
+
+  const search = page.locator('[data-role="search"]');
+  await search.fill(wanted);
+  await waitForRender(page);
+  const levels = await rows.evaluateAll((found) => found.map((row) => row.ariaLevel));
+  if (levels.length === 0 || levels.some((level) => level !== '1')) fail(`the search does not give a flat list: ${levels}`);
+  await rows.first().locator('.card').click();
+  await waitForRender(page);
+  const found = await facts();
+  if (found.chosen === null || !found.isSeen || (await search.inputValue()) !== '') fail(`a found card is not shown in the tree: ${JSON.stringify(found)}`);
+  console.log(name, 'packageTree:', JSON.stringify({ start, wanted, table, found }));
 }
 
 async function backForward(page, name, shotPrefix) {
@@ -3525,6 +3593,7 @@ for (const view of [
     await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });
   }
   if ((await page.locator('[data-role="mode-edit"]').count()) > 0) await graphDrag(page, view.name, shotPrefix);
+  if (mode === '') await packageTree(page, view.name, shotPrefix);
   if (view.name === 'desktop') await goToRelated(page, view.name);
   if (view.name === 'desktop') await labelPriority(page, view.name);
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);

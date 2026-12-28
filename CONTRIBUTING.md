@@ -305,6 +305,7 @@ The project uses these words with one meaning each, in the page, the code, and t
 | Term | Meaning |
 | --- | --- |
 | Built-in column | A column that [docs/config-reference.yaml](docs/config-reference.yaml) lists. Its code gives it a label, a kind of cell, and a default width. |
+| Card | The packages that one maker (a recipe or a build) produced, with the maker and its sources. The package tree draws it as one box. |
 | Chip | A small rounded label. It names an element, a license relationship, a vulnerability finding, or the scope, or it counts the findings that do not fit. A click selects the element or the relationship, shows the findings, or clears the scope. A chip whose target is not in the document has no click. |
 | Claim | The status that one OpenVEX statement or one assessment in the document gives for one vulnerability in one product. The last claim is the one that counts. |
 | Column strip | The thin button in the place of a hidden column. A click on it shows the column again. |
@@ -318,6 +319,7 @@ The project uses these words with one meaning each, in the page, the code, and t
 | Level | How much a missing value of a column matters in an SBOM: required, recommended, or optional. The color of the heading shows it. |
 | Model issue | A property with fewer or more values than the SPDX 3.0.1 model allows, which the JSON Schema does not report. |
 | New identity | The new CreationInfo, and the new identifiers of the SpdxDocument and its SBOMs, that an export gives to an edited document. |
+| Package tree | The view that shows the cards and the cards that they depend on. |
 | Property column | A column that a configuration adds for an SPDX property without a built-in column. |
 | Rich sample | `fixtures/rich-sample.spdx.json`, a document that `scripts/gen-rich-sample.mjs` writes with at least one element of each supported class. |
 | Schema issue | A place where the document does not match the SPDX 3.0.1 JSON Schema. |

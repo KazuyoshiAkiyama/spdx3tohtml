@@ -15,6 +15,7 @@ type Step = keyof typeof STEPS;
 const STEPS = {
   table: (page: Page) => click(page, 'button[data-role="table-view"]'),
   graph: (page: Page) => click(page, 'button[data-role="graph-view"]'),
+  packages: (page: Page) => click(page, 'button[data-role="packages-view"]'),
   view: (page: Page) => click(page, 'button[data-role="mode-view"]'),
   edit: (page: Page) => click(page, 'button[data-role="mode-edit"]'),
   files: (page: Page) => click(page, 'button[data-role="tab"][data-tab="files"]'),
@@ -86,6 +87,8 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
   ['opens the popup that waited behind the panel when the panel is collapsed', ['first', 'edit', 'graph', 'collapsePanel'], 'edit graph panel panel-collapsed popup'],
   ['opens the popup that waited behind the panel when the panel is taken away', ['first', 'graph', 'pin', 'table', 'graph', 'pin'], 'view graph popup'],
   ['keeps the popup closed beside a panel that the person asked for', ['first', 'graph', 'pin', 'table', 'graph'], 'view graph panel'],
+  ['opens the package tree without the panel and without a popup', ['first', 'graph', 'packages'], 'view packages'],
+  ['opens the package tree in Edit beside the panel, and returns to the table', ['edit', 'packages', 'view', 'table'], 'view table panel'],
   ['takes the panel from the graph when Edit ends', ['edit', 'graph', 'view'], 'view graph'],
   ['shows no popup and no back on the table', ['first', 'graph', 'edit', 'table'], 'edit table panel'],
   ['returns from Edit on the graph to View on the table', ['edit', 'graph', 'table', 'view'], 'view table panel'],
@@ -198,8 +201,8 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
 function shown(page: Page): string {
   const shell = page.root.querySelector('.shell') as HTMLElement;
   const { mode, shownView: name, side, collapsed, header } = shell.dataset;
-  const panes = ['graph-view', 'table-view'].filter((id) => !(page.root.querySelector(`#${id}`) as HTMLElement).hidden);
-  assert.deepEqual(panes, [name === 'graph' ? 'graph-view' : 'table-view']);
+  const panes = ['graph-view', 'table-view', 'packages-view'].filter((id) => !(page.root.querySelector(`#${id}`) as HTMLElement).hidden);
+  assert.deepEqual(panes, [`${name}-view`]);
   const viewOnly = page.root.querySelector('[data-role="modes"]') === null;
   if (viewOnly) assert.equal(mode, 'view');
   const parts = [viewOnly ? 'viewOnly' : mode, name];

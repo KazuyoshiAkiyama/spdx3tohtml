@@ -30,6 +30,7 @@ const screen = shallowRef<Screen>(props.initialScreen);
 const viewOnly = computed(() => screen.value.mode.kind === 'viewOnly');
 const mode = computed(() => (screen.value.mode.kind === 'edit' ? 'edit' : 'view'));
 const page = computed(() => screen.value.page.kind);
+const searchLabel = computed<CopyKey>(() => (page.value === 'packages' ? 'searchPackages' : 'searchDocument'));
 const views = computed(() => screen.value.views);
 const showsGraph = computed(() => views.value !== 'table');
 const showsTable = computed(() => views.value !== 'graph');
@@ -52,6 +53,7 @@ const boxSelect = ref(false);
 const bulkDisabled = ref(true);
 const graphStyle = ref<'simplified' | 'full'>('simplified');
 const notExported = ref(false);
+const isPackage = ref(false);
 const layout = ref<'dagre' | 'concentric'>('dagre');
 
 const menuButton = shallowRef<HTMLButtonElement | null>(null);
@@ -75,6 +77,7 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
     entries: [
       { role: 'menu-table-view', copy: 'tableView', views: ['both'], act: () => props.commands.page('table') },
       { role: 'menu-graph-view', copy: 'graphView', views: ['both'], act: () => props.commands.page('graph') },
+      { role: 'menu-packages-view', copy: 'packagesView', views: ['both'], act: () => props.commands.page('packages') },
     ],
   },
   {
@@ -149,6 +152,7 @@ const depthHostRef = ref<{ $el: HTMLElement } | null>(null);
 const chooserHostRef = ref<{ $el: HTMLElement } | null>(null);
 const graphHostRef = ref<{ $el: HTMLElement } | null>(null);
 const tableHostRef = ref<{ $el: HTMLElement } | null>(null);
+const packagesHostRef = ref<{ $el: HTMLElement } | null>(null);
 const detailsHostRef = ref<{ $el: HTMLElement } | null>(null);
 const validationHostRef = ref<{ $el: HTMLElement } | null>(null);
 const dialogHostRef = ref<{ $el: HTMLElement } | null>(null);
@@ -231,6 +235,7 @@ function update(next: ShellValues): void {
   notExported.value = next.notExported;
   exportNotice.value = next.exportNotice;
   layout.value = next.layout;
+  isPackage.value = next.isPackage;
   draw();
 }
 
@@ -264,6 +269,7 @@ onMounted(() => {
     typeHost: hostOf(typeHostRef.value),
     graph: graphHosts(),
     table: tableHosts(),
+    packagesHost: screen.value.views === 'both' ? hostOf(packagesHostRef.value) : null,
     detailsPanel: hostOf(detailsHostRef.value),
     validation: hostOf(validationHostRef.value),
     dialogHost: hostOf(dialogHostRef.value),
@@ -287,8 +293,9 @@ onMounted(() => {
       <div v-if="views === 'both'" class="view-switch" data-role="views">
         <button type="button" class="tool" data-role="table-view" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="props.commands.page('table')" :title="t('tableView')" :aria-label="t('tableView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('tableView') }}</span></button>
         <button type="button" class="tool" data-role="graph-view" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="props.commands.page('graph')" :title="t('graphView')" :aria-label="t('graphView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('graphView') }}</span></button>
+        <button type="button" class="tool" data-role="packages-view" :aria-pressed="page === 'packages' ? 'true' : 'false'" @click="props.commands.page('packages')" :title="t('packagesView')" :aria-label="t('packagesView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.packages" /></svg><span class="tool-label sr-only" data-label>{{ t('packagesView') }}</span></button>
       </div>
-      <input ref="searchInput" data-role="search" type="search" :placeholder="t('searchDocument')" :aria-label="t('searchDocument')" :title="t('searchDocument')" @input="onSearch" @compositionend="onSearch" @keydown.enter="onSearchEnter">
+      <input ref="searchInput" data-role="search" type="search" :placeholder="t(searchLabel)" :aria-label="t(searchLabel)" :title="t(searchLabel)" @input="onSearch" @compositionend="onSearch" @keydown.enter="onSearchEnter">
       <div v-if="!viewOnly" class="view-switch" data-role="modes">
         <button type="button" class="tool" data-role="mode-view" :aria-pressed="mode === 'view' ? 'true' : 'false'" @click="props.commands.mode('view')" :title="t('modeView')" :aria-label="t('modeView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.view" /></svg><span class="tool-label sr-only" data-label>{{ t('modeView') }}</span></button>
         <button type="button" class="tool" data-role="mode-edit" :aria-pressed="mode === 'edit' ? 'true' : 'false'" @click="props.commands.mode('edit')" :title="t('modeEdit')" :aria-label="t('modeEdit')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.edit" /></svg><span class="tool-label sr-only" data-label>{{ t('modeEdit') }}</span></button>
@@ -387,6 +394,7 @@ onMounted(() => {
       <div v-if="showsTable" id="table-view" :hidden="page !== 'table'">
         <HostElement ref="tableHostRef" class="table-host" />
       </div>
+      <HostElement v-if="views === 'both'" ref="packagesHostRef" id="packages-view" :hidden="page !== 'packages'" />
       <aside id="side">
         <div class="details-panel-bar" data-role="details-panel-bar">
           <button type="button" class="tool" data-role="details-panel-collapse" aria-controls="side" :aria-expanded="collapsed ? 'false' : 'true'" @click="props.commands.collapse(!collapsed)" :title="t(collapsed ? 'expandPanel' : 'collapsePanel')" :aria-label="t(collapsed ? 'expandPanel' : 'collapsePanel')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.collapse" /></svg><span class="tool-label sr-only" data-label>{{ t(collapsed ? 'expandPanel' : 'collapsePanel') }}</span></button>
@@ -395,6 +403,7 @@ onMounted(() => {
         <div v-if="views === 'both'" class="details-panel-links">
           <button type="button" class="action" data-role="show-table" @click="props.commands.show('table')">{{ t('showInTable') }}</button>
           <button type="button" class="action" data-role="show-graph" @click="props.commands.show('graph')">{{ t('showInGraph') }}</button>
+          <button type="button" class="action" data-role="show-packages" :hidden="!isPackage" @click="props.commands.show('packages')">{{ t('showInPackages') }}</button>
         </div>
         <HostElement ref="detailsHostRef" id="details-panel" />
         <HostElement ref="validationHostRef" id="validation" />

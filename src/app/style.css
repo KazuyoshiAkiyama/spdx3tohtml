@@ -887,6 +887,107 @@ header input[type="search"] {
   height: 100%;
 }
 
+#packages-view {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 27rem);
+  min-height: 0;
+  background: var(--panel);
+}
+
+.cards, .card-details { overflow: auto; padding: 12px; }
+
+.card-details { border-left: 1px solid var(--line); }
+
+/* The lines show the level, one for each step to the right. */
+.card-row {
+  --step: 27px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  min-width: 100%;
+  padding: 2px 0 2px calc((var(--level) - 1) * var(--step));
+  background: repeating-linear-gradient(to right, transparent 0 12px, var(--line) 12px 13px, transparent 13px var(--step)) 0 0 / calc((var(--level) - 1) * var(--step)) 100% no-repeat;
+  cursor: pointer;
+}
+
+.card-row:focus { outline: none; }
+
+.card-row:focus-visible .card-body > :first-child { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.card-body { display: flex; align-items: center; gap: 6px; }
+
+.card-mark {
+  flex: none;
+  width: 24px;
+  line-height: 30px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  max-width: max(14rem, min(36rem, 100vw - 68px - (var(--level) - 1) * var(--step)));
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) { .card-row:hover .card { border-color: var(--accent); } }
+
+.card-row[aria-selected="true"] .card { border-color: var(--accent); background: var(--selected); }
+
+.card[data-inferred], .card-details li[data-inferred] { border: 1px dashed var(--warn); }
+
+.card-version, .card-counts, .card-note, .card-member-kind, .cards-unused { color: var(--muted); }
+
+.card-counts, .card-note, .card-member-kind { font-size: 0.85em; }
+
+.card-version { font-weight: 400; }
+
+.card-purpose {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--selected);
+  font-size: 0.85em;
+}
+
+.cards-more, .link { color: var(--accent); }
+
+.cards-outside { font-weight: 650; }
+
+.link {
+  flex: none;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.link:hover { text-decoration: underline; }
+
+.card-details h2 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+
+.card-details h3 { margin: 12px 0 2px; font-size: 13px; color: var(--muted); }
+
+.card-details ul { margin: 0; padding: 0; list-style: none; }
+
+.card-details li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.card-member-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
 .view-notice {
   display: flex;
   flex-wrap: wrap;
@@ -934,6 +1035,17 @@ header input[type="search"] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(8rem, 30dvh);
   }
+
+  #packages-view {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .card-details { border-left: 0; border-top: 1px solid var(--line); }
+
+  .card-row { --step: 16px; }
+
+  .card-body { flex-direction: column; align-items: flex-start; gap: 0; }
 
   #side {
     grid-column: 1;
@@ -1267,7 +1379,8 @@ header > .tool[data-role="header-collapse"] {
 }
 
 .shell[data-shown-view="table"] [data-role="show-table"],
-.shell[data-shown-view="graph"] [data-role="show-graph"] { display: none; }
+.shell[data-shown-view="graph"] [data-role="show-graph"],
+.shell[data-shown-view="packages"] [data-role="show-packages"] { display: none; }
 
 @media (max-width: 720px) {
   .shell[data-shown-view="table"] #side { display: block; }
@@ -1989,6 +2102,8 @@ header > .tool[data-role="menu"] {
   input, textarea, select { font-size: 16px !important; }
   .tabulator-row, .tabulator-col { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .cell-handle, .table-status .tool { flex: none; padding: 8px; }
+  .card-mark { width: 32px; line-height: 38px; }
+  .card-details .link, .cards-unused .link { padding: 8px 4px; }
 }
 
 .clip-status {

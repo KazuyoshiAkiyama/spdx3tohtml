@@ -1,0 +1,268 @@
+// The package tree of the page: the cards that are open, the chosen one, and its details. The kernel gives one level at a time.
+import { button, el } from './dom.ts';
+import { arrowKeyStops } from './focus.ts';
+import { text, type CopyKey } from './i18n.ts';
+import type { PageContext } from './page-context.ts';
+import { primaryType } from '../model/classify.ts';
+import { displayName, nodeLabel } from '../model/tabs.ts';
+import { cardFacts, cardOf, childrenOf, elementAt, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section } from '../kernel/index.ts';
+
+const STEP = 100;
+const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
+const SECTIONS = Object.keys(SECTION_LABEL) as Section[];
+
+type Item = Card & Partial<Pick<Child, 'via'> & Pick<OutsideCard, 'inside'>>;
+type List = CardList<Item>;
+
+// A path names a place on the screen, because a card can stand in several. These name the lists that have no card above them, and each step down adds the number of a card, as in '/3/17'.
+const ROOTS = '', OUTSIDE = 'outside';
+const searchPath = (query: string): string => `?${query}`;
+const isSearch = (path: string): boolean => path.startsWith('?');
+
+interface RowParts {
+  path: string;
+  level: number;
+  // The number of rows of its list, and its place there.
+  size: number;
+  at: number;
+  mark: string;
+  act(): void;
+  // What opens and closes the row, if it can open.
+  toggle?: (() => void) | undefined;
+}
+
+export function packagesPart(host: HTMLElement, page: PageContext) {
+  const { side, state, user, drawing } = page, owner = host.ownerDocument;
+  const treeHost = el(owner, 'div', { className: 'cards', dataRole: 'cards' }), detailsHost = el(owner, 'div', { className: 'card-details', dataRole: 'card-details' });
+  host.append(treeHost, detailsHost);
+  const say = (key: CopyKey, vars?: Record<string, string | number>): string => text(page.lang(), key, vars);
+
+  // The numbers of the cards are those of one version, so another version starts anew.
+  let version = -1, facts: CardFacts, drawnKey = '';
+  // The cards of each open place.
+  const open = new Map<string, List>();
+  let chosen: { path: string; item: Item; members: Record<Section, Member[]>; shown: Record<Section, number> } | null = null;
+  let rows = new Map<string, HTMLElement>();
+
+  function ask(path: string, from: number): List {
+    if (path === ROOTS) return topCards(side, from, STEP);
+    if (path === OUTSIDE) return outsideCards(side, from, STEP);
+    if (isSearch(path)) return searchCards(side, path.slice(1), from, STEP);
+    return childrenOf(side, Number(path.slice(path.lastIndexOf('/') + 1)), from, STEP);
+  }
+  const longer = (path: string, { items }: List): List => {
+    const { items: more, total } = ask(path, items.length);
+    return { items: [...items, ...more], total };
+  };
+
+  // Opens a place as far as a card of it. Undefined if the card is not there.
+  function reach(path: string, card: number): Item | undefined {
+    let list = open.get(path) ?? ask(path, 0);
+    const find = (): Item | undefined => list.items.find((item) => item.card === card);
+    while (!find() && list.items.length < list.total) list = longer(path, list);
+    const found = find();
+    if (found) open.set(path, list);
+    return found;
+  }
+
+  function choose(path: string, item: Item): void {
+    if (chosen?.item.card !== item.card) detailsHost.scrollTop = 0;
+    chosen = { path, item, members: sectionsOf(side, item.card), shown: { installed: STEP, build: STEP, sources: STEP, distribution: STEP } };
+  }
+
+  // Opens the shortest way to a card.
+  function chooseByWay(card: number): void {
+    const way = pathTo(side, card);
+    let path = reach(ROOTS, way[0]!) ? ROOTS : OUTSIDE, item: Item | undefined;
+    for (const step of way) {
+      item = reach(path, step);
+      path = `${path}/${step}`;
+    }
+    if (!item) throw new Error('The tree does not have the way to its card');
+    choose(path, item);
+    page.afterDrawing(() => rows.get(path)?.scrollIntoView({ block: 'nearest' }));
+  }
+
+  // The selected element of the page says which card is chosen.
+  function settle(): void {
+    const now = side.facts().version, { selected } = state.view();
+    if (now !== version) {
+      version = now;
+      facts = cardFacts(side);
+      open.clear();
+      const roots = ask(ROOTS, 0), [only] = roots.items;
+      open.set(ROOTS, roots);
+      if (roots.total === 1 && only) open.set(`/${only.card}`, ask(`/${only.card}`, 0));
+      chosen = null;
+    }
+    const card = selected === null ? null : cardOf(side, selected);
+    if (card === null) chosen = null;
+    else if (chosen?.item.card !== card) chooseByWay(card);
+  }
+
+  const focusRow = (path: string): void => page.afterDrawing(() => rows.get(path)?.focus());
+  const redrawing = (change: () => void): (() => void) => drawing(() => {
+    change();
+    drawnKey = '';
+  });
+
+  function row({ path, level, size, at, mark, act, toggle }: RowParts, content: readonly HTMLElement[]): HTMLElement {
+    const made = el(owner, 'div', { className: 'card-row', dataRole: 'card-row' }), twist = el(owner, 'span', { className: 'card-mark', text: mark }), body = el(owner, 'span', { className: 'card-body' });
+    const isOpen = toggle !== undefined && open.has(path);
+    made.dataset['path'] = path;
+    made.style.setProperty('--level', String(level));
+    made.tabIndex = -1;
+    for (const [name, value] of Object.entries({ role: 'treeitem', 'aria-level': level, 'aria-setsize': size, 'aria-posinset': at, ...(toggle && { 'aria-expanded': isOpen }) })) made.setAttribute(name, String(value));
+    twist.setAttribute('aria-hidden', 'true');
+    body.append(...content);
+    made.append(twist, body);
+    made.addEventListener('click', ({ target }) => (toggle && target === twist ? toggle : act)());
+    made.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const { key } = event;
+      if (key === 'Enter' || key === ' ') act();
+      else if (key === 'ArrowRight') {
+        if (isOpen) (made.nextElementSibling as HTMLElement | null)?.focus();
+        else toggle?.();
+      } else if (key === 'ArrowLeft') {
+        if (isOpen) toggle();
+        else rows.get(path.slice(0, path.lastIndexOf('/')))?.focus();
+      } else return;
+      event.preventDefault();
+    });
+    rows.set(path, made);
+    return made;
+  }
+
+  const toggled = (path: string) => redrawing(() => { if (!open.delete(path)) open.set(path, ask(path, 0)); });
+
+  function cardRow(list: string, item: Item, place: Pick<RowParts, 'level' | 'size' | 'at'>): HTMLElement {
+    const path = `${list}/${item.card}`, isFound = isSearch(list), isBack = !isFound && list.split('/').includes(String(item.card));
+    const canOpen = !isFound && !isBack && item.children > 0;
+    const box = el(owner, 'span', { className: 'card' }), counts = SECTIONS.filter((section) => item.sections[section] > 0).map((section) => `${say(SECTION_LABEL[section])} ${item.sections[section]}`);
+    if (item.isInferred) box.dataset['inferred'] = 'true';
+    box.append(el(owner, 'strong', { text: item.name }));
+    for (const [className, content] of [['card-version', item.version], ['card-purpose', item.purpose], ['card-counts', counts.join(' ')]] as const) if (content !== '') box.append(el(owner, 'span', { className, text: content }));
+    const notes = [isBack && say('cardBack', { name: item.name }), item.via && say('cardVia', { name: item.via }), item.inside && say('cardInside', { name: item.inside })].filter((note) => typeof note === 'string');
+    const act = user(() => {
+      if (isFound) {
+        // The way to the card shows only without the search.
+        state.change({ query: '' });
+        chosen = null;
+        page.afterDrawing(() => { if (chosen) rows.get(chosen.path)?.focus(); });
+      } else choose(path, item);
+      state.select(item.node);
+    });
+    const made = row({ ...place, path, act, mark: isBack ? '↻' : canOpen ? (open.has(path) ? '▾' : '▸') : isFound ? '' : '·', toggle: canOpen ? toggled(path) : undefined }, [box, ...notes.map((note) => el(owner, 'span', { className: 'card-note', text: note }))]);
+    made.setAttribute('aria-selected', String(isFound ? chosen?.item.card === item.card : chosen?.path === path));
+    return made;
+  }
+
+  // The rows of a place, with those of the open places below it.
+  function rowsOf(path: string, level: number): HTMLElement[] {
+    const list = open.get(path);
+    if (!list) return [];
+    const { items, total } = list, hasOutside = path === ROOTS && facts.outside > 0, size = total + Number(hasOutside);
+    const made = items.flatMap((item, at) => [cardRow(path, item, { level, size, at: at + 1 }), ...(isSearch(path) ? [] : rowsOf(`${path}/${item.card}`, level + 1))]);
+    if (items.length < total) {
+      const more = redrawing(() => {
+        const next = longer(path, list), first = next.items[items.length];
+        open.set(path, next);
+        if (first) focusRow(`${path}/${first.card}`);
+      });
+      made.push(row({ path: `${path}/more`, level, size, at: items.length + 1, mark: '', act: more }, [el(owner, 'span', { className: 'cards-more', text: say('cardsMore', { count: total - items.length }) })]));
+    }
+    if (hasOutside) {
+      const toggle = toggled(OUTSIDE);
+      made.push(row({ path: OUTSIDE, level, size, at: size, mark: open.has(OUTSIDE) ? '▾' : '▸', act: toggle, toggle }, [el(owner, 'span', { className: 'cards-outside', text: `${say('cardsOutside')} ${facts.outside}` })]), ...rowsOf(OUTSIDE, level + 1));
+    }
+    return made;
+  }
+
+  function drawTree(query: string): void {
+    const path = query === '' ? ROOTS : searchPath(query), { cards, idleRecipes, unusedSources } = facts;
+    if (!open.has(path)) open.set(path, ask(path, 0));
+    rows = new Map();
+    const parts: HTMLElement[] = [], items = rowsOf(path, 1);
+    if (items.length > 0) {
+      const tree = el(owner, 'div', { dataRole: 'card-tree' });
+      tree.setAttribute('role', 'tree');
+      tree.setAttribute('aria-label', say('packagesView'));
+      tree.append(...items);
+      parts.push(tree);
+    } else if (cards > 0 || idleRecipes + unusedSources === 0) parts.push(el(owner, 'p', { dataRole: 'cards-empty', text: say(cards > 0 ? 'cardsNoMatch' : 'cardsNone') }));
+    if (query === '' && idleRecipes + unusedSources > 0) {
+      const line = el(owner, 'p', { className: 'cards-unused', dataRole: 'cards-unused', text: `${say('cardsUnused', { recipes: idleRecipes, sources: unusedSources })} ` }), go = button(owner, say('cardsToTable'), 'link');
+      go.dataset['role'] = 'cards-to-table';
+      go.addEventListener('click', user(() => {
+        page.send({ type: 'tab', tab: 'packages' });
+        page.showView('table');
+      }));
+      line.append(go);
+      parts.push(line);
+    }
+    treeHost.replaceChildren(...parts);
+    for (const part of parts) if (part.getAttribute('role') === 'tree') arrowKeyStops(part, '[role="treeitem"]', 'column');
+  }
+
+  const showRow = user((node: number) => {
+    state.asOneStep(() => {
+      state.select(node);
+      page.reveal(node, true);
+    });
+    page.showView('table');
+  });
+
+  function memberRow({ node, isInferred }: Member): HTMLElement {
+    const element = elementAt(side, node), version = element['software_packageVersion'], purpose = element['software_primaryPurpose'], name = nodeLabel(element);
+    const made = el(owner, 'li', { dataRole: 'card-member' }), go = button(owner, say('memberRow'), 'link');
+    if (isInferred) made.dataset['inferred'] = 'true';
+    go.dataset['role'] = 'card-member-row';
+    go.dataset['node'] = String(node);
+    go.setAttribute('aria-label', `${say('memberRow')}: ${name}`);
+    go.addEventListener('click', () => showRow(node));
+    made.append(
+      el(owner, 'span', { className: 'card-member-name', text: typeof version === 'string' ? `${name} ${version}` : name }),
+      el(owner, 'span', { className: 'card-member-kind', text: typeof purpose === 'string' ? purpose : primaryType(element).replace(/^.*_/, '') }),
+      go,
+    );
+    return made;
+  }
+
+  function drawDetails(selected: number | null): void {
+    if (!chosen) {
+      const isEmpty = facts.cards === 0 && selected === null;
+      return detailsHost.replaceChildren(...(isEmpty ? [] : [el(owner, 'p', { dataRole: 'card-none', text: selected === null ? say('cardChoose') : say('cardAbsent', { name: displayName(elementAt(side, selected)) }) })]));
+    }
+    const { item, members, shown } = chosen, heading = el(owner, 'h2', { text: item.name });
+    if (item.version !== '') heading.append(' ', el(owner, 'span', { className: 'card-version', text: item.version }));
+    detailsHost.replaceChildren(heading, ...SECTIONS.filter((section) => members[section].length > 0).map((section) => {
+      const all = members[section], count = shown[section], part = el(owner, 'section'), title = el(owner, 'h3', { text: `${say(SECTION_LABEL[section])} ${all.length}` }), list = el(owner, 'ul');
+      part.dataset['section'] = section;
+      list.append(...all.slice(0, count).map(memberRow));
+      part.append(title, list);
+      if (count < all.length) {
+        const more = button(owner, say('cardsMore', { count: all.length - count }), 'link');
+        more.dataset['role'] = 'card-members-more';
+        more.addEventListener('click', redrawing(() => {
+          shown[section] += STEP;
+          page.afterDrawing(() => detailsHost.querySelectorAll<HTMLElement>(`[data-section="${section}"] [data-role="card-member-row"]`)[count]?.focus());
+        }));
+        part.append(more);
+      }
+      return part;
+    }));
+  }
+
+  return {
+    draw(): void {
+      if (page.screen().page.kind !== 'packages') return;
+      settle();
+      const { selected, query } = state.view(), wanted = query.trim(), key = JSON.stringify([version, page.lang(), selected, wanted, chosen?.path]);
+      if (key === drawnKey) return;
+      drawnKey = key;
+      drawTree(wanted);
+      drawDetails(selected);
+    },
+  };
+}

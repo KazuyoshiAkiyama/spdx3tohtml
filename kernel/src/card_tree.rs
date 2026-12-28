@@ -163,15 +163,21 @@ impl Cards {
     ) -> String {
         let items = cards.iter().skip(from).take(count).map(|&card| {
             let Card { node, name } = &self.cards[card as usize];
-            let version = tabs.text(tabs.node(*node).object(), Property::Version);
-            let version = version.map_or(String::new(), |version| version.to_string());
-            let [name, version] = [name, &version].map(|text| json_string(text));
+            let [version, purpose] = [Property::Version, Property::Purpose].map(|property| {
+                let text = tabs.text(tabs.node(*node).object(), property);
+                text.map_or(String::new(), |text| text.to_string())
+            });
+            let [name, version, purpose] = [name, &version, &purpose].map(|text| json_string(text));
             let members = self.members_of(card);
-            let packages = members.partition_point(|member| member.section == INSTALLED);
+            let sections = (0..).zip(SECTIONS).map(|(section, name)| {
+                let count = members.iter().filter(|member| member.section == section).count();
+                format!(r#""{name}":{count}"#)
+            });
+            let sections = sections.collect::<Vec<_>>().join(",");
             let children = joined_to(&self.tree.children, card).len();
             let is_inferred = members.iter().any(|member| member.is_inferred);
             let more = more(card);
-            format!(r#"{{"card":{card},"node":{node},"name":{name},"version":{version},"packages":{packages},"children":{children},"isInferred":{is_inferred}{more}}}"#)
+            format!(r#"{{"card":{card},"node":{node},"name":{name},"version":{version},"purpose":{purpose},"sections":{{{sections}}},"children":{children},"isInferred":{is_inferred}{more}}}"#)
         });
         let items = items.collect::<Vec<_>>().join(",");
         format!(r#"{{"items":[{items}],"total":{}}}"#, cards.len())

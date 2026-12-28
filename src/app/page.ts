@@ -16,6 +16,7 @@ import { buildLicenseDialog } from './license-dialog.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { NO_NODE_ACTIONS } from './node-actions.ts';
 import type { OlderDocument, PageContext } from './page-context.ts';
+import { packagesPart } from './packages-part.ts';
 import { pageState } from './page-state.ts';
 import { questions } from './questions.ts';
 import { reportText, type Report } from './report.ts';
@@ -32,12 +33,14 @@ import type { LicenseTexts } from '../model/license-texts.ts';
 import { isRelationship } from '../model/document.ts';
 import { withChangeColumn } from '../model/diff-rows.ts';
 import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
-import type { TabId } from '../model/tabs.ts';
+import { gridTabFor, type TabId } from '../model/tabs.ts';
 import type { ValidationSource } from '../model/validate.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, graphNodes, newCreationInfo, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Kernel } from '../kernel/index.ts';
 
 const SEARCH_DELAY = 200;
+// What takes the focus in each view when nothing else does.
+const FOCUS_OF: Record<ViewName, string> = { table: '[data-role="tab"][aria-selected="true"]', graph: '#graph', packages: '#packages-view [role="treeitem"][tabindex="0"]' };
 const REFUSED: Record<Lang, string> = { en: 'The change was refused', ja: '変更できませんでした' };
 const HALVES_REPLACED: Record<Lang, string> = { en: 'Halves of characters (lone surrogates) replaced with U+FFFD', ja: 'U+FFFD に置き換えた片方だけのサロゲートの数' };
 
@@ -91,6 +94,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
   let shell: ShellHandle | null = null;
   let tables: ReturnType<typeof tablePart> | null = null;
   let graph: ReturnType<typeof graphPart> | null = null;
+  let packages: ReturnType<typeof packagesPart> | null = null;
   let details: ReturnType<typeof detailsPart> | null = null;
   let editor: EditsPart | null = null;
   let report: Report | null = null;
@@ -147,9 +151,9 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
       if (tables) tables.open(want.filters, want.row, node);
       else state.select(node);
       if (screen.page.kind !== want.page && screen.views === 'both') showView(want.page);
-      if (screen.page.kind === 'graph') {
+      if (screen.page.kind !== 'table') {
         afterDrawing = [];
-        // The table behind the graph shows the tab of the address.
+        // The table behind the other view shows the tab of the address.
         tables?.draw(state.scope());
       }
     });
@@ -188,6 +192,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     send({ type: 'editAttempted' });
     return screen.mode.kind === 'edit';
   };
+  const isPackage = (node: number | null): boolean => node !== null && gridTabFor(elementAt(side, node)) === 'packages';
   function popupOfSelection(): PopupContent {
     const { externalId, selected } = state.view();
     if (externalId !== null) return 'external';
@@ -200,8 +205,8 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
       return graph?.resize();
     }
     graph?.leavePackageGraph(true);
-    isTableNew ||= screen.page.kind === 'graph';
-    send({ type: 'page', page: 'table' });
+    isTableNew ||= screen.page.kind !== 'table';
+    send({ type: 'page', page: view });
   }
 
   function goTo(node: number, field: string | null = null): void {
@@ -283,7 +288,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     if (focusIsLost(document)) {
       const next = details?.leaving();
       if (next) next.focus();
-      else if (find) restoreFocus(find() ?? noticeFrom?.() ?? root.querySelector<HTMLElement>(screen.page.kind === 'graph' ? '#graph' : '[data-role="tab"][aria-selected="true"]'));
+      else if (find) restoreFocus(find() ?? noticeFrom?.() ?? root.querySelector<HTMLElement>(FOCUS_OF[screen.page.kind]));
     }
     if (isTableNew) tables?.redraw();
     isTableNew = false;
@@ -296,7 +301,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     const { breadcrumb, picked, graphStyle, layout } = state.view();
     shell.update({
       counts: graph?.counts() ?? '', backHidden: breadcrumb.length === 0, detailsLabel: details.draw(graph?.actions() ?? NO_NODE_ACTIONS), undoDisabled: !state.canStep(false), redoDisabled: !state.canStep(true),
-      bulkStatus: reportText(report, lang), boxSelect: graph?.boxSelect() ?? false, bulkDisabled: picked.length === 0, graphStyle, notExported: exporting.notExported(), exportNotice: exporting.notice(), layout,
+      bulkStatus: reportText(report, lang), boxSelect: graph?.boxSelect() ?? false, bulkDisabled: picked.length === 0, graphStyle, notExported: exporting.notExported(), exportNotice: exporting.notice(), layout, isPackage: isPackage(state.view().selected),
     });
     nav.drawn();
   }
@@ -310,6 +315,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     if (query !== drawnQuery) root.querySelector<HTMLInputElement>('input[data-role="search"]')!.value = drawnQuery = query;
     if (screen.page.kind === 'table') tables?.draw(scope);
     graph?.draw();
+    packages?.draw();
     checks.draw(shell.validation, source());
   }
 
@@ -356,8 +362,8 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     }),
     collapse(collapsed) {
       send({ type: 'panelCollapsed', collapsed });
-      if (screen.page.kind === 'graph') render();
-      else tables?.redraw();
+      if (screen.page.kind === 'table') tables?.redraw();
+      else render();
     },
     collapseHeader(collapsed) {
       send({ type: 'headerCollapsed', collapsed });
@@ -386,7 +392,8 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     page: user((view: ViewName) => showView(view)),
     show(view) {
       if (view === 'table') user(() => graph?.showInTable())();
-      else graph?.showInGraph(state.view().selected);
+      else if (view === 'graph') graph?.showInGraph(state.view().selected);
+      else user(() => showView(view))();
     },
     back: drawing(() => graph?.back()),
     zoom: (kind) => graph?.zoom(kind),
@@ -424,6 +431,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     if (screen.mode.kind !== 'viewOnly') dialogs = [...editor.dialogs, ...dialogs];
     if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, { afterPaint: schedule?.afterPaint, turn });
     if (api.table) tables = tablePart(api.table.tableHost, grid, page, editor, graph);
+    if (api.packagesHost) packages = packagesPart(api.packagesHost, page);
     details = detailsPart(api.detailsPanel, page, licenseTexts ?? null, editor, graph);
     api.dialogHost.append(clip.element, ...dialogs.map(({ dialog }) => dialog));
     listen(editor);
@@ -450,7 +458,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
         return step(key === 'y' || event.shiftKey)();
       }
       const isReading = event.target instanceof Element && event.target.closest('[data-role="listed-text"]') !== null;
-      if ((key === 'delete' || key === 'backspace') && isEditable && !isReading && selected !== null) {
+      if ((key === 'delete' || key === 'backspace') && isEditable && !isReading && selected !== null && screen.page.kind !== 'packages') {
         event.preventDefault();
         const rows = screen.page.kind === 'table' ? tables?.rowsOfElement(selected) ?? 0 : 0;
         return drawing(() => (rows > 1 ? removeRows(selected, rows) : removeSelected()))();

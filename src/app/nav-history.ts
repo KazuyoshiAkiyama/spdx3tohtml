@@ -1,7 +1,7 @@
 import { isJsonObjectDeep } from '../model/json.ts';
 import { activeColumns, type ColumnFilter, type ColumnFilters, type ColumnId } from '../model/tables.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
-import type { ViewName } from './screen.ts';
+import { VIEW_NAMES, type ViewName } from './screen.ts';
 
 export interface Nav {
   readonly page: ViewName;
@@ -90,9 +90,9 @@ function decodedFilters(raw: string | null, isColumn: IsColumn): Nav['filters'] 
 
 export function decodeNav(hash: string, isColumn: IsColumn): Nav {
   const params = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
-  const tab = params.get('tab');
+  const page = params.get('page'), tab = params.get('tab');
   return {
-    page: params.get('page') === 'graph' ? 'graph' : 'table',
+    page: VIEW_NAMES.find((name) => name === page) ?? START_NAV.page,
     tab: TAB_IDS.find((id) => id === tab) ?? START_NAV.tab,
     element: params.get('el') || null,
     row: params.get('row') || null,

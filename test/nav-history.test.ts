@@ -41,6 +41,9 @@ describe('the hash of a screen', () => {
   });
 
   it('keeps the order of the breadcrumb', () => {
+    const card: Nav = { ...START_NAV, page: 'packages', element: 'urn:a' };
+    assert.equal(encodeNav(card), '#page=packages&el=urn%3Aa');
+    assert.deepEqual(decodeNav('#page=packages&el=urn%3Aa', isColumn), card);
     assert.equal(encodeNav({ ...START_NAV, breadcrumb: ['urn:b', 'urn:a'] }), '#trail=urn%3Ab&trail=urn%3Aa');
     assert.deepEqual(decodeNav('#trail=urn%3Ab&trail=urn%3Aa', isColumn).breadcrumb, ['urn:b', 'urn:a']);
   });

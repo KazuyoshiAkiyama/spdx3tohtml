@@ -1,0 +1,303 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import { parseDocument } from '../src/model/document.ts';
+import { mount, type MountOptions } from './support/mount.ts';
+import { fakeGraph } from './support/fake-graph.ts';
+import { fakeHistory } from './support/fake-history.ts';
+import { finder, freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
+import { loadValidator } from './support/validation.ts';
+
+// The DOM of the tests has no layout, and its focus() sends an event and never moves the focus.
+const { focus } = globalThis.HTMLElement.prototype;
+before(() => {
+  const { document } = globalThis;
+  let focused: HTMLElement | null = null;
+  globalThis.HTMLElement.prototype.focus = function moved(this: HTMLElement): void {
+    focused = this;
+    this.dispatchEvent(new document.defaultView!.Event('focusin', { bubbles: true }));
+  };
+  globalThis.HTMLElement.prototype.getClientRects = function rects(this: HTMLElement) { return { length: this.closest('[hidden]') ? 0 : 1 } as DOMRectList; };
+  Object.defineProperty(document, 'activeElement', { configurable: true, get: () => (focused?.isConnected === true ? focused : document.body) });
+});
+after(() => {
+  globalThis.HTMLElement.prototype.focus = focus;
+  Reflect.deleteProperty(globalThis.HTMLElement.prototype, 'getClientRects');
+  Reflect.deleteProperty(globalThis.document, 'activeElement');
+});
+
+type Item = Record<string, unknown>;
+const packaged = (id: string, more: Item = {}): Item => ({ type: 'software_Package', spdxId: `urn:${id}`, name: id, ...more });
+const joins = (from: string, relationshipType: string, ...to: string[]): Item => ({ type: 'Relationship', spdxId: `urn:${from}-${relationshipType}`, from: `urn:${from}`, relationshipType, to: to.map((id) => `urn:${id}`) });
+const documentOf = (graph: Item[], ...roots: string[]): string => JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', rootElement: roots.map((id) => `urn:${id}`) }, ...graph] });
+
+// image needs app and ssl, app needs ssl, and ssl needs app again. libssl3 and ssl have one Build, which has a source.
+const GRAPH = [
+  packaged('image', { software_primaryPurpose: 'archive' }), packaged('app'), packaged('lone'),
+  packaged('ssl', { software_packageVersion: '3.5', software_primaryPurpose: 'install' }), packaged('libssl3'), packaged('ssl-ptest'), packaged('tests'),
+  { type: 'build_Build', spdxId: 'urn:ssl:do', name: 'ssl:do' }, { type: 'software_File', spdxId: 'urn:ssl.tar', name: 'ssl.tar' },
+  packaged('idle', { software_primaryPurpose: 'specification' }),
+  joins('image', 'dependsOn', 'app', 'ssl'), joins('app', 'dependsOn', 'libssl3'), joins('ssl', 'dependsOn', 'app'), joins('ssl-ptest', 'dependsOn', 'tests'),
+  joins('ssl:do', 'hasOutput', 'ssl', 'libssl3', 'ssl-ptest'), joins('ssl:do', 'hasInput', 'ssl.tar'),
+];
+const SAMPLE = documentOf(GRAPH, 'image');
+
+function open(source = SAMPLE, hash = '#page=packages', extra: Partial<MountOptions> = {}) {
+  const root = freshRoot(), past = fakeHistory(hash), find = finder(root), view = globalThis.document.defaultView!;
+  mount({ root, document: parseDocument(source), parts: pageParts(), searchDelay: 0, nav: past.host, grid: mountPlainGrid, loadValidator, attachGraph: () => fakeGraph({}), ...extra });
+  openableDialogs(root);
+  const fire = (target: Element, type: string, key?: string): void => {
+    const event = new view.Event(type, { bubbles: true, cancelable: true });
+    if (key !== undefined) Object.defineProperty(event, 'key', { value: key });
+    target.dispatchEvent(event);
+  };
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('[data-role="card-row"]')];
+  const nameOf = (row: Element): string => row.querySelector('strong, .cards-more, .cards-outside')?.textContent ?? '';
+  // The nth place on the screen where a card stands.
+  const row = (name: string, nth = 0): HTMLElement => {
+    const found = rows().filter((one) => nameOf(one) === name)[nth];
+    assert.ok(found, `${name} is not one of ${rows().map(nameOf).join()}`);
+    return found;
+  };
+  return {
+    root, past, find, fire, rows, row,
+    click: (selector: string): void => fire(find(selector), 'click'),
+    // The names with a > for each level below the first.
+    tree: (): string[] => rows().map((one) => '>'.repeat(Number(one.getAttribute('aria-level')) - 1) + nameOf(one)),
+    toggle: (name: string, nth = 0): void => fire(row(name, nth).querySelector('.card-mark')!, 'click'),
+    choose: (name: string, nth = 0): void => fire(row(name, nth), 'click'),
+    press(key: string): void { fire(globalThis.document.activeElement!, 'keydown', key); },
+    focused: (): string => nameOf(globalThis.document.activeElement!),
+    chosen: (): string[] => rows().filter((one) => one.getAttribute('aria-selected') === 'true').map(nameOf),
+    details: (): Record<string, string[]> => Object.fromEntries([...root.querySelectorAll<HTMLElement>('[data-role="card-details"] section')].map((part) => [part.querySelector('h3')!.textContent!, [...part.querySelectorAll('.card-member-name')].map((name) => name.textContent!)])),
+    shown: (): string | null => find('.shell').getAttribute('data-shown-view'),
+    search(value: string): void {
+      const field = find<HTMLInputElement>('input[data-role="search"]');
+      field.value = value;
+      fire(field, 'input');
+    },
+  };
+}
+
+describe('the package tree', () => {
+  it('opens from the header and from Menu, with the only root open', () => {
+    for (const from of ['packages-view', 'menu-packages-view']) {
+      const page = open(SAMPLE, '');
+      page.click(`button[data-role="${from}"]`);
+      assert.equal(page.shown(), 'packages');
+      assert.deepEqual(page.tree(), ['image', '>app', '>ssl', 'Packages not in the tree 1']);
+      assert.equal(page.past.entries.at(-1), '#page=packages');
+    }
+  });
+
+  it('shows on a card its version, its purpose, and how many members its sections have', () => {
+    assert.match(open().row('ssl').textContent!, /ssl3\.5installInstalled 3 Build 1 Sources 1$/);
+  });
+
+  it('opens and closes a card, and does not open a card below itself', () => {
+    const page = open();
+    page.toggle('app');
+    assert.deepEqual(page.tree(), ['image', '>app', '>>ssl', '>ssl', 'Packages not in the tree 1']);
+    page.toggle('ssl');
+    assert.deepEqual(page.tree(), ['image', '>app', '>>ssl', '>>>app', '>>>tests', '>ssl', 'Packages not in the tree 1']);
+    assert.equal(page.row('app', 1).getAttribute('aria-expanded'), null);
+    assert.match(page.row('app', 1).textContent!, /cycle back to app above/);
+    assert.match(page.row('tests').textContent!, /through ssl-ptest/);
+    page.toggle('app');
+    assert.deepEqual(page.tree(), ['image', '>app', '>ssl', 'Packages not in the tree 1']);
+  });
+
+  it('lists the packages that no root leads to, and the package that contains one', () => {
+    const page = open(documentOf([packaged('a'), packaged('b'), packaged('inner'), joins('a', 'dependsOn', 'b'), joins('b', 'contains', 'inner')], 'a'));
+    page.choose('Packages not in the tree 1');
+    assert.match(page.row('inner').textContent!, /inside b/);
+  });
+
+  it('gives 100 cards at a time, and says how many remain', () => {
+    const many = Array.from({ length: 250 }, (_, at) => `p${String(at).padStart(3, '0')}`);
+    const page = open(documentOf([packaged('a'), ...many.map((id) => packaged(id)), joins('a', 'dependsOn', ...many)], 'a'));
+    assert.equal(page.rows().length, 102);
+    page.choose('Show more (150 remain)');
+    assert.equal(page.focused(), 'p100');
+    page.choose('Show more (50 remain)');
+    assert.equal(page.rows().length, 251);
+  });
+
+  it('counts the recipes and the sources that are on no card, and leads to their table', () => {
+    const page = open();
+    assert.match(page.find('[data-role="cards-unused"]').textContent!, /1 recipes that install nothing, 0 unused sources/);
+    page.click('button[data-role="cards-to-table"]');
+    assert.equal(page.shown(), 'table');
+    assert.ok(page.root.querySelector('[data-role="tab"][data-tab="packages"][aria-selected="true"]'));
+  });
+
+  it('says that a document has no packages', () => {
+    assert.equal(open(documentOf([])).find('[data-role="cards-empty"]').textContent, 'This document has no packages');
+  });
+
+  it('has no place on a page with one view', () => {
+    const page = open(SAMPLE, '#page=packages', { parts: pageParts({ view: 'table' }) });
+    assert.equal(page.shown(), 'table');
+    assert.equal(page.root.querySelector('#packages-view, [data-role="menu-packages-view"], [data-role="show-packages"]'), null);
+  });
+
+  it('marks a guessed member and its card only with the border', () => {
+    const same = { software_packageVersion: '1' }, page = open(documentOf([packaged('a', same), { ...packaged('r', { ...same, software_primaryPurpose: 'specification' }), name: 'a' }], 'a'));
+    page.choose('a');
+    assert.equal(page.row('a').querySelector<HTMLElement>('.card')!.dataset['inferred'], 'true');
+    assert.deepEqual([...page.root.querySelectorAll<HTMLElement>('[data-role="card-member"]')].map((member) => member.dataset['inferred']), [undefined, 'true']);
+  });
+
+  it('is in Japanese too', () => {
+    const page = open(SAMPLE, '#page=packages', { lang: 'ja' });
+    page.choose('ssl');
+    assert.equal(page.find('[data-role="packages-view"]').getAttribute('aria-label'), 'パッケージツリー');
+    assert.deepEqual(Object.keys(page.details()), ['インストール 3', 'ビルド 1', 'ソース 1']);
+  });
+});
+
+describe('the details of a card', () => {
+  it('have the sections that are not empty', () => {
+    const page = open();
+    assert.match(page.find('[data-role="card-none"]').textContent!, /^Choose a card/);
+    page.choose('ssl');
+    assert.deepEqual(page.details(), { 'Installed 3': ['libssl3', 'ssl 3.5', 'ssl-ptest'], 'Build 1': ['ssl:do'], 'Sources 1': ['ssl.tar'] });
+  });
+
+  it('give 100 members at a time', () => {
+    const many = Array.from({ length: 130 }, (_, at) => `p${at}`);
+    const page = open(documentOf([...many.map((id) => packaged(id)), { type: 'build_Build', spdxId: 'urn:b', name: 'b' }, joins('b', 'hasOutput', ...many)]));
+    page.fire(page.rows()[0]!, 'click');
+    assert.equal(page.details()['Installed 130']!.length, 100);
+    page.click('button[data-role="card-members-more"]');
+    assert.equal(page.details()['Installed 130']!.length, 130);
+  });
+
+  it('lead from a member to its row in one step, and Back returns to the same place of the card', () => {
+    const page = open();
+    page.toggle('app');
+    page.choose('ssl');
+    const path = page.row('ssl').dataset['path'], steps = page.past.entries.length;
+    page.click('[data-section="sources"] button[data-role="card-member-row"]');
+    assert.equal(page.shown(), 'table');
+    assert.equal(page.root.querySelector(`${ROW}[aria-selected="true"] ${cellSelector('name')}`)?.textContent, 'ssl.tar');
+    assert.equal(page.past.entries.length, steps + 1);
+    page.past.back();
+    assert.equal(page.shown(), 'packages');
+    assert.deepEqual(page.rows().filter((row) => row.getAttribute('aria-selected') === 'true').map((row) => row.dataset['path']), [path]);
+  });
+});
+
+describe('the search in the package tree', () => {
+  it('gives a flat list with the names of joined elements, and opens the way to the chosen card', () => {
+    const page = open();
+    page.toggle('image');
+    page.search('SSL-PT');
+    assert.deepEqual(page.tree(), ['ssl']);
+    page.choose('ssl');
+    assert.equal(page.find<HTMLInputElement>('input[data-role="search"]').value, '');
+    assert.deepEqual(page.tree(), ['image', '>app', '>ssl', 'Packages not in the tree 1']);
+    assert.deepEqual([page.chosen(), page.focused()], [['ssl'], 'ssl']);
+    page.search('nowhere');
+    assert.equal(page.find('[data-role="cards-empty"]').textContent, 'No card matches the search');
+  });
+});
+
+describe('the address of the package tree', () => {
+  it('has the chosen card, and opens the card of a joined element', () => {
+    const page = open();
+    page.choose('ssl');
+    assert.equal(page.past.entries.at(-1), '#page=packages&el=urn%3Assl');
+    assert.deepEqual(open(SAMPLE, '#page=packages&el=urn%3Alibssl3').chosen(), ['ssl']);
+    assert.deepEqual(open(SAMPLE, '#page=packages&el=urn%3Alone').tree(), ['image', '>app', '>ssl', 'Packages not in the tree 1', '>lone']);
+  });
+
+  it('says that an element is on no card', () => {
+    assert.equal(open(SAMPLE, '#page=packages&el=urn%3Aidle').find('[data-role="card-none"]').textContent, 'idle is on no card');
+  });
+});
+
+describe('Show in package tree', () => {
+  const rowOf = (page: ReturnType<typeof open>, name: string): Element => [...page.root.querySelectorAll(ROW)].find((row) => row.querySelector(cellSelector('name'))?.textContent === name)!;
+
+  it('leads from the menu of a row and from the details panel to the card', () => {
+    const page = open(SAMPLE, '');
+    page.fire(rowOf(page, 'libssl3'), 'contextmenu');
+    page.click('button[data-role="menu-show-packages"]');
+    assert.deepEqual([page.shown(), page.chosen()], ['packages', ['ssl']]);
+    page.click('button[data-role="table-view"]');
+    page.fire(rowOf(page, 'app'), 'click');
+    page.click('button[data-role="show-packages"]');
+    assert.deepEqual([page.shown(), page.chosen()], ['packages', ['app']]);
+  });
+
+  it('leads from the popup of a package in the graph, and no other element offers it', () => {
+    const page = open(SAMPLE, '#page=graph&el=urn%3Aapp');
+    page.click('.popup-host button[data-role="popup-packages"]');
+    assert.deepEqual([page.shown(), page.chosen()], ['packages', ['app']]);
+    const file = open(SAMPLE, '#page=graph&el=urn%3Assl.tar');
+    assert.ok(file.find('.popup-host button[data-role="popup-table"]'));
+    assert.equal(file.root.querySelector('button[data-role="popup-packages"]'), null);
+    assert.ok(file.find('button[data-role="show-packages"]').hidden);
+  });
+});
+
+describe('the keys in the package tree', () => {
+  it('move, open, close, and choose with one stop of the Tab key', () => {
+    const page = open();
+    page.row('image').focus();
+    page.press('ArrowDown');
+    assert.equal(page.focused(), 'app');
+    assert.deepEqual(page.rows().filter((row) => row.getAttribute('tabindex') === '0').map((row) => row.dataset['path']), [page.row('app').dataset['path']]);
+    page.press('ArrowRight');
+    assert.equal(page.row('app').getAttribute('aria-expanded'), 'true');
+    assert.equal(page.focused(), 'app');
+    page.press('ArrowRight');
+    assert.equal(page.focused(), 'ssl');
+    page.press('Enter');
+    assert.deepEqual([page.chosen(), page.focused()], [['ssl'], 'ssl']);
+    page.press('ArrowLeft');
+    page.press('ArrowLeft');
+    assert.deepEqual([page.focused(), page.tree().length], ['app', 4]);
+    page.press('End');
+    assert.equal(page.focused(), 'Packages not in the tree 1');
+    page.press('Home');
+    assert.equal(page.focused(), 'image');
+  });
+
+  it('do not delete the chosen package', () => {
+    const page = open(SAMPLE, '#page=packages', { mode: 'edit' });
+    page.choose('ssl');
+    page.row('ssl').focus();
+    page.press('Delete');
+    assert.deepEqual(page.chosen(), ['ssl']);
+    assert.equal(page.find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
+  });
+});
+
+describe('the package tree after an edit', () => {
+  it('has the new cards, keeps the chosen one, and follows Undo', () => {
+    const page = open(SAMPLE, '#page=packages', { mode: 'edit' });
+    page.choose('ssl');
+    const name = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]');
+    name.value = 'zlib';
+    page.fire(name, 'change');
+    assert.deepEqual([page.tree().slice(0, 3), page.chosen()], [['image', '>app', '>ssl'], ['ssl']]);
+    page.click('button[data-role="table-view"]');
+    page.fire([...page.root.querySelectorAll(ROW)].find((row) => row.querySelector(cellSelector('name'))?.textContent === 'app')!, 'click');
+    page.click('button[data-role="delete-object"]');
+    page.click('button[data-role="confirm-yes"]');
+    page.click('button[data-role="packages-view"]');
+    assert.ok(!page.tree().includes('>app'));
+    page.click('button[data-role="undo"]');
+    assert.ok(page.tree().includes('>app'));
+  });
+});
+
+describe('the package tree of a diff', () => {
+  it('shows the newer document', () => {
+    const older = parseDocument(documentOf([packaged('image'), packaged('gone'), joins('image', 'dependsOn', 'gone')], 'image'));
+    assert.deepEqual(open(SAMPLE, '#page=packages', { diff: { name: 'older.json', doc: older } as NonNullable<MountOptions['diff']> }).tree(), ['image', '>app', '>ssl', 'Packages not in the tree 1']);
+  });
+});

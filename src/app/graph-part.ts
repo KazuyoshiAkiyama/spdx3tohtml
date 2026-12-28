@@ -15,7 +15,7 @@ import { isReadOnly, primaryType } from '../model/classify.ts';
 import { collapseAt, expandMore, NO_EXPANSION, startLimitOf, withoutFadingNodes, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { draws, type GraphElements, type GraphStyle } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
-import { displayName, nodeLabel, type TabId } from '../model/tabs.ts';
+import { displayName, gridTabFor, nodeLabel, type TabId } from '../model/tabs.ts';
 import { askGraph, detailsOf, drawsElement, elementAt, inlineObjectsOf, matchesOf, neighborsOf, pinsFor, popupOf, type DrawnGraph } from '../kernel/index.ts';
 
 // The way back to the table from the graph of a package, and the graph that was behind that table.
@@ -175,6 +175,7 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
       close: drawing(closePopup),
       openNeighbors: ifCurrent(drawing(openNeighbors)),
       ...(page.screen().views === 'both' && { table: user(showInTable) }),
+      ...(page.screen().views === 'both' && isElement && gridTabFor(elementAt(side, selected)) === 'packages' && { packages: user(() => page.showView('packages')) }),
       expand: drawing(expand),
       collapse: drawing(collapse),
       related: ifCurrent(page.goTo),
@@ -365,7 +366,10 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
         const { expansion, graphStyle: style } = view();
         if (pinned !== expansion) state.change({ expansion: pinned });
         state.show({ toPin: [] });
-        if (!isGraph) return page.reveal(node);
+        if (!isGraph) {
+          page.reveal(node);
+          return page.showView('table');
+        }
         if (!isInDocument) return page.report({ kind: 'notDrawn', type: primaryType(elementAt(side, node)), here: style, other: isInOther ? otherOf(style) : null });
         if (!isInScope) state.setScope(null);
         if (center() !== null && !isNeighbor) state.change(NO_NEIGHBORS);

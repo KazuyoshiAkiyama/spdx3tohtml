@@ -4,6 +4,10 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 
 ## Unreleased
 
+### Added
+
+- **Package tree**, a third view beside the table and the graph. It shows the packages that one recipe or build produced as one card, and the cards that each card depends on below it. A click on a card lists what is installed, its build, its sources, and its distribution files, and each of them leads to its row in the table. The search field of the header searches the cards. **Show in package tree** in the row menu, the details panel, and the popup of the graph leads to the card of a package. The view is for reading, and a page of `--view table` or `--view graph` does not have it.
+
 ### Fixed
 
 - A quick **Back** of the browser after a filter with more than 1,000 values goes back one step. It went back two.

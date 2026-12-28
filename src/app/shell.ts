@@ -19,6 +19,8 @@ export interface ShellValues {
   notExported: boolean;
   exportNotice: ExportNotice;
   layout: LayoutName;
+  // The package tree can show the selected element.
+  isPackage: boolean;
 }
 
 export interface GraphHosts {
@@ -40,6 +42,7 @@ export interface ShellHandle {
   typeHost: HTMLElement;
   graph: GraphHosts | null;
   table: TableHosts | null;
+  packagesHost: HTMLElement | null;
   detailsPanel: HTMLElement;
   validation: HTMLElement;
   dialogHost: HTMLElement;

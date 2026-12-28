@@ -5,7 +5,7 @@ import type { Lang } from '../html/page.ts';
 import { familyColor, nodeColor } from './theme.ts';
 import { text } from './i18n.ts';
 import { icon } from './icons.ts';
-import { button, el, selectedOption } from './dom.ts';
+import { action, button, el, selectedOption } from './dom.ts';
 import { NO_NODE_ACTIONS, goToControl, nodeControls, type NodeActions, type NodeHandlers, type RelatedElements } from './node-actions.ts';
 import { shapeIcon } from './shapes.ts';
 import { scopeChip } from './table-status.ts';
@@ -211,6 +211,7 @@ interface PopupHandlers extends NodeHandlers {
   close(): void;
   openNeighbors(index: number): void;
   table?(): void;
+  packages?(): void;
   edit?(): void;
 }
 
@@ -309,6 +310,7 @@ function popupActions(
       table.addEventListener('click', () => onTable());
       actions.append(table);
     }
+    if (handlers.packages) actions.append(action(owner, 'popup-packages', text(lang, 'showInPackages'), handlers.packages));
     const onEdit = handlers.edit;
     if (onEdit) {
       const edit = button(owner, text(lang, 'popupEdit'), 'action');

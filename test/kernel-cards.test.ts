@@ -42,7 +42,8 @@ describe('what one maker produced is one card', () => {
     const doc = opened(installs('acl', 'acl-dev', 'other'), build('acl:do'), joins('acl:do', 'hasOutput', 'acl', 'acl-dev'));
     assert.deepEqual(doc.cards(), ['acl', 'other']);
     assert.deepEqual(doc.parts('acl'), { installed: ['acl', 'acl-dev'], build: ['acl:do'], sources: [], distribution: [] });
-    assert.equal(doc.card('acl').packages, 2);
+    assert.deepEqual(doc.card('acl').sections, { installed: 2, build: 1, sources: 0, distribution: 0 });
+    assert.equal(doc.card('acl').purpose, 'install');
   });
 
   it('the packages that a recipe generates, but not those that a file generates', () => {
@@ -220,7 +221,7 @@ describe('the tree', () => {
   });
 
   it('follows each type of dependency, but not that of recipes and Builds', () => {
-    const types = ['dependsOn', 'hasPrerequisite', 'hasStaticLink', 'hasDynamicLink', 'hasOptionalDependency', 'hasProvidedDependency', 'hasOptionalComponent', 'hasRequirement'];
+    const types = ['dependsOn', 'DEPENDS_ON', 'hasPrerequisite', 'hasStaticLink', 'hasDynamicLink', 'hasOptionalDependency', 'hasProvidedDependency', 'hasOptionalComponent', 'hasRequirement'];
     const doc = opened(root('a'), packages('a', 'z', ...types), types.map((type) => joins('a', type, type)), joins('a', 'hasTest', 'z'), recipe('ra'), recipe('rz'), joins('ra', 'generates', 'a'), joins('rz', 'generates', 'z'), joins('ra', 'dependsOn', 'rz'));
     assert.deepEqual(doc.below('a').sort(), [...types].sort());
   });

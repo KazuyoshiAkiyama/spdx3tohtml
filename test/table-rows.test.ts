@@ -450,7 +450,7 @@ describe('the items of the row menu', () => {
   it('are Add row and Delete row after the existing items, each with an icon, in Edit mode', () => {
     const page = open();
     page.menu('firmware');
-    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-add-row', 'menu-delete-row']);
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', 'menu-add-row', 'menu-delete-row']);
     const add = page.find('[data-role="menu-add-row"]');
     const remove = page.find('[data-role="menu-delete-row"]');
     assert.equal(add.textContent, 'Add row');
@@ -472,7 +472,7 @@ describe('the items of the row menu', () => {
     for (const options of [{ mode: 'view' as const }, { edit: false }]) {
       const page = open(options);
       page.menu('firmware');
-      assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details']);
+      assert.deepEqual(page.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details']);
     }
   });
 

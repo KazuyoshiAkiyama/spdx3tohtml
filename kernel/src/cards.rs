@@ -57,6 +57,7 @@ impl Links {
                 "packagedBy" => (&mut links.packaged, any, package, true),
                 "contains" => (&mut links.holders, package, package, true),
                 "dependsOn"
+                | "DEPENDS_ON"
                 | "hasPrerequisite"
                 | "hasStaticLink"
                 | "hasDynamicLink"

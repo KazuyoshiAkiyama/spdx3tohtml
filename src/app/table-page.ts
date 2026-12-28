@@ -154,6 +154,7 @@ export interface TablePageHandlers {
   scope(index: number): void;
   clearScope(): void;
   showInGraph?(index: number): void;
+  showInPackages?(index: number): void;
   canEdit(): boolean;
   edit(source: CellSource, value: CellValue): boolean;
   copy(value: string, done: string): Promise<boolean>;
@@ -383,8 +384,9 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       menu.append(entry);
     };
     if (model.tab === 'packages') {
-      const { packageGraph } = handlers;
+      const { packageGraph, showInPackages } = handlers;
       if (packageGraph) item('menu-package-graph', 'menuPackageGraph', packageGraph);
+      if (showInPackages) item('menu-show-packages', 'showInPackages', showInPackages);
       item('menu-scope', 'menuScope', handlers.scope);
     }
     item('menu-details', 'details', handlers.select);

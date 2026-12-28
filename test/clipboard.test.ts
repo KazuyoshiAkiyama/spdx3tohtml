@@ -204,15 +204,15 @@ describe('cell menu', () => {
   it('offers Copy cell on a right click, and Paste only in Edit and on an editable cell', async () => {
     const view = open('view', 'table');
     view.fire(cellOf(view, 'firmware', 'version'), 'contextmenu');
-    assert.deepEqual(view.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell']);
+    assert.deepEqual(view.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', 'menu-copy-cell']);
     await view.click('[data-role="menu-copy-cell"]');
     assert.deepEqual(view.board.written, ['1.0']);
     assert.equal(view.status(), 'Cell copied.');
     const edit = open('edit', 'table');
     edit.fire(cellOf(edit, 'firmware', 'version'), 'contextmenu');
-    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', 'menu-paste-cell', ...ROW_ITEMS]);
+    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', 'menu-copy-cell', 'menu-paste-cell', ...ROW_ITEMS]);
     edit.fire(cellOf(edit, 'firmware', 'name'), 'contextmenu');
-    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', ...ROW_ITEMS]);
+    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', 'menu-copy-cell', ...ROW_ITEMS]);
   });
 
   it('restarts the time of the status when a second copy follows the first', async (t) => {
@@ -232,9 +232,9 @@ describe('cell menu', () => {
   it('keeps the row menu as it was on the row and the button', () => {
     const page = open('edit', 'table');
     page.fire(page.rowOf('library'), 'contextmenu');
-    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', ...ROW_ITEMS]);
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', ...ROW_ITEMS]);
     page.fire(page.find(`${ROW} button[data-role="row-menu-open"]`), 'click');
-    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', ...ROW_ITEMS]);
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', ...ROW_ITEMS]);
   });
 
   it('pastes into a cell through the path of the cell editor, as one step of undo', async () => {
@@ -320,9 +320,9 @@ describe('cell menu', () => {
   it('offers no Paste on a cell that the details panel edits, and no Copy on an empty cell', () => {
     const page = open('edit', 'table', { source: SAMPLE.replace('"name":"library"', '"name":"library","software_copyrightText":"(c) one\\n(c) two"') });
     page.fire(cellOf(page, 'library', 'copyright'), 'contextmenu');
-    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', ...ROW_ITEMS]);
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', 'menu-copy-cell', ...ROW_ITEMS]);
     page.fire(cellOf(page, 'library', 'version'), 'contextmenu');
-    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-paste-cell', ...ROW_ITEMS]);
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', 'menu-paste-cell', ...ROW_ITEMS]);
   });
 
   it('copies every line and every field of a cell that shows less of its value', async () => {

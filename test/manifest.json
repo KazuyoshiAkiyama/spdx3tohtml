@@ -162,6 +162,7 @@
     "test/node-drag.test.ts": { "categories": ["graph"] },
     "test/notices.test.ts": { "categories": ["release", "page", "cli"] },
     "test/openvex.test.ts": { "categories": ["vex"] },
+    "test/packages.test.ts": { "categories": ["page", "export-and-shell", "graph", "table", "edit", "diff"] },
     "test/packed-page.test.ts": { "categories": ["page", "cli"] },
     "test/property-column.test.ts": { "categories": ["table", "page"] },
     "test/question-dialog.test.ts": { "categories": ["edit", "export-and-shell", "page"] },

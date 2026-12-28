@@ -35,6 +35,12 @@ const PAGE_SWITCHES = [
   '.details-panel-links',
   'button[data-role="show-table"]',
   'button[data-role="show-graph"]',
+  'button[data-role="packages-view"]',
+  'button[data-role="menu-packages-view"]',
+  'button[data-role="show-packages"]',
+  'button[data-role="menu-show-packages"]',
+  'button[data-role="popup-packages"]',
+  '#packages-view',
 ];
 
 const GRAPH_ENTRY_POINTS = [
@@ -324,12 +330,12 @@ describe('a default page', () => {
   it('still has every entry point of the graph and of the tables', () => {
     const page = open({});
     const missing = [...new Set([...GRAPH_ENTRY_POINTS, ...TABLE_ENTRY_POINTS])]
-      .filter((selector) => !['button[data-role="package-graph"]', 'button[data-role="show-neighbors"]', 'button[data-role="menu-package-graph"]', 'button[data-role="menu-show-graph"]', 'button[data-role="popup-table"]'].includes(selector))
+      .filter((selector) => !['button[data-role="package-graph"]', 'button[data-role="show-neighbors"]', 'button[data-role="menu-package-graph"]', 'button[data-role="menu-show-graph"]', 'button[data-role="popup-table"]', 'button[data-role="menu-show-packages"]', 'button[data-role="popup-packages"]'].includes(selector))
       .filter((selector) => page.root.querySelector(selector) === null);
     assert.deepEqual(missing, []);
     assert.notEqual(page.cell('pkg', 'name').querySelector('button[data-role="package-graph"]'), null);
     page.fire(page.row('pkg'), 'contextmenu');
-    assert.deepEqual([...page.root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']), ['menu-package-graph', 'menu-scope', 'menu-details']);
+    assert.deepEqual([...page.root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details']);
     page.key('Escape');
     page.fire(page.row('pkg'), 'click');
     assert.notEqual(page.root.querySelector('#details-panel button[data-role="show-neighbors"]'), null);
@@ -345,12 +351,12 @@ describe('a default page', () => {
 describe('the shortcuts help', () => {
   const TEXTS = {
     en: {
-      edit: 'In the table, click a package name to open the graph of that package. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click or a long press on the heading, filters the column. In a table, the arrow keys move between the cells, Enter selects the row, and Tab goes to the row and its controls. Click a node to show its details. Enter in the search field goes to the next node that matches, and Shift+Enter to the one before. Alt+wheel over the graph changes the depth. F2 edits the cell. Ctrl+Z undoes and Ctrl+Shift+Z redoes. In Edit mode, click a type in the palette to create an element, click the handle of the selected node and then a target to create a relationship, and press Delete to delete the selection. Escape cancels.',
-      viewOnly: 'In the table, click a package name to open the graph of that package. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click or a long press on the heading, filters the column. In a table, the arrow keys move between the cells, Enter selects the row, and Tab goes to the row and its controls. Click a node to show its details. Enter in the search field goes to the next node that matches, and Shift+Enter to the one before. Alt+wheel over the graph changes the depth. Escape cancels.',
+      edit: 'In the table, click a package name to open the graph of that package. In the package tree, the right and left arrow keys open and close a card, and Enter shows its details. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click or a long press on the heading, filters the column. In a table, the arrow keys move between the cells, Enter selects the row, and Tab goes to the row and its controls. Click a node to show its details. Enter in the search field goes to the next node that matches, and Shift+Enter to the one before. Alt+wheel over the graph changes the depth. F2 edits the cell. Ctrl+Z undoes and Ctrl+Shift+Z redoes. In Edit mode, click a type in the palette to create an element, click the handle of the selected node and then a target to create a relationship, and press Delete to delete the selection. Escape cancels.',
+      viewOnly: 'In the table, click a package name to open the graph of that package. In the package tree, the right and left arrow keys open and close a card, and Enter shows its details. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click or a long press on the heading, filters the column. In a table, the arrow keys move between the cells, Enter selects the row, and Tab goes to the row and its controls. Click a node to show its details. Enter in the search field goes to the next node that matches, and Shift+Enter to the one before. Alt+wheel over the graph changes the depth. Escape cancels.',
     },
     ja: {
-      edit: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックか長押しで、その列を絞り込みます。表では、矢印キーでセルを移動し、Enter で行を選択し、Tab で行とその中のボタンへ移ります。ノードをクリックすると詳細を表示します。検索欄で Enter を押すと次に一致するノードへ、Shift+Enter を押すと前のノードへ移ります。グラフの上で Alt を押しながらホイールを回すと深さが変わります。F2 でセルを編集します。Ctrl+Z で元に戻し、Ctrl+Shift+Z でやり直します。編集モードでは、パレットの型をクリックすると要素を作成します。選択したノードのハンドルをクリックし、続けて相手をクリックすると関係を作成します。Delete で選択を削除し、Escape で取り消します。',
-      viewOnly: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックか長押しで、その列を絞り込みます。表では、矢印キーでセルを移動し、Enter で行を選択し、Tab で行とその中のボタンへ移ります。ノードをクリックすると詳細を表示します。検索欄で Enter を押すと次に一致するノードへ、Shift+Enter を押すと前のノードへ移ります。グラフの上で Alt を押しながらホイールを回すと深さが変わります。Escape で取り消します。',
+      edit: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。パッケージツリーでは、右と左の矢印キーでカードを開閉し、Enter で詳細を表示します。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックか長押しで、その列を絞り込みます。表では、矢印キーでセルを移動し、Enter で行を選択し、Tab で行とその中のボタンへ移ります。ノードをクリックすると詳細を表示します。検索欄で Enter を押すと次に一致するノードへ、Shift+Enter を押すと前のノードへ移ります。グラフの上で Alt を押しながらホイールを回すと深さが変わります。F2 でセルを編集します。Ctrl+Z で元に戻し、Ctrl+Shift+Z でやり直します。編集モードでは、パレットの型をクリックすると要素を作成します。選択したノードのハンドルをクリックし、続けて相手をクリックすると関係を作成します。Delete で選択を削除し、Escape で取り消します。',
+      viewOnly: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。パッケージツリーでは、右と左の矢印キーでカードを開閉し、Enter で詳細を表示します。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックか長押しで、その列を絞り込みます。表では、矢印キーでセルを移動し、Enter で行を選択し、Tab で行とその中のボタンへ移ります。ノードをクリックすると詳細を表示します。検索欄で Enter を押すと次に一致するノードへ、Shift+Enter を押すと前のノードへ移ります。グラフの上で Alt を押しながらホイールを回すと深さが変わります。Escape で取り消します。',
     },
   };
 
