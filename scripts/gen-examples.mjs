@@ -27,7 +27,7 @@ export const GROUPS = [
 const DOCUMENTS = [
   { fixture: 'yocto-like-sample', text: 'A synthetic firmware product of about 1,000 objects, with an element of every class that the page creates' },
   { fixture: 'incomplete-sample', text: 'A synthetic document of 22 objects that fails validation, to show how the page reports problems' },
-  { fixture: GENERATED, text: 'A synthetic document of 10,000 objects, to show how the page handles a large document. The file is about 6 MB' },
+  { fixture: GENERATED, text: 'A synthetic image of 400 recipes in about 10,000 objects, with shared and circular dependencies, links, and vulnerabilities, to show how the page handles a large document. The file is about 3 MB' },
 ];
 
 const LANGUAGES = [
@@ -95,7 +95,7 @@ export function writeSample(sample, output) {
   if (sample.fixture !== GENERATED) return write(join('fixtures', name));
   const dir = mkdtempSync(join(tmpdir(), 'spdx3-large-'));
   try {
-    const made = run(join('scripts', 'gen-large-fixture.mjs'), join(dir, name), '10000');
+    const made = run(join('scripts', 'gen-yocto-like-large-sample.mjs'), join(dir, name));
     return made.status === 0 ? write(join(dir, name)) : made;
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -70,6 +70,18 @@ describe('examples', () => {
     assert.ok(frontPage().includes(`<a href="${LICENCE_REVIEW}">${LICENCE_REVIEW}</a>`));
   });
 
+  it('writes the page of the large sample from its own generator, under 8 MB', async (t) => {
+    const dir = tempDir('spdx3-example-');
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const output = join(dir, 'out.html');
+    const sample = SAMPLES.find((item) => item.file === 'yocto-like-large-sample.en.html');
+    assert.ok(sample);
+    assert.equal(writeSample(sample, output).status, 0);
+    const page = await readFile(output);
+    assert.ok(page.length < 8 * 1024 * 1024);
+    assert.match(page.toString(), /<title>[^<]*yocto-like-large-sample/);
+  });
+
   it(`writes ${CHECKED.file} with the committed checksum, under 8 MB`, async (t) => {
     const dir = tempDir('spdx3-example-');
     t.after(() => rm(dir, { recursive: true, force: true }));
