@@ -306,6 +306,16 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     return body.contains(owner.activeElement) ? owner.activeElement : null;
   }
 
+  function placeMenu(menu: HTMLElement, at: GridPoint): void {
+    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
+      const { width, height } = viewSize();
+      menu.style.left = `${inView(at.x, width, 232)}px`;
+      menu.style.top = `${inView(at.y, height, 24 + 38 * menu.children.length)}px`;
+    }
+    // The menu can be under the pointer, and a second right click would open the menu of the browser over it.
+    menu.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+
   function float(box: HTMLElement, from: Element | null): void {
     dismiss();
     const role = from instanceof HTMLElement ? from.dataset['role'] : undefined;
@@ -413,11 +423,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         item('menu-delete-row', rows > 1 ? 'deleteRows' : 'deleteRow', handlers.remove, 'trash', { count: rows });
       }
     }
-    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
-      const { width, height } = viewSize();
-      menu.style.left = `${inView(at.x, width, 232)}px`;
-      menu.style.top = `${inView(at.y, height, 24 + 38 * menu.children.length)}px`;
-    }
+    placeMenu(menu, at);
     float(menu, focusedInGrid());
     menu.querySelector('button')?.focus();
   }
@@ -652,11 +658,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         }, 'trash');
       }
     }
-    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
-      const { width, height } = viewSize();
-      menu.style.left = `${inView(at.x, width, 232)}px`;
-      menu.style.top = `${inView(at.y, height, 24 + 38 * menu.children.length)}px`;
-    }
+    placeMenu(menu, at);
     float(menu, anchor);
     menu.querySelector('button')?.focus();
   }

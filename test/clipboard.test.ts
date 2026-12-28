@@ -432,6 +432,14 @@ describe('long press', () => {
     });
   }
 
+  it('opens no menu of the browser over the menu of a row or a heading', () => {
+    for (const [target, item] of [[`${ROW} ${cellSelector('version')}`, 'menu-details'], [`${HEADING} .column-title`, 'column-menu-sort-asc']] as const) {
+      const page = open('edit', 'table');
+      page.fire(page.find(target), 'contextmenu', { clientX: 10, clientY: 20 });
+      assert.equal(page.fire(page.find(`button[data-role="${item}"]`), 'contextmenu').defaultPrevented, true);
+    }
+  });
+
   for (const first of [`${ROW} ${cellSelector('version')}`, `${HEADING} .column-title`]) {
     it(`opens no menu for two fingers, the first on ${first}`, () => {
       for (const second of [first, '.tabulator-header .tabulator-col[tabulator-field="c-version"]']) {
