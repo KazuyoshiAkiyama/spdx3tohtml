@@ -906,21 +906,18 @@ const assess = (type, relationshipType, from, to, props) => relate(from, relatio
 }, type, CI_SECURITY);
 
 assess('security_VexAffectedVulnAssessmentRelationship', 'affects', VULN.tls, [RECIPE['libaurora-tls'], PACKAGE['libaurora-tls'], PACKAGE['libaurora-http'], PACKAGE['libaurora-mqtt']], {
-  security_assessedElement: FIRMWARE,
   security_vexVersion: '1.0.0',
   security_statusNotes: 'Reachable from the gateway API when session resumption is enabled.',
   security_actionStatement: 'Disable TLS session tickets in Settings > Network, or update to firmware 3.2.1.',
   security_actionStatementTime: '2026-12-01T12:00:00Z',
 });
 assess('security_VexNotAffectedVulnAssessmentRelationship', 'doesNotAffect', VULN.json, [PACKAGE['aurora-configd'], PACKAGE['aurora-netd']], {
-  security_assessedElement: FIRMWARE,
   security_vexVersion: '1.0.0',
   security_justificationType: 'vulnerableCodeNotInExecutePath',
   security_impactStatement: 'Both daemons parse only schema-checked files written by the gateway itself.',
   security_impactStatementTime: '2026-12-01T12:00:00Z',
 });
 assess('security_VexAffectedVulnAssessmentRelationship', 'affects', VULN.json, [RECIPE['libaurora-json'], PACKAGE['libaurora-json'], SNIPPET.jsonNumber], {
-  security_assessedElement: PACKAGE['libaurora-http'],
   security_vexVersion: '1.0.0',
   security_actionStatement: 'Update libaurora-json to 4.2.1.',
 });
@@ -935,13 +932,11 @@ assess('security_VexFixedVulnAssessmentRelationship', 'fixedIn', VULN.db, [RECIP
   security_statusNotes: 'fixed-version: fixed since 5.3.6',
 });
 const CAN_FIXED = assess('security_VexFixedVulnAssessmentRelationship', 'fixedIn', VULN.can, [RECIPE['aurora-drv-can'], PACKAGE['aurora-drv-can'], FIRMWARE], {
-  security_assessedElement: FIRMWARE,
   security_vexVersion: '1.0.0',
   security_statusNotes: 'fix-file-included: 0001-can-fix-frame-length-check.patch',
 });
 relate(CAN_FIXED, 'patchedBy', CAN_PATCH, { scope: 'build' }, 'LifecycleScopedRelationship', CI_SECURITY);
 assess('security_VexUnderInvestigationVulnAssessmentRelationship', 'underInvestigationFor', VULN.updater, [RECIPE['aurora-updater'], PACKAGE['aurora-updater']], {
-  security_assessedElement: FIRMWARE,
   security_vexVersion: '1.0.0',
   security_statusNotes: 'Reproduction is in progress.',
 });
@@ -967,7 +962,7 @@ assess('security_ExploitCatalogVulnAssessmentRelationship', 'hasAssessmentFor', 
   security_catalogType: 'other', security_exploited: false,
   security_locator: 'https://aurora-devices.example.org/security/exploited-catalog',
 });
-assess('security_SsvcVulnAssessmentRelationship', 'hasAssessmentFor', VULN.tls, FIRMWARE, { security_decisionType: 'attend' });
+assess('security_SsvcVulnAssessmentRelationship', 'hasAssessmentFor', VULN.tls, FIRMWARE, { security_decisionType: 'attend', security_assessedElement: PACKAGE['libaurora-tls'] });
 assess('security_SsvcVulnAssessmentRelationship', 'hasAssessmentFor', VULN.updater, FIRMWARE, { security_decisionType: 'track' });
 
 const securityRelate = (from, type, to, more = {}) => relate(from, type, to, more, 'Relationship', CI_SECURITY);

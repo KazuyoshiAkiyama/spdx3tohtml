@@ -17904,7 +17904,6 @@
       ],
       "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "security_vexVersion": "1.0.0",
       "security_statusNotes": "Reachable from the gateway API when session resumption is enabled.",
       "security_actionStatement": "Disable TLS session tickets in Settings > Network, or update to firmware 3.2.1.",
@@ -17922,7 +17921,6 @@
       ],
       "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "security_vexVersion": "1.0.0",
       "security_justificationType": "vulnerableCodeNotInExecutePath",
       "security_impactStatement": "Both daemons parse only schema-checked files written by the gateway itself.",
@@ -17941,7 +17939,6 @@
       ],
       "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/libaurora-http",
       "security_vexVersion": "1.0.0",
       "security_actionStatement": "Update libaurora-json to 4.2.1."
     },
@@ -17990,7 +17987,6 @@
       ],
       "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "security_vexVersion": "1.0.0",
       "security_statusNotes": "fix-file-included: 0001-can-fix-frame-length-check.patch"
     },
@@ -18017,7 +18013,6 @@
       ],
       "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "security_vexVersion": "1.0.0",
       "security_statusNotes": "Reproduction is in progress."
     },
@@ -18135,7 +18130,8 @@
       ],
       "suppliedBy": "https://example.org/spdx/yocto-like-sample/agent/aurora-psirt",
       "security_publishedTime": "2026-12-01T12:00:00Z",
-      "security_decisionType": "attend"
+      "security_decisionType": "attend",
+      "security_assessedElement": "https://example.org/spdx/yocto-like-sample/package/libaurora-tls"
     },
     {
       "type": "security_SsvcVulnAssessmentRelationship",
