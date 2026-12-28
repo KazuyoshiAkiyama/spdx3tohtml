@@ -640,9 +640,10 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         close();
         handlers.add(tab);
       }, 'plus');
+      // Summary shows one of several properties, so a clear would bring up the next one.
       const isCleared = pager.rows(rows).some((row) => {
         const source = cellSource(row.cells()[column]);
-        return source !== undefined && source.key !== 'name' && !PROTECTED.has(source.key);
+        return source !== undefined && column !== 'summary' && source.key !== 'name' && !PROTECTED.has(source.key);
       });
       if (isCleared) {
         item('column-menu-clear', 'columnClear', () => {

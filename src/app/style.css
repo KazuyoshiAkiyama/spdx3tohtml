@@ -1618,6 +1618,8 @@ ul:has(> li.diff-line) { padding-left: 0; }
 
 .row-menu {
   display: flex;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
   flex-direction: column;
   min-width: 224px;
   padding: 4px;

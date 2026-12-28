@@ -25,7 +25,8 @@ async function start(root: HTMLElement): Promise<void> {
     return;
   }
   const status = root.querySelector('[role="status"]')!;
-  if (document.readyState === 'loading') await new Promise((read) => document.addEventListener('DOMContentLoaded', read));
+  // A stopped load gives no DOMContentLoaded.
+  if (document.readyState === 'loading') await new Promise((read) => document.addEventListener('readystatechange', read, { once: true }));
   try {
     if (!document.getElementById(END_ID)) throw new Error('The page is cut off');
     const parts = pagePartsIn(document), { columns, licenseTexts, vex } = parts;

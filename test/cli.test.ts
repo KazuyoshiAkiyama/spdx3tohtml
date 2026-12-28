@@ -9,6 +9,7 @@ import { loadAssets, StartError } from '../src/assets.ts';
 import { parseHTML } from 'linkedom';
 import { parseCli } from '../src/cli/args.ts';
 import { startServer } from '../src/cli/serve.ts';
+import { UNREADABLE } from '../src/html/page.ts';
 import { run } from '../src/cli/run.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, repoPath } from './fixture.ts';
@@ -261,7 +262,7 @@ describe('language', () => {
     assert.match(invalid.err(), /ja or en/);
   });
 
-  it('writes the same page in both languages apart from the lang attribute and the loading text', async () => {
+  it('writes the same page in both languages apart from the lang attribute, the loading text, and that of a cut page', async () => {
     const payload = JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'Ada' }] });
     const page = async (lang: string): Promise<string> => {
       const io = streams();
@@ -270,7 +271,7 @@ describe('language', () => {
     };
     const english = await page('en');
     assert.match(english, /<html lang="en">/);
-    assert.equal(await page('ja'), english.replace('lang="en"', 'lang="ja"').replace('Loading the document…', '文書を読み込んでいます…'));
+    assert.equal(await page('ja'), english.replace('lang="en"', 'lang="ja"').replace(UNREADABLE.en, UNREADABLE.ja).replace('Loading the document…', '文書を読み込んでいます…'));
   });
 });
 

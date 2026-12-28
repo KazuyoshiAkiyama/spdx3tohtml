@@ -174,9 +174,9 @@ The style has no limit of its own. The cited threshold covers the main-thread ti
 
 ## license-texts.json.br
 
-`pageTail` in `src/html/page.ts` writes the notices, the license texts, the graph code, the validator and the app script into one string, and `src/assets.ts` decompresses the file into one string. A V8 string has at most 536,870,888 characters on 64-bit (S1). Node.js reports the same figure as `buffer.constants.MAX_STRING_LENGTH`.
+`pageTail` in `src/html/page.ts` writes the notices, the license texts, the graph code and the validator into one string, and `src/assets.ts` decompresses the file into one string. A V8 string has at most 536,870,888 characters on 64-bit (S1). Node.js reports the same figure as `buffer.constants.MAX_STRING_LENGTH`.
 
-The test calls `pageTail` with `dist/app.js`, `dist/graph.js`, `dist/validator.js`, `dist/notices.json` and every license text, and checks the length of the result. After the split of `validator.js` it had 6,997,678 characters, 76.7 times below the limit.
+The test calls `pageTail` with `dist/graph.js`, `dist/validator.js`, `dist/notices.json` and every license text, and checks the length of the result. In 0.14.0 it has 6,188,374 characters, 86.8 times below the limit.
 
 The columns and the VEX statements of a run share that string. They come from the user, so this check cannot bound them.
 

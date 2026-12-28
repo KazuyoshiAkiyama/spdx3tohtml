@@ -244,6 +244,7 @@ describe('Clear values of the menu of a heading', () => {
     ...Array.from({ length: 1200 }, (_, at) => ({ type: 'software_Package', spdxId: `urn:p${at}`, name: `p${at}`, software_packageVersion: `${at}`, comment: at < 3 ? 'kept' : 'gone' })),
     { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v', to: ['urn:p1'], relationshipType: 'fixedIn', comment: 'read-only' },
     { type: 'Relationship', spdxId: 'urn:s', from: 'urn:p1', to: ['urn:p2', 'urn:p3'], relationshipType: 'contains', comment: 'two rows' },
+    { type: 'Annotation', spdxId: 'urn:n', subject: 'urn:p1', annotationType: 'other', statement: 'shown', comment: 'hidden' },
   ] });
   const menuOf = (page: ReturnType<typeof open>, column: string): HTMLElement | null => {
     page.fire(page.find(`.tabulator-header button[data-column="${column}"]`).parentElement as Element, 'contextmenu');
@@ -254,7 +255,7 @@ describe('Clear values of the menu of a heading', () => {
   it('asks, then clears the shown rows of all pages in one step of Undo', () => {
     const page = open({ source: SOURCE });
     page.fire(menuOf(page, 'version')!, 'click');
-    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /1200 elements/);
+    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /lose a value: 1200/);
     page.click('[data-role="confirm-cancel"]');
     assert.equal(having(page, 'software_packageVersion'), 1200);
     page.fire(menuOf(page, 'version')!, 'click');
@@ -277,7 +278,7 @@ describe('Clear values of the menu of a heading', () => {
     const page = open({ source: SOURCE });
     page.tab('relationships');
     page.fire(menuOf(page, 'comment')!, 'click');
-    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /1 elements/);
+    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /lose a value: 1\./);
     page.click('[data-role="confirm-yes"]');
     assert.deepEqual(page.objects().filter((element) => 'comment' in element && 'from' in element).map((element) => element['spdxId']), ['urn:r']);
   });
@@ -285,6 +286,8 @@ describe('Clear values of the menu of a heading', () => {
   it('is not there for a name, an id, a type or a column that no property holds, and not in View mode', () => {
     const page = open({ source: SOURCE });
     for (const column of ['name', 'id', 'type', 'dependencyCount']) assert.equal(menuOf(page, column), null, column);
+    page.tab('other');
+    assert.equal(menuOf(page, 'summary'), null);
     assert.equal(menuOf(open({ source: SOURCE, mode: 'view' }), 'version'), null);
   });
 });

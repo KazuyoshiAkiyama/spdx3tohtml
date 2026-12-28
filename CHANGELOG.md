@@ -11,7 +11,7 @@ The page and the command run on a kernel in WebAssembly, written in Rust. The pa
 - The page needs WebAssembly. Every browser that 0.13.0 supported has it, unless a policy turns it off. The page then says so. If a server sends a `Content-Security-Policy` header with the page, that header must allow `'wasm-unsafe-eval'` in `script-src`. The page no longer needs `worker-src blob:`.
 - The command and `convert` need WebAssembly in Node.js. They do not run with `--jitless`. Under a limit of the address space (`ulimit -v`), allow about 12 GB for each conversion that runs at once. Where the kernel cannot start, the command says why and exits with code 3.
 - The command refuses these inputs with exit code 2. 0.13.0 converted them.
-  - An object in `@graph` that has a property twice. 0.13.0 kept the last value and warned.
+  - An object in `@graph` that has a property twice. 0.13.0 kept the last value without a warning.
   - More than 64 levels of objects and arrays inside each other. The limit was 2,000.
   - More than 4 MiB in one property, 32 KiB in an id, 64 characters in a number, or 1,024 bytes in a property name.
   - More than 256 properties or 100 types in an object, 4,096 different property names in a document, or 512 MB in one object of `@graph`.
@@ -92,7 +92,7 @@ The page and the command run on a kernel in WebAssembly, written in Rust. The pa
 
 - Packages, Vulnerabilities, Files, Licenses, and Other show the comment of the element in a column, as Relationships did. The cell shows the first line. The details panel and a copy of the cell have the whole comment. A configuration file that lists the columns of a table shows the column only when it lists `comment`.
 - The menu that a right-click on a column heading opens has **Sort ascending**, **Sort descending**, **Copy column**, and **Show or hide columns**, and **Clear filter** when the column has a filter. **Copy column** copies the values of all pages of the table, as **Select column** and Ctrl+C do.
-- In Edit mode, the same menu has **Clear values**. It removes the values of the column from the rows that the table shows, on all pages. The page asks first and says how many elements lose a value. Names, ids, types, required values, and read-only elements stay. One **Undo** brings all values back.
+- In Edit mode, the same menu has **Clear values**. It removes the values of the column from the rows that the table shows, on all pages. The page asks first and says how many elements lose a value. Names, ids, types, required values, and read-only elements stay. The menu has it for a column that shows one property of the element of the row, so not for licenses, counts, package URLs, or CPE. One **Undo** brings all values back.
 - In Edit mode, the same menu has **Add row**. It does the same as the **Add row** icon of the status line, also on a tab with no rows.
 
 ### Changed
@@ -122,7 +122,7 @@ The page and the command run on a kernel in WebAssembly, written in Rust. The pa
 
 - Japanese text says 文書, 要素, 関係, プロパティ, and 詳細パネル in place of ドキュメント, Element, Relationship, Property, and 詳細欄. The names of SPDX properties and classes stay in English.
 - While the page opens, it names each step, such as `Preparing the tables… (step 2 of 2)`, in place of `Reading part 3 of 40…`.
-- A page that is damaged or cut off says `Cannot read the input. The file is damaged or cut off. Get it again`. In 0.13.0 a page whose download stopped early said that it was loading, without end.
+- A page that is damaged or cut off says `Cannot read the input. The file is damaged or cut off. Get it again`. In 0.13.0 a file that was cut off said that it was loading, without end. A page that comes straight from a server whose connection breaks still says so.
 - The details panel of a page with `--view table` lists the names of the related elements, and a click on one goes to it. In 0.13.0 it gave only their number for each type of relationship.
 - An error in the input gives its place, such as `The input is not JSON, at byte 67` or `Each item of @graph must be an object, and item 2 is not`. The place follows the text of 0.13.0, except for a repeated key of the root, whose message is new.
 - A root key that is a whole number is accepted after other keys. It goes before them in the page and in each export, as in `JSON.parse`.

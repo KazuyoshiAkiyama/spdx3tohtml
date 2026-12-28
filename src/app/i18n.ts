@@ -1,4 +1,4 @@
-import type { Lang, Views } from '../html/page.ts';
+import { UNREADABLE, type Lang, type Views } from '../html/page.ts';
 
 const en = {
   product: 'spdx3tohtml',
@@ -144,7 +144,7 @@ const en = {
   openPrepare: 'Preparing the tables',
   openReadOlder: 'Reading the older document',
   openCompare: 'Comparing the documents',
-  unreadable: 'Cannot read the input. The file is damaged or cut off. Get it again',
+  unreadable: UNREADABLE.en,
   oldBrowser: 'This browser cannot open or export this page. Open it in a newer browser',
   noWebAssembly: 'This page needs WebAssembly, and it is not available here. Open the page in a newer browser, or turn WebAssembly on. If the page is part of a website, ask its operator to allow WebAssembly',
   stopped: 'The page stopped because of a fault or because the memory was full. Reload it to go on. Changes that were not exported are lost',
@@ -346,9 +346,10 @@ const en = {
   columnCopy: 'Copy column',
   columnClear: 'Clear values…',
   columnClearTitle: 'Clear the values of {column}',
-  columnClearAsk: 'This removes the values of {count} elements in the rows that the table shows now, on all pages. Required values and read-only elements stay. Undo brings the values back.',
+  columnClearAsk: 'This removes the values from the rows that the table shows now, on all pages. Elements that lose a value: {count}. Required values and read-only elements stay. Undo brings the values back.',
   columnClearNothing: 'The rows have no value in this column that can be removed.',
-  columnCleared: 'Removed the values of {count} elements.',
+  columnCleared: 'Cleared values: {count}.',
+  columnClearYes: 'Clear',
   columnsPickMenu: 'Show or hide columns…',
   columnHide: 'Hide column',
   columnSelect: 'Select column',
@@ -543,7 +544,7 @@ const ja: Catalog = {
   openPrepare: '表を準備しています',
   openReadOlder: '古い文書を読み込んでいます',
   openCompare: '文書を比較しています',
-  unreadable: '入力を読めません。ファイルが壊れているか、途中で切れています。もう一度入手してください',
+  unreadable: UNREADABLE.ja,
   oldBrowser: 'このブラウザではこのページを開くこともエクスポートすることもできません。新しいブラウザで開いてください',
   noWebAssembly: 'このページには WebAssembly が必要ですが、ここでは使えません。新しいブラウザで開くか、WebAssembly を有効にしてください。ウェブサイトの一部として表示されている場合は、サイトの管理者に WebAssembly の許可を依頼してください',
   stopped: '不具合またはメモリ不足のため、ページが停止しました。続けるには再読み込みしてください。エクスポートしていない変更は失われます',
@@ -748,6 +749,7 @@ const ja: Catalog = {
   columnClearAsk: 'いま表に表示している行(全ページ)の要素 {count} 件から値を消します。必須の値と読み取り専用の要素はそのまま残ります。元に戻す操作で値を戻せます。',
   columnClearNothing: 'この列に、消せる値がある行はありません。',
   columnCleared: '要素 {count} 件の値を消しました。',
+  columnClearYes: 'クリア',
   columnsPickMenu: '列の表示と非表示…',
   columnHide: '列を隠す',
   columnSelect: '列を選択',

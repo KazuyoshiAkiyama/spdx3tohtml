@@ -142,7 +142,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
       state.edit(() => edits.clear(found), () => true);
       page.report(null);
       page.notify(text(lang(), 'columnCleared', { count }));
-    }))));
+    }), 'columnClearYes')));
   }
 
   function askRootElements([node, ...rest]: readonly number[]): void {

@@ -30,9 +30,14 @@ export interface PageInput {
 // The last element, which a page that is cut off lacks.
 export const END_ID = 'page-end';
 
+export const UNREADABLE: Record<Lang, string> = {
+  en: 'Cannot read the input. The file is damaged or cut off. Get it again',
+  ja: '入力を読めません。ファイルが壊れているか、途中で切れています。もう一度入手してください',
+};
+
 const LOADING: Record<Lang, string> = { en: 'Loading the document…', ja: '文書を読み込んでいます…' };
 
-// The page until the image of its document. The program comes before the data, so that it can say that a page is cut off. `kernel` is the module as gzip in base64.
+// The page until the image of its document. The program comes before the data, so that it can say that a page is cut off. The first script says it when the style or the program is cut. `kernel` is the module as gzip in base64.
 export function pageStart(input: PageInput, kernel: string): string {
   const lang = input.lang ?? 'en';
   return `<!DOCTYPE html>
@@ -42,6 +47,7 @@ export function pageStart(input: PageInput, kernel: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtmlText(input.title)}</title>${input.icon ? `\n<link rel="icon" href="${escapeHtmlText(input.icon)}">` : ''}
 <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
+<script>addEventListener('load', () => { if (!document.getElementById('${END_ID}')) document.body.textContent = '${UNREADABLE[lang]}'; });</script>
 <style>${escapeEmbeddedSource(input.css)}</style>
 </head>
 <body>

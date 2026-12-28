@@ -1,6 +1,6 @@
 import type { DeleteImpact, RootCandidate } from '../model/edit.ts';
 import type { Lang } from '../html/page.ts';
-import { text } from './i18n.ts';
+import { text, type CopyKey } from './i18n.ts';
 import { push, type Question } from './question-dialog.ts';
 
 interface NamingObject {
@@ -204,8 +204,8 @@ export function buildRootDialog(owner: Document, lang: () => Lang): RootDialog {
   };
 }
 
-export function deleteQuestion(title: (lang: Lang) => string, message: (lang: Lang) => string, yes: () => void): Question {
-  return { words: (lang) => ({ title: title(lang), message: message(lang), no: text(lang, 'cancel'), yes: text(lang, 'deleteConfirm'), primary: true }), yes };
+export function deleteQuestion(title: (lang: Lang) => string, message: (lang: Lang) => string, yes: () => void, label: CopyKey = 'deleteConfirm'): Question {
+  return { words: (lang) => ({ title: title(lang), message: message(lang), no: text(lang, 'cancel'), yes: text(lang, label), primary: true }), yes };
 }
 
 export function confirmText(impact: DeleteImpact, lang: Lang): string {

@@ -1,9 +1,11 @@
-// Stops the kernel in a later click, and where WebAssembly is off at the start, and makes an edit that it refuses, and checks that the page says so. Also checks that the hashes get their random number first, and that a page of --serve opens.
+// Stops the kernel in a later click, and where WebAssembly is off at the start, and makes an edit that it refuses, and checks that the page says so. Cuts the page at three places. Also checks that the hashes get their random number first, and that a page of --serve opens.
 // usage: node scripts/kernel-trap.mjs <page.html>, of the command with --view table
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { trackPending, waitForRender } from './wait-for-render.mjs';
 
@@ -49,6 +51,18 @@ const appText = (page) => page.locator('#app').innerText();
   await page.keyboard.press('Escape');
   await waitForRender(page);
   expect('the cell after it', before, await cell.innerText());
+}
+{
+  const html = readFileSync(resolve(process.argv[2]), 'latin1'), folder = mkdtempSync(join(tmpdir(), 'spdx3-cut-')), file = join(folder, 'cut.html');
+  for (const [where, mark] of [['style', '<style>'], ['program', '<script id="app-script">'], ['document', 'id="image">']]) {
+    writeFileSync(file, html.slice(0, html.indexOf(mark) + 2000), 'latin1');
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL(file).href);
+    await page.waitForFunction(() => /^Cannot/.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {});
+    expect(`a page that is cut in the ${where}`, 'Cannot read the input. The file is damaged or cut off. Get it again', (await page.locator('body').innerText()).trim());
+    await page.close();
+  }
+  rmSync(folder, { recursive: true });
 }
 {
   const page = await browser.newPage();

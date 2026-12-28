@@ -37,7 +37,7 @@ describe('the size of the files that the page embeds', () => {
     const tail = pageTail({
       title: '',
       css: '',
-      js: readFileSync(repoPath('dist', 'app.js'), 'utf8'),
+      js: '',
       graph: readFileSync(repoPath('dist', COST.graph.file), 'utf8'),
       validator: readFileSync(repoPath('dist', COST.validator.file), 'utf8'),
       notices: readFileSync(repoPath('dist', 'notices.json'), 'utf8'),
