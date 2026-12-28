@@ -521,7 +521,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (!host.contains(owner.activeElement) && (selectsTextElsewhere() || !spansCells())) return;
     const lines = copied();
     if (!event.clipboardData || table.getRanges().length === 0) return;
-    if (lines === null && owner.getSelection()?.toString().trim()) return;
+    if (lines === null && selectsTextElsewhere()) return;
     event.preventDefault();
     if (lines === null) return;
     const clip = clipOf(lines);
