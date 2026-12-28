@@ -445,7 +445,7 @@ const FIRMWARE = element('software_Package', 'package/aurora-edge-gateway-firmwa
   builtTime: BUILD_ENDED,
   validUntilTime: '2031-11-20T00:00:00Z',
   supportLevel: ['support'],
-  verifiedUsing: [hash('sha256', sha256('aurora-gateway-3.2.0')), hash('sha512', sha512('aurora-gateway-3.2.0'))],
+  verifiedUsing: [hash('sha256', sha256('aurora-gateway-3.2.0.img')), hash('sha512', sha512('aurora-gateway-3.2.0.img'))],
   externalIdentifier: [
     externalId('packageUrl', 'pkg:generic/aurora-example/aurora-edge-gateway-firmware@3.2.0'),
     externalId('cpe23', 'cpe:2.3:o:aurora-example:aurora_edge_gateway_firmware:3.2.0:*:*:*:*:*:*:*', { issuingAuthority: 'Synthetic; not registered in any CPE dictionary.' }),
@@ -511,7 +511,7 @@ const MODEL = element('ai_AIPackage', 'ai/aurora-detect', {
   suppliedBy: ORG.aurora,
   originatedBy: [ORG.aurora],
   releaseTime: '2026-10-30T12:00:00Z',
-  verifiedUsing: [hash('sha256', sha256('aurora-detect@2.1.0'))],
+  verifiedUsing: [hash('sha256', sha256('aurora-detect-2.1.0.tflite'))],
   ai_typeOfModel: ['single-stage object detector', 'convolutional neural network'],
   ai_domain: ['computer vision', 'industrial safety'],
   ai_autonomyType: 'no',
