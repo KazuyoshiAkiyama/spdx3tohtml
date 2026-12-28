@@ -524,16 +524,22 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     holder.setAttribute('aria-activedescendant', ACTIVE_CELL);
   }
 
+  function isRowSeen(holder: HTMLElement, row: TabulatorRow): boolean {
+    const box = row.getElement().getBoundingClientRect(), top = holder.getBoundingClientRect().top;
+    return row.getElement().isConnected && box.bottom > top && box.top < top + holder.clientHeight;
+  }
+
   // The table can be scrolled away from the active cell, and the keys would then start out of view.
   async function showActiveCell(holder: HTMLElement): Promise<void> {
     const at = activeCell();
     if (!at) return;
     const element = at.cell.getElement(), view = holder.getBoundingClientRect();
-    const row = element.getBoundingClientRect();
-    if (!element.isConnected || row.bottom <= view.top || row.top >= view.top + holder.clientHeight) await table.scrollToRow(at.row, 'center', false);
+    if (!isRowSeen(holder, at.row)) await table.scrollToRow(at.row, 'center', false);
     const cell = element.getBoundingClientRect();
+    const frozen = at.row.getElement().querySelectorAll('.tabulator-frozen');
+    const left = Math.max(view.left, ...[...frozen].map((one) => one.getBoundingClientRect().right));
     // Without the last argument Tabulator takes a column near the left end as shown, however far the table is scrolled.
-    if (cell.right <= view.left || cell.left >= view.left + holder.clientWidth) await table.scrollToColumn(at.cell.getField(), 'middle', true);
+    if (!element.classList.contains('tabulator-frozen') && (cell.right <= left || cell.left >= view.left + holder.clientWidth)) await table.scrollToColumn(at.cell.getField(), 'middle', true);
     nameActiveCell();
   }
 
@@ -547,6 +553,8 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (!isInside && !keepsScroll) return () => {};
     const key = isInside ? active.closest<HTMLElement>('.tabulator-row')?.dataset['key'] : undefined;
     const at = activeCell();
+    const focused = shownRow(key) || at?.row;
+    const wasSeen = focused !== undefined && isRowSeen(holder, focused);
     const place = at ? table.getRows().indexOf(at.row) : -1;
     const cellKey = at?.row.getData().key;
     const field = at?.cell.getField() ?? '';
@@ -564,10 +572,9 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       if (!target) return;
       // The new data can have another order, and then the row is out of view.
       // Tabulator counts a row at an edge as out of view too, and its scroll moves the table to the left end.
-      const box = target.getElement().getBoundingClientRect();
-      const top = holder.getBoundingClientRect().top;
-      const seen = target.getElement().isConnected && box.bottom > top && box.top < top + holder.clientHeight;
-      void Promise.resolve(seen ? undefined : table.scrollToRow(target, 'center', false)).catch(() => undefined).then(() => {
+      // A row that was out of view before stays so: the user had scrolled away from it.
+      const stays = isRowSeen(holder, target) || (keepsScroll && !wasSeen);
+      void Promise.resolve(stays ? undefined : table.scrollToRow(target, 'center', false)).catch(() => undefined).then(() => {
         nameActiveCell();
         if (row && owner.activeElement === holder) row.getElement().focus({ preventScroll: true });
       });
@@ -622,11 +629,20 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     return () => handlers.focusBeyondPage(step, column);
   }
 
+  // Focus also comes back from a dialog, a menu, or another window, and the table must stay where it is then.
+  let isTabbing = false;
+  const onTab = (event: KeyboardEvent): void => {
+    if (event.key !== 'Tab') return;
+    isTabbing = true;
+    setTimeout(() => { isTabbing = false; });
+  };
+  owner.addEventListener('keydown', onTab, true);
+
   host.addEventListener('focusin', (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
     if (target === tableHolder()) {
-      if (target.matches(':focus-visible')) void showActiveCell(target).catch(() => undefined);
+      if (isTabbing) void showActiveCell(target).catch(() => undefined);
       return;
     }
     const row = target.closest<HTMLElement>('.tabulator-tableholder .tabulator-row');
@@ -687,7 +703,9 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       if (!row) return;
       // The active cell comes along, or the grid would take the focus out of view.
       const cell = row.getCell(column === undefined ? activeCell()?.cell.getField() ?? '' : `${FIELD_PREFIX}${column}`);
-      if (cell) table.getRanges()[0]?.setBounds(cell, cell);
+      // Several selected cells stay selected, for a copy.
+      const range = table.getRanges()[0];
+      if (cell && (column !== undefined || !range || range.getRows().length * range.getColumns().length < 2)) range?.setBounds(cell, cell);
       nameActiveCell();
       if (!focus) return;
       if (cell && column !== undefined) tableHolder()?.focus({ preventScroll: true });
@@ -857,6 +875,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     scrollLeft: () => restore ?? tableHolder()?.scrollLeft ?? 0,
     destroy() {
       owner.removeEventListener('copy', onCopy);
+      owner.removeEventListener('keydown', onTab, true);
       table.destroy();
     },
   };

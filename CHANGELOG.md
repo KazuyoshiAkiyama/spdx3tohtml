@@ -156,7 +156,7 @@ The page, the command, and the documents use one plain word for each thing, in E
 - A relationship with very many licenses no longer slows the tables. One with 50,000 declared licenses took 3.7 s.
 - When you choose the root elements of a collection after a delete, the page no longer replaces a `rootElement` that has a read-only element written inside it. The page keeps the value and says that elements of the Security profile are read-only. In 0.13.0 the page replaced the value, and that element was lost without a message.
 - An export that fails says so, with the reason. Before, nothing happened on the page. When the chosen file cannot be written, the page also says that the browser was asked to download the page instead.
-- The table stays at its place when an edit or its Undo changes the rows. Before, a table went back to its first row when the focus was outside it, such as after a click on **Undo**. The active cell stays in view too: a jump to a row, such as from a vulnerability of a package, moves it to that row, so the Tab key and the arrow keys go on from there. If you scrolled the active cell out of view, the Tab key into the table brings it back into view.
+- The table stays at its place when an edit or its Undo changes the rows. Before, a table went back to its first row when the focus was outside it, such as after a click on **Undo**. The active cell stays in view too: a jump to a row, such as from a vulnerability of a package, moves it to that row, so the Tab key and the arrow keys go on from there. If you scrolled the active cell out of view, the Tab key into the table brings it back into view. The table stays where it is when the focus only returns to it, such as from a closed dialog or another window.
 
 ## 0.13.0 - 2026-12-25
 

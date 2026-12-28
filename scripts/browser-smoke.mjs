@@ -3050,6 +3050,21 @@ async function tableRows(page, name, shotPrefix) {
     return cell !== undefined && cell.bottom > box.top && cell.top < box.bottom;
   });
   if (!isCellSeen) fail('Undo of a deleted last row left the active cell out of view');
+  await page.focus('.tabulator-tableholder');
+  await page.keyboard.press('Shift+F10');
+  await waitForRender(page);
+  if ((await page.locator('[data-role="menu-delete-row"]').count()) !== 1) fail('Shift+F10 on the grid opened no row menu');
+  await page.locator('.tabulator-tableholder').evaluate((box) => { box.scrollTop = 0; });
+  await waitForRender(page);
+  await page.keyboard.press('Escape');
+  await waitForRender(page);
+  if (!(await page.locator('.tabulator-tableholder').evaluate((box) => box === document.activeElement))) fail('a closed row menu did not give the focus back to the grid');
+  if ((await place()).top !== 0) fail('the focus that came back from a closed menu moved the table');
+  await page.keyboard.press('Tab');
+  await waitForRender(page);
+  await page.keyboard.press('Shift+Tab');
+  await waitForRender(page);
+  if ((await place()).top === 0) fail('the Tab key into the grid left the active cell out of view');
   if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail('Undo left the last file deleted');
   ran.push('place');
 
