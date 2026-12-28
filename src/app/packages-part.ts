@@ -51,6 +51,8 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   // The cards of each open place.
   const open = new Map<string, List>();
   let chosen: { path: string; item: Item; members: Record<Section, Member[]>; ties: Record<'needs' | 'neededBy', Tie[]>; shown: Record<Part, number> } | null = null;
+  // How far the details of each element were open and scrolled, for the way back to them and after an edit.
+  const left = new Map<number, { shown: Record<Part, number>; top: number }>();
   let rows = new Map<string, HTMLElement>(), marked: HTMLElement | undefined;
 
   function ask(path: string, from: number): List {
@@ -74,9 +76,16 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return found;
   }
 
+  function leave(): void {
+    if (chosen) left.set(chosen.item.node, { shown: chosen.shown, top: detailsHost.scrollTop });
+    chosen = null;
+  }
+
   function choose(path: string, item: Item): void {
-    if (chosen?.item.card !== item.card) detailsHost.scrollTop = 0;
-    chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, shown: { ...FIRST_SHOWN } };
+    leave();
+    const { shown, top } = left.get(item.node) ?? { shown: { ...FIRST_SHOWN }, top: 0 };
+    page.afterDrawing(() => { detailsHost.scrollTop = top; });
+    chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, shown };
   }
 
   // Opens the cards above a card, and shows it. The way ends with the card.
@@ -102,10 +111,10 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       const roots = ask(ROOTS, 0), [only] = roots.items;
       open.set(ROOTS, roots);
       if (roots.total === 1 && only) open.set(`/${only.card}`, ask(`/${only.card}`, 0));
-      chosen = null;
+      leave();
     }
     const card = selected === null ? null : cardOf(side, selected);
-    if (card === null) chosen = null;
+    if (card === null) leave();
     else if (chosen?.item.card !== card) {
       const way = pathTo(side, card);
       openWay(reach(ROOTS, way[0]!) ? ROOTS : OUTSIDE, way);
@@ -164,7 +173,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       if (isFound) {
         // The way to the card shows only without the search.
         state.change({ query: '' });
-        chosen = null;
+        leave();
         page.afterDrawing(() => { if (chosen) rows.get(chosen.path)?.focus(); });
       } else choose(path, item);
       state.select(item.node);

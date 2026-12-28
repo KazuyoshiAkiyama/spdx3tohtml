@@ -206,6 +206,22 @@ describe('the details of a card', () => {
     assert.deepEqual([page.chosen(), page.find<HTMLInputElement>('input[data-role="search"]').value], [['app'], '']);
   });
 
+  it('stay open and scrolled after a way to another card and back, and after an edit', () => {
+    const many = Array.from({ length: 9 }, (_, at) => `p${at}`), page = open(documentOf([packaged('lib'), ...many.map((id) => packaged(id)), ...many.map((id) => joins(id, 'dependsOn', 'lib'))], 'p0'), '#page=packages&el=urn%3Alib', { mode: 'edit' });
+    const pane = page.find('[data-role="card-details"]'), state = (): unknown[] => [page.chosen(), page.details()['Needed by 9']?.length, pane.scrollTop];
+    page.click('button[data-role="card-members-more"]');
+    pane.scrollTop = 70;
+    page.fire(page.root.querySelectorAll('[data-role="card-tie-card"]')[6]!, 'click');
+    assert.deepEqual(state(), [['p6'], undefined, 0]);
+    page.past.back();
+    assert.deepEqual(state(), [['lib'], 9, 70]);
+    const name = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]');
+    name.value = 'lib2';
+    page.fire(name, 'change');
+    assert.equal(page.find('.card-details h2').textContent, 'lib2');
+    assert.deepEqual(state(), [['lib2'], 9, 70]);
+  });
+
   it('start with 5 cards that need the chosen one', () => {
     const many = Array.from({ length: 120 }, (_, at) => `p${String(at).padStart(3, '0')}`), page = open(documentOf([packaged('lib'), ...many.map((id) => packaged(id)), ...many.map((id) => joins(id, 'dependsOn', 'lib'))], 'p000'), '#page=packages&el=urn%3Alib');
     assert.equal(page.details()['Needed by 120']!.length, 5);

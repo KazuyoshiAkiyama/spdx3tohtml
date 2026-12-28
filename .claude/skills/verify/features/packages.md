@@ -42,7 +42,7 @@ Handles: `[data-role="card-tree"]`, `[data-role="card-row"]` with `data-path`, `
 ## Gotchas
 
 - The open and closed cards are not in the address. A reload opens only the way to the chosen card.
-- An edit or Undo makes the cards anew, so the cards that were open close. The chosen card stays chosen.
+- An edit or Undo makes the cards anew, so the cards that were open close. The chosen card stays chosen, unless Undo or Redo selects the element that it brings back. The lists of its details stay open and scrolled, also after a way to another card and back.
 - The facts are the cells of the row in the Packages tab, so an edit changes both. A DatasetPackage has its row in the tab **Other**, which has no column for its supplier, its licenses, or its package URL.
 - The type filter and the scope do not change the package tree.
 - On a screen narrower than 720 pixels the details lie below the tree.
