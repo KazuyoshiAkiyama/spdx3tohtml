@@ -199,7 +199,15 @@ const VECTORS = [
   ['AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H', 5.5, 'medium'], ['AV:P/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N', 2.4, 'low'],
 ];
 const FLAWS = ['Out-of-bounds read while parsing a header', 'Use after free when a connection closes early', 'Integer overflow in a length field', 'Missing check of a file name', 'Race between two requests', 'Unbounded recursion on nested input', 'Uninitialized memory in an error path'];
-const JUSTIFICATIONS = ['componentNotPresent', 'vulnerableCodeNotPresent', 'vulnerableCodeCannotBeControlledByAdversary', 'vulnerableCodeNotInExecutePath', 'inlineMitigationsAlreadyExist'];
+// Why a flaw does not affect the image: the note, the justification, and the statement that belong together.
+const REASONS = [
+  ['cpe-incorrect', 'vulnerableCodeNotPresent', 'The flaw is in another product with the same name.'],
+  ['not-applicable-config', 'vulnerableCodeNotPresent', 'The recipe builds without the part that has the flaw.'],
+  ['not-applicable-platform', 'vulnerableCodeNotPresent', 'The flaw is in code for another platform, which the recipe leaves out.'],
+  ['not-applicable-config', 'vulnerableCodeNotInExecutePath', 'With the configuration of the cockpit, nothing calls the code that has the flaw.'],
+  ['not-applicable-config', 'vulnerableCodeCannotBeControlledByAdversary', 'Only signed files of the image reach the code that has the flaw.'],
+  ['not-applicable-config', 'inlineMitigationsAlreadyExist', 'The recipe turns on a check that stops the flaw.'],
+];
 const STATUSES = ['patched', 'notAffected', 'upgraded', 'affected', 'patched', 'notAffected', 'underInvestigation'];
 const buildable = [...RECIPES.values()].filter(({ kind }) => !['group', 'native'].includes(kind)).map(({ name }) => name);
 const HUBS = [LIBC, 'meridian-kernel', 'libsec-tls', 'libnet-http', 'libsys-base'];
@@ -393,7 +401,10 @@ VULNERABILITIES.forEach(({ number, statements }, index) => {
       relate(fix, 'patchedBy', PATCHES.get(`${name} ${number}`), { scope: 'build' }, 'LifecycleScopedRelationship', CI_SECURITY);
     }
     if (status === 'upgraded') vex('Fixed', 'fixedIn', node, to, { security_statusNotes: `fixed-version: fixed before ${RECIPES.get(name).version}` });
-    if (status === 'notAffected') vex('NotAffected', 'doesNotAffect', node, to, { security_statusNotes: pick(`note ${number}`, ['not-applicable-config', 'not-applicable-platform', 'cpe-incorrect']), security_justificationType: pick(`justification ${number}`, JUSTIFICATIONS), security_impactStatement: 'The cockpit does not reach the code of this flaw.' });
+    if (status === 'notAffected') {
+      const [note, justification, impact] = pick(`reason ${number} ${name}`, REASONS);
+      vex('NotAffected', 'doesNotAffect', node, to, { security_statusNotes: note, security_justificationType: justification, security_impactStatement: impact });
+    }
     if (status === 'affected') vex('Affected', 'affects', node, to, { security_actionStatement: `Update ${name} with the next release of the cockpit.`, security_actionStatementTime: ASSESSED });
     if (status === 'underInvestigation') vex('UnderInvestigation', 'underInvestigationFor', node, to, { security_statusNotes: 'Reproduction is in progress.' });
   }
