@@ -1816,7 +1816,6 @@ ul:has(> li.diff-line) { padding-left: 0; }
 
 .document-tab .chip { max-width: 100%; margin-bottom: 2px; }
 
-.menu-cell { text-align: center; }
 
 .tabulator-row .tabulator-cell.cell-mono { font-family: var(--mono); font-size: 0.93em; }
 
@@ -1859,6 +1858,8 @@ ul:has(> li.diff-line) { padding-left: 0; }
 }
 
 .tabulator-row .tabulator-cell.tabulator-frozen { background: inherit; }
+
+.tabulator-row .tabulator-cell.menu-cell { padding: 6px 0; text-align: center; text-overflow: clip; }
 
 .tabulator .tabulator-header .tabulator-col.tabulator-frozen { background: var(--panel); }
 
