@@ -38,11 +38,11 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   const say = (key: CopyKey, vars?: Record<string, string | number>): string => text(page.lang(), key, vars);
 
   // The numbers of the cards are those of one version, so another version starts anew.
-  let version = -1, facts: CardFacts, drawnKey = '';
+  let version = -1, facts: CardFacts, treeKey = '', detailsKey = '';
   // The cards of each open place.
   const open = new Map<string, List>();
   let chosen: { path: string; item: Item; members: Record<Section, Member[]>; shown: Record<Section, number> } | null = null;
-  let rows = new Map<string, HTMLElement>();
+  let rows = new Map<string, HTMLElement>(), marked: HTMLElement | undefined;
 
   function ask(path: string, from: number): List {
     if (path === ROOTS) return topCards(side, from, STEP);
@@ -70,16 +70,16 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     chosen = { path, item, members: sectionsOf(side, item.card), shown: { installed: STEP, build: STEP, sources: STEP, distribution: STEP } };
   }
 
-  // Opens the shortest way to a card.
-  function chooseByWay(card: number): void {
-    const way = pathTo(side, card);
-    let path = reach(ROOTS, way[0]!) ? ROOTS : OUTSIDE, item: Item | undefined;
+  // Opens the cards above a card, and shows it. The way ends with the card.
+  function openWay(list: string, way: readonly number[]): void {
+    let path = list, item: Item | undefined;
     for (const step of way) {
       item = reach(path, step);
       path = `${path}/${step}`;
     }
     if (!item) throw new Error('The tree does not have the way to its card');
     choose(path, item);
+    treeKey = '';
     page.afterDrawing(() => rows.get(path)?.scrollIntoView({ block: 'nearest' }));
   }
 
@@ -97,13 +97,16 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     }
     const card = selected === null ? null : cardOf(side, selected);
     if (card === null) chosen = null;
-    else if (chosen?.item.card !== card) chooseByWay(card);
+    else if (chosen?.item.card !== card) {
+      const way = pathTo(side, card);
+      openWay(reach(ROOTS, way[0]!) ? ROOTS : OUTSIDE, way);
+    }
   }
 
   const focusRow = (path: string): void => page.afterDrawing(() => rows.get(path)?.focus());
   const redrawing = (change: () => void): (() => void) => drawing(() => {
     change();
-    drawnKey = '';
+    treeKey = '';
   });
 
   function row({ path, level, size, at, mark, act, toggle }: RowParts, content: readonly HTMLElement[]): HTMLElement {
@@ -154,7 +157,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       state.select(item.node);
     });
     const made = row({ ...place, path, act, mark: isBack ? '↻' : canOpen ? (open.has(path) ? '▾' : '▸') : isFound ? '' : '·', toggle: canOpen ? toggled(path) : undefined }, [box, ...notes.map((note) => el(owner, 'span', { className: 'card-note', text: note }))]);
-    made.setAttribute('aria-selected', String(isFound ? chosen?.item.card === item.card : chosen?.path === path));
+    made.setAttribute('aria-selected', 'false');
     return made;
   }
 
@@ -189,12 +192,19 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     }
   }
 
+  function markChosen(query: string): void {
+    marked?.setAttribute('aria-selected', 'false');
+    marked = chosen ? rows.get(query === '' ? chosen.path : `${searchPath(query)}/${chosen.item.card}`) : undefined;
+    marked?.setAttribute('aria-selected', 'true');
+  }
+
   function drawTree(query: string): void {
     const path = query === '' ? ROOTS : searchPath(query), { cards, idleRecipes, unusedSources } = facts, list = open.get(path) ?? ask(path, 0);
     open.set(path, list);
     rows = new Map();
     const parts: HTMLElement[] = [], tree = el(owner, 'div', { dataRole: 'card-tree' });
     fill(tree, path, list);
+    markChosen(query);
     if (rows.size > 0) {
       tree.setAttribute('role', 'tree');
       tree.setAttribute('aria-label', say('packagesView'));
@@ -247,7 +257,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       list.append(...all.slice(0, count).map(memberRow));
       part.append(title, list);
       if (count < all.length) {
-        part.append(action(owner, 'card-members-more', say('cardsMore', { count: all.length - count }), redrawing(() => {
+        part.append(action(owner, 'card-members-more', say('cardsMore', { count: all.length - count }), drawing(() => {
           shown[section] += STEP;
           page.afterDrawing(() => detailsHost.querySelectorAll<HTMLElement>(`[data-section="${section}"] [data-role="card-member-row"]`)[count]?.focus());
         }), 'link'));
@@ -260,11 +270,13 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     draw(): void {
       if (page.screen().page.kind !== 'packages') return;
       settle();
-      const { selected, query } = state.view(), wanted = query.trim(), key = JSON.stringify([version, page.lang(), selected, wanted, chosen?.path]);
-      if (key === drawnKey) return;
-      drawnKey = key;
-      drawTree(wanted);
-      drawDetails(selected);
+      const { selected, query } = state.view(), wanted = query.trim(), lang = page.lang();
+      const nextTree = JSON.stringify([version, lang, wanted]), nextDetails = JSON.stringify([version, lang, selected, chosen?.path, chosen?.shown]);
+      if (nextTree === treeKey) markChosen(wanted);
+      else drawTree(wanted);
+      if (nextDetails !== detailsKey) drawDetails(selected);
+      treeKey = nextTree;
+      detailsKey = nextDetails;
     },
   };
 }

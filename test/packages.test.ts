@@ -180,6 +180,14 @@ describe('the details of a card', () => {
     assert.equal(page.details()['Installed 130']!.length, 130);
   });
 
+  it('change without new rows in the tree', () => {
+    const page = open(), before = page.rows();
+    page.choose('app');
+    page.choose('ssl');
+    assert.deepEqual([page.chosen(), Object.keys(page.details())[0]], [['ssl'], 'Installed 3']);
+    assert.ok(page.rows().every((row, at) => row === before[at]));
+  });
+
   it('lead from a member to its row in one step, and Back returns to the same place of the card', () => {
     const page = open();
     page.toggle('app');
