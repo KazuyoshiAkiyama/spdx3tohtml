@@ -1,5 +1,5 @@
 // The package tree of the page: the cards that are open, the chosen one, and its details. The kernel gives one level at a time.
-import { button, el } from './dom.ts';
+import { action, el } from './dom.ts';
 import { arrowKeyStops } from './focus.ts';
 import { text, type CopyKey } from './i18n.ts';
 import type { PageContext } from './page-context.ts';
@@ -192,13 +192,11 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       parts.push(tree);
     } else if (cards > 0 || idleRecipes + unusedSources === 0) parts.push(el(owner, 'p', { dataRole: 'cards-empty', text: say(cards > 0 ? 'cardsNoMatch' : 'cardsNone') }));
     if (query === '' && idleRecipes + unusedSources > 0) {
-      const line = el(owner, 'p', { className: 'cards-unused', dataRole: 'cards-unused', text: `${say('cardsUnused', { recipes: idleRecipes, sources: unusedSources })} ` }), go = button(owner, say('cardsToTable'), 'link');
-      go.dataset['role'] = 'cards-to-table';
-      go.addEventListener('click', user(() => {
+      const line = el(owner, 'p', { className: 'cards-unused', dataRole: 'cards-unused', text: `${say('cardsUnused', { recipes: idleRecipes, sources: unusedSources })} ` });
+      line.append(action(owner, 'cards-to-table', say('cardsToTable'), user(() => {
         page.send({ type: 'tab', tab: 'packages' });
         page.showView('table');
-      }));
-      line.append(go);
+      }), 'link'));
       parts.push(line);
     }
     treeHost.replaceChildren(...parts);
@@ -215,12 +213,10 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
 
   function memberRow({ node, isInferred }: Member): HTMLElement {
     const element = elementAt(side, node), version = element['software_packageVersion'], purpose = element['software_primaryPurpose'], name = nodeLabel(element);
-    const made = el(owner, 'li', { dataRole: 'card-member' }), go = button(owner, say('memberRow'), 'link');
+    const made = el(owner, 'li', { dataRole: 'card-member' }), go = action(owner, 'card-member-row', say('memberRow'), () => showRow(node), 'link');
     if (isInferred) made.dataset['inferred'] = 'true';
-    go.dataset['role'] = 'card-member-row';
     go.dataset['node'] = String(node);
     go.setAttribute('aria-label', `${say('memberRow')}: ${name}`);
-    go.addEventListener('click', () => showRow(node));
     made.append(
       el(owner, 'span', { className: 'card-member-name', text: typeof version === 'string' ? `${name} ${version}` : name }),
       el(owner, 'span', { className: 'card-member-kind', text: typeof purpose === 'string' ? purpose : primaryType(element).replace(/^.*_/, '') }),
@@ -242,13 +238,10 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       list.append(...all.slice(0, count).map(memberRow));
       part.append(title, list);
       if (count < all.length) {
-        const more = button(owner, say('cardsMore', { count: all.length - count }), 'link');
-        more.dataset['role'] = 'card-members-more';
-        more.addEventListener('click', redrawing(() => {
+        part.append(action(owner, 'card-members-more', say('cardsMore', { count: all.length - count }), redrawing(() => {
           shown[section] += STEP;
           page.afterDrawing(() => detailsHost.querySelectorAll<HTMLElement>(`[data-section="${section}"] [data-role="card-member-row"]`)[count]?.focus());
-        }));
-        part.append(more);
+        }), 'link'));
       }
       return part;
     }));
