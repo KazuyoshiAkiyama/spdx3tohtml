@@ -524,6 +524,19 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     holder.setAttribute('aria-activedescendant', ACTIVE_CELL);
   }
 
+  // The table can be scrolled away from the active cell, and the keys would then start out of view.
+  async function showActiveCell(holder: HTMLElement): Promise<void> {
+    const at = activeCell();
+    if (!at) return;
+    const element = at.cell.getElement(), view = holder.getBoundingClientRect();
+    const row = element.getBoundingClientRect();
+    if (!element.isConnected || row.bottom <= view.top || row.top >= view.top + holder.clientHeight) await table.scrollToRow(at.row, 'center', false);
+    const cell = element.getBoundingClientRect();
+    // Without the last argument Tabulator takes a column near the left end as shown, however far the table is scrolled.
+    if (cell.right <= view.left || cell.left >= view.left + holder.clientWidth) await table.scrollToColumn(at.cell.getField(), 'middle', true);
+    nameActiveCell();
+  }
+
   // New data replaces every row, so the focus and the active cell are put back by their keys.
   function keepPlace(keepsScroll: boolean): () => void {
     const holder = tableHolder();
@@ -612,6 +625,10 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   host.addEventListener('focusin', (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
+    if (target === tableHolder()) {
+      if (target.matches(':focus-visible')) void showActiveCell(target).catch(() => undefined);
+      return;
+    }
     const row = target.closest<HTMLElement>('.tabulator-tableholder .tabulator-row');
     if (row) {
       if (row === tabRow) return;
