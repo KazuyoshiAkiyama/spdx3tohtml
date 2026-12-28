@@ -110,7 +110,7 @@ The parts run in this order.
 
 **Goal.** A green CI run means the same thing on every run.
 
-In scope:
+These items are in scope.
 
 - Make `scripts/browser-smoke.mjs` deterministic. Replace each fixed `waitForTimeout` with a wait on a state of the page. The property card check on the rich sample fails under load today, and `docs/decisions.tsv` records that the cause is not found. Find the cause and remove it.
 - Run the browser smoke in CI. `.github/workflows/ci.yml` runs only the build and `npm test` today.
@@ -118,18 +118,18 @@ In scope:
 - Reproducibility test. The same input with the same options gives a byte-identical HTML file.
 - A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.6.0, `app.js` is about 1.8 MB. The budget is the size at 0.7.0 with a margin of 5%, because VEX adds code. `test/size-limit.test.ts` holds it.
 
-Out of scope:
+These items are out of scope.
 
 - Visual regression, which is a set of screenshots for each theme and tab. It is welcome and does not block 1.0.
 - Time ceilings for large documents. They belong to [0.9.0](#large-sbom-support).
 
-Exit criteria:
+These are the exit criteria.
 
 - The browser smoke contains no fixed-time wait and passes 20 consecutive runs on the rich sample while the machine is loaded.
 - CI runs the browser smoke, the contract table, the `--help` snapshots, the reproducibility test, and the size budget on every pull request.
 - The row of `docs/decisions.tsv` about the property card failure is closed with the cause.
 
-Risks:
+These are the risks.
 
 - The cause of the property card failure can be in the graph renderer and not in the smoke script. Then the fix is a product change, and it needs its own regression test.
 - The contract table has 3 × 2 × 2 × 18 = 216 combinations before `--vex`. Keep it in Node without a browser so that it stays fast.
@@ -140,24 +140,24 @@ Risks:
 
 **Goal.** The command and the page handle documents that this project did not write, and an edit never damages a document.
 
-In scope:
+These items are in scope.
 
 - A corpus of valid documents: every official SPDX 3.0.1 example and a set of real-world SBOMs. Each one generates, and the page validation gives the expected result.
 - A corpus of broken inputs. Each one produces an error message or a validation issue. None crashes the command or the page.
 - Round-trip meaning tests. A document that is read, saved as JSON-LD, and read again means the same.
 - Edit property tests. A seeded generator applies random edits. After a save and a reload, validation passes and every reference still resolves.
 
-Out of scope:
+These items are out of scope.
 
 - SPDX 2.3 inputs. See [Not doing](#not-doing).
 
-Exit criteria:
+These are the exit criteria.
 
 - Every corpus entry has a recorded source and license, and a test fails when an entry has none.
 - All valid entries generate with exit code 0. All broken entries end with a documented exit code or with validation issues, and none ends with an uncaught exception.
 - The property test runs a fixed list of seeds in CI and prints the seed of a failure.
 
-Risks:
+These are the risks.
 
 - The license of a real SBOM can forbid redistribution. Such a file cannot be committed. `fixtures/external/` is ignored by git today, and `scripts/fetch-samples.mjs` fetches into it.
 - The validation lists exist only in the page. `docs/decisions.tsv` records that the CLI prints neither list. The corpus test must call the validator from the test code and must not add a CLI option for it.
@@ -171,7 +171,7 @@ Risks:
 
 VEX is part of the page and not a separate command. The value of a VEX statement is its binding to a product or a package. A separate tool leaves the reader to make that binding from memory.
 
-In scope:
+These items are in scope.
 
 - Display of the SPDX 3 Security profile: `security_Vulnerability` and the vulnerability assessment relationships, with the four VEX relationship classes first. Question 13 leaves editing out.
 - OpenVEX ingestion. `--vex <file>` can be given more than once beside the SPDX 3 input. The command matches each OpenVEX product to SPDX packages by package URL.
@@ -180,14 +180,14 @@ In scope:
 - A status badge on each package that a statement names.
 - `--vex` in [docs/cli.md](cli.md) and in the README. `test/docs.test.ts` fails until `docs/cli.md` names the option.
 
-Out of scope:
+These items are out of scope.
 
 - CSAF. See [Not doing](#not-doing).
 - A graph view of VEX. The table comes first, and the graph is not needed.
 - Fetching a VEX document from a URL. `--vex` takes local files. `docs/decisions.tsv` records that the page fetches no resource.
 - Writing OpenVEX.
 
-Exit criteria:
+These are the exit criteria.
 
 - A fixture pair of one SPDX 3 document and one OpenVEX document covers all four statuses, a product that matches no package, and two `--vex` files.
 - Node tests prove the matching, the status filter, and the badge data from that pair.
@@ -196,7 +196,7 @@ Exit criteria:
 - The CLI contract table includes `--vex`, with a missing file and a file that is not OpenVEX.
 - The verify skill under `.claude/skills/verify/` has a feature file for VEX.
 
-Risks:
+These are the risks.
 
 - The matching rule decides whether the feature can be trusted. A rule that is too loose shows a status on the wrong package. A rule that is too strict shows nothing. Question 6 holds the rule.
 - How ingested statements are stored decides what Save JSON-LD writes, and that is part of the compatibility promise. Question 7 holds the decision.
@@ -217,17 +217,17 @@ Risks:
 - How to add a corpus entry, with the license check for a real SBOM.
 - The [Not doing](#not-doing) list.
 
-Out of scope:
+These items are out of scope.
 
 - A rule that a test or a lint can enforce. Such a rule goes into the test or the lint, and `CONTRIBUTING.md` names the check in one line.
 
-Exit criteria:
+These are the exit criteria.
 
 - `CONTRIBUTING.md` exists and the README links to it.
 - `test/docs.test.ts` checks the links of `CONTRIBUTING.md` as it checks the other documents.
 - Each procedure names the command or the test that proves a contribution followed it.
 
-Risks:
+These are the risks.
 
 - The file can drift from the checks. Keep procedures short and point to the checks.
 - The compatibility policy would then live in two places, in this roadmap and in `CONTRIBUTING.md`. After 1.0 the policy lives in one document, and the other links to it.
@@ -238,25 +238,25 @@ Risks:
 
 **Goal.** A release is one action, and the git tag, the npm package, and the GitHub release never disagree.
 
-In scope:
+These items are in scope.
 
 - A workflow that starts from a version tag, publishes to npm, and creates the GitHub release for the same commit.
 - A `CHANGELOG.md` that a person writes, and a script that drafts its entries from the git log.
 - A CI check of the dependencies for known vulnerabilities and for licenses. `.github/workflows/security-audit.yml` already runs `npm audit`. The license check is new and is compared with `THIRD-PARTY.md`.
 - A dry run of the whole workflow that publishes nothing.
 
-Out of scope:
+These items are out of scope.
 
 - Automatic version bumps. A person chooses the version number.
 
-Exit criteria:
+These are the exit criteria.
 
 - The dry run passes from a tag on a test branch and shows the package contents, the changelog entry, and the release notes that a real run would publish.
 - A check fails when the version in `package.json`, the tag, and the changelog entry differ.
 - The license check fails on a dependency whose license `THIRD-PARTY.md` does not list.
 - 0.8.0 is published by the workflow and not by hand. The publish itself needs the approval of the owner.
 
-Risks:
+These are the risks.
 
 - A publish to npm cannot be undone. The workflow must stop before the publish when any check fails, and the dry run must use the same steps as the real run.
 - The commit messages are the likely source of the changelog. Messages before 0.7.0 do not all follow one form.
@@ -273,24 +273,24 @@ The parts are independent and can run side by side.
 
 A row of either validation list already selects its object. The selection does not bring the element into view. The table can be on another tab or scrolled elsewhere, and the graph can show another region.
 
-In scope:
+These items are in scope.
 
 - A click on a validation row shows the element on the page that is open. The table moves to the tab and the row of the element, or the graph centers its node.
 - The same behavior for both lists, the JSON Schema list and the model list.
 - An element written inline inside another object. The jump goes to the top-level object that encloses it, as the selection does today.
 
-Out of scope:
+These items are out of scope.
 
 - An automatic fix of the issue.
 - A change to what the two lists report.
 
-Exit criteria:
+These are the exit criteria.
 
 - A Node test proves, for each list, that a row yields the tab and the row of its element.
 - The browser smoke clicks one row of each list on `incomplete-sample` and finds the element inside the viewport.
 - A page written with `--view table` and a page written with `--view graph` both pass the same check in the view that they have.
 
-Risks:
+These are the risks.
 
 - An issue at the root of the document has no element. The behavior of such a row is an open question.
 - Above the scene budget the graph draws a reduced set of nodes, so the element can be absent from the scene. The jump must add it to the scene or say why it cannot.
@@ -303,25 +303,25 @@ Risks:
 
 The owner decided that 0.8.0 covers accessibility. The scope is keyboard operation, a visible focus, and basic labels and roles that a screen reader can read. No conformance to a standard is claimed.
 
-In scope:
+These items are in scope.
 
 - Keyboard operation of the header, the menu, the tables, the details panel, the dialogs, the validation lists, and the Vulnerabilities tab.
 - A visible focus on every control.
 - The focus returns to the control that opened a dialog or a popup. `docs/decisions.tsv` has an open row about the focus after the column filter closes. This part closes it.
 
-Out of scope:
+These items are out of scope.
 
 - A claim of conformance to an accessibility standard.
 - Keyboard movement from node to node on the canvas along the edges. The table holds every object, and Enter in the search field goes through the nodes that match.
 
-Exit criteria:
+These are the exit criteria.
 
 - The browser smoke completes one run without a pointer event. The run opens the menu, changes the tab, filters a column, selects a row, edits a cell, opens the validation lists, follows a validation row, and saves.
 - After each dialog or popup closes in that run, the focus is on the control that opened it.
 - The open row of `docs/decisions.tsv` about the column filter is closed.
 - axe-core finds no serious and no critical violation in the states that the run opens, and CI fails on one.
 
-Risks:
+These are the risks.
 
 - Sigma draws the graph on a canvas, so a node is not a DOM element and cannot take the focus. The search field and the table are the keyboard path to a node.
 - Tabulator owns the keyboard behavior inside a table. A conflict with it can force a change in how the page builds the table.
@@ -335,14 +335,14 @@ Risks:
 
 The owner added this part on 2026-12-14. The reason is the path of a reader: the Packages table says that a package is affected, and the next question is which vulnerability it is. Until 0.7.0 the table answered with a count for each status, and the reader had to open the Vulnerabilities tab and search for the package.
 
-In scope:
+These items are in scope.
 
 - A Vulnerabilities column in the Packages table, next to the columns of the dependencies. It names each vulnerability of the package with the status of its last claim, the most severe status first. A column configuration can move, resize, or leave out the column like any other.
 - Each entry is a link to its row of the Vulnerabilities tab. The jump takes away a scope, a search, or a filter that hides the row. The details panel shows the vulnerability when the document has an element for it.
 - The badges of the VEX column are links too. They stand beside the name of the package, where the reader sees the status first. A badge narrows the tables to the package and goes to its first vulnerability with that status.
 - A cell shows three vulnerabilities, so that a package with hundreds of them keeps a low row. A `+N` link narrows the tables to the package and goes to the first one that the cell leaves out.
 
-Exit criteria:
+These are the exit criteria.
 
 - A Node test proves that each entry leads to the row of its own vulnerability and package, also for a vulnerability that only an OpenVEX file names.
 - The browser smoke follows an entry and finds its row marked and inside the viewport.
@@ -363,12 +363,12 @@ Large-SBOM support measures its baseline first. The diff view follows. The ceili
 
 **Status.** Complete. `test/vulnerabilities.test.ts` and `test/vex-page.test.ts` hold the first exit criterion, and `test/vex-page.test.ts` holds the second.
 
-In scope:
+These items are in scope.
 
 - The VEX column leaves the default columns, because the Vulnerabilities column shows the identifier and the status of each vulnerability. A column configuration can still place it as `vex`.
 - The Vulnerabilities cell of a package gives the total and the number without a status, so a reader does not count the entries. The owner added this on 2026-12-15.
 
-Exit criteria:
+These are the exit criteria.
 
 - The VEX column is absent by default, and present when a configuration names it.
 - The cell of a package with more than three vulnerabilities gives the right total and the right number without a status.
@@ -379,17 +379,17 @@ Exit criteria:
 
 **Status.** Complete. [cli.md](cli.md#read-the-texts-of-listed-licenses) describes the result, and `test/license-texts.test.ts` and `test/size-limit.test.ts` hold it.
 
-In scope:
+These items are in scope.
 
 - When a license is one identifier of the SPDX License List and the element that names it holds no text, the page shows the text of the list. `--license-texts off` turns it off.
 - The page marks such a text with its source and the version of the list. Save JSON-LD does not write it.
 - The package holds the texts of one pinned version of the list, compressed, and a page embeds only the texts that it uses. The command does not use the network.
 
-Out of scope:
+These items are out of scope.
 
 - A text for a compound expression, a `LicenseRef`, or a license with an exception.
 
-Exit criteria:
+These are the exit criteria.
 
 - Tests cover a filled text, its mark, a save without it, the off switch, and an expression that gets no text.
 - The size budget is measured again, and it counts the bundled texts.
@@ -400,17 +400,17 @@ Exit criteria:
 
 **Status.** Complete. [cli.md](cli.md#compare-with-an-older-document) describes the result, and `test/diff.test.ts`, `test/diff-page.test.ts`, and `test/diff-cli.test.ts` hold it. The owner decided the open questions 31 to 35 on 2026-12-14. The exit criterion of a byte-identical page is not met as written. A page without a second document differs from the page before this part in the embedded program and stylesheet, which hold the code of the diff view. The rest of the page is identical, and no test holds this. See open question 42.
 
-In scope:
+These items are in scope.
 
 - A view of the page that shows the elements that were added, removed, and changed between two SPDX 3 documents.
 - The command-line input for the second document, in [docs/cli.md](cli.md) and in the README.
 
-Out of scope:
+These items are out of scope.
 
 - A merge of two documents.
 - A diff of an SPDX 2.3 document. See [Not doing](#not-doing).
 
-Exit criteria:
+These are the exit criteria.
 
 - A fixture pair has known sets of added, removed, and changed elements, and a Node test proves that the computed diff equals those sets.
 - The diff of a document with itself is empty.
@@ -419,7 +419,7 @@ Exit criteria:
 - A page that is generated without a second document is byte-identical to the page that the same command wrote before this part.
 - The verify skill under `.claude/skills/verify/` has a feature file for the diff view.
 
-Risks:
+These are the risks.
 
 - Two builds of one product often give the same package different identifiers, and an edited document is saved with a new identity. A rule that matches only by `spdxId` would then show every element as removed and added.
 - A page with two documents embeds about twice the data. This part and large-SBOM support share the release, and the ceilings must be measured with a diff page too.
@@ -429,7 +429,7 @@ Risks:
 
 **Goal.** A 10,000-element document generates and opens within a stated time, and a change that breaks the limit fails CI.
 
-In scope:
+These items are in scope.
 
 - A ceiling on the time that the command takes to generate the HTML for a 10,000-element document.
 - A ceiling on the time from opening that HTML to a usable Packages table.
@@ -438,7 +438,7 @@ In scope:
 - Measurements of performance and of resource use on large documents, such as the AGL SBOM and the generated 10,000-element document. The owner asked for them on 2026-12-14. They cover the conversion time, the peak memory of the command, the size of the generated HTML, the load time and the render time in the browser, and the memory of the page.
 - A record of these measurements in the repository, with the machine, the versions, and the command that reproduces each number.
 
-Out of scope:
+These items are out of scope.
 
 - Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.9.0.
 - A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
@@ -451,14 +451,14 @@ Out of scope:
 
 **The home PC.** The owner chose their home PC for the reference measurements. The development environment has no connection to it, so the owner runs the same commands there.
 
-Exit criteria:
+These are the exit criteria.
 
 - Before any ceiling is set, a baseline is measured on the CI runner and recorded in `docs/decisions.tsv` with the command that reproduces it.
 - Each ceiling is a number in the repository, and a CI job fails when a measurement passes it.
 - Each ceiling and each budget names the recorded measurement that it is based on. A limit without a measurement is not accepted.
 - Each measurement states what it timed. A generation time that excludes the write to disk, or a startup time that stops before the first row is drawn, is not accepted.
 
-Risks:
+These are the risks.
 
 - A shared CI runner varies in speed. A ceiling that is close to the baseline fails at random, and such a check would undo the check foundation of 0.7.0. The margin over the baseline is an open question.
 - "Virtualization as needed" has no fixed size. Measure first, and change only what the measurement names as the cost.
@@ -473,18 +473,18 @@ The measurements, the candidates, and the recommendation for 0.11.0 are in [the 
 
 0.10.0 also ships work that came in during the round, ahead of its plan: the fixes of two defects that users reported, copy and paste of cells, properties, and parts of the graph, and more tests of the edit screen. [CHANGELOG.md](../CHANGELOG.md) lists them.
 
-In scope:
+These items are in scope.
 
 - The shape of the AGL image document: the share of relationships, the size of package subtrees, and the shares by profile, tab, and class.
 - Candidates that compress the embedded document, that validate after the table is shown, and that load the document in chunks.
 - Every page stores its documents compressed with gzip. **Decided on 2026-12-15:** compression has no option and one format, because the measurements found it faster than a plain page on large documents and no slower on small ones. This replaces the earlier decision of an explicit option that is off by default.
 - Validation and the graph after the first view, always on, with a state that never reads as "no problems" while validation runs.
 
-Out of scope:
+These items are out of scope.
 
 - Chunked loading, unless its comparison is decisive. It was not, so it does not ship.
 
-Exit criteria:
+These are the exit criteria.
 
 - Every ceiling of 0.9.0 passes.
 - A page is byte-identical to the page of 0.9.0 outside the program, the stylesheet, and the encoding of its documents, by the `scripts/compare-pages.mjs` of 0.10.0. Since pages hold their documents in parts, the root scripts differ from those of 0.9.0, and `compare-pages.mjs` compares two pages of the parts format: the page without its parts, and each document as the elements of its parts.
@@ -514,21 +514,21 @@ The split of the graph preparation into slices, which [open question 44](#open-q
 
 **Goal.** The page and the command get faster or smaller where the measurements of 0.9.0 show a cost, and their behavior does not change.
 
-In scope:
+These items are in scope.
 
 - Optimizations whose target comes from a measurement. The list of targets is an open question until 0.9.0 has produced its numbers.
 
-Out of scope:
+These items are out of scope.
 
 - A new feature, and a change to a promised item.
 
-Exit criteria:
+These are the exit criteria.
 
 - Each optimization records the number before and after, with the command that measures it.
 - Every ceiling of 0.9.0 and the size budget of 0.7.0 still pass, and no ceiling is raised to make a change fit.
 - The round-trip tests, the edit property tests, and the browser smoke pass unchanged.
 
-Risks:
+These are the risks.
 
 - An optimization can change saved JSON-LD or the order of output. The reproducibility test and the round-trip tests catch both, so no optimization changes those tests.
 
@@ -538,23 +538,23 @@ Risks:
 
 **Goal.** The defects that random input and random use can find are found before the compatibility audit, and none of them returns.
 
-In scope:
+These items are in scope.
 
 - Fuzzing of the command input: truncated JSON, wrong types, cyclic and dangling references, very long strings, and broken OpenVEX files.
 - Fuzzing of the page through the edit property tests of 0.7.0, with more seeds and longer edit sequences than CI runs.
 - A fix for each defect, with a regression test that holds the input or the seed that found it.
 
-Out of scope:
+These items are out of scope.
 
 - New features. A defect that needs a design change gets an issue and a row in `docs/decisions.tsv`, and the owner decides.
 
-Exit criteria:
+These are the exit criteria.
 
 - Every defect that the period found has a fix and a pinned regression test, or an issue that says why it is deferred.
 - Each failing input joins the broken-input corpus of 0.7.0.
 - The stop condition of the period is met. The condition itself is an open question.
 
-Risks:
+These are the risks.
 
 - Fuzzing has no natural end. Without a stop condition this part delays the release without limit.
 - A fix late in the period can change saved JSON-LD. Run the round-trip tests on every fix.
@@ -565,24 +565,24 @@ Risks:
 
 **Goal.** Every row of the compatibility promise is backed by a test before 1.0.0 declares it.
 
-In scope:
+These items are in scope.
 
 - A comparison of every option, default, and exit code of [docs/cli.md](cli.md) with the contract tests.
 - A check that the round-trip tests cover every class that the page can edit, including the Security profile classes.
 - A check that CI runs on Node.js 22.
 - A fix, with a test, for each gap that the audit finds. A change to the command line that the audit requires is made in 0.11.0, because the promise starts at 1.0.0.
 
-Out of scope:
+These items are out of scope.
 
 - The internals of the generated HTML. They are not promised.
 
-Exit criteria:
+These are the exit criteria.
 
 - A table in the repository maps each promised item to the test that pins it, and a check fails when an option of `--help` has no row.
 - Every gap that the audit found is closed.
 - The command line does not change after the audit. A later change means the next 0.x release and a new audit of the changed item.
 
-Risks:
+These are the risks.
 
 - The audit is the last point at which a mistake in the command line can be corrected without a major release. The diff input of 0.9.0 is the newest option and has had the least use.
 
@@ -658,7 +658,7 @@ These points remain:
 
 The owner has not decided these points, except the ones that say "Decided". Each one must be decided before the brief of its part is written. The numbers stay the same, because other files name them.
 
-Compatibility promise:
+### Questions of the compatibility promise
 
 1. Are the theme names part of the promised command line? `--theme` takes one of 18 names today. **Decided on 2026-12-14:** yes. A new theme is not a break. Removing or renaming one is a break.
 2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options? **Decided on 2026-12-14:** yes, all three.
@@ -666,7 +666,7 @@ Compatibility promise:
 4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog. **Decided on 2026-12-14:** both. The warning is one line on standard error, and the changelog has an entry.
 5. `docs/decisions.tsv` had five open rows when this question was written: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five. **Extended on 2026-12-14:** the rows that were added later do not block 1.0 either.
 
-VEX:
+### Questions of VEX
 
 6. Which rule matches an OpenVEX product to a package? The points to decide are exact or normalized comparison of the package URL, a product without a version, qualifiers and subpaths, and which properties of a package supply its package URL. **Decided on 2026-12-14:** an exact match of the normalized package URL. The type, the namespace, and the name are compared in lower case, and the version must be the same. Qualifiers and the subpath are ignored. A product without a version does not match. The package URL of a package comes from its `software_packageUrl` and from each `externalIdentifier` of the type `packageUrl`. The owner added the first source later on the same day, because SBOMs of syft and cdxgen carry the package URL only there.
 7. How are ingested OpenVEX statements stored? They can become Security profile elements of the document, or they can stay beside the document as data of the page only. The first choice changes what Save JSON-LD writes. **Decided on 2026-12-14:** beside the document, as data of the page only. Save JSON-LD does not write them, and ingestion never changes the SBOM.
@@ -681,7 +681,7 @@ VEX:
 16. What does `--vex` do with `--view graph`, whose page has no table? **Decided on 2026-12-14:** the two together are an error with exit code 2.
 17. Which exit code does an unreadable or invalid `--vex` file give? Code 2, for wrong input, fits the present table of exit codes. **Decided on 2026-12-14:** code 2.
 
-Checks:
+### Questions of the checks
 
 18. On which Node.js versions does CI run? The promise names Node.js 22. **Decided on 2026-12-14:** Node.js 22 and 24.
 19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine? **Decided on 2026-12-14:** across operating systems, and across Node.js 22 and 24. CI runs on Linux only, and the owner decided on 2026-12-14 that no job for macOS or Windows is added. **Changed on 2026-12-18:** the owner approved a smaller test suite, so `test/examples.test.ts` compares only the page `rich-sample.en.html` with a committed checksum. The other example pages are no longer compared byte for byte across the two Node.js versions.
@@ -690,20 +690,20 @@ Checks:
 22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency. **Decided on 2026-12-14:** by hand, in `test/random-edits.ts`. The question opens again only if the fuzzing of 0.11.0 outgrows it.
 23. What is the number of the size budget, and what margin over the measured size does it keep? **Decided on 2026-12-14:** the size at 0.7.0 with a margin of 5%. The limits are 1,874,307 bytes for `app.js` and 61,288 bytes for `app.css`. At 0.8.0 the files have 1,801,159 and 59,062 bytes, and at 0.9.0, before the ceilings, 1,821,627 and 60,688 bytes. The limits stay. The license texts of 0.9.0 are a third file with a limit of their own, 406,050 bytes. **Changed on 2026-12-22:** the fixes of the bug hunt need more room than the 1,230 bytes left, so the owner set the limit for `app.js` to 1,880,000 bytes. **Changed again on 2026-12-22:** the reader and the writer of the page in parts need about 3.6 KB, so the owner set the limit for `app.js` to 1,884,000 bytes. **Changed on 2026-12-23:** the owner replaced every limit that follows a measured size with fixed limits derived from cited thresholds and measured costs. Over a limit means cutting code. [Size limits](size-limits.md) holds the derivation.
 
-Release automation:
+### Questions of the release automation
 
 24. Which tool generates the changelog, and from which source? **Decided on 2026-12-14:** no new tool. A person writes `CHANGELOG.md`, and `scripts/draft-changelog.mjs` drafts entries from the git log for the editor of the release.
 25. How does the workflow authenticate to npm? **Decided on 2026-12-14:** by Trusted Publishing with the OIDC token of GitHub Actions, without an npm token and with provenance. The owner published 0.7.0 by hand. **Enabled on 2026-12-14:** from 0.8.0 on, a pushed version tag starts the workflow, and it publishes after the owner approves the environment `npm`. The trusted publisher must publish once before 2026-12-16 12:09 UTC, or it expires. [CONTRIBUTING.md](../CONTRIBUTING.md#release) has the steps.
 26. Which tool checks the licenses of the dependencies, and which licenses are accepted? **Decided on 2026-12-14:** a script, `scripts/check-licenses.mjs`, compares the licenses with `THIRD-PARTY.md`. The accepted licenses are fixed to the set of the present dependencies, and a new license fails CI. The decision names the MIT, Apache-2.0, BSD, and ISC families. MPL-2.0 (`lightningcss`, through `vite`) and PSF-2.0 (`argparse`, through `js-yaml`) are accepted too, on the condition that the documents say clearly that both are for development only. `THIRD-PARTY.md` says so, and `test/notices.test.ts` checks it.
 
-0.8.0:
+### Questions of 0.8.0
 
 27. Where does a jump from a validation issue go when the issue is at the root of the document? Does the jump also focus the property that the issue names? **Decided on 2026-12-14:** the jump goes to the Document tab, and when the issue names a property, the jump focuses that property.
 28. What does accessibility cover beyond keyboard operation? Candidates are screen reader support and a named standard with a conformance level. **Decided on 2026-12-14:** keyboard operation, visible focus, and basic labels and roles that a screen reader can read. The project claims no conformance to a standard.
 29. How does a person reach the tasks of the graph by keyboard? Candidates are keyboard navigation between nodes and an equivalent path through the table. **Decided on 2026-12-14:** no keyboard navigation between nodes. The path is the table together with a search for a node.
 30. Does an automated accessibility checker run in CI, and which one? **Decided on 2026-12-14:** axe-core runs in the browser smoke, and CI fails on a finding of the impact serious or critical.
 
-0.9.0:
+### Questions of 0.9.0
 
 31. How does the command take the second document of a diff? The option becomes part of the promised command line. **Decided on 2026-12-14:** the positional input is the new document, and `--diff <old-file>` gives the old one.
 32. Which rule decides that two elements of two documents are the same element? Candidates are the `spdxId`, the package URL, and the name with the version. **Decided on 2026-12-14:** in layers. The exact `spdxId` comes first, then the package URL without its version, and then the name. The page shows which of them matched. An element without a match is added or removed. **Changed on 2026-12-15:** the `spdxId` counts first only if the type and the name agree. An element that has no partner after the name matches by its `spdxId` alone, except a license expression. An element without a name matches by identical content first, and then by its `spdxId` alone.
@@ -716,13 +716,13 @@ Release automation:
 
 42. The page embeds the program of the viewer, so any change of the program changes every page. Does the exit criterion of a byte-identical page mean the parts of the page outside the program and the stylesheet? A comparison of the commits before and after ee1c685 found those parts identical for the three samples of the repository.
 
-0.10.0:
+### Questions of 0.10.0
 
 43. What does a save do while validation still runs? [The exploration report](exploration-0100.md#a-save-before-validation-ends) compares four behaviors. 0.10.0 ships the recommended one: the save writes the document and the page says that the result of validation was not known. **Decided on 2026-12-15:** as recommended.
 44. Is the preparation of the graph split into slices in 0.11.0? On the AGL image it blocks the page for about 7 seconds behind its notice. The recommendation is yes, because it is the largest block that is left. **Decided on 2026-12-15:** as recommended. The owner decided before a fix of `depthOf` in 0.10.0 cut the graph opening on the AGL image from about 8 to about 2 seconds, so the gain of the split is smaller than the question assumed.
 45. Is chunked loading dropped, or kept as a question for later? No candidate was decisive. The recommendation is to drop it for 0.11.0. **Decided on 2026-12-15:** as recommended.
 
-0.11.0:
+### Questions of 0.11.0
 
 39. Which targets does the optimization part take, and is there a goal beyond the ceilings of 0.9.0?
 40. What ends the fuzz-and-fix period? Candidates are a fixed length and a number of fuzz hours without a new defect.

@@ -72,7 +72,16 @@ After the split of `graph.js`, measured at commit b883ebc: `app.js` 1,309,726 by
 
 The probe of these runs is near the reference state, 28.5 to 32.0 ms. The text of `graph.js` (`node scripts/size-cost.mjs graph 21`) took 2.6 ms (2.5 to 2.7), probe 29.1 ms, a ratio of 0.0893, n = 21. The style took 1.4 ms with a probe of 30.1 ms in the same session, a ratio of 0.0465. The style did not change between the two sessions, so the check keeps the larger ratio, 0.0526 of fb3ee5d, by step 4 of [Measure the costs again](#measure-the-costs-again).
 
-After the validator also left `app.js`, measured at commit a0cb142: `app.js` 816,363 bytes, `validator.js` 516,562 bytes, `graph.js` 546,776 bytes, `app.css` 61,115 bytes. Measured on 2026-12-26 at 03:44 UTC, load average 1.4 to 1.7.
+After the validator also left `app.js`, the files had these sizes at commit a0cb142.
+
+| File | Bytes |
+| --- | ---: |
+| `app.js` | 816,363 |
+| `validator.js` | 516,562 |
+| `graph.js` | 546,776 |
+| `app.css` | 61,115 |
+
+The runs below were measured on 2026-12-26 at 03:44 UTC, load average 1.4 to 1.7.
 
 | Run | app script, median (q1 to q3) | probe, median (q1 to q3) | ratio |
 |---|---|---|---|

@@ -135,7 +135,7 @@ for (const line of warnings) console.warn(`Warning: ${line}`);
 The page is one self-contained HTML file. It loads nothing from the network, and its own `Content-Security-Policy` meta element sets `connect-src 'none'`. A web application shows it in a sandboxed `<iframe>`.
 
 1. Serve the page from a URL of your server, for example a route that calls `convert` as in [Serve a page from a Node.js server](#serve-a-page-from-a-nodejs-server).
-2. Show the page in an `<iframe>` with these attributes:
+2. Show the page in an `<iframe>` with these attributes.
 
    ```html
    <iframe src="/sbom.html" title="SBOM"
@@ -182,7 +182,7 @@ The page keeps one document per frame. It does not talk to the parent page, and 
 
 A script drove headless Chromium with Playwright. It served the host page and the page from one `node:http` server on `127.0.0.1`, clicked each control in the frame, and recorded downloads, dialogs, new tabs, the console, and the uncaught errors of the frame. The browser profile had the clipboard permissions granted.
 
-Not checked:
+These points are not checked.
 
 - Firefox and Safari.
 - The native file picker. Headless Chromium has no person to answer it. Outside a frame it ends the picker with an `AbortError`, and the page then exports nothing, as when a person closes the picker. In a sandboxed frame, Chromium refuses the picker before it opens, as described above.

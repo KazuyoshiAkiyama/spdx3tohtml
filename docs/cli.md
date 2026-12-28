@@ -121,7 +121,7 @@ The buttons **Added**, **Removed**, and **Changed** above the table count these 
 
 A removed element is a row at the end of the table, with its name struck through. The page shows the cells of the older document for it. A click on it clears the details panel, because the newer document does not contain the element. The graph and the Document tab show the newer document only.
 
-The command matches an element of the older document to one of the newer document in this order:
+The command matches an element of the older document to one of the newer document in this order.
 
 1. The same `spdxId`, if the type and the name are the same too.
 2. For a package, the same package URL without its version. If several packages share it, the version and the qualifiers decide.

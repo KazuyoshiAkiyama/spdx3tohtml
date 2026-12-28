@@ -27,7 +27,7 @@ A user runs `spdx3tohtml` with one or more `--vex <file>` options and reads, in 
 
 ## Driving it with Playwright
 
-Preconditions:
+These are the preconditions.
 
 - `.claude/skills/verify/doctor.sh` exits 0.
 - `VERIFY_DIR/vex.html` is written with `node "$REPO/dist/cli.js" "$REPO/fixtures/vex/sbom.spdx.json" --vex "$REPO/fixtures/vex/vendor.openvex.json" --vex "$REPO/fixtures/vex/distributor.openvex.json" -o "$VERIFY_DIR/vex.html"`. The command writes three `Warning:` lines on standard error and exits 0.

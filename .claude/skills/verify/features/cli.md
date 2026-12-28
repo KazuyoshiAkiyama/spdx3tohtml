@@ -1,6 +1,10 @@
 # Convert, serve, and rehash from the command line
 
-A user runs `spdx3tohtml` on an SPDX 3 JSON-LD file and gets one self-contained HTML file. With `--serve` the command also serves that file on the local machine and prints its URL. `--title`, `--icon`, and `--theme` give the page a title, an icon, and colors of its own. `--edit off` writes a page without Edit mode. `--view table` and `--view graph` write a page with one of the two views. `--vex <file>` adds OpenVEX statements, and `vex.md` describes that feature. The `rehash` subcommand writes a document with its package verification codes computed again. `docs/cli.md` is the reference of the command for a user.
+A user runs `spdx3tohtml` on an SPDX 3 JSON-LD file and gets one self-contained HTML file.
+
+With `--serve` the command also serves that file on the local machine and prints its URL. `--title`, `--icon`, and `--theme` give the page a title, an icon, and colors of its own. `--edit off` writes a page without Edit mode. `--view table` and `--view graph` write a page with one of the two views.
+
+`--vex <file>` adds OpenVEX statements, and `vex.md` describes that feature. The `rehash` subcommand writes a document with its package verification codes computed again. `docs/cli.md` is the reference of the command for a user.
 
 ## Sub-features
 
@@ -38,7 +42,7 @@ A user runs `spdx3tohtml` on an SPDX 3 JSON-LD file and gets one self-contained 
 
 ## Driving it with a shell
 
-Preconditions:
+These are the preconditions.
 
 - `.claude/skills/verify/doctor.sh` exits 0.
 - `VERIFY_DIR` exists, and the shell stands in it, because the default output goes to the current directory. `REPO` is the repository root.

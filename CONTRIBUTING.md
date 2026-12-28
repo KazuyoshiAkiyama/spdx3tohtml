@@ -10,9 +10,18 @@ The project works with the skills of [pstack](https://github.com/michael-denyer/
 | --- | --- |
 | Name the data shape before you write logic. Sketch the types and the signatures before a change that crosses a function boundary. | `architect` |
 | Write tests that check what a user can observe, not how the code works. | `principle-test-behavior-not-implementation` |
-| Remove needless code from the change, and then needless comments. | `deslop`, `no-comments` |
 | Ask for a review that tries to break a contested design. Keep a finding only when a run shows it. | `interrogate` |
+| Check each changed document with [suikou](https://github.com/KazuyoshiAkiyama/suikou), and fix its findings in one pass. | `suikou`, `en-style` |
+| Replace a rule for an agent with a test or a type where one can enforce it, and delete the sentence. | `no-prose` |
+| Remove needless comments from the change. | `no-comments` |
+| Remove needless code from the change. | `deslop` |
 | Edit the documents and the commit messages. | `unslop`, `technical-writing` |
+
+**The skills of pstack win over suikou.** They run after it for that reason. When they disagree with a finding of suikou, follow them and leave the finding. [.suikou/profile.toml](.suikou/profile.toml) turns off the rules that do not fit a kind of document, with the reason. CI does not run suikou.
+
+```sh
+suikou check --fail-on warning --budget 100000 README.md
+```
 
 **Verify in the built page or command.** Before you claim a behavior, see it in a page or a command that the build wrote. A passing Node test does not cover the layout or the browser input. The [verify skill](.claude/skills/verify/SKILL.md) gives the setup and the steps for each feature.
 
@@ -43,16 +52,18 @@ Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replace
 
 ## Build the kernel
 
-`kernel/` is a Rust crate that reads an SPDX document and answers the questions of the page. Its build is the WebAssembly module `kernel/kernel.wasm`, which `dist/kernel.wasm.gz` holds compressed. `src/kernel/` holds the TypeScript that calls it. The page and the command move onto the kernel step by step. Until the last step, the page and the command that users get do not use it.
+`kernel/` is a Rust crate that reads an SPDX document and answers the questions of the page. Its build is the WebAssembly module `kernel/kernel.wasm`, which `dist/kernel.wasm.gz` holds compressed. `src/kernel/` holds the TypeScript that calls it. The page and the command both run on it.
 
 `npm run build` and `npm test` build the kernel first. They need [rustup](https://rustup.rs), which installs the version of Rust that `kernel/rust-toolchain.toml` names, with its WebAssembly target. The first build fetches [spdx3-rs](https://github.com/KazuyoshiAkiyama/spdx3-rs) at the commit that `kernel/Cargo.toml` names. An install of spdx3tohtml from its git repository runs this build too, so it needs rustup. An install from npm does not.
 
-**Without Rust.** You can change and test everything except `kernel/`:
+**Without Rust.** You can change and test everything except `kernel/` in these steps.
 
 1. Download the artifact `kernel.wasm` of the job `kernel` from the last [CI run of `main`](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml?query=branch%3Amain), and unpack it to `kernel/kernel.wasm`. The download needs a login to GitHub, and GitHub deletes an artifact after 90 days.
 2. Run `npm run build:page` in place of `npm run build`, and `node scripts/tests.mjs` in place of `npm test`.
 
-**Change a rule of the kernel.** `test/today/` contains the TypeScript rules that the kernel replaced, as they were before 0.14.0: the tables, the graph, the comparison of two documents, the removal of elements, the new CreationInfo of an edited document, and `rehash`. No page and no command contains them. A file there with the name of a file of `src/model/` contains the rules that the product no longer uses from it. `test/today/` imports from `src/`, and `src/` never imports from `test/`. The tests ask them and the kernel the same questions and compare the answers. When you change a rule, change it on both sides. `test/support/kernel-documents.ts` lists the documents for which the two differ on purpose.
+**Change a rule of the kernel.** `test/today/` contains the TypeScript rules that the kernel replaced, as they were before 0.14.0: the tables, the graph, the comparison of two documents, the removal of elements, the new CreationInfo of an edited document, and `rehash`. No page and no command contains them. A file there with the name of a file of `src/model/` contains the rules that the product no longer uses from it. `test/today/` imports from `src/`, and `src/` never imports from `test/`. The tests ask them and the kernel the same questions and compare the answers.
+
+When you change a rule, change it on both sides. `test/support/kernel-documents.ts` lists the documents for which the two differ on purpose.
 
 **Change Rust or spdx3-rs.** The module contains code of the Rust standard library and of other packages. When you change the version of Rust or of spdx3-rs, write their notices again:
 

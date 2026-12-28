@@ -2,7 +2,9 @@ node_modules/
 dist/
 kernel/kernel.wasm
 kernel/target/
-.suikou/
+.suikou/*
+!.suikou/profile.toml
+!.suikou/structure.toml
 *.log
 .grok-task-prompt.md
 .grok-resume-prompt.md

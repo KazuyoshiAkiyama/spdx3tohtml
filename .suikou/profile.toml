@@ -1,0 +1,3 @@
+[doctype.log]
+reason = "A heading of the changelog and of the roadmap starts with a version, such as 0.14.0, which is not the number of a section."
+rules = ["maint/numbered-heading", "maint/section-number-order"]

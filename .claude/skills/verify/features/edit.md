@@ -37,7 +37,7 @@ The page starts in View mode, where nothing changes the document. A page written
 
 ## Driving it with Playwright
 
-Preconditions:
+These are the preconditions.
 
 - `.claude/skills/verify/doctor.sh` exits 0.
 - `VERIFY_DIR/rich.html` is freshly loaded in Chromium at 1280 by 800.

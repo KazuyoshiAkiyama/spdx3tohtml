@@ -35,7 +35,7 @@ The graph view draws the document as a hierarchy that flows from the SpdxDocumen
 
 ## Driving it with Playwright
 
-Preconditions:
+These are the preconditions.
 
 - `.claude/skills/verify/doctor.sh` exits 0.
 - `VERIFY_DIR/agl.html` is freshly loaded in Chromium at 1280 by 800, and `[data-role="graph-view"]` was clicked. A `canvas` appears within 15 seconds.
