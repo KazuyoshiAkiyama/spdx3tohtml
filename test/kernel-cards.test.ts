@@ -106,6 +106,19 @@ describe('what has no card', () => {
     assert.deepEqual(doc.roots(), ['r', 's']);
   });
 
+  it('but the inputs of a Build that gives only a file have one', () => {
+    const doc = opened(packages('liba', 'libb'), file('bin'), build('b'), joins('b', 'hasInput', 'liba', 'libb'), joins('b', 'hasOutput', 'bin'));
+    assert.deepEqual([doc.cards(), cardFacts(doc.kernel).unusedSources], [['liba', 'libb'], 0]);
+  });
+
+  it('but a maker or a source of what has no card itself has one', () => {
+    assert.deepEqual(opened(installs('a', 'b'), joins('a', 'generates', 'b'), joins('b', 'generates', 'a')).with('b') !== null, true);
+    for (const type of ['generates', 'packagedBy']) {
+      const doc = opened(installs('a', 'b', 'c'), joins('a', type, 'b'), joins('b', type, 'c'));
+      assert.deepEqual([doc.cards(), doc.with('b')], [['a', 'c'], 'c'], type);
+    }
+  });
+
   it('an element that is not there has none', () => {
     const doc = opened(packages('a'));
     assert.equal(cardOf(doc.kernel, 99), null);
