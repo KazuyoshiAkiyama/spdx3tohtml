@@ -129,6 +129,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
       showInGraph: graph.showInGraph,
     }),
     add: user(editor.addForTab),
+    clearColumn: drawing((column, sources) => editor.clearValues(column, sources)),
     remove: user((node: number) => editor.removeRows(node, rowsOfElement(node))),
     finding: user(openFinding), scope: drawing(state.setScope), clearScope: drawing(() => state.setScope(null)), inspect: user(page.inspect),
   });

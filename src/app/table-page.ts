@@ -1,6 +1,7 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
 import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, isPropertyColumn, offersDelete, offersValues, propertyKeyOf, visibleColumns, type Column, type ColumnLevel, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type KnownColumnId, type DocumentSection, type DocumentSectionId, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import { PROTECTED } from '../model/cell-edit.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Cell, CellSource } from '../model/cell.ts';
 import type { ChangeKind, MarkedChange } from '../model/diff.ts';
@@ -164,6 +165,7 @@ export interface TablePageHandlers {
   inspect(source: CellSource): void;
   add(tab: GridTab): void;
   rowCountOfElement(index: number): number;
+  clearColumn(title: string, sources: readonly CellSource[]): void;
   remove(index: number): void;
 }
 
@@ -638,6 +640,16 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         close();
         handlers.add(tab);
       }, 'plus');
+      const isCleared = pager.rows(rows).some((row) => {
+        const source = cellSource(row.cells()[column]);
+        return source !== undefined && source.key !== 'name' && !PROTECTED.has(source.key);
+      });
+      if (isCleared) {
+        item('column-menu-clear', 'columnClear', () => {
+          close();
+          handlers.clearColumn(columnTitle(lang, column), rows.sources(column));
+        }, 'trash');
+      }
     }
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
       const { width, height } = viewSize();

@@ -239,6 +239,56 @@ describe('Add row of the menu of a heading', () => {
   });
 });
 
+describe('Clear values of the menu of a heading', () => {
+  const SOURCE = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [
+    ...Array.from({ length: 1200 }, (_, at) => ({ type: 'software_Package', spdxId: `urn:p${at}`, name: `p${at}`, software_packageVersion: `${at}`, comment: at < 3 ? 'kept' : 'gone' })),
+    { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v', to: ['urn:p1'], relationshipType: 'fixedIn', comment: 'read-only' },
+    { type: 'Relationship', spdxId: 'urn:s', from: 'urn:p1', to: ['urn:p2', 'urn:p3'], relationshipType: 'contains', comment: 'two rows' },
+  ] });
+  const menuOf = (page: ReturnType<typeof open>, column: string): HTMLElement | null => {
+    page.fire(page.find(`.tabulator-header button[data-column="${column}"]`).parentElement as Element, 'contextmenu');
+    return page.root.querySelector<HTMLElement>('[data-role="column-menu-clear"]');
+  };
+  const having = (page: ReturnType<typeof open>, key: string): number => page.objects().filter((element) => key in element).length;
+
+  it('asks, then clears the shown rows of all pages in one step of Undo', () => {
+    const page = open({ source: SOURCE });
+    page.fire(menuOf(page, 'version')!, 'click');
+    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /1200 elements/);
+    page.click('[data-role="confirm-cancel"]');
+    assert.equal(having(page, 'software_packageVersion'), 1200);
+    page.fire(menuOf(page, 'version')!, 'click');
+    page.click('[data-role="confirm-yes"]');
+    assert.equal(having(page, 'software_packageVersion'), 0);
+    page.undo();
+    assert.equal(having(page, 'software_packageVersion'), 1200);
+  });
+
+  it('leaves the rows that the search hides', () => {
+    const page = open({ source: SOURCE }), field = page.find<HTMLInputElement>('input[data-role="table-search"]');
+    field.value = 'gone';
+    page.fire(field, 'input');
+    page.fire(menuOf(page, 'version')!, 'click');
+    page.click('[data-role="confirm-yes"]');
+    assert.equal(having(page, 'software_packageVersion'), 3);
+  });
+
+  it('counts an element with two rows once, and leaves what is read-only', () => {
+    const page = open({ source: SOURCE });
+    page.tab('relationships');
+    page.fire(menuOf(page, 'comment')!, 'click');
+    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /1 elements/);
+    page.click('[data-role="confirm-yes"]');
+    assert.deepEqual(page.objects().filter((element) => 'comment' in element && 'from' in element).map((element) => element['spdxId']), ['urn:r']);
+  });
+
+  it('is not there for a name, an id, a type or a column that no property holds, and not in View mode', () => {
+    const page = open({ source: SOURCE });
+    for (const column of ['name', 'id', 'type', 'dependencyCount']) assert.equal(menuOf(page, column), null, column);
+    assert.equal(menuOf(open({ source: SOURCE, mode: 'view' }), 'version'), null);
+  });
+});
+
 describe('the Add row icon of the table', () => {
   const button = (page: ReturnType<typeof open>): HTMLElement | null => page.root.querySelector<HTMLElement>('.table-status button[data-role="table-add"]');
   const search = (page: ReturnType<typeof open>, query: string): void => {

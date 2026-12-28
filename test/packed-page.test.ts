@@ -159,6 +159,12 @@ describe('the page', () => {
     assert.equal(logged.mock.callCount(), 4);
   });
 
+  it('says so when the end of the page is missing', async (t) => {
+    t.mock.method(console, 'error', () => undefined);
+    const page = await written(RICH);
+    assert.match((await opened(page.slice(0, page.indexOf('<i id="page-end"')), 'cut-off')).textContent, /cut off/);
+  });
+
   it('says that it needs a newer browser in a browser without DecompressionStream or CompressionStream', async () => {
     for (const name of ['DecompressionStream', 'CompressionStream'] as const) {
       const stream = globalThis[name];

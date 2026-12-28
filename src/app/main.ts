@@ -4,6 +4,7 @@ import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { afterPaint } from './after-paint.ts';
 import { graphAttach } from './graph-script.ts';
+import { END_ID } from '../html/page.ts';
 import { initialLang, text } from './i18n.ts';
 import { messageOf, openKernel, turn } from './open.ts';
 import { mount } from './page.ts';
@@ -23,9 +24,11 @@ async function start(root: HTMLElement): Promise<void> {
     root.textContent = text(lang, 'oldBrowser');
     return;
   }
-  const parts = pagePartsIn(document), { columns, licenseTexts, vex } = parts;
   const status = root.querySelector('[role="status"]')!;
+  if (document.readyState === 'loading') await new Promise((read) => document.addEventListener('DOMContentLoaded', read));
   try {
+    if (!document.getElementById(END_ID)) throw new Error('The page is cut off');
+    const parts = pagePartsIn(document), { columns, licenseTexts, vex } = parts;
     // The script, the opening and the first drawing are tasks of their own, so that none of them is long.
     await turn();
     const opened = await openKernel(vex ? JSON.parse(vex) as VexStatement[] : NO_VEX, say, (stage, step, steps) => { status.textContent = text(lang, 'opening', { stage: text(lang, stage), step, steps }); });

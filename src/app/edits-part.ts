@@ -1,4 +1,5 @@
 // What the user edits on the page beyond one field: the dialogs, the connection of two elements, the palette, the removal, and copy and paste.
+import type { CellSource } from '../model/cell.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
 import { clipCommands, nodesToCopy, type ClipboardApi, type ClipStatus } from './clipboard.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, deleteQuestion } from './delete-dialog.ts';
@@ -132,6 +133,18 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     else if (mayRemove(node)) page.afterDrawing(() => confirmDialog.ask(deleteQuestion((lang) => text(lang, 'deleteRows', { count: rows }), (lang) => text(lang, 'deleteRowsAsk', { count: rows }), drawing(remove))));
   }
 
+  function clearValues(column: string, sources: readonly CellSource[]): void {
+    if (!allowEdit()) return;
+    const found = edits.clearable(sources), asked = version(), count = found.length;
+    if (count === 0) return page.notify(text(lang(), 'columnClearNothing'));
+    page.afterDrawing(() => confirmDialog.ask(deleteQuestion((lang) => text(lang, 'columnClearTitle', { column }), (lang) => text(lang, 'columnClearAsk', { count }), drawing(() => {
+      if (version() !== asked) return;
+      state.edit(() => edits.clear(found), () => true);
+      page.report(null);
+      page.notify(text(lang(), 'columnCleared', { count }));
+    }))));
+  }
+
   function askRootElements([node, ...rest]: readonly number[]): void {
     if (node === undefined) return;
     const candidates = rootCandidatesOf(side, node), name = labelOf(node);
@@ -210,6 +223,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     },
     removeSelected: (): void => removeAt(state.view().selected),
     removeRows,
+    clearValues,
     set,
   };
 }

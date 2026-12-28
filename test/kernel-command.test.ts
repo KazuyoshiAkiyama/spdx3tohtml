@@ -135,11 +135,11 @@ describe('the conversion with the kernel', () => {
     assert.equal(new Set(seeds).size, 2);
   });
 
-  it('writes the module, the document and the older one before the program, under a policy that lets the module run', async () => {
+  it('writes the module, the document and the older one after the program, under a policy that lets the module run', async () => {
     const { base, warnings } = await readBase('old "1".json', ['{"@graph":[{"a":1}]}'], assets);
     let html = '';
     await streamPage({ source: [TEXT], page, assets, diff: base, licenseTexts: false, vex: [], put: (text) => { html += text; } });
-    assert.deepEqual([warnings, Array.from(html.matchAll(/<script [^>]*?id="([^"]*)"/g), ([, id]) => id)], [[], ['kernel', 'image', 'diff-base', 'license-notices', 'graph-script', 'validator-script', 'app-script']]);
+    assert.deepEqual([warnings, Array.from(html.matchAll(/<script [^>]*?id="([^"]*)"/g), ([, id]) => id)], [[], ['app-script', 'kernel', 'image', 'diff-base', 'license-notices', 'graph-script', 'validator-script']]);
     assert.match(html, /script-src 'unsafe-inline' 'wasm-unsafe-eval';/);
     assert.match(html, /id="diff-base" data-name="old &quot;1&quot;.json">/);
     assert.deepEqual(JSON.parse(await embeddedJson(html, 'base')), { '@graph': [{ a: 1 }] });

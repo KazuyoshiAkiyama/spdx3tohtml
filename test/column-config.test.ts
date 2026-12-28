@@ -47,7 +47,7 @@ async function given(yaml: string): Promise<ColumnConfig> {
 const PACKAGES = (columns: string): string => `version: 1\ntables:\n  packages:\n    columns:\n${columns}`;
 
 describe('--config', () => {
-  it('writes the page with the file embedded between the notices and the script, and a page without the option has no such tag', async () => {
+  it('writes the page with the file embedded after the notices, and a page without the option has no such tag', async () => {
     const plain = await convert([]);
     assert.equal(plain.code, 0);
     assert.equal(plain.out.includes('column-config'), false);
@@ -55,7 +55,7 @@ describe('--config', () => {
     assert.equal(written.code, 0, written.err);
     assert.deepEqual(embedded(written.out), { version: 1, tables: { packages: { columns: { name: { level: 'required', width: 120 }, cpe: { help: 'Where it is' } } } } });
     const at = (tag: string): number => written.out.indexOf(tag);
-    assert.ok(at('id="license-notices"') < at('id="column-config"') && at('id="column-config"') < at('id="app-script"'));
+    assert.ok(at('id="license-notices"') < at('id="column-config"') && at('id="column-config"') < at('id="graph-script"'));
   });
 
   it('gives the page the layout of the file, with the cell kind of each property column and no level where the file gives none, even for a property the schema requires', async () => {
@@ -234,13 +234,14 @@ describe('the page template', () => {
 </head>
 <body>
 <div id="app"><p role="status">Loading the document…</p></div>
+<script id="app-script">j();</script>
 <script type="text/plain" id="kernel">KERNEL</script>
 <script type="text/plain" id="image">IMAGE</script>
 
 <script type="application/json" id="license-notices">{"n":1}</script>
 <script type="text/plain" id="graph-script">g();</script>
 <script type="text/plain" id="validator-script">v();</script>
-<script id="app-script">j();</script>
+<i id="page-end" hidden></i>
 </body>
 </html>
 `);

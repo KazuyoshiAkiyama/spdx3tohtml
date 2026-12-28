@@ -1,7 +1,8 @@
 // The edits of the page, made by the TypeScript of src/model/ on the few elements that they read. What any number of elements can take part in is in the kernel: a removal, and which elements a relationship joins already.
-import { cellEditor, type CellEditor } from '../model/cell-edit.ts';
+import { cellEditor, PROTECTED, type CellEditor } from '../model/cell-edit.ts';
 import type { CellSource } from '../model/cell.ts';
 import { isReadOnly, primaryType } from '../model/classify.ts';
+import { requiredCount } from '../model/conformance.ts';
 import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../model/document.ts';
 import { assignRelationships, changesReadOnly, createElement, createRelationship, removeProperty, renameElement, setProperty, type AssignmentRequest, type AssignmentResult, type DeleteImpact, type RelationshipInput } from '../model/edit.ts';
 import { pasteFragment, type Pasted, type PasteRefusal } from '../model/fragment.ts';
@@ -176,6 +177,22 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     unset(node: number, key: string): boolean {
       const before = partOf([node]);
       return apply([node], before, removeProperty(before, 0, key), 0);
+    },
+    // The sources whose property the element has and can lose: not its name, nothing that its class requires, and nothing read-only.
+    clearable(sources: readonly CellSource[]): CellSource[] {
+      const keyAt = new Map(sources.map(({ index, key }) => [index, key])), nodes = inOrder(keyAt.keys()), STEP = 1000, found: CellSource[] = [];
+      for (let start = 0; start < nodes.length; start += STEP) {
+        const some = nodes.slice(start, start + STEP), part = partOf(some);
+        graphOf(part).forEach((element, at) => {
+          const index = some[at]!, key = keyAt.get(index)!;
+          if (Object.hasOwn(element, key) && key !== 'name' && !PROTECTED.has(key) && requiredCount(primaryType(element), key) === 0 && !isReadOnly(element) && !changesReadOnly(part, removeProperty(part, at, key), at)) found.push({ index, key });
+        });
+      }
+      return found;
+    },
+    // For what `clearable` gave.
+    clear(sources: readonly CellSource[]): void {
+      make(sources.map(({ index, key }) => ({ do: 'unset', node: index, key })));
     },
     // Gives the node of the new element. References that it requires name the element `about`, if they can.
     add(type: string, name: string, newId?: () => string, about?: number): number {

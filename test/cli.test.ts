@@ -129,7 +129,7 @@ describe('run', () => {
     assert.equal(io.out().includes('\0'), false);
     const { document } = parseHTML(io.out());
     assert.equal(document.getElementById('app-script')?.textContent, 'const end = "<\\/script><\\!--"; const nul = "\\u0000";');
-    assert.equal(document.body.lastElementChild?.id, 'app-script');
+    assert.equal(document.body.lastElementChild?.id, 'page-end');
     assert.equal(document.querySelector('style')?.textContent, 'body::after{content:"<\\/style>"}');
     assert.equal(document.querySelector('meta[name="viewport"]')?.getAttribute('content'), 'width=device-width, initial-scale=1');
     assert.equal(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'), "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'; form-action 'none'");

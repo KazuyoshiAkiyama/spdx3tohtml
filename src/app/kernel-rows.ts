@@ -1,7 +1,8 @@
 // The rows that the table shows on the kernel.
 import type { PagedRows } from './table-pager.ts';
+import type { CellSource } from '../model/cell.ts';
 import type { MarkedChange } from '../model/diff.ts';
-import type { Facet, Row } from '../model/tables.ts';
+import { cellSource, type ColumnId, type Facet, type Row } from '../model/tables.ts';
 import type { GridTab } from '../model/tabs.ts';
 import { needle, rowsOf, tableView, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
 
@@ -36,6 +37,16 @@ export function kernelRows(side: Kernel, given: () => Given, givenOlder?: Given)
       texts(column) {
         if (copied?.rows !== rows || copied.column !== column) copied = { rows, column, texts: view.texts(column) };
         return copied.texts;
+      },
+      sources(column) {
+        const found = new Map<number, CellSource>(), STEP = 1000;
+        for (let at = 0; at < length; at += STEP) {
+          for (const row of rowsOf(side, view, at, Math.min(STEP, length - at), given(), question.scope)) {
+            const source = cellSource(row.cells()[column as ColumnId]);
+            if (source) found.set(source.index, source);
+          }
+        }
+        return [...found.values()];
       },
     };
     const shown = { question, rows, facets: view.facets, changeCounts: view.changeCounts };

@@ -1,17 +1,20 @@
 import type { Lang } from '../html/page.ts';
+import type { CellSource } from '../model/cell.ts';
 import type { Row } from '../model/tables.ts';
 import { action, el } from './dom.ts';
 import { text } from './i18n.ts';
 
 const PAGE_ROWS = 1000;
 
-export const NO_ROWS: PagedRows = { length: 0, slice: () => [], texts: () => [] };
+export const NO_ROWS: PagedRows = { length: 0, slice: () => [], texts: () => [], sources: () => [] };
 
 export interface PagedRows {
   readonly length: number;
   slice(start: number, end: number): readonly Row[];
   // The texts of a column in all rows.
   texts(column: string): readonly string[];
+  // The properties that a column shows in all rows, each once.
+  sources(column: string): readonly CellSource[];
 }
 
 export interface TablePager {
