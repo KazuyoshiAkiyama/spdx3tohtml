@@ -100,6 +100,11 @@ describe('what has no card', () => {
     assert.equal(doc.with('used'), 'a');
   });
 
+  it('counts no recipe that is on a card as a source or a distribution file', () => {
+    const doc = opened(installs('a', 'x'), recipe('r'), recipe('s'), build('b'), joins('b', 'hasOutput', 'a'), joins('b', 'hasInput', 'r'), joins('r', 'dependsOn', 'x'), joins('a', 'hasDistributionArtifact', 's'));
+    assert.deepEqual([doc.parts('a').sources, doc.parts('a').distribution, cardFacts(doc.kernel).idleRecipes], [['r'], ['s'], 0]);
+  });
+
   it('but a rootElement always has one', () => {
     const doc = opened(root('r', 's'), recipe('r'), packages('s', 'a'), build('b'), joins('b', 'hasOutput', 'a'), joins('b', 'hasInput', 's'));
     assert.deepEqual(doc.cards(), ['a', 'r', 's']);

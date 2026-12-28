@@ -494,12 +494,14 @@ impl Cards {
             let rank = ranks[member.name as usize];
             (member.card, member.section, rank, member.node)
         });
-        let mut unused = roles.nodes(Role::Source);
-        unused.retain(|&source| !is_used[source as usize]);
+        let unused = |role| {
+            let nodes = roles.nodes(role).into_iter();
+            nodes.filter(|&node| !is_used[node as usize]).count()
+        };
         Ok(Cards {
             tree: Tree::new(tabs, &links, &roots, &cards, &card_of),
-            idle_recipes: roles.nodes(Role::Idle).len(),
-            unused_sources: unused.len(),
+            idle_recipes: unused(Role::Idle),
+            unused_sources: unused(Role::Source),
             holders: links.holders,
             cards,
             members,
