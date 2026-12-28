@@ -197,7 +197,7 @@ const LANGUAGE = {
 
 const COMPONENTS = [
   ['aurora-kernel', '6.6.42', 'operatingSystem', 'c', 'gpl', 'aurora', ['sched', 'mm', 'irq', 'syscall', 'timer', 'panic'], [], 'Operating system kernel for the gateway board.'],
-  ['aurora-bootloader', '2026.07', 'firmware', 'c', 'gpl', 'aurora', ['stage1', 'stage2', 'verify', 'env'], [], 'Two-stage bootloader with verified boot.'],
+  ['aurora-bootloader', '2026.05', 'firmware', 'c', 'gpl', 'aurora', ['stage1', 'stage2', 'verify', 'env'], [], 'Two-stage bootloader with verified boot.'],
   ['aurora-libc', '1.2.5', 'library', 'c', 'mit', 'lattice', ['string', 'stdio', 'malloc', 'thread', 'locale'], [['aurora-kernel', 'headers']], 'Small C library used by every native component.'],
   ['aurora-init', '3.1.0', 'application', 'c', 'apache', 'aurora', ['init', 'service', 'watchdog'], ['aurora-libc', 'libaurora-log'], 'Service supervisor that starts the gateway daemons.'],
   ['aurora-shell', '1.0.9', 'application', 'c', 'bsd3', 'lattice', ['shell', 'parser', 'builtins'], ['aurora-libc', ['libaurora-compress', 'optional']], 'Maintenance shell for the serial console.'],
@@ -473,7 +473,7 @@ const IMAGE = releaseFile('aurora-gateway-3.2.0.img', 'application/octet-stream'
 });
 const UPDATE_BUNDLE = releaseFile('aurora-gateway-3.2.0.update', 'application/octet-stream', 'archive', { summary: 'Signed over-the-air update bundle.' });
 const SIGNATURE = releaseFile('aurora-gateway-3.2.0.img.sig', 'application/pgp-signature', 'evidence', { summary: 'Detached signature of the firmware image.' });
-const SBOM_FILE = releaseFile('aurora-gateway-3.2.0.spdx.json', 'application/spdx+json', 'bom', { summary: 'This SPDX document, as shipped with the release.' });
+const SBOM_FILE = releaseFile('aurora-gateway-3.2.0.spdx.json', 'application/spdx+json', 'bom', { summary: 'The SPDX document that shipped with the release. This document adds the security statements that came later.' });
 const USER_GUIDE = releaseFile('docs/user-guide.pdf', 'application/pdf', 'documentation', { summary: 'User guide for the AG-200.' });
 const API_SPEC = releaseFile('docs/gateway-api.openapi.yaml', 'application/yaml', 'specification', { summary: 'OpenAPI description of the gateway API.' });
 const API_EXAMPLE = releaseFile('docs/examples/register-device.sh', 'text/x-shellscript', 'documentation', { summary: 'Example that registers a device through the API.' });
@@ -734,7 +734,6 @@ const DOCUMENT = element('SpdxDocument', 'document', {
 });
 
 relate(DOCUMENT, 'describes', [SBOM, AI_BOM, DOC_BUNDLE], { completeness: 'complete' });
-relate(DOCUMENT, 'serializedInArtifact', SBOM_FILE);
 relate(SBOM, 'describes', FIRMWARE);
 relate(FIRMWARE, 'contains', [...INSTALLED_NAMES.map((name) => PACKAGE[name]), MODEL], { completeness: 'complete' });
 relate(ROOTFS, 'contains', [...INSTALLED_NAMES.map((name) => INSTALLED_FILE[name]), FIRMWARE_DIR, RADIO_BLOB, MODEL_FILE], { completeness: 'complete' });

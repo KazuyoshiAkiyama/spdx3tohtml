@@ -1981,47 +1981,47 @@ export with a new CreationInfo
 document yocto-like-sample.spdx.json
 seed 1546162175
 > {"do":"set","at":523,"key":"to","value":["https://example.org/outside/97"],"nodes":[523]}
-f1b029af803fa7e51299c1a996246814c62d389571b893139b98fc3768ef4e28
+d15cf0386d79c6ec7f281e8e1c7689434e58a48e173d8c5549f7d8ff9ccf0f9c
 > {"do":"create","type":"Organization","name":"New Organization","nodes":[]}
-897e9a0995c188f2f60ff74b34513f419a56cf74db09fc7c2ffe760ed3aa32e6
+1aaad362b1c3646b849f99f53a630211b50e74d002ea53063de761c989971c35
 > {"do":"create","type":"expandedlicensing_DisjunctiveLicenseSet","name":"New expandedlicensing_DisjunctiveLicenseSet","about":565,"nodes":[565]}
-695b2930de0dc445cbf0c8a9d941c648f7a9021b3a7f5fe417568d39cafff921
+cf41cd4d5ad2c6ca90dda4df3ae87098523abc1242b005064a63a08a57108acd
 > {"do":"set","at":0,"key":"@id","value":"_:renamed-101975","nodes":[0]}
-9ed5d6afaa354dfc2f7633e24cd7101e61478f9af4466afd1ecf7459d272c771
+18793764cd36b9a7eb8934e77a2193eeef9c7120a057519544a4b0c31fbcc754
 > {"do":"create","type":"SoftwareAgent","name":"New SoftwareAgent","about":207,"nodes":[207]}
-9146d42c9cc6f99d1b2907a7baba20c4a1c7195ce198b4079ab8a4b2076429ad
+747a660f8e180f0760261e95e9972db3236f5c01bb2c9bce4229335d97476d1d
 > {"do":"relate","from":"https://example.org/spdx/yocto-like-sample/file/aurora-netd/README.md","to":["https://example.org/spdx/yocto-like-sample/file/libaurora-math/src/fft.c"],"relationshipType":"hasMetadata","type":"LifecycleScopedRelationship","nodes":[]}
-ce4c1294cd010a879f3d181be14b96ae91107975aa8ccd7616da52d3c0414558
+c3395ff84be81ffe678b300758a5a955cddefd9b637df95347b6cc9bb6e8ad5e
 > {"do":"set","at":453,"key":"spdxId","value":"https://example.org/renamed-109651","nodes":[453]}
-bf6ab4cecef59e31ecaece30e4d35126a3784c1e9aae47a501bbc060a36f51ea
+140a14adb49fdcf2059658e6f7cd87d1d1f9b9bf618784797e1ec661f27e83fd
 > {"do":"removeProperty","at":78,"key":"contentType","nodes":[78]}
 refused
 > {"do":"create","type":"simplelicensing_SimpleLicensingText","name":"New simplelicensing_SimpleLicensingText","nodes":[]}
-9cd941a852fa8f4cb791f0a2bc374506e00cbb4b14a68f443aad7cacb48d206e
+7af52ba7f13de8802a3b0f3acfab95776f9c8464039b414c675e656bcac5c209
 > {"do":"paste","of":"first","places":[474],"nodes":[474]}
-bc6491c47ddcd90d78341af8d18b460dd89839a9f46e9315143f3203187b9b88
+a85c06c3e589618e01b29af0abfab961d92aa084f0b4729f862db37d81e38cda
 > {"do":"create","type":"software_Sbom","name":"New software_Sbom","about":503,"nodes":[503]}
-b6b5c892338d8a37bbb81dc6e8c72d45d93d693972a78f23dd32ea7da4503d29
+4344aff631cd04ca32ab6a1d3665f1e31bf489a13e3786b2bf2e8f01587dbad9
 > {"do":"set","at":314,"key":"originatedBy","value":["https://example.org/spdx/yocto-like-sample/agent/lattice-contributors"],"nodes":[314]}
-6e3277fd71a90c2f2ad24545cabf87ce70af4d5e6666c5beb8ede1ca69b5edfe
+21d891423bde0b8ac9acac642bc784c0869aeab8c9c227a8f9ea295eeebcb129
 > {"do":"set","at":262,"key":"spdxId","value":"https://example.org/renamed-63341","nodes":[262]}
-43d7660b446aa272b34680d63fc9a33b70ad07e9ccdb09c096cab4a10a72b18d
+99fd5dd76666ca0df807217ef22c7ca263beb0c1b47a9dfd925db488731079db
 > {"do":"create","type":"ai_AIPackage","name":"New ai_AIPackage","about":358,"nodes":[358]}
-e14b87194a841fa63178650aaa4ea21648815cf6ec282a79f614a7c18d9ad062
+73e51614f856449338fc11421856d6c0f730e37ddba508ee8333ec82037100c8
 > {"do":"set","at":112,"key":"builtTime","value":"2043-02-23T09:25:23Z","nodes":[112]}
-edc96103136c2ac7e27196b1830bf872c6dd6fbee719ff48193ac59fde8ef87c
+64c32c2e5d017b35d83e483d077497fe0f2dd0da7247a0a78486cf2261d9f0fb
 > {"do":"set","at":254,"key":"spdxId","value":"https://example.org/renamed-825482","nodes":[254]}
-4f19230bbb996e1416d433b4d565fe4d6dccf4fc0cb5e605d2c7d25df0136ec0
+14ed70188b16e18f26b0e2f024e3753cb656e5e251bf0bb7356ff2f0e7053b04
 > {"do":"delete","at":119,"withReferrers":false,"nodes":[119]}
-088e2e4db6dc4cba0b9c85833cec0ab2ed191d27f5b9d9b134f4c33b88cc1d41
+c8bf72f0407d743b12601dc8d35d8dce13ec755eb4845eaeaf3c39500c806011
 > {"do":"set","at":407,"key":"completeness","value":"noAssertion","nodes":[408]}
-5596d75fe16b7384dd45fe8f607c32039c7146f8b4829f1c7ad1616d06301f09
+df12d7b26f22eae46fbc1b824c1edc39fbd72b925b12ab94697d6844c975c613
 > {"do":"set","at":193,"key":"spdxId","value":"https://example.org/renamed-297301","nodes":[194]}
-a4a64ef851d544cd0d99d9f3b4e3a519c4c23c3442a8d3247e920db16c95b40b
+69c201871f405df327084d587c252f61b90f4b17067a8272f297f2ef92df705d
 > {"do":"delete","at":75,"withReferrers":false,"nodes":[75]}
-a04578f3728fd1fcaba9130bd57554142ba93ca697eac94eb908ebd2a28469fd
+088babad3a354ab7fb3bf433c6b722d8f770554238a1eeeb6bae5510759e8bf5
 export with a new CreationInfo
-74788006975cdd4913c896c0c7db152d3c35a1422f5619748564163a72f966fb
+ecc86efa5bf656077eef1d515f588d2c09fbaaee11585768422f56cb7adb5ce4
 document zephyr-shape.spdx.json
 seed 1325800249
 > {"do":"delete","at":24,"withReferrers":false,"nodes":[24]}
