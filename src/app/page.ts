@@ -16,7 +16,7 @@ import { jsonBlob, kernelPageBlob, type PackedKernel } from './kernel-page.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { NO_NODE_ACTIONS } from './node-actions.ts';
-import type { PageContext } from './page-context.ts';
+import type { OlderDocument, PageContext } from './page-context.ts';
 import { pageState } from './page-state.ts';
 import { questions } from './questions.ts';
 import { reportText, type Report } from './report.ts';
@@ -31,6 +31,7 @@ import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import type { Lang, PageInput } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { isRelationship } from '../model/document.ts';
+import { withChangeColumn } from '../model/diff-rows.ts';
 import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import type { TabId } from '../model/tabs.ts';
 import type { ValidationSource } from '../model/validate.ts';
@@ -45,6 +46,7 @@ export interface PageOptions {
   root: HTMLElement;
   side: Kernel;
   findings: Findings;
+  older?: OlderDocument | undefined;
   kernel: PackedKernel;
   parts: Omit<PageInput, 'lang'>;
   lang: Lang;
@@ -66,7 +68,8 @@ export interface PageOptions {
   turn?: () => Promise<void>;
 }
 
-export function mount({ root, side, findings, kernel, parts, lang, mode = 'view', grid, clipboard, layout = DEFAULT_LAYOUT, licenseTexts, host, now = () => new Date(), nav: navHost, searchDelay = SEARCH_DELAY, schedule, turn, attachGraph, loadValidator, start = 'table' }: PageOptions): { unmount: () => void } {
+export function mount({ root, side, findings, older, kernel, parts, lang, mode = 'view', grid, clipboard, layout: ownLayout = DEFAULT_LAYOUT, licenseTexts, host, now = () => new Date(), nav: navHost, searchDelay = SEARCH_DELAY, schedule, turn, attachGraph, loadValidator, start = 'table' }: PageOptions): { unmount: () => void } {
+  const layout = older ? withChangeColumn(ownLayout) : ownLayout;
   showProperties(side, layoutPropertyKeys(layout));
   const edits = editing(side, findings, (count) => {
     const say = (): void => clip.notify(`${HALVES_REPLACED[lang]}: ${count}`);
@@ -85,7 +88,7 @@ export function mount({ root, side, findings, kernel, parts, lang, mode = 'view'
     popup: () => popupRequested(screen),
     showPopup: (popup) => send({ type: 'popup', popup }),
   });
-  let screen = startScreen(parts.edit === false ? 'viewOnly' : mode, start, parts.view);
+  let screen = startScreen(parts.edit === false || older ? 'viewOnly' : mode, start, parts.view);
   let shell: ShellHandle | null = null;
   let tables: ReturnType<typeof tablePart> | null = null;
   let graph: ReturnType<typeof graphPart> | null = null;
@@ -407,7 +410,7 @@ export function mount({ root, side, findings, kernel, parts, lang, mode = 'view'
     // The value is read here: a typed search that user() applies first redraws the options.
     types.addEventListener('change', () => user((type: string) => state.change({ type }))(types.value));
     const page: PageContext = {
-      side, edits, state, layout, searchDelay, copies, send, render, drawing, user, allowEdit, showView, popupOfSelection, editSelected, drawLater: redraw, lang: () => lang, screen: () => screen, notify: clip.notify,
+      side, older, edits, state, layout, searchDelay, copies, send, render, drawing, user, allowEdit, showView, popupOfSelection, editSelected, drawLater: redraw, lang: () => lang, screen: () => screen, notify: clip.notify,
       afterDrawing: (work) => { afterDrawing.push(work); },
       inspect({ index, key }) {
         send({ type: 'panelCollapsed', collapsed: false });
@@ -436,6 +439,7 @@ export function mount({ root, side, findings, kernel, parts, lang, mode = 'view'
     const onKeyDown = (event: KeyboardEvent): void => {
       const key = event.key.toLowerCase(), isCommand = event.ctrlKey || event.metaKey, isBusy = dialogs.some(({ dialog }) => dialog.open);
       if (isCommand && key === 's') {
+        if (older) return;
         event.preventDefault();
         if (isBusy) return;
         commitField(document);
@@ -488,7 +492,7 @@ export function mount({ root, side, findings, kernel, parts, lang, mode = 'view'
 
   root.replaceChildren();
   const app = createApp(App, {
-    initialLang: lang, initialScreen: screen, title: parts.title, icon: parts.icon ?? '', exportable: true, commands, onReady: wire,
+    initialLang: lang, initialScreen: screen, title: parts.title, icon: parts.icon ?? '', exportable: !older, commands, onReady: wire,
   });
   app.mount(root);
   return {

@@ -3,18 +3,6 @@ test/cli-contract.test.ts: writes the page of -o <file> to standard output, and 
 test/cli.test.ts: counts the same inexact numbers as a reviver in random input
 test/cli.test.ts: writes the program and the style so that parsing the page gives them back escaped, under the policy and the width of the page
 test/diff-cli.test.ts: names the old file in its errors and warnings
-test/diff-page.test.ts: counts no change for a document compared with itself
-test/diff-page.test.ts: filters a removed row by its type, like the others
-test/diff-page.test.ts: has no Edit mode and no control that exports, also when Edit is asked for
-test/diff-page.test.ts: is in Japanese
-test/diff-page.test.ts: keeps the rows of the chosen changes, and all rows again when none is chosen
-test/diff-page.test.ts: keeps the total and the names of the vulnerabilities of a removed package, without links
-test/diff-page.test.ts: links a removed row only to the elements that the newer document still has
-test/diff-page.test.ts: lists the changes of a row in a popup and in the details of the element
-test/diff-page.test.ts: marks every row of the packages, with the removed ones at the end
-test/diff-page.test.ts: names the basis that matched a row after its state and a colon
-test/diff-page.test.ts: shows a removed row without a link, and a click on it marks the row and clears the details
-test/diff-page.test.ts: shows the first change of a row as signed lines, a value change as a removed and an added line
 test/drawn-graph-page.test.ts: frees the whole-document graph of a move to an element when a tab of the table builds its cells
 test/packed-page.test.ts: holds the JSON of the parts that the page writes for the same document
 test/packed-page.test.ts: holds the document in parts of gzip in base64, one group of each tab
@@ -87,5 +75,4 @@ test/stream-input.test.ts: white space only: exit code 2, one line, and no outpu
 test/stream-input.test.ts: whole-number root keys in descending order: exit code 2, the message, and no output file
 test/stream-input.test.ts: whole-number root keys in descending order: the conversion, rehash, and --diff exit and report alike
 test/support/corpus-documents.ts: is exported as JSON-LD with the same normalized document, again after it is read again
-test/table-rows.test.ts: is absent on Document, in View mode, on a page made with --edit off, and in a comparison
 test/verification-code.test.ts: exits 2 on a root that is not an object, an @graph that is not an array, and an @graph item that is not an object

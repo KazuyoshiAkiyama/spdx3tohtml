@@ -15,10 +15,10 @@ type Wanted = { node: number } | { key: string };
 type ByTab<T> = Partial<Record<TabId, T>>;
 
 export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageContext, editor: EditsPart, graph: { openPackageGraph(node: number): void; showInGraph(node: number): void } | null) {
-  const { side, edits, state, layout, drawing, user } = page;
+  const { side, older, edits, state, layout, drawing, user } = page;
   let sorts: ByTab<TableSort> = {}, filters: ByTab<ColumnFilters> = {}, within: ByTab<string> = {};
   let grid: Pick<Grid<Row>, 'scrollToElement'> | null = null;
-  const field = searchField(page.searchDelay), shownRows = kernelRows(side, edits.given);
+  const field = searchField(page.searchDelay), shownRows = kernelRows(side, edits.given, older?.given);
   // The page builds the panel again for another object.
   let panel: { version: number; sections: ReturnType<typeof documentTab> } | null = null;
   const documentPanel = (): ReturnType<typeof documentTab> => {
@@ -175,7 +175,7 @@ export function tablePart(host: HTMLElement, mountGrid: GridMount, page: PageCon
         scope: scope === null ? null : displayName(elementAt(side, scope)),
         scopeAt: scope,
         graphFilter: { query, type },
-        panel: asked ? [] : documentPanel(), document, diff: null,
+        panel: asked ? [] : documentPanel(), document, diff: older && shown ? { oldName: older.name, counts: shown.changeCounts() } : null,
       });
     },
   };

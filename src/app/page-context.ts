@@ -5,13 +5,20 @@ import type { PopupContent, Screen, ScreenEvent, ViewName } from './screen.ts';
 import type { Lang } from '../html/page.ts';
 import type { CellSource } from '../model/cell.ts';
 import type { TableLayout } from '../model/tables.ts';
-import type { editing, Kernel } from '../kernel/index.ts';
+import type { editing, Given, Kernel } from '../kernel/index.ts';
 
 type Action = <A extends unknown[]>(action: (...args: A) => void) => (...args: A) => void;
+
+export interface OlderDocument {
+  name: string;
+  given: Given;
+}
 
 // What the parts of the page get from it.
 export interface PageContext {
   side: Kernel;
+  // The older document, with which the page compares the shown one.
+  older: OlderDocument | undefined;
   edits: ReturnType<typeof editing>;
   state: PageState;
   layout: TableLayout;

@@ -6,6 +6,7 @@ import { text } from './i18n.ts';
 import { NO_RELATED, nodeActionsKey, type NodeActions, type NodeHandlers } from './node-actions.ts';
 import type { EditsPart } from './edits-part.ts';
 import type { PageContext } from './page-context.ts';
+import { changeLines } from '../model/diff-rows.ts';
 import { primaryType } from '../model/classify.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { nodeLabel } from '../model/tabs.ts';
@@ -35,13 +36,13 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
     focusField: (key: string): void => focusField(section, key),
     leaving: (): HTMLElement | null => leaving?.() ?? null,
     draw(actions: NodeActions): string {
-      const { selected } = state.view(), lang = page.lang(), mode = page.screen().mode.kind, now = [side.facts().version, selected, lang, mode, JSON.stringify(nodeActionsKey(actions))].join();
+      const { selected } = state.view(), changes = side.changes(), lang = page.lang(), mode = page.screen().mode.kind, now = [side.facts().version, selected, lang, mode, JSON.stringify(nodeActionsKey(actions))].join();
       if (now === drawnKey) return label;
       drawnKey = now;
       const { shown, related } = selected === null ? { shown: null, related: NO_RELATED } : detailsOf(side, selected, licenseTexts);
       label = shown ? `${nodeLabel(shown.element)} · ${primaryType(shown.element)}` : text(lang, 'noneSelected');
       renderDetails(section, shown, actions, related, {
-        changes: [],
+        changes: changes && selected !== null ? changeLines(changes, selected) : [],
         copyOf: (node) => copyOf(side, node),
         warning(node) {
           const impact = impactOf(side, node);

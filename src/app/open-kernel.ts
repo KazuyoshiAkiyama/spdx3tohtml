@@ -1,15 +1,17 @@
 // Opens the kernel that the page contains, in tasks that end soon.
 import type { PackedKernel } from './kernel-page.ts';
+import type { OlderDocument } from './page-context.ts';
 import { IMAGE_ID, KERNEL_ID } from '../html/documents.ts';
-import { opening, readFindings, seedHashes, type Findings, type Kernel } from '../kernel/index.ts';
+import { comparison, opening, openingOlder, readFindings, seedHashes, type Findings, type Kernel } from '../kernel/index.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { base64Bytes, inflated } from '../parts/index.ts';
 
-function takeText(id: string): string {
-  const script = document.getElementById(id)!;
-  script.remove();
-  return script.textContent;
+function take(id: string): HTMLElement | null {
+  const script = document.getElementById(id);
+  script?.remove();
+  return script;
 }
+const takeText = (id: string): string => take(id)!.textContent;
 
 // The last four bytes of gzip are the length of what it holds.
 function lengthInside(gzipText: string): number {
@@ -51,13 +53,31 @@ export function fromBase64(text: string): ReadableStream<Uint8Array<ArrayBuffer>
   });
 }
 
-export async function openKernel(statements: readonly VexStatement[], onTrap: (error: unknown) => void): Promise<{ side: Kernel; findings: Findings; kernel: PackedKernel }> {
-  const packed = takeText(KERNEL_ID), { instance, module } = await WebAssembly.instantiate(await inflated(base64Bytes(packed))), text = takeText(IMAGE_ID.main);
-  seedHashes(instance);
-  const image = opening(instance, lengthInside(text), onTrap), reader = fromBase64(text).pipeThrough(new DecompressionStream('gzip')).getReader();
+async function filled<T>(image: { add(chunk: Uint8Array): void; steps(): Generator<void, T> }, gzipText: string): Promise<Generator<void, T>> {
+  const reader = fromBase64(gzipText).pipeThrough(new DecompressionStream('gzip')).getReader();
   for (let read; !(read = await reader.read()).done;) image.add(read.value);
   await turn();
-  const side = await inTurns(image.steps());
+  return image.steps();
+}
+
+async function openOlder(side: Kernel, statements: readonly VexStatement[]): Promise<OlderDocument | undefined> {
+  const script = take(IMAGE_ID.base);
+  if (!script) return undefined;
+  const text = script.textContent;
+  await inTurns(await filled(openingOlder(side, lengthInside(text)), text));
   await turn();
-  return { side, findings: await inTurns(readFindings(side, statements)), kernel: { packed, start: () => WebAssembly.instantiate(module) } };
+  const { given } = await inTurns(readFindings(side, statements, 'before'));
+  await turn();
+  await inTurns(comparison(side, statements));
+  return { name: script.dataset['name'] ?? '', given };
+}
+
+export async function openKernel(statements: readonly VexStatement[], onTrap: (error: unknown) => void): Promise<{ side: Kernel; findings: Findings; older: OlderDocument | undefined; kernel: PackedKernel }> {
+  const packed = takeText(KERNEL_ID), { instance, module } = await WebAssembly.instantiate(await inflated(base64Bytes(packed))), text = takeText(IMAGE_ID.main);
+  seedHashes(instance);
+  const side = await inTurns(await filled(opening(instance, lengthInside(text), onTrap), text));
+  await turn();
+  const findings = await inTurns(readFindings(side, statements));
+  await turn();
+  return { side, findings, older: await openOlder(side, statements), kernel: { packed, start: () => WebAssembly.instantiate(module) } };
 }

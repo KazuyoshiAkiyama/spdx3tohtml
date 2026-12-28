@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mount } from '../src/app/mount.ts';
+import type { NavHost } from '../src/app/nav-history.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { fakeHistory } from './support/fake-history.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
@@ -12,7 +14,7 @@ import { loadValidator } from './support/validation.ts';
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
 
-function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { old?: string; next?: string; diff?: boolean; lang?: 'en' | 'ja'; mode?: 'edit' } = {}) {
+function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode, nav }: { old?: string; next?: string; diff?: boolean; lang?: 'en' | 'ja'; mode?: 'edit'; nav?: NavHost } = {}) {
   const document = globalThis.document;
   const owner = document.defaultView as Window & typeof globalThis;
   const root = freshRoot(lang);
@@ -22,6 +24,7 @@ function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { 
     parts: pageParts(),
     ...(diff ? { diff: { name: 'before.spdx.json', doc: parseDocument(old) } } : {}),
     ...(mode ? { mode } : {}),
+    ...(nav ? { nav } : {}),
     lang,
     searchDelay: 0,
     grid: mountPlainGrid,
@@ -115,6 +118,20 @@ describe('the page of a diff', () => {
     page.click(old.querySelector(cellSelector('version')) as Element);
     assert.equal(page.find('#details-panel').textContent?.includes('No object is selected'), true);
     assert.deepEqual(page.all(`${ROW}[aria-selected="true"] ${cellSelector('name')}`).map((cell) => cell.textContent), ['old-lib']);
+  });
+
+  it('writes a removed row and the chosen changes to the address, and Back and Forward come back to them', () => {
+    const history = fakeHistory(), page = open({ nav: history.host });
+    const marked = (): (string | null)[] => page.all(`${ROW}[aria-selected="true"] ${cellSelector('name')}`).map((cell) => cell.textContent);
+    page.click('[data-role="show-removed"]');
+    page.click(page.row('old-lib').querySelector(cellSelector('version')) as Element);
+    assert.match(history.entries.at(-1) ?? '', /row=old%3A\d+/);
+    history.back();
+    assert.deepEqual([page.names(), marked()], [['old-lib Removed'], []]);
+    history.back();
+    assert.deepEqual([page.names().length, marked()], [8, []]);
+    history.go(history.entries.length - 1);
+    assert.deepEqual([page.names(), marked()], [['old-lib Removed'], ['old-lib']]);
   });
 
   it('links a removed row only to the elements that the newer document still has', () => {

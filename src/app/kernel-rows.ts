@@ -1,5 +1,6 @@
 // The rows that the table shows on the kernel.
 import type { PagedRows } from './table-pager.ts';
+import type { MarkedChange } from '../model/diff.ts';
 import type { Facet, Row } from '../model/tables.ts';
 import type { GridTab } from '../model/tabs.ts';
 import { rowsOf, tableView, type Given, type Kernel, type ViewAsk } from '../kernel/index.ts';
@@ -11,12 +12,13 @@ interface Shown {
   question: Question;
   rows: PagedRows;
   facets(column: string): readonly Facet[];
+  changeCounts(): Readonly<Record<MarkedChange, number>>;
 }
 
 const isSame = (a: Question, b: Question): boolean => (Object.keys(a) as (keyof Question)[]).every((part) => a[part] === b[part]);
 
 // The grid draws again what is another object, so the rows stay the same one until the question changes. Undo comes back to those of the last VERSIONS_DRAWN versions.
-export function kernelRows(side: Kernel, given: () => Given): (question: Question) => Shown {
+export function kernelRows(side: Kernel, given: () => Given, givenOlder?: Given): (question: Question) => Shown {
   const kept = new Map<number, Shown>();
   // Of the last column that was copied. Not one for each version, because a column can have a text for each file.
   let copied: { rows: PagedRows; column: string; texts: string[] } | null = null;
@@ -28,7 +30,7 @@ export function kernelRows(side: Kernel, given: () => Given): (question: Questio
     const rows: PagedRows = {
       length,
       slice(start, end) {
-        if (page?.start !== start) page = { start, rows: rowsOf(side, view, start, Math.min(end, length) - start, given(), question.scope) };
+        if (page?.start !== start) page = { start, rows: rowsOf(side, view, start, Math.min(end, length) - start, given(), question.scope, givenOlder) };
         return page.rows;
       },
       texts(column) {
@@ -36,7 +38,7 @@ export function kernelRows(side: Kernel, given: () => Given): (question: Questio
         return copied.texts;
       },
     };
-    const shown = { question, rows, facets: view.facets };
+    const shown = { question, rows, facets: view.facets, changeCounts: view.changeCounts };
     kept.set(made, shown);
     if (kept.size > VERSIONS_DRAWN) kept.delete(kept.keys().next().value!);
     return shown;
