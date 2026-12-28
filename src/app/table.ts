@@ -507,7 +507,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   function selectsTextElsewhere(): boolean {
     const selection = owner.getSelection();
     if (!selection || selection.isCollapsed) return false;
-    return !(selection.anchorNode && host.contains(selection.anchorNode));
+    return ![selection.anchorNode, selection.focusNode].every((end) => host.contains(end));
   }
 
   function spansCells(): boolean {
