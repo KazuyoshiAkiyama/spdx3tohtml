@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { entry, externalId, externalRef, hash, minutesAfter, sha1, sha256, sha512 } from './sample-parts.mjs';
 
 const B = 'https://example.org/spdx/yocto-like-sample';
 const CI = '_:creationinfo-release';
@@ -14,17 +14,6 @@ const BUILD_ENDED = '2026-11-18T05:12:31Z';
 
 const graph = [];
 const id = (slug) => `${B}/${slug}`;
-const sha256 = (text) => createHash('sha256').update(text).digest('hex');
-const sha512 = (text) => createHash('sha512').update(text).digest('hex');
-const sha1 = (text) => createHash('sha1').update(text).digest('hex');
-const hash = (algorithm, hashValue) => ({ type: 'Hash', algorithm, hashValue });
-const entry = (key, value) => ({ type: 'DictionaryEntry', key, value });
-const externalId = (externalIdentifierType, identifier, more = {}) => ({
-  type: 'ExternalIdentifier', externalIdentifierType, identifier, ...more,
-});
-const externalRef = (externalRefType, locator, more = {}) => ({
-  type: 'ExternalRef', externalRefType, locator: [locator], ...more,
-});
 
 function element(type, slug, props, creationInfo = CI) {
   const spdxId = id(slug);
@@ -272,7 +261,6 @@ function buildDependencies(name) {
   return built.length === 0 && NATIVE.includes(COMPONENT.get(name).language) && name !== TOOLCHAIN ? [TOOLCHAIN] : built;
 }
 
-const minutesAfter = (time, minutes) => new Date(Date.parse(time) + minutes * 60_000).toISOString().replace('.000', '');
 const RECIPES_STARTED = '2026-11-18T01:00:00Z';
 const BUILD_TIMES = new Map();
 // A Build starts when the last one that it depends on has ended.
