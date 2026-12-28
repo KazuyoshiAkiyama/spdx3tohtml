@@ -43,6 +43,11 @@ describe('Yocto-like sample', () => {
     assert.deepEqual(problems, ['aurora-detect was released before its Build ended']);
   });
 
+  it('finds a complete relationship beside another one of its kind', () => {
+    const problems = problemsWith((find) => { find('package/aurora-telemetry', 'dependsOn')['from'] = 'https://example.org/spdx/yocto-like-sample/package/aurora-vision'; });
+    assert.ok(problems.includes('a second dependsOn of aurora-vision stands beside a complete one'), problems.join('\n'));
+  });
+
   it('has the package that the browser job of ci.yml gives a VEX statement', () => {
     const purl = /sed 's\|pkg:npm\/alpha@1\.0\.0\|([^|]+)\|'/.exec(readFileSync(repoPath('.github', 'workflows', 'ci.yml'), 'utf8'))?.[1];
     assert.ok(graph.some((obj) => obj['software_packageUrl'] === purl), `no package has the package URL ${purl}`);

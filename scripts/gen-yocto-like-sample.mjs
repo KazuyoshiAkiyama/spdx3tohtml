@@ -222,7 +222,7 @@ const COMPONENTS = [
   ['aurora-gateway-api', '3.2.0', 'application', 'rust', 'proprietary', 'aurora', ['main', 'routes', 'devices', 'rules', 'events', 'auth'], ['libaurora-http', 'libaurora-proto', 'libaurora-mqtt', 'aurora-libc', 'aurora-authd', 'aurora-configd'], 'REST and event API of the gateway.'],
   ['aurora-webui', '3.2.0', 'application', 'ts', 'proprietary', 'aurora', ['main', 'dashboard', 'devices', 'settings', 'api'], ['aurora-gateway-api', ['aurora-testkit', 'test']], 'Browser interface served by the gateway.'],
   ['aurora-sensor-hub', '2.0.3', 'application', 'c', 'apache', 'aurora', ['main', 'bus', 'calibrate', 'filter'], ['aurora-drv-can', 'libaurora-proto', 'libaurora-math', 'libaurora-log', 'aurora-libc'], 'Reads field-bus sensors and normalizes the readings.'],
-  ['aurora-vision', '1.1.0', 'application', 'python', 'proprietary', 'aurora', ['main', 'pipeline', 'tracker', 'publish'], ['aurora-python', 'libaurora-infer', 'libaurora-image', 'libaurora-mqtt', 'aurora-drv-camera'], 'Camera pipeline that runs the detection model.'],
+  ['aurora-vision', '1.1.0', 'application', 'python', 'proprietary', 'aurora', ['main', 'pipeline', 'tracker', 'publish'], ['aurora-python', 'libaurora-infer', 'libaurora-image', 'libaurora-mqtt', 'aurora-drv-camera', ['aurora-detect', 'needs']], 'Camera pipeline that runs the detection model.'],
   ['aurora-drv-can', '1.4.0', 'deviceDriver', 'c', 'gpl', 'northwind', ['can_core', 'can_isr', 'can_fd'], [['aurora-kernel', 'module']], 'CAN FD controller driver.'],
   ['aurora-drv-camera', '0.6.1', 'deviceDriver', 'c', 'gpl', 'northwind', ['cam_core', 'cam_isp', 'cam_v4l'], [['aurora-kernel', 'module']], 'MIPI camera sensor driver.'],
   ['aurora-drv-radio', '2.2.0', 'deviceDriver', 'c', 'gpl', 'northwind', ['radio_core', 'radio_fw', 'radio_pm'], [['aurora-kernel', 'module']], 'Wi-Fi radio driver; loads a firmware blob at start.'],
@@ -533,6 +533,8 @@ const MODEL = element('ai_AIPackage', 'ai/aurora-detect', {
     ai_inferenceEnergyConsumption: [{ type: 'ai_EnergyConsumptionDescription', ai_energyQuantity: 0.004, ai_energyUnit: 'megajoule' }],
   },
 });
+// The one dependency without a recipe.
+PACKAGE['aurora-detect'] = MODEL;
 const MODEL_FILE = element('software_File', 'file/aurora-detect/aurora-detect-2.1.0.tflite', {
   name: 'aurora-detect-2.1.0.tflite', software_fileKind: 'file', contentType: 'application/octet-stream', software_primaryPurpose: 'model',
   verifiedUsing: [hash('sha256', sha256('aurora-detect-2.1.0.tflite'))],
@@ -816,7 +818,6 @@ relate(BUILD_CONFIG, 'configures', PACKAGE['aurora-kernel']);
 relate(ROLE['aurora-webui'].manifest, 'generates', fileOf('aurora-webui', 'src/api.ts'), { comment: 'The API client is generated from the manifest scripts.' });
 relate(API_SPEC, 'generates', fileOf('aurora-gateway-api', 'src/routes.rs'));
 relate(RELEASE_NOTES, 'amendedBy', NOTICE);
-relate(PACKAGE['aurora-vision'], 'dependsOn', MODEL, { scope: 'runtime' }, 'LifecycleScopedRelationship');
 relate(PACKAGE['aurora-vision'], 'hasDataFile', MODEL_FILE);
 
 const COMPONENT_BUILDS = INSTALLED_NAMES.map((name) => BUILD[name]);

@@ -60,6 +60,14 @@ export function factProblems(doc: SpdxDocument): string[] {
     if (str(byId.get(build) ?? {}, 'build_buildStartTime') < str(byId.get(needed) ?? {}, 'build_buildEndTime')) problems.push(`${nameOf(build)} started before ${nameOf(needed)} ended`);
   }
 
+  const listed = new Map<string, boolean>();
+  for (const obj of graph.filter((item) => item['relationshipType'] !== undefined)) {
+    const from = endpoints(obj).from.join(' '), type = str(obj, 'relationshipType'), key = `${from} ${type} ${str(obj, 'scope')}`;
+    const isComplete = obj['completeness'] === 'complete', earlier = listed.get(key);
+    if (earlier !== undefined && (earlier || isComplete)) problems.push(`a second ${type} of ${nameOf(from)} stands beside a complete one`);
+    listed.set(key, isComplete || earlier === true);
+  }
+
   const atRuntime = new Set(graph.filter((obj) => obj['relationshipType'] === 'dependsOn' && obj['scope'] === 'runtime').flatMap((obj) => {
     const { from, to } = endpoints(obj);
     return from.flatMap((start) => to.map((end) => `${start} ${end}`));

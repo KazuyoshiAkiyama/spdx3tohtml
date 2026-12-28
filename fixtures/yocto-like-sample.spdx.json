@@ -16102,7 +16102,8 @@
         "https://example.org/spdx/yocto-like-sample/package/libaurora-infer",
         "https://example.org/spdx/yocto-like-sample/package/libaurora-image",
         "https://example.org/spdx/yocto-like-sample/package/libaurora-mqtt",
-        "https://example.org/spdx/yocto-like-sample/package/aurora-drv-camera"
+        "https://example.org/spdx/yocto-like-sample/package/aurora-drv-camera",
+        "https://example.org/spdx/yocto-like-sample/ai/aurora-detect"
       ],
       "scope": "runtime",
       "completeness": "complete"
@@ -17249,19 +17250,8 @@
       ]
     },
     {
-      "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/458-dependsOn",
-      "creationInfo": "_:creationinfo-release",
-      "from": "https://example.org/spdx/yocto-like-sample/package/aurora-vision",
-      "relationshipType": "dependsOn",
-      "to": [
-        "https://example.org/spdx/yocto-like-sample/ai/aurora-detect"
-      ],
-      "scope": "runtime"
-    },
-    {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/459-hasDataFile",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/458-hasDataFile",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-vision",
       "relationshipType": "hasDataFile",
@@ -17271,7 +17261,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/460-hasInput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/459-hasInput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/rootfs-3.2.0",
       "relationshipType": "hasInput",
@@ -17313,7 +17303,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/461-hasOutput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/460-hasOutput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/rootfs-3.2.0",
       "relationshipType": "hasOutput",
@@ -17325,7 +17315,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/462-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/461-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/rootfs-3.2.0",
       "relationshipType": "dependsOn",
@@ -17365,7 +17355,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/463-hasInput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/462-hasInput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "hasInput",
@@ -17378,7 +17368,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/464-hasOutput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/463-hasOutput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "hasOutput",
@@ -17394,7 +17384,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/465-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/464-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "dependsOn",
@@ -17405,7 +17395,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/466-usesTool",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/465-usesTool",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/rootfs-3.2.0",
       "relationshipType": "usesTool",
@@ -17417,7 +17407,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/467-usesTool",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/466-usesTool",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "usesTool",
@@ -17429,7 +17419,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/468-hasHost",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/467-hasHost",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/rootfs-3.2.0",
       "relationshipType": "hasHost",
@@ -17440,7 +17430,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/469-hasHost",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/468-hasHost",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "hasHost",
@@ -17451,7 +17441,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/470-hasPrerequisite",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/469-hasPrerequisite",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "hasPrerequisite",
@@ -17461,7 +17451,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/471-invokedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/470-invokedBy",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/firmware-3.2.0",
       "relationshipType": "invokedBy",
@@ -17471,7 +17461,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/472-configures",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/471-configures",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/release/build/firmware.build.yaml",
       "relationshipType": "configures",
@@ -17481,18 +17471,18 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/473-delegatedTo",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/472-delegatedTo",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/agent/alex-example",
       "relationshipType": "delegatedTo",
       "to": [
-        "https://example.org/spdx/yocto-like-sample/relationship/471-invokedBy"
+        "https://example.org/spdx/yocto-like-sample/relationship/470-invokedBy"
       ],
       "comment": "The release manager delegated the signing step to the automation account."
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/474-hasInput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/473-hasInput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/train-aurora-detect-2.1.0",
       "relationshipType": "hasInput",
@@ -17505,7 +17495,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/475-hasOutput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/474-hasOutput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/train-aurora-detect-2.1.0",
       "relationshipType": "hasOutput",
@@ -17517,7 +17507,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/476-invokedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/475-invokedBy",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/train-aurora-detect-2.1.0",
       "relationshipType": "invokedBy",
@@ -17527,7 +17517,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/477-hasInput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/476-hasInput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/hil-test-3.2.0",
       "relationshipType": "hasInput",
@@ -17539,7 +17529,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/478-hasOutput",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/477-hasOutput",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/hil-test-3.2.0",
       "relationshipType": "hasOutput",
@@ -17550,7 +17540,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/479-hasHost",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/478-hasHost",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/build/hil-test-3.2.0",
       "relationshipType": "hasHost",
@@ -17560,7 +17550,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/480-hasTest",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/479-hasTest",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "relationshipType": "hasTest",
@@ -17571,7 +17561,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/481-hasTestCase",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/480-hasTestCase",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/package/aurora-edge-gateway-firmware",
       "relationshipType": "hasTestCase",
@@ -17581,7 +17571,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/482-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/481-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "contains",
@@ -17593,7 +17583,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/483-trainedOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/482-trainedOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "trainedOn",
@@ -17604,7 +17594,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/484-testedOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/483-testedOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "testedOn",
@@ -17614,7 +17604,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/485-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/484-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "hasDocumentation",
@@ -17624,7 +17614,7 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/486-dependsOn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/485-dependsOn",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/ai/aurora-detect",
       "relationshipType": "dependsOn",
@@ -17635,7 +17625,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/487-generates",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/486-generates",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/file/aurora-detect/train.py",
       "relationshipType": "generates",
@@ -17645,7 +17635,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/488-contains",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/487-contains",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-scenes",
       "relationshipType": "contains",
@@ -17656,7 +17646,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/489-hasDocumentation",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/488-hasDocumentation",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-scenes",
       "relationshipType": "hasDocumentation",
@@ -17666,7 +17656,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/490-hasMetadata",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/489-hasMetadata",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-scenes",
       "relationshipType": "hasMetadata",
@@ -17676,7 +17666,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/491-descendantOf",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/490-descendantOf",
       "creationInfo": "_:creationinfo-release",
       "from": "https://example.org/spdx/yocto-like-sample/dataset/aurora-lowlight",
       "relationshipType": "descendantOf",
@@ -17892,7 +17882,7 @@
     },
     {
       "type": "security_VexAffectedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/492-affects",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/491-affects",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "affects",
@@ -17911,7 +17901,7 @@
     },
     {
       "type": "security_VexNotAffectedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/493-doesNotAffect",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/492-doesNotAffect",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "doesNotAffect",
@@ -17928,7 +17918,7 @@
     },
     {
       "type": "security_VexAffectedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/494-affects",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/493-affects",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "affects",
@@ -17944,7 +17934,7 @@
     },
     {
       "type": "security_VexNotAffectedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/495-doesNotAffect",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/494-doesNotAffect",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0006",
       "relationshipType": "doesNotAffect",
@@ -17961,7 +17951,7 @@
     },
     {
       "type": "security_VexFixedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/496-fixedIn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/495-fixedIn",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0007",
       "relationshipType": "fixedIn",
@@ -17976,7 +17966,7 @@
     },
     {
       "type": "security_VexFixedVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/497-fixedIn",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/496-fixedIn",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "fixedIn",
@@ -17992,9 +17982,9 @@
     },
     {
       "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/498-patchedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/497-patchedBy",
       "creationInfo": "_:creationinfo-security",
-      "from": "https://example.org/spdx/yocto-like-sample/relationship/497-fixedIn",
+      "from": "https://example.org/spdx/yocto-like-sample/relationship/496-fixedIn",
       "relationshipType": "patchedBy",
       "to": [
         "https://example.org/spdx/yocto-like-sample/file/release/patches/aurora-drv-can/0001-can-fix-frame-length-check.patch"
@@ -18003,7 +17993,7 @@
     },
     {
       "type": "security_VexUnderInvestigationVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/499-underInvestigationFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/498-underInvestigationFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0004",
       "relationshipType": "underInvestigationFor",
@@ -18018,7 +18008,7 @@
     },
     {
       "type": "security_CvssV3VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/500-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/499-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
@@ -18033,7 +18023,7 @@
     },
     {
       "type": "security_CvssV4VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/501-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/500-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
@@ -18048,7 +18038,7 @@
     },
     {
       "type": "security_CvssV3VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/502-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/501-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "hasAssessmentFor",
@@ -18063,7 +18053,7 @@
     },
     {
       "type": "security_CvssV2VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/503-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/502-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "hasAssessmentFor",
@@ -18077,7 +18067,7 @@
     },
     {
       "type": "security_CvssV3VulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/504-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/503-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "hasAssessmentFor",
@@ -18092,7 +18082,7 @@
     },
     {
       "type": "security_EpssVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/505-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/504-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
@@ -18106,7 +18096,7 @@
     },
     {
       "type": "security_ExploitCatalogVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/506-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/505-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "hasAssessmentFor",
@@ -18121,7 +18111,7 @@
     },
     {
       "type": "security_SsvcVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/507-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/506-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "hasAssessmentFor",
@@ -18135,7 +18125,7 @@
     },
     {
       "type": "security_SsvcVulnAssessmentRelationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/508-hasAssessmentFor",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/507-hasAssessmentFor",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0004",
       "relationshipType": "hasAssessmentFor",
@@ -18148,7 +18138,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/509-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/508-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/recipe/libaurora-tls",
       "relationshipType": "hasAssociatedVulnerability",
@@ -18158,7 +18148,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/510-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/509-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/recipe/libaurora-json",
       "relationshipType": "hasAssociatedVulnerability",
@@ -18168,7 +18158,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/511-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/510-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/recipe/aurora-drv-can",
       "relationshipType": "hasAssociatedVulnerability",
@@ -18178,7 +18168,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/512-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/511-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/recipe/aurora-updater",
       "relationshipType": "hasAssociatedVulnerability",
@@ -18188,7 +18178,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/513-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/512-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/recipe/libaurora-compress",
       "relationshipType": "hasAssociatedVulnerability",
@@ -18198,7 +18188,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/514-hasAssociatedVulnerability",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/513-hasAssociatedVulnerability",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/recipe/libaurora-db",
       "relationshipType": "hasAssociatedVulnerability",
@@ -18208,7 +18198,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/515-foundBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/514-foundBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "foundBy",
@@ -18218,7 +18208,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/516-reportedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/515-reportedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "reportedBy",
@@ -18228,7 +18218,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/517-coordinatedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/516-coordinatedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "coordinatedBy",
@@ -18238,7 +18228,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/518-publishedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/517-publishedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001",
       "relationshipType": "publishedBy",
@@ -18248,7 +18238,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/519-foundBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/518-foundBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "foundBy",
@@ -18259,7 +18249,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/520-publishedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/519-publishedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002",
       "relationshipType": "publishedBy",
@@ -18269,7 +18259,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/521-reportedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/520-reportedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "reportedBy",
@@ -18279,7 +18269,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/522-fixedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/521-fixedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "fixedBy",
@@ -18289,7 +18279,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/523-publishedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/522-publishedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "publishedBy",
@@ -18299,7 +18289,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/524-republishedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/523-republishedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "republishedBy",
@@ -18309,7 +18299,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/525-reportedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/524-reportedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0004",
       "relationshipType": "reportedBy",
@@ -18319,7 +18309,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/526-exploitCreatedBy",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/525-exploitCreatedBy",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0004",
       "relationshipType": "exploitCreatedBy",
@@ -18330,7 +18320,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/527-other",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/526-other",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0005",
       "relationshipType": "other",
@@ -18341,7 +18331,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/528-hasEvidence",
+      "spdxId": "https://example.org/spdx/yocto-like-sample/relationship/527-hasEvidence",
       "creationInfo": "_:creationinfo-security",
       "from": "https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0003",
       "relationshipType": "hasEvidence",
