@@ -347,12 +347,12 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   }
 
   // A vulnerability of a card below, with the way there.
-  const reachingRow = (card: number) => ({ flaw: { group, label, impact, key }, from, others }: Reaching): HTMLElement => {
-    const made = el(owner, 'li', { dataRole: 'card-reaching' }), what = el(owner, 'span', { className: 'card-member-name', text: `${label} ` }), way = wayDown(side, card, from);
-    const badge = el(owner, 'span', { className: 'impact', text: say(IMPACT_LABEL[impact]) }), go = action(owner, 'card-reaching-card', say('tieCard'), () => showCard(impacts.nodeOf(from)), 'link');
+  const reachingRow = (card: number) => ({ flaw: { group, label, impact, key }, from: [nearest, ...others] }: Reaching): HTMLElement => {
+    const made = el(owner, 'li', { dataRole: 'card-reaching' }), what = el(owner, 'span', { className: 'card-member-name', text: `${label} ` }), way = wayDown(side, card, nearest!);
+    const badge = el(owner, 'span', { className: 'impact', text: say(IMPACT_LABEL[impact]) }), go = action(owner, 'card-reaching-card', say('tieCard'), () => showCard(impacts.nodeOf(nearest!)), 'link');
     badge.dataset['impact'] = impact;
     go.setAttribute('aria-label', `${say('tieCard')}: ${way.at(-1)}`);
-    what.append(badge, el(owner, 'span', { className: 'card-member-note', text: [way.join(' → '), ...(others > 0 ? [say('impactOthers', { count: others })] : [])].join('\n') }));
+    what.append(badge, el(owner, 'span', { className: 'card-member-note', text: [way.join(' → '), ...(others.length > 0 ? [say('impactOthers', { count: others.length })] : [])].join('\n') }));
     made.append(what, rangeButton(group, label, key), go);
     return made;
   };

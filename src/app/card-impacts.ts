@@ -16,8 +16,8 @@ export const IMPACT_LABEL: Record<Mark, CopyKey> = {
 // A vulnerability of the element `node`.
 export interface CardFlaw extends Flaw { node: number; impact: Impact }
 
-// A vulnerability that can reach a card from one below it: `from` is the nearest card where it is most severe, and `others` the number of the other ones.
-export interface Reaching { flaw: CardFlaw; from: number; others: number }
+// A vulnerability that can reach a card from one below it: `from` has all of them, first the nearest one where it is most severe.
+export interface Reaching { flaw: CardFlaw; from: number[] }
 
 const severity = ({ impact }: { impact: Impact }): number => IMPACTS.indexOf(impact);
 
@@ -61,10 +61,11 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
     for (const from of below.get(card) ?? []) {
       for (const flaw of spreading.get(from)!) {
         const known = found.get(flaw.group);
-        if (known) {
-          known.others += 1;
-          if (severity(flaw) < severity(known.flaw)) Object.assign(known, { flaw, from });
-        } else if (!own.has(flaw.group)) found.set(flaw.group, { flaw, from, others: 0 });
+        if (known && severity(flaw) < severity(known.flaw)) {
+          known.flaw = flaw;
+          known.from.unshift(from);
+        } else if (known) known.from.push(from);
+        else if (!own.has(flaw.group)) found.set(flaw.group, { flaw, from: [from] });
       }
     }
     return [...found.values()].sort((a, b) => severity(a.flaw) - severity(b.flaw));
@@ -74,7 +75,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
     let known = summaries.get(card);
     if (known === undefined) {
       const all = reaching(card), worst = all[0]?.flaw.impact, those = all.filter(({ flaw }) => flaw.impact === worst);
-      known = worst === undefined ? null : { worst, count: those.length, from: [...new Set(those.map(({ from }) => from))] };
+      known = worst === undefined ? null : { worst, count: those.length, from: [...new Set(those.flatMap(({ from }) => from))] };
       summaries.set(card, known);
     }
     return known;
