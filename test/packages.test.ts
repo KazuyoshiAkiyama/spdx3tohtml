@@ -653,6 +653,12 @@ describe('the colors of the vulnerabilities', () => {
     assert.equal(globalThis.document.activeElement!.getAttribute('aria-label'), 'Show range: CVE-8');
   });
 
+  it('name the nearest card with the most severe impact, whichever vulnerability it has', () => {
+    const page = open(documentOf([...['appA', 'libB', 'libC', 'libD'].map((id) => packaged(id)), joins('appA', 'dependsOn', 'libB', 'libC'), joins('libC', 'dependsOn', 'libD'), flaw('CVE-1'), flaw('CVE-2'),
+      says('UnderInvestigation', 'CVE-1', 'underInvestigationFor', 'libB'), says('Affected', 'CVE-1', 'affects', 'libD'), says('Affected', 'CVE-2', 'affects', 'libC')], 'appA'));
+    assert.match(page.row('appA').textContent!, /from dependencies: affected 2, libC and 2 more$/);
+  });
+
   it('say what comes from a dependency also on a card that is itself not affected or fixed', () => {
     for (const [own, words] of [[says('NotAffected', 'CVE-1', 'doesNotAffect', 'appA', { security_justificationType: 'vulnerableCodeNotPresent' }), 'not affected: not present'], [says('Fixed', 'CVE-1', 'fixedIn', 'appA'), 'fixed']] as const) {
       const page = open(documentOf([packaged('appA'), packaged('libB'), joins('appA', 'dependsOn', 'libB'), flaw('CVE-1'), says('Affected', 'CVE-1', 'affects', 'libB'), own], 'appA'));

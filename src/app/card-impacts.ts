@@ -79,7 +79,8 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
     let known = summaries.get(card);
     if (known === undefined) {
       const all = onlyFromBelow(card), worst = all[0]?.flaw.impact, those = all.filter(({ flaw }) => flaw.impact === worst);
-      known = worst === undefined ? null : { worst, count: those.length, from: [...new Set(those.flatMap(({ nearestWorst, others }) => [nearestWorst, ...others]))] };
+      const groups = new Set(those.map(({ flaw }) => flaw.group)), nearest = spreadingBelow.get(card)?.find((one) => spreading.get(one)!.some(({ group, impact }) => impact === worst && groups.has(group)));
+      known = worst === undefined ? null : { worst, count: those.length, from: [...new Set([nearest!, ...those.flatMap(({ nearestWorst, others }) => [nearestWorst, ...others])])] };
       summaries.set(card, known);
     }
     return known;
