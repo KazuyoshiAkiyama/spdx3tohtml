@@ -168,7 +168,7 @@ describe('the judgment of a row in the package tree', () => {
   it('adds one for a vulnerability that the card does not have, also of an OpenVEX file alone', async () => {
     const page = open();
     page.card('lib');
-    page.press('Judge a vulnerability in lib');
+    page.press('Add judgment: lib');
     assert.deepEqual(page.texts('[data-role="judgment-choice"] option'), ['CVE-2026-0002', 'CVE-2026-0003']);
     page.save();
     assert.equal(page.find('[data-role="judgment-error"]').textContent, 'Choose an entry in the list.');
@@ -311,7 +311,7 @@ describe('a partial document, which has VEX assessments and no Sbom', () => {
     page.choose('status', 'fixed');
     page.save();
     page.card('util');
-    page.press('Judge a vulnerability in util');
+    page.press('Add judgment: util');
     page.choose('choice', 'CVE-2026-0002');
     page.save();
     const saved = await page.json();

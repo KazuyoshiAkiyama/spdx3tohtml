@@ -371,7 +371,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     const held = new Set(impacts.of(card).map(({ group }) => group)), groups = [...edits.given().groups.keys()], canAdd = (group: string): boolean => !held.has(group) && edits.canJudge(group, node);
     if (!canEdit() || !groups.some(canAdd)) return [];
     const made = action(owner, 'card-add-judgment', say('addJudgment'), drawing(() => editor.judgeChosenVulnerability(node, groups.filter(canAdd))));
-    made.setAttribute('aria-label', say('judgmentAddIn', { name }));
+    made.setAttribute('aria-label', `${say('addJudgment')}: ${name}`);
     return [made];
   }
 
