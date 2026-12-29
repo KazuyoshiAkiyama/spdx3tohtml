@@ -2,6 +2,21 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
+## Unreleased
+
+You can edit the judgments about vulnerabilities on the page.
+
+### Added
+
+- **Edit a judgment.** In the details of a card of the package tree, or in the details of a vulnerability, change the status that a package has for a vulnerability. The fields follow the status: a justification or an impact statement if the package is not affected, and an action statement if it is affected. The colors, the range, and the impact from dependencies change at once, and **Undo** takes the judgment back. If the document has several judgments of the two with one status, the edit changes all of them. If their statuses differ, it changes the last one, which the page shows.
+- **Make a judgment.** A vulnerability and a package that have no judgment can get one, also from a vulnerability that comes from a dependency.
+- **Edit a vulnerability.** The details panel edits the properties of a `security_Vulnerability`. You can add an external identifier, such as a CVE identifier, at any time.
+
+### Changed
+
+- **Export JSON-LD** writes each judgment that you edit or make, as an element of the SPDX 3 Security profile. Its creation information then says that it was edited with spdx3tohtml. Statements of `--vex` files that you do not edit are still not written.
+- If you give the same `--vex` file again with the saved document, your judgment wins over the older statement. A statement that is newer than your judgment wins. With several files, the last statement about the two is the one that is compared. The row shows a conflict mark if the two differ.
+
 ## 0.16.0 - 2026-12-30
 
 The package tree shows which packages the vulnerabilities of the document affect, and where the impact comes from.
