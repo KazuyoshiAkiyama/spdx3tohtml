@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cardFacts, cardOf, change, childrenOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, sectionsOf, topCards, type Kernel } from '../src/kernel/index.ts';
+import { cardFacts, cardOf, cardsAbove, cardsOf, change, childrenOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, sectionsOf, topCards, type Kernel } from '../src/kernel/index.ts';
 import { openText } from '../src/kernel/node.ts';
 
 type Item = Record<string, unknown> & { spdxId: string };
@@ -427,5 +427,25 @@ describe('what a card depends on, and what needs it', () => {
     const doc = opened(recipe('r'), recipe('other'), packages('a', 'inner'), joins('r', 'generates', 'a'), joins('r', 'dependsOn', 'other'), joins('a', 'contains', 'inner'));
     assert.deepEqual(needsOf(doc.kernel, doc.card('a').card), []);
     assert.deepEqual(neededBy(doc.kernel, doc.card('inner').card), []);
+  });
+});
+
+describe('questions about many cards', () => {
+  const doc = opened(root('top'), packages('top', 'mid', 'low', 'side', 'in'), installs('a', 'a-dev'), recipe('idle'), build('a:do'),
+    joins('a:do', 'hasOutput', 'a', 'a-dev'), joins('top', 'dependsOn', 'mid', 'side'), joins('mid', 'dependsOn', 'low'), joins('low', 'dependsOn', 'mid', 'a-dev'), joins('top', 'contains', 'in'));
+  const { kernel, node, card, cards } = doc, nameOf = (at: number): string => cards().find((name) => card(name).card === at)!;
+
+  it('the card of each element, as one question gives it', () => {
+    const nodes = ['a-dev', 'a:do', 'idle', 'low'].map(node);
+    assert.deepEqual(cardsOf(kernel, nodes), nodes.map((at) => cardOf(kernel, at)));
+    assert.deepEqual(cardsOf(kernel, nodes).map((at) => at === null ? null : nameOf(at)), ['a', 'a', null, 'low']);
+    assert.deepEqual(cardsOf(kernel, []), []);
+  });
+
+  it('all cards that lead to some, through a cycle and from a root to its contents', () => {
+    const above = (...names: string[]): string[] => cardsAbove(kernel, names.map((name) => card(name).card)).map(nameOf).sort();
+    assert.deepEqual(above('a'), ['a', 'low', 'mid', 'top']);
+    assert.deepEqual(above('in', 'side'), ['in', 'side', 'top']);
+    assert.deepEqual(above(), []);
   });
 });

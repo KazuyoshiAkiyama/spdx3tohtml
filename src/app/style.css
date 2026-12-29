@@ -17,6 +17,10 @@
   --danger: #c0392b;
   --diff-added: #cee9d7;
   --diff-removed: #f6d7d7;
+  --impact-unassessed: #f9d9ec;
+  --impact-unexplained: #c9eeea;
+  --impact-mitigated: #e3d9f5;
+  --impact-unreachable: #cfe0f8;
   --band: rgba(31, 75, 153, 0.12);
   --node-software: #2f6f4e;
   --node-security: #8f2d2d;
@@ -55,6 +59,10 @@
     --level-optional: #3a404a;
     --diff-added: #1f3e33;
     --diff-removed: #472c32;
+    --impact-unassessed: #55304a;
+    --impact-unexplained: #1d4548;
+    --impact-mitigated: #44345f;
+    --impact-unreachable: #25436b;
   }
 }
 
@@ -944,6 +952,48 @@ header input[type="search"] {
 .card-row[aria-selected="true"] .card { border-color: var(--accent); background: var(--selected); }
 
 .card[data-inferred], .card-details li[data-inferred] { border: 1px dashed var(--warn); }
+
+[data-impact="affected"] { --impact: var(--level-required); }
+
+[data-impact="investigated"] { --impact: var(--level-recommended); }
+
+[data-impact="unassessed"] { --impact: var(--impact-unassessed); }
+
+[data-impact="fixed"] { --impact: var(--level-optional); }
+
+[data-impact="unexplained"] { --impact: var(--impact-unexplained); }
+
+[data-impact="mitigated"] { --impact: var(--impact-mitigated); }
+
+[data-impact="unreachable"] { --impact: var(--impact-unreachable); }
+
+[data-impact="absent"] { --impact: var(--diff-added); }
+
+[data-impact="reached"] { --impact: var(--warn-bg); }
+
+.impact {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--impact);
+  color: var(--ink);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.card[data-impact], .card-row[aria-selected="true"] .card[data-impact] { background: var(--impact); }
+
+.impact[data-impact="reached"], .card[data-impact="reached"] { border-color: var(--danger); }
+
+.card[data-impact] > span { color: var(--ink); }
+
+.card-row[aria-selected="true"] .card[data-impact] { box-shadow: 0 0 0 1px var(--accent); }
+
+.impacts, .impact-field, .impact-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+
+.impacts { margin-bottom: 8px; }
+
+.impact-field select { max-width: min(24rem, 100%); }
 
 .card-version, .card-counts, .card-note, .card-member-kind, .cards-unused { color: var(--muted); }
 

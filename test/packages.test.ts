@@ -382,12 +382,12 @@ describe('the vulnerabilities of a card', () => {
 
   it('are those of its packages and its recipe, the most severe status first', () => {
     const page = open(documentOf(graph), '#page=packages&el=urn%3Aa');
-    assert.deepEqual(lines(page), ['CVE-2 affected in a-recipe · Build', 'CVE-1 fixed in a-recipe · Build', 'CVE-3 in a-dev']);
+    assert.deepEqual(lines(page), ['CVE-2 affected in a-recipe · Build', 'CVE-3 in a-dev', 'CVE-1 fixed in a-recipe · Build']);
   });
 
   it('lead to their rows in one step', () => {
     const page = open(documentOf(graph), '#page=packages&el=urn%3Aa'), steps = page.past.entries.length;
-    page.fire(page.root.querySelectorAll('[data-role="card-vulnerability-row"]')[1]!, 'click');
+    page.fire(page.root.querySelectorAll('[data-role="card-vulnerability-row"]')[2]!, 'click');
     assert.ok(page.root.querySelector('[data-role="tab"][data-tab="vulnerabilities"][aria-selected="true"]'));
     assert.deepEqual([page.shown(), page.root.querySelector(`${ROW}[aria-selected="true"] ${cellSelector('vulnerability')}`)?.textContent, page.past.entries.length], ['table', 'CVE-1', steps + 1]);
     page.past.back();
@@ -581,5 +581,60 @@ describe('the package tree of a diff', () => {
   it('shows the newer document', () => {
     const older = parseDocument(documentOf([packaged('image'), packaged('gone'), joins('image', 'dependsOn', 'gone')], 'image'));
     assert.deepEqual(open(SAMPLE, '#page=packages', { diff: { name: 'older.json', doc: older } as NonNullable<MountOptions['diff']> }).tree(), ['image', '>app', '>ssl', 'Packages not in the tree 1']);
+  });
+});
+
+describe('the colors of the vulnerabilities', () => {
+  const flaw = (id: string): Item => ({ type: 'security_Vulnerability', spdxId: `urn:${id}`, name: id });
+  const says = (type: string, id: string, relationshipType: string, to: string, more: Item = {}): Item => ({ type: `security_Vex${type}VulnAssessmentRelationship`, spdxId: `urn:${id}-${to}`, from: `urn:${id}`, relationshipType, to: [`urn:${to}`], ...more });
+  const VEX = documentOf([...GRAPH, ...['CVE-1', 'CVE-2', 'CVE-3', 'CVE-4'].map(flaw),
+    says('Affected', 'CVE-1', 'affects', 'tests'), says('NotAffected', 'CVE-2', 'doesNotAffect', 'app', { security_justificationType: 'vulnerableCodeNotPresent' }),
+    says('NotAffected', 'CVE-2', 'doesNotAffect', 'lone'), says('Fixed', 'CVE-3', 'fixedIn', 'app'), joins('ssl', 'hasAssociatedVulnerability', 'CVE-4')], 'image');
+  const impacts = (page: ReturnType<typeof open>): Record<string, string | undefined> => Object.fromEntries(page.rows().flatMap((row) => {
+    const card = row.querySelector<HTMLElement>('.card');
+    return card ? [[row.querySelector('strong')!.textContent!, card.dataset['impact']]] : [];
+  }));
+  const pick = (page: ReturnType<typeof open>, name: string): void => {
+    const select = page.find<HTMLSelectElement>('[data-role="impact-choice"]');
+    [...select.options].find((option) => option.value === name)!.selected = true;
+    page.fire(select, 'change');
+  };
+  const legend = (page: ReturnType<typeof open>): string[] => [...page.find('[data-role="impact-legend"]').children].map((one) => one.textContent!);
+
+  it('are those of the most severe one of each card, in words too', () => {
+    const page = open(VEX);
+    page.toggle('Packages not in the tree 1');
+    assert.deepEqual(impacts(page), { image: undefined, app: 'fixed', ssl: 'unassessed', lone: 'unexplained' });
+    assert.match(page.row('app').textContent!, /fixed 1$/);
+    assert.deepEqual(legend(page), ['affected', 'not assessed', 'fixed', 'not affected', 'not affected: not present']);
+  });
+
+  it('show how far the chosen one reaches, and open the way to where it comes from', () => {
+    const page = open(VEX);
+    pick(page, 'CVE-1');
+    assert.deepEqual(impacts(page), { image: 'reached', app: 'reached', ssl: 'reached', tests: 'affected' });
+    assert.deepEqual(legend(page), ['affected', 'in the range', '4 cards in the range']);
+    pick(page, 'CVE-2');
+    assert.deepEqual([impacts(page)['app'], impacts(page)['image'], legend(page).at(-1)], ['absent', undefined, '0 cards in the range']);
+    pick(page, '');
+    assert.equal(impacts(page)['app'], 'fixed');
+  });
+
+  it('can be chosen in the details, which give the justification', () => {
+    const page = open(VEX);
+    page.choose('app');
+    const lines = [...page.root.querySelectorAll('[data-role="card-vulnerability"]')].map((line) => line.textContent!);
+    assert.match(lines[0]!, /^CVE-3 fixed/);
+    assert.match(lines[1]!, /^CVE-2 not_affectedvulnerableCodeNotPresent/);
+    page.fire(page.root.querySelectorAll('[data-role="card-vulnerability-range"]')[1]!, 'click');
+    const pressed = page.find('[data-role="card-vulnerability-range"][aria-pressed="true"]');
+    assert.equal(globalThis.document.activeElement, pressed);
+    assert.equal(impacts(page)['app'], 'absent');
+    page.fire(pressed, 'click');
+    assert.equal(impacts(page)['app'], 'fixed');
+  });
+
+  it('are not there without vulnerabilities', () => {
+    assert.equal(open().find('[data-role="impacts"]').hidden, true);
   });
 });

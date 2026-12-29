@@ -2553,6 +2553,20 @@ async function packageTree(page, name, shotPrefix) {
     if (opened.rows <= before.rows || opened.focus !== path || below.focus === path || above.focus !== path || shut.rows !== before.rows) fail(`the arrow keys do not open and close a card: ${JSON.stringify({ before, opened, below, above, shut })}`);
   }
 
+  const choice = page.locator('[data-role="impact-choice"]');
+  if (await choice.isVisible()) {
+    const marks = () => page.evaluate(() => Array.from(document.querySelectorAll('.card[data-impact]'), (card) => ({ impact: card.dataset.impact, words: card.querySelector('.impact')?.textContent ?? '' })));
+    await choice.selectOption({ index: 1 });
+    await waitForRender(page);
+    const inRange = await marks();
+    if (inRange.length === 0 || inRange.some(({ words }) => words === '')) fail(`the chosen vulnerability colors no card, or one without words: ${JSON.stringify(inRange)}`);
+    await audit(page, name, 'range of a vulnerability');
+    await page.screenshot({ path: `${shotPrefix}-${name}-range.png` });
+    await choice.selectOption({ index: 0 });
+    await waitForRender(page);
+    if ((await marks()).some(({ impact }) => impact === 'reached')) fail('a range is left without a chosen vulnerability');
+  }
+
   const wanted = await rows.first().locator('strong').textContent();
   await rows.first().locator('.card').click();
   await waitForRender(page);

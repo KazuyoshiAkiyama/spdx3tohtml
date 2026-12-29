@@ -434,6 +434,11 @@ fn answer(question: impl FnOnce(&Cards, &Tabs) -> String) {
     })
 }
 
+fn answer_input(question: impl FnOnce(&Cards, &Tabs, &[u8]) -> String) {
+    let input = with(|state| std::mem::take(&mut state.input));
+    answer(|cards, tabs| question(cards, tabs, &input));
+}
+
 /// Makes the cards of the version that is shown, if they are not there. The input is the weights of the characters. The answer is empty if that is done. Else it is the ends of the names that JS has to rank, and the names, and the input of a second call with `is_ranked` is their ranks.
 #[unsafe(no_mangle)]
 extern "C" fn make_cards(is_ranked: u32) {
@@ -498,9 +503,8 @@ extern "C" fn child_cards(card: u32, from: usize, count: usize) {
 /// The input is the text, trimmed and in lower case.
 #[unsafe(no_mangle)]
 extern "C" fn search_cards(from: usize, count: usize) {
-    let input = with(|state| std::mem::take(&mut state.input));
-    let text = str::from_utf8(&input).expect("JS writes UTF-8");
-    answer(|cards, tabs| {
+    answer_input(|cards, tabs, input| {
+        let text = str::from_utf8(input).expect("JS writes UTF-8");
         let found = cards.search(tabs, text);
         cards.list(tabs, &found, [from, count], &|_| String::new())
     })
@@ -511,6 +515,40 @@ extern "C" fn card_with(node: u32) {
     answer(|cards, tabs| {
         let card = cards.card_with(tabs, node);
         card.map_or("null".into(), |card| card.to_string())
+    })
+}
+
+/// The input is nodes, and the answer has the card of each one, or null.
+#[unsafe(no_mangle)]
+extern "C" fn cards_with() {
+    answer_input(|cards, tabs, input| {
+        // The members are in the order of the cards.
+        let mut joined: Pairs = cards.members.iter().map(|it| (it.node, it.card)).collect();
+        joined.sort_unstable();
+        let found = words_of(input).into_iter().map(|node| {
+            let node = tabs.first(tabs.document.node(node.into())?);
+            match cards.card_of[node as usize] {
+                NONE => joined_to(&joined, node).first().copied(),
+                card => Some(card),
+            }
+        });
+        let found = found.map(|card| card.map_or("null".into(), |card| card.to_string()));
+        format!("[{}]", found.collect::<Vec<_>>().join(","))
+    })
+}
+
+/// The input is cards, and the answer has them and all that lead to them.
+#[unsafe(no_mangle)]
+extern "C" fn cards_above() {
+    answer_input(|cards, _, input| {
+        let children = cards.tree.children.iter();
+        let mut parents: Pairs = children.map(|&(card, child)| (child, card)).collect();
+        parents.sort_unstable();
+        let mut above = BTreeSet::new();
+        for card in words_of(input) {
+            walk(card, &mut above, &|card| joined_to(&parents, card));
+        }
+        format!("{:?}", Vec::from_iter(above))
     })
 }
 

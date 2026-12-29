@@ -1,0 +1,90 @@
+// The colors of the package tree: what the vulnerabilities mean for each card, and how far the chosen one reaches.
+import { el, selectedOption } from './dom.ts';
+import { text, type CopyKey } from './i18n.ts';
+import type { PageContext } from './page-context.ts';
+import { impactOf, IMPACTS, mostSevere, spreads, type Impact } from '../model/impact.ts';
+import { cardsAbove, cardsOf } from '../kernel/index.ts';
+
+// `reached` is a card that needs or contains a package with the chosen vulnerability, at any depth.
+type Mark = Impact | 'reached';
+const LABEL: Record<Mark, CopyKey> = {
+  affected: 'impactAffected', investigated: 'impactInvestigated', unassessed: 'impactUnassessed', fixed: 'impactFixed',
+  unexplained: 'impactUnexplained', mitigated: 'impactMitigated', unreachable: 'impactUnreachable', absent: 'impactAbsent', reached: 'impactReached',
+};
+
+export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (name: string) => void) {
+  const { side, edits } = page, owner = host.ownerDocument;
+  const say = (key: CopyKey, vars?: Record<string, string | number>): string => text(page.lang(), key, vars);
+  const field = el(owner, 'label', { className: 'impact-field' }), title = el(owner, 'span'), select = el(owner, 'select', { dataRole: 'impact-choice' });
+  const legend = el(owner, 'span', { className: 'impact-legend', dataRole: 'impact-legend' });
+  field.append(title, select);
+  host.append(field, legend);
+  select.addEventListener('change', () => onChoose(selectedOption(select)?.value ?? ''));
+
+  // The impacts of each vulnerability by card, under its name.
+  let byName = new Map<string, Map<number, Impact[]>>();
+  let chosen = '', reached = new Set<number>();
+  let present = new Set<Impact>(), all = new Map<number, Impact[]>();
+
+  const chip = (mark: Mark, count?: number): HTMLElement => {
+    const made = el(owner, 'span', { className: 'impact', text: [say(LABEL[mark]), count].filter((part) => part !== undefined).join(' ') });
+    made.dataset['impact'] = mark;
+    return made;
+  };
+  // The cards of the chosen vulnerability from which it spreads.
+  const sources = (): number[] => Array.from(byName.get(chosen) ?? []).flatMap(([card, impacts]) => (impacts.some(spreads) ? [card] : []));
+
+  function choose(name: string): void {
+    chosen = byName.has(name) ? name : '';
+    reached = new Set(chosen === '' ? [] : cardsAbove(side, sources()));
+  }
+
+  return {
+    choose, sources,
+    chosen: (): string => chosen,
+    // Another version of the document has other cards and can have other findings.
+    settle(): void {
+      const { flaws } = edits.given(), cards = cardsOf(side, [...flaws.keys()]);
+      byName = new Map();
+      all = new Map();
+      for (const [at, own] of [...flaws.values()].entries()) {
+        const card = cards[at];
+        if (card === null || card === undefined) continue;
+        for (const { label, status, justification } of own) {
+          const impact = impactOf(status, justification), named = byName.get(label) ?? new Map<number, Impact[]>();
+          named.set(card, [...(named.get(card) ?? []), impact]);
+          byName.set(label, named);
+          const ofCard = all.get(card) ?? [];
+          ofCard.push(impact);
+          all.set(card, ofCard);
+        }
+      }
+      present = new Set([...all.values()].flat());
+      choose(chosen);
+    },
+    mark(card: number, box: HTMLElement): void {
+      const own = (chosen === '' ? all : byName.get(chosen))?.get(card) ?? [], worst = mostSevere(own);
+      const isReached = reached.has(card) && (worst === undefined || !spreads(worst));
+      const mark = isReached ? 'reached' : worst;
+      if (mark === undefined) return;
+      box.dataset['impact'] = mark;
+      if (isReached) box.append(chip('reached'));
+      if (worst !== undefined) box.append(chip(worst, chosen === '' ? own.filter((impact) => impact === worst).length : undefined));
+    },
+    draw(): void {
+      const names = Array.from(byName, ([name, cards]) => ({ name, impact: mostSevere([...cards.values()].flat())! }));
+      names.sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact) || (a.name < b.name ? -1 : 1));
+      host.hidden = names.length === 0;
+      title.textContent = say('tabVulnerabilities');
+      const option = (name: string, label: string): HTMLOptionElement => {
+        const made = el(owner, 'option', { text: label });
+        made.value = name;
+        made.selected = name === chosen;
+        return made;
+      };
+      select.replaceChildren(option('', say('impactAll', { count: names.length })), ...names.map(({ name, impact }) => option(name, `${name} · ${say(LABEL[impact])}`)));
+      const shown = chosen === '' ? present : new Set([...byName.get(chosen)!.values()].flat());
+      legend.replaceChildren(...IMPACTS.filter((impact) => shown.has(impact)).map((impact) => chip(impact)), ...(chosen === '' ? [] : [chip('reached'), el(owner, 'span', { text: say('impactRange', { count: reached.size }) })]));
+    },
+  };
+}

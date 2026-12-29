@@ -18,7 +18,7 @@ export interface Tie { node: number; name: string; version: string; via: string 
 export interface Member { node: number; isInferred: boolean; files: number }
 
 // The first question about a version makes its cards.
-function ask<T>(kernel: Kernel, name: string, args: readonly number[] = [], input?: string): T {
+function ask<T>(kernel: Kernel, name: string, args: readonly number[] = [], input?: string | readonly number[]): T {
   const { call, put, list, text } = kernel.calls;
   put(weights());
   call('make_cards', 0);
@@ -27,7 +27,7 @@ function ask<T>(kernel: Kernel, name: string, args: readonly number[] = [], inpu
     put(wordsAsBytes(ranksOf(textsAt(kernel, ends))));
     call('make_cards', 1);
   }
-  if (input !== undefined) put(new TextEncoder().encode(input));
+  if (input !== undefined) put(typeof input === 'string' ? new TextEncoder().encode(input) : wordsAsBytes(input));
   call(name, ...args);
   return JSON.parse(text()) as T;
 }
@@ -42,6 +42,10 @@ export const childrenOf = (kernel: Kernel, card: number, from: number, count: nu
 export const searchCards = (kernel: Kernel, query: string, from: number, count: number): CardList<Card> => ask(kernel, 'search_cards', [from, count], needle(query));
 // The card with an element, or null.
 export const cardOf = (kernel: Kernel, node: number): number | null => ask(kernel, 'card_with', [node]);
+// The same for many elements.
+export const cardsOf = (kernel: Kernel, nodes: readonly number[]): (number | null)[] => ask(kernel, 'cards_with', [], nodes);
+// The cards from which the tree leads to one of these, with these.
+export const cardsAbove = (kernel: Kernel, cards: readonly number[]): number[] => ask(kernel, 'cards_above', [], cards);
 // The shortest way from a root with both ends, or only the card if no root leads to it.
 export const pathTo = (kernel: Kernel, card: number): number[] => ask(kernel, 'path_to_card', [card]);
 export const sectionsOf = (kernel: Kernel, card: number): Record<Section, Member[]> => ask(kernel, 'card_sections', [card]);

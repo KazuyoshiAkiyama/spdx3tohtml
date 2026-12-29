@@ -1,4 +1,5 @@
 // The package tree of the page: the cards that are open, the chosen one, and its details. The kernel gives one level at a time.
+import { cardImpacts } from './card-impacts.ts';
 import { action, el } from './dom.ts';
 import { arrowKeyStops } from './focus.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -7,8 +8,8 @@ import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { str, type JsonObject } from '../model/json.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { VEX_STATUSES, type VexStatus } from '../model/vex.ts';
-import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
+import { impactOf, IMPACTS, type Impact } from '../model/impact.ts';
+import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Flaw, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
 
 const STEP = 100;
 const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
@@ -18,7 +19,7 @@ const FEW = 5;
 const FIRST_SHOWN = { needs: FEW, neededBy: FEW, vulnerabilities: FEW, installed: STEP, build: STEP, sources: STEP, distribution: STEP };
 type Part = keyof typeof FIRST_SHOWN;
 // `name` is that of the package or recipe that has the vulnerability. A recipe says so, because it often has the name of its package.
-interface Vulnerability { key: string | null; label: string; status?: VexStatus; name: string }
+interface Vulnerability extends Flaw { name: string; impact: Impact }
 
 type Item = Card & Partial<Pick<Child, 'via'> & Pick<OutsideCard, 'inside'>>;
 type List = CardList<Item>;
@@ -43,6 +44,8 @@ interface RowParts {
 export function packagesPart(host: HTMLElement, page: PageContext) {
   const { side, edits, state, user, drawing } = page, owner = host.ownerDocument;
   const treeHost = el(owner, 'div', { className: 'cards', dataRole: 'cards' }), detailsHost = el(owner, 'div', { className: 'card-details', dataRole: 'card-details' });
+  const impactHost = el(owner, 'div', { className: 'impacts', dataRole: 'impacts' }), cardsHost = el(owner, 'div');
+  treeHost.append(impactHost, cardsHost);
   host.append(treeHost, detailsHost);
   const say = (key: CopyKey, vars?: Record<string, string | number>): string => text(page.lang(), key, vars);
 
@@ -88,14 +91,21 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, shown };
   }
 
-  // Opens the cards above a card, and shows it. The way ends with the card.
-  function openWay(list: string, way: readonly number[]): void {
+  // Opens the cards above a card. The way ends with the card.
+  function openAbove(list: string, way: readonly number[]): { path: string; item: Item } {
     let path = list, item: Item | undefined;
     for (const step of way) {
       item = reach(path, step);
       path = `${path}/${step}`;
     }
     if (!item) throw new Error('The tree does not have the way to its card');
+    return { path, item };
+  }
+  const listOf = (way: readonly number[]): string => (reach(ROOTS, way[0]!) ? ROOTS : OUTSIDE);
+
+  // Opens the cards above a card, and shows it.
+  function openWay(list: string, way: readonly number[]): void {
+    const { path, item } = openAbove(list, way);
     if (chosen?.path !== path) choose(path, item);
     treeKey = '';
     page.afterDrawing(() => {
@@ -117,18 +127,31 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       open.set(ROOTS, roots);
       if (roots.total === 1 && only) open.set(`/${only.card}`, ask(`/${only.card}`, 0));
       leave();
+      impacts.settle();
     }
     const card = selected === null ? null : cardOf(side, selected);
     if (card === null) leave();
     else if (chosen?.item.card !== card) {
       const way = pathTo(side, card);
-      openWay(reach(ROOTS, way[0]!) ? ROOTS : OUTSIDE, way);
+      openWay(listOf(way), way);
     } else if (isOpening) {
       // The user can have closed a card above it.
       const [list, ...way] = chosen.path.split('/');
       openWay(list!, way.map(Number));
     }
   }
+
+  // Shows how far a vulnerability reaches, and opens the first cards that it comes from. `key` is that of the button to which the focus returns.
+  const chooseVulnerability = (name: string, key?: string): void => redrawing(() => {
+    impacts.choose(name);
+    for (const card of impacts.sources().slice(0, FEW)) {
+      const way = pathTo(side, card);
+      openAbove(listOf(way), way);
+    }
+    detailsKey = '';
+    if (key !== undefined) page.afterDrawing(() => detailsHost.querySelector<HTMLElement>(`[data-role="card-vulnerability-range"][data-key="${key}"]`)?.focus());
+  })();
+  const impacts = cardImpacts(page, impactHost, (name) => chooseVulnerability(name));
 
   const focusRow = (path: string): void => page.afterDrawing(() => rows.get(path)?.focus());
   const redrawing = (change: () => void): (() => void) => drawing(() => {
@@ -173,6 +196,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     if (item.isInferred) box.dataset['inferred'] = 'true';
     box.append(el(owner, 'strong', { text: item.name }));
     for (const [className, content] of [['card-version', item.version], ['card-purpose', item.purpose], ['card-counts', counts.join(' ')]] as const) if (content !== '') box.append(el(owner, 'span', { className, text: content }));
+    impacts.mark(item.card, box);
     const notes = [isBack && say('cardBack', { name: item.name }), item.via && say('cardVia', { name: item.via }), item.inside && say('cardInside', { name: item.inside })].filter((note) => typeof note === 'string');
     const act = user(() => {
       if (isFound) {
@@ -246,7 +270,8 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       }), 'link'));
       parts.push(line);
     }
-    treeHost.replaceChildren(...parts);
+    impacts.draw();
+    cardsHost.replaceChildren(...parts);
   }
 
   const showRow = user((node: number) => {
@@ -294,15 +319,13 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return made;
   }
 
-  // Those of the packages and of the recipe, to which Yocto gives them. The most severe status comes first, and none last, as in a cell of the table.
+  // Those of the packages and of the recipe, to which Yocto gives them, the most severe first.
   function vulnerabilities({ installed, build }: Record<Section, Member[]>): Vulnerability[] {
-    const { vulnerabilities: cellAt } = edits.given(), severity = ({ status }: Vulnerability): number => (status ? VEX_STATUSES.indexOf(status) : VEX_STATUSES.length);
+    const { flaws } = edits.given();
     return [...new Set([...installed, ...build].map(({ node }) => node))].flatMap((node) => {
-      const cell = cellAt(node);
-      if (cell.kind !== 'findings' || cell.findings.length === 0) return [];
       const label = nodeLabel(elementAt(side, node)), name = build.some((member) => member.node === node) ? `${label} · ${say('sectionBuild')}` : label;
-      return cell.findings.map((finding) => ({ ...finding, name }));
-    }).sort((a, b) => severity(a) - severity(b));
+      return (flaws.get(node) ?? []).map((flaw) => ({ ...flaw, name, impact: impactOf(flaw.status, flaw.justification) }));
+    }).sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact));
   }
 
   const showFinding = user((key: string) => {
@@ -310,23 +333,25 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     page.showView('table');
   });
 
-  function vulnerabilityRow({ key, label, status, name }: Vulnerability): HTMLElement {
+  function vulnerabilityRow({ key, label, status, justification, impact, name }: Vulnerability): HTMLElement {
     const made = el(owner, 'li', { dataRole: 'card-vulnerability' }), what = el(owner, 'span', { className: 'card-member-name', text: label });
     if (status) {
-      const badge = el(owner, 'span', { className: 'vex-badge', text: status });
-      badge.dataset['status'] = status;
+      const badge = el(owner, 'span', { className: 'impact', text: status });
+      badge.dataset['impact'] = impact;
       what.append(' ', badge);
     }
-    made.append(what, el(owner, 'span', { className: 'card-member-kind', text: name }));
-    if (key !== null) {
-      const go = action(owner, 'card-vulnerability-row', say('memberRow'), () => showFinding(key), 'link');
-      go.setAttribute('aria-label', `${say('memberRow')}: ${label}`);
-      made.append(go);
-    }
+    if (justification !== '') what.append(el(owner, 'span', { className: 'card-member-note', text: justification }));
+    const isChosen = impacts.chosen() === label, range = action(owner, 'card-vulnerability-range', say('impactShow'), () => chooseVulnerability(isChosen ? '' : label, key), 'link');
+    range.setAttribute('aria-pressed', String(isChosen));
+    range.setAttribute('aria-label', `${say('impactShow')}: ${label}`);
+    range.dataset['key'] = key;
+    const go = action(owner, 'card-vulnerability-row', say('memberRow'), () => showFinding(key), 'link');
+    go.setAttribute('aria-label', `${say('memberRow')}: ${label}`);
+    made.append(what, el(owner, 'span', { className: 'card-member-kind', text: name }), range, go);
     return made;
   }
 
-  // One list of the details, or nothing for an empty one. Each row has one button.
+  // One list of the details, or nothing for an empty one.
   function part<T>(id: Part, label: CopyKey, all: readonly T[], draw: (item: T) => HTMLElement): HTMLElement[] {
     if (!chosen || all.length === 0) return [];
     const { shown } = chosen, count = shown[id], made = el(owner, 'section'), list = el(owner, 'ul');
@@ -336,7 +361,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     if (count < all.length) {
       made.append(action(owner, 'card-members-more', say('cardsMore', { count: all.length - count }), drawing(() => {
         shown[id] += STEP;
-        page.afterDrawing(() => detailsHost.querySelectorAll<HTMLElement>(`[data-section="${id}"] li button`)[count]?.focus());
+        page.afterDrawing(() => detailsHost.querySelectorAll(`[data-section="${id}"] li`)[count]?.querySelector<HTMLElement>('button')?.focus());
       }), 'link'));
     }
     return [made];
