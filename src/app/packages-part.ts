@@ -199,7 +199,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   const toggled = (path: string) => redrawing(() => { if (!open.delete(path)) open.set(path, ask(path, 0)); });
 
   function cardRow(list: string, item: Item, place: Pick<RowParts, 'level' | 'size' | 'at'>): HTMLElement {
-    const path = `${list}/${item.card}`, isFound = isSearch(list), isBack = !isFound && list.split('/').includes(String(item.card));
+    const path = `${list}/${item.card}`, isFound = isSearch(list), isBack = !isFound && `${list}/`.includes(`/${item.card}/`);
     const canOpen = !isFound && !isBack && item.children > 0;
     const box = el(owner, 'span', { className: 'card' }), counts = SECTIONS.filter((section) => item.sections[section] > 0).map((section) => `${say(SECTION_LABEL[section])} ${item.sections[section]}`);
     if (item.isInferred) box.dataset['inferred'] = 'true';
@@ -224,7 +224,6 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   // The rows of one list.
   function rowsOf(path: string, list: List, level: number): HTMLElement[] {
     const { items, total } = list, hasOutside = path === ROOTS && facts.outside > 0, size = total + Number(hasOutside);
-    impacts.look(items.map(({ card }) => card));
     const made = items.map((item, at) => cardRow(path, item, { level, size, at: at + 1 }));
     if (items.length < total) {
       const more = redrawing(() => {
@@ -264,6 +263,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     open.set(path, list);
     rows = new Map();
     const parts: HTMLElement[] = [], tree = el(owner, 'div', { dataRole: 'card-tree' });
+    impacts.look([...open.values()].flatMap(({ items }) => items.map(({ card }) => card)));
     fill(tree, path, list);
     markChosen(query);
     if (rows.size > 0) {

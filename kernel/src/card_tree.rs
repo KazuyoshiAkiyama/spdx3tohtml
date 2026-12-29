@@ -7,7 +7,7 @@ use crate::graph::NONE;
 use crate::packages::{Seen, nodes_of};
 use crate::scope::referrers;
 use crate::state::{weights_of, with, words_of};
-use crate::tabs::{End, Fact, Property, Tabs, join, seconds};
+use crate::tabs::{End, Fact, Property, Tabs, join};
 use spdx3_rs::{LinkKey, json_string};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -149,6 +149,24 @@ impl Roots<'_> {
 }
 
 impl Tree {
+    /// The `down` of the cards.
+    pub fn with_holders(&self, holders: &Pairs, card_of: &[u32], cards: usize) -> Vec<Vec<u32>> {
+        let place = |node: u32| match card_of[node as usize] {
+            NONE => cards as u32 + node,
+            card => card,
+        };
+        let holders = holders.iter();
+        let holders = holders.map(|&(inner, holder)| (place(holder), place(inner)));
+        let mut steps: Pairs = self.children.iter().copied().chain(holders).collect();
+        steps.sort_unstable();
+        steps.dedup();
+        let mut down = vec![Vec::new(); cards + card_of.len()];
+        for (place, below) in steps {
+            down[place as usize].push(below);
+        }
+        down
+    }
+
     /// `roots` are packages.
     pub fn new(tabs: &Tabs, links: &Links, roots: &[u32], cards: &[Card], card_of: &[u32]) -> Tree {
         // Two cards and a package of the first one that causes the dependency.
@@ -327,40 +345,21 @@ impl Cards {
         }
     }
 
-    /// The tree has only what the roots contain. A package without a card has a place after the cards, because it can contain one and be in another one.
-    fn steps_down(&self) -> Pairs {
-        let end = self.cards.len() as u32;
-        let place = |node: u32| match self.card_of[node as usize] {
-            NONE => end + node,
-            card => card,
-        };
-        let holders = self.holders.iter();
-        let holders = holders.map(|&(inner, holder)| (place(holder), place(inner)));
-        let mut steps: Pairs = self.tree.children.iter().copied().chain(holders).collect();
-        steps.sort_unstable();
-        steps.dedup();
-        steps
-    }
-
-    fn search_down(&self, down: &Pairs, start: u32, is_end: &dyn Fn(u32) -> bool) -> Vec<Step> {
-        let mut seen = vec![false; self.cards.len() + self.card_of.len()];
+    /// The start and the places below it, the nearest first, until one is the end.
+    fn search_down(&self, start: u32, is_end: &dyn Fn(u32) -> bool) -> Vec<Step> {
+        let mut seen = vec![false; self.down.len()];
         seen[start as usize] = true;
-        let (mut found, mut at) = (
-            vec![Step {
-                place: start,
-                before: 0,
-            }],
-            0,
-        );
+        let first = Step {
+            place: start,
+            before: 0,
+        };
+        let (mut found, mut at) = (vec![first], 0);
         while let Some(&Step { place, .. }) = found.get(at)
             && !is_end(place)
         {
-            for below in seconds(down, place) {
-                if !std::mem::replace(&mut seen[below as usize], true) {
-                    found.push(Step {
-                        place: below,
-                        before: at,
-                    });
+            for &place in &self.down[place as usize] {
+                if !std::mem::replace(&mut seen[place as usize], true) {
+                    found.push(Step { place, before: at });
                 }
             }
             at += 1;
@@ -587,39 +586,80 @@ extern "C" fn cards_with() {
 #[unsafe(no_mangle)]
 extern "C" fn cards_above() {
     answer_input(|cards, _, input| {
-        let down = cards.steps_down().into_iter();
-        let mut up: Pairs = down.map(|(place, below)| (below, place)).collect();
-        up.sort_unstable();
+        let mut up = vec![Vec::new(); cards.down.len()];
+        for (place, below) in (0..).zip(&cards.down) {
+            for &below in below {
+                up[below as usize].push(place);
+            }
+        }
         let mut above = BTreeSet::new();
         for card in words_of(input) {
-            walk(card, &mut above, &|place| joined_to(&up, place));
+            walk(card, &mut above, &|place| up[place as usize].clone());
         }
         above.retain(|&place| place < cards.cards.len() as u32);
         format!("{:?}", Vec::from_iter(above))
     })
 }
 
-/// The input is `count` cards and then the ones to look for. The answer has for each of the first ones those that it leads to, the nearest first, without itself.
+/// The input is cards to look for. The answer has those that the card leads to, the nearest first, without itself.
 #[unsafe(no_mangle)]
-extern "C" fn cards_below(count: usize) {
+extern "C" fn cards_below(card: u32) {
+    answer_input(|cards, _, input| {
+        let wanted = BTreeSet::from_iter(words_of(input));
+        let below = cards.search_down(card, &|_| false).into_iter().skip(1);
+        let below = below.map(|step| step.place);
+        let found = Vec::from_iter(below.filter(|place| wanted.contains(place)));
+        format!("{found:?}")
+    })
+}
+
+/// The input is `count` cards, and then flaws: a card, a group, and a severity, of which 0 is the worst. The answer is for each of the first cards the `ImpactBelow` of the flaws below it whose group it does not have itself, or null.
+#[unsafe(no_mangle)]
+extern "C" fn impacts_below(count: usize) {
     answer_input(|cards, _, input| {
         let words = words_of(input);
-        let (starts, wanted) = words.split_at(count);
-        let wanted = BTreeSet::from_iter(wanted);
-        let down = cards.steps_down();
+        let (starts, given) = words.split_at(count);
+        let (mut flaws, mut groups) = (vec![Vec::new(); cards.down.len()], 0);
+        for &[card, group, severity] in given.as_chunks().0 {
+            let group = group as usize;
+            flaws[card as usize].push((group, severity));
+            groups = groups.max(group + 1);
+        }
         let found = starts.iter().map(|&start| {
-            let found = cards.search_down(&down, start, &|_| false).into_iter();
-            let found = found.skip(1).map(|step| step.place);
-            Vec::from_iter(found.filter(|place| wanted.contains(place)))
+            let mut is_own = vec![false; groups];
+            for &(group, _) in &flaws[start as usize] {
+                is_own[group] = true;
+            }
+            let steps = cards.search_down(start, &|_| false);
+            let below = steps[1..].iter().flat_map(|step| {
+                let flaws = flaws[step.place as usize].iter();
+                let flaws = flaws.filter(|&&(group, _)| !is_own[group]);
+                flaws.map(|&(group, severity)| (severity, step.place, group))
+            });
+            // The first one of those with the least severity.
+            let Some((worst, nearest, _)) = below.clone().min_by_key(|flaw| flaw.0) else {
+                return "null".into();
+            };
+            let mut is_worst = vec![false; groups];
+            for (_, _, group) in below.clone().filter(|flaw| flaw.0 == worst) {
+                is_worst[group] = true;
+            }
+            let mut from = Vec::from_iter(below.filter(|flaw| is_worst[flaw.2]).map(|flaw| flaw.1));
+            // The flaws of a card follow each other.
+            from.dedup();
+            let (count, others) = (is_worst.iter().filter(|&&it| it).count(), from.len() - 1);
+            format!(
+                r#"{{"severity":{worst},"count":{count},"nearest":{nearest},"others":{others}}}"#
+            )
         });
-        format!("{:?}", Vec::from_iter(found))
+        format!("[{}]", found.collect::<Vec<String>>().join(","))
     })
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn way_down(from: u32, to: u32) {
     answer(|cards, tabs| {
-        let found = cards.search_down(&cards.steps_down(), from, &|place| place == to);
+        let found = cards.search_down(from, &|place| place == to);
         let mut way = Vec::new();
         let mut at = found.iter().position(|step| step.place == to);
         while let Some(step) = at {

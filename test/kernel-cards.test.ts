@@ -456,7 +456,7 @@ describe('questions about many cards', () => {
   });
 
   it('which of some cards each one leads to, the nearest first, and the way there', () => {
-    const at = (name: string): number => card(name).card, below = (...names: string[]) => cardsBelow(kernel, names.map(at), ['a', 'in', 'mid'].map(at)).map((found) => found.map(nameOf));
+    const at = (name: string): number => card(name).card, below = (...names: string[]) => names.map((name) => cardsBelow(kernel, at(name), ['a', 'in', 'mid'].map(at)).map(nameOf));
     assert.deepEqual(below('top', 'low', 'mid', 'side'), [['in', 'mid', 'a'], ['a', 'mid'], ['a'], []]);
     assert.deepEqual(wayDown(kernel, at('top'), at('a')), ['top', 'mid', 'low', 'a']);
     assert.deepEqual([wayDown(kernel, at('top'), at('top')), wayDown(kernel, at('side'), at('a'))], [['top'], []]);

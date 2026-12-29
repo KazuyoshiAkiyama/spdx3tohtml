@@ -169,6 +169,8 @@ pub struct Cards {
     pub card_of: Vec<u32>,
     pub tree: Tree,
     pub holders: Pairs,
+    /// By place, those below it: the cards that a card needs or contains. The tree has only what the roots contain. A package without a card has a place after the cards, because it can contain one and be in another one.
+    pub down: Vec<Vec<u32>>,
     pub idle_recipes: usize,
     pub unused_sources: usize,
 }
@@ -504,11 +506,13 @@ impl Cards {
             let nodes = roles.nodes(role).into_iter();
             nodes.filter(|&node| !is_used[node as usize]).count()
         };
+        let tree = Tree::new(tabs, &links, &roots, &cards, &card_of);
         Ok(Cards {
-            tree: Tree::new(tabs, &links, &roots, &cards, &card_of),
+            down: tree.with_holders(&links.holders, &card_of, cards.len()),
+            tree,
+            holders: links.holders,
             idle_recipes: unused(Role::Idle),
             unused_sources: unused(Role::Source),
-            holders: links.holders,
             cards,
             members,
             card_of,
