@@ -97,7 +97,7 @@ The page writes a judgment into the document as an assessment of the SPDX 3 Secu
 - If the assessment is about several packages, the page takes the package out of it and makes a new assessment. The other packages keep theirs.
 - If the document has several assessments of the pair with the same status, the judgment changes all of them. If their statuses differ, it changes only the last one.
 - If the status came from an OpenVEX file, the judgment is a new assessment. The page also creates the `security_Vulnerability` if the document has none. The other statements of the file stay beside the document.
-- The judgment counts over the statements of all OpenVEX files on that page. If you convert the exported document with OpenVEX files again, the newer of the judgment and the statement counts. If one of them has no valid time, the statement counts. The Conflict column shows the other one.
+- The judgment counts over the statements of all OpenVEX files on that page. If you convert the exported document with OpenVEX files again, the newer of the judgment and the last statement about the pair counts. The last file comes last. If one of the two has no valid time, the statement counts. The Conflict column shows the other one.
 
 The page offers no judgment if the package or the vulnerability has no usable `spdxId`, or if the assessment is about several vulnerabilities.
 

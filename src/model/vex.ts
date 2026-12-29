@@ -194,11 +194,11 @@ interface VulnerabilityGroup {
 
 const isEditedByThisTool = (index: DocumentIndex, obj: JsonObject): boolean => inlineOrReferencedNodes(index, obj['creationInfo']).some((info) => str(info, 'comment').startsWith(EDITED_COMMENT_PREFIX));
 
-// The last claim counts. The claims of OpenVEX files come after those of the document, but a judgment that this tool wrote comes after the last claim that is not newer than it. One of this page, whose time is Infinity, comes after all.
+// The last claim counts. The claims of OpenVEX files come after those of the document, and a judgment that this tool wrote comes after them if the last one is not newer than it.
 function inForce(claims: readonly Claim[]): Claim[] {
-  const own = claims.filter(({ at }) => at !== null), stated = claims.filter(({ at }) => at === null);
-  const placeOf = ({ time }: Claim): number => (time === Infinity ? stated.length : stated.reduce((place, claim, at) => (claim.time <= time ? at + 1 : place), 0));
-  return [...own.filter((claim) => placeOf(claim) === 0), ...stated.flatMap((claim, at) => [claim, ...own.filter((judgment) => placeOf(judgment) === at + 1)])];
+  const own = claims.filter(({ at }) => at !== null), stated = claims.filter(({ at }) => at === null), last = stated.at(-1);
+  const isOver = ({ time }: Claim): boolean => time === Infinity || (last !== undefined && last.time <= time);
+  return [...own.filter((claim) => !isOver(claim)), ...stated, ...own.filter(isOver)];
 }
 
 function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[], judgedIds: ReadonlySet<string>): VexFindings {

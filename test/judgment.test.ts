@@ -153,8 +153,8 @@ describe('the claim that counts', () => {
     assert.equal(claims(edited, [stated('2026-12-29T20:00:00-05:00')]), 'affected SPDX, fixed s');
   });
 
-  it('is the last statement that is newer than the edit', () => {
-    assert.equal(claims(edited, [stated(early), stated(late, 'under_investigation')]), 'fixed s, affected SPDX, under_investigation s');
+  it('is the newer one of the edit and the last statement', () => {
+    assert.equal(claims(edited, [stated(early), stated(late, 'under_investigation')]), 'affected SPDX, fixed s, under_investigation s');
     assert.equal(claims(edited, [stated(late), stated(early, 'under_investigation')]), 'fixed s, under_investigation s, affected SPDX');
   });
 
