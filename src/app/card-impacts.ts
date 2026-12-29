@@ -16,8 +16,10 @@ export const IMPACT_LABEL: Record<Mark, CopyKey> = {
 // A vulnerability of the element `node`.
 export interface CardFlaw extends Flaw { node: number; impact: Impact }
 
-// A vulnerability that can reach a card from one below it: `from` is the nearest such card, and `others` the number of the other ones.
+// A vulnerability that can reach a card from one below it: `from` is the nearest card where it is most severe, and `others` the number of the other ones.
 export interface Reaching { flaw: CardFlaw; from: number; others: number }
+
+const severity = ({ impact }: { impact: Impact }): number => IMPACTS.indexOf(impact);
 
 export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (group: string) => void) {
   const { side, edits } = page, owner = host.ownerDocument;
@@ -41,6 +43,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   let present = new Set<Impact>(), all = new Map<number, CardFlaw[]>();
 
   // The cards with an own vulnerability that spreads, with their elements and names, and for each card on the screen those that it leads to, the nearest first.
+  // Each vulnerability of a card is there once, with its most severe impact.
   let spreading = new Map<number, CardFlaw[]>(), named = new Map<number, { node: number; name: string }>(), below = new Map<number, number[]>();
   // What the cards on the screen say about those below them, while no vulnerability is chosen.
   let summaries = new Map<number, { worst: Impact; count: number; from: number[] } | null>();
@@ -56,13 +59,15 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
     look([card]);
     const own = new Set(spreading.get(card)?.map(({ group }) => group)), found = new Map<string, Reaching>();
     for (const from of below.get(card) ?? []) {
-      for (const flaw of new Map(spreading.get(from)!.map((one) => [one.group, one])).values()) {
+      for (const flaw of spreading.get(from)!) {
         const known = found.get(flaw.group);
-        if (known) known.others += 1;
-        else if (!own.has(flaw.group)) found.set(flaw.group, { flaw, from, others: 0 });
+        if (known) {
+          known.others += 1;
+          if (severity(flaw) < severity(known.flaw)) Object.assign(known, { flaw, from });
+        } else if (!own.has(flaw.group)) found.set(flaw.group, { flaw, from, others: 0 });
       }
     }
-    return [...found.values()].sort((a, b) => IMPACTS.indexOf(a.flaw.impact) - IMPACTS.indexOf(b.flaw.impact));
+    return [...found.values()].sort((a, b) => severity(a.flaw) - severity(b.flaw));
   }
 
   function summary(card: number): { worst: Impact; count: number; from: number[] } | null {
@@ -119,7 +124,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
     nodeOf: (card: number): number => named.get(card)!.node,
     chosen: (): string => chosen,
     // The vulnerabilities of a card, the most severe first.
-    of: (card: number): CardFlaw[] => [...all.get(card) ?? []].sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact)),
+    of: (card: number): CardFlaw[] => [...all.get(card) ?? []].sort((a, b) => severity(a) - severity(b)),
     // Another version of the document has other cards and can have other findings.
     settle(): void {
       const { flaws } = edits.given(), cards = cardsOf(side, [...flaws.keys()]);
@@ -140,8 +145,8 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
         }
       }
       spreading = new Map([...all].flatMap(([card, own]) => {
-        const those = own.filter(({ impact }) => spreads(impact));
-        return those.length === 0 ? [] : [[card, those]];
+        const those = own.filter(({ impact }) => spreads(impact)).sort((a, b) => severity(b) - severity(a));
+        return those.length === 0 ? [] : [[card, [...new Map(those.map((one) => [one.group, one])).values()]]];
       }));
       const cardsOfThem = [...spreading.keys()];
       named = new Map(cardsNamed(side, cardsOfThem).map((one, at) => [cardsOfThem[at]!, one]));

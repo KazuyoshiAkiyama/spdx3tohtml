@@ -633,6 +633,16 @@ describe('the colors of the vulnerabilities', () => {
     assert.deepEqual([page.chosen(), page.focused(), lines()], [['tests'], 'tests', []]);
   });
 
+  it('give the most severe impact, not that of the nearest card or of the last statement', () => {
+    const chain = [...['appA', 'libB', 'libC'].map((id) => packaged(id)), joins('appA', 'dependsOn', 'libB'), joins('libB', 'dependsOn', 'libC'), flaw('CVE-1')], checks = (to: string): Item => says('UnderInvestigation', 'CVE-1', 'underInvestigationFor', to);
+    const far = open(documentOf([...chain, checks('libB'), says('Affected', 'CVE-1', 'affects', 'libC')], 'appA'));
+    assert.match(far.row('appA').textContent!, /from dependencies: affected 1, libC$/);
+    far.choose('appA');
+    assert.match(far.find('[data-role="card-reaching"]').textContent!, /^CVE-1 affectedappA → libB → libC/);
+    const members = [{ type: 'build_Build', spdxId: 'urn:b:do', name: 'b:do' }, { type: 'software_File', spdxId: 'urn:src', name: 'src' }, joins('b:do', 'hasOutput', 'libB'), joins('b:do', 'hasInput', 'src')];
+    assert.match(open(documentOf([...chain, ...members, says('Affected', 'CVE-1', 'affects', 'libB'), checks('src')], 'appA')).row('appA').textContent!, /from dependencies: affected 1, libB$/);
+  });
+
   it('name one of several cards that a vulnerability comes from, and leave out one that the card has itself', () => {
     const page = open(documentOf([...['appA', 'libB', 'libC'].map((id) => packaged(id)), joins('appA', 'dependsOn', 'libB', 'libC'), flaw('CVE-1'), flaw('CVE-2'),
       says('Affected', 'CVE-1', 'affects', 'libB'), says('Affected', 'CVE-1', 'affects', 'libC'), says('Affected', 'CVE-2', 'affects', 'libC'), says('Affected', 'CVE-2', 'affects', 'appA')], 'appA'));
