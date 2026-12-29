@@ -4,7 +4,7 @@ import { text, type CopyKey } from './i18n.ts';
 import type { PageContext } from './page-context.ts';
 import { impactOf, IMPACTS, mostSevere, spreads, type Impact } from '../model/impact.ts';
 import { groupLabel } from '../model/vex.ts';
-import { cardsAbove, cardsBelow, cardsNamed, cardsOf, impactsBelow, type CardGroup, type Flaw, type ImpactBelow } from '../kernel/index.ts';
+import { cardsAbove, cardsNamed, cardsOf, impactsOnlyFromBelow, nearestBelow, type Flaw, type ImpactBelow, type RankedFlaw } from '../kernel/index.ts';
 
 // `reached` is a card that needs or contains a package with the chosen vulnerability, at any depth.
 type Mark = Impact | 'reached';
@@ -18,6 +18,7 @@ export interface CardFlaw extends Flaw { node: number; impact: Impact }
 
 export interface Reaching { flaw: CardFlaw; nearestWorst: number; others: number[] }
 
+const ONE_SEVERITY = 0;
 const severity = ({ impact }: { impact: Impact }): number => IMPACTS.indexOf(impact);
 
 function worstOfEach(flaws: readonly CardFlaw[]): CardFlaw[] {
@@ -51,18 +52,17 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   let present = new Set<Impact>(), all = new Map<number, CardFlaw[]>();
 
   let spreading = new Map<number, CardFlaw[]>(), named = new Map<number, { node: number; name: string }>();
-  // What the drawn cards say about those below them, for the choice, and what the kernel needs for it.
-  let below = new Map<number, ImpactBelow | null>(), given: CardGroup[] = [];
+  let impactOfBelow = new Map<number, ImpactBelow | null>(), flawsAsked: RankedFlaw[] = [];
 
   function look(cards: readonly number[]): void {
-    const missing = cards.filter((card) => !below.has(card));
-    if (missing.length === 0 || given.length === 0) return;
-    for (const [at, found] of impactsBelow(side, missing, given).entries()) below.set(missing[at]!, found);
+    const missing = cards.filter((card) => !impactOfBelow.has(card));
+    if (missing.length === 0 || flawsAsked.length === 0) return;
+    for (const [at, found] of impactsOnlyFromBelow(side, missing, flawsAsked).entries()) impactOfBelow.set(missing[at]!, found);
   }
 
   function onlyFromBelow(card: number): Reaching[] {
     const own = new Set(spreading.get(card)?.map(({ group }) => group)), found = new Map<string, Reaching>();
-    for (const from of cardsBelow(side, card, [...spreading.keys()])) {
+    for (const from of nearestBelow(side, card, [...spreading.keys()])) {
       for (const flaw of spreading.get(from)!) {
         const known = found.get(flaw.group);
         if (known && severity(flaw) < severity(known.flaw)) {
@@ -111,10 +111,9 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
     wanted = group;
     chosen = byGroup.has(group) ? group : '';
     reached = new Set(chosen === '' ? [] : cardsAbove(side, sources().flatMap(({ card, isSpreading }) => (isSpreading ? [card] : []))));
-    below = new Map();
+    impactOfBelow = new Map();
     const groups = new Map([...byGroup.keys()].map((one, at) => [one, at]));
-    // The nearest card counts for a chosen one, whichever severity it has there.
-    given = [...spreading].flatMap(([card, flaws]) => flaws.flatMap((flaw) => (chosen === '' || flaw.group === chosen ? [{ card, group: groups.get(flaw.group)!, severity: chosen === '' ? severity(flaw) : 0 }] : [])));
+    flawsAsked = [...spreading].flatMap(([card, flaws]) => flaws.flatMap((flaw) => (chosen === '' || flaw.group === chosen ? [{ card, group: groups.get(flaw.group)!, severity: chosen === '' ? severity(flaw) : ONE_SEVERITY }] : [])));
   }
 
   return {
@@ -156,9 +155,9 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
       const isReached = reached.has(card) && (worst === undefined || !spreads(worst));
       const mark = isReached ? 'reached' : worst;
       if (mark !== undefined) box.dataset['impact'] = mark;
-      if (isReached) box.append(chip('reached', say('impactReachedFrom', { from: origin(below.get(card)!) })));
+      if (isReached) box.append(chip('reached', say('impactReachedFrom', { from: origin(impactOfBelow.get(card)!) })));
       if (worst !== undefined) box.append(chip(worst, chosen === '' ? `${say(IMPACT_LABEL[worst])} ${new Set(flaws.flatMap(({ impact, group }) => (impact === worst ? [group] : []))).size}` : undefined));
-      const under = below.get(card);
+      const under = impactOfBelow.get(card);
       if (under && chosen === '') box.append(el(owner, 'span', { className: 'impact impact-below', text: say('impactBelow', { impact: say(IMPACT_LABEL[IMPACTS[under.severity]!]), count: under.count, from: origin(under) }) }));
     },
     draw(): void {

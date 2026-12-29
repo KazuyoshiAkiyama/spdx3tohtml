@@ -149,8 +149,7 @@ impl Roots<'_> {
 }
 
 impl Tree {
-    /// The `down` of the cards.
-    pub fn with_holders(&self, holders: &Pairs, card_of: &[u32], cards: usize) -> Vec<Vec<u32>> {
+    pub fn places_below(&self, holders: &Pairs, card_of: &[u32], cards: usize) -> Vec<Vec<u32>> {
         let place = |node: u32| match card_of[node as usize] {
             NONE => cards as u32 + node,
             card => card,
@@ -345,8 +344,7 @@ impl Cards {
         }
     }
 
-    /// The start and the places below it, the nearest first, until one is the end.
-    fn search_down(&self, start: u32, is_end: &dyn Fn(u32) -> bool) -> Vec<Step> {
+    fn nearest_first_until(&self, start: u32, is_end: &dyn Fn(u32) -> bool) -> Vec<Step> {
         let mut seen = vec![false; self.down.len()];
         seen[start as usize] = true;
         let first = Step {
@@ -606,7 +604,10 @@ extern "C" fn cards_above() {
 extern "C" fn cards_below(card: u32) {
     answer_input(|cards, _, input| {
         let wanted = BTreeSet::from_iter(words_of(input));
-        let below = cards.search_down(card, &|_| false).into_iter().skip(1);
+        let below = cards
+            .nearest_first_until(card, &|_| false)
+            .into_iter()
+            .skip(1);
         let below = below.map(|step| step.place);
         let found = Vec::from_iter(below.filter(|place| wanted.contains(place)));
         format!("{found:?}")
@@ -630,13 +631,12 @@ extern "C" fn impacts_below(count: usize) {
             for &(group, _) in &flaws[start as usize] {
                 is_own[group] = true;
             }
-            let steps = cards.search_down(start, &|_| false);
+            let steps = cards.nearest_first_until(start, &|_| false);
             let below = steps[1..].iter().flat_map(|step| {
                 let flaws = flaws[step.place as usize].iter();
                 let flaws = flaws.filter(|&&(group, _)| !is_own[group]);
                 flaws.map(|&(group, severity)| (severity, step.place, group))
             });
-            // The first one of those with the least severity.
             let Some((worst, nearest, _)) = below.clone().min_by_key(|flaw| flaw.0) else {
                 return "null".into();
             };
@@ -645,7 +645,6 @@ extern "C" fn impacts_below(count: usize) {
                 is_worst[group] = true;
             }
             let mut from = Vec::from_iter(below.filter(|flaw| is_worst[flaw.2]).map(|flaw| flaw.1));
-            // The flaws of a card follow each other.
             from.dedup();
             let (count, others) = (is_worst.iter().filter(|&&it| it).count(), from.len() - 1);
             format!(
@@ -659,7 +658,7 @@ extern "C" fn impacts_below(count: usize) {
 #[unsafe(no_mangle)]
 extern "C" fn way_down(from: u32, to: u32) {
     answer(|cards, tabs| {
-        let found = cards.search_down(from, &|place| place == to);
+        let found = cards.nearest_first_until(from, &|place| place == to);
         let mut way = Vec::new();
         let mut at = found.iter().position(|step| step.place == to);
         while let Some(step) = at {

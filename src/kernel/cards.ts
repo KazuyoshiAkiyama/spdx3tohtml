@@ -46,14 +46,11 @@ export const cardOf = (kernel: Kernel, node: number): number | null => ask(kerne
 export const cardsOf = (kernel: Kernel, nodes: readonly number[]): number[][] => ask(kernel, 'cards_with', [], nodes);
 // The cards from which the tree leads to one of these, with these.
 export const cardsAbove = (kernel: Kernel, cards: readonly number[]): number[] => ask(kernel, 'cards_above', [], cards);
-// Those of `wanted` that a card leads to, the nearest first, without itself.
-export const cardsBelow = (kernel: Kernel, card: number, wanted: readonly number[]): number[] => ask(kernel, 'cards_below', [card], wanted);
-// A vulnerability of a card: its number, and how severe it is there, of which 0 is the worst.
-export interface CardGroup { card: number; group: number; severity: number }
+export const nearestBelow = (kernel: Kernel, card: number, wanted: readonly number[]): number[] => ask(kernel, 'cards_below', [card], wanted);
+export interface RankedFlaw { card: number; group: number; severity: number }
 // The worst of what cards below have: how many groups have this severity, the nearest card with one of them, and how many other cards have one of these groups.
 export interface ImpactBelow { severity: number; count: number; nearest: number; others: number }
-// Without the groups that a card has itself.
-export const impactsBelow = (kernel: Kernel, cards: readonly number[], flaws: readonly CardGroup[]): (ImpactBelow | null)[] => ask(kernel, 'impacts_below', [cards.length], [...cards, ...flaws.flatMap(({ card, group, severity }) => [card, group, severity])]);
+export const impactsOnlyFromBelow = (kernel: Kernel, cards: readonly number[], flaws: readonly RankedFlaw[]): (ImpactBelow | null)[] => ask(kernel, 'impacts_below', [cards.length], [...cards, ...flaws.flatMap(({ card, group, severity }) => [card, group, severity])]);
 // The names on the shortest way from a card to one that it leads to, with both.
 export const wayDown = (kernel: Kernel, from: number, to: number): string[] => ask(kernel, 'way_down', [from, to]);
 export const cardsNamed = (kernel: Kernel, cards: readonly number[]): { node: number; name: string }[] => ask(kernel, 'cards_named', [], cards);

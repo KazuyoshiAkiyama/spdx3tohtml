@@ -74,7 +74,7 @@ A statement joins a vulnerability of the document by its name, by its CVE identi
 
 Claims about vulnerabilities of the document that share a CVE identifier count as claims about one vulnerability. Vulnerabilities of the document that share only another name stay apart.
 
-An assessment of the document that has a `security_withdrawnTime` is withdrawn. It gives no status, no badge, and no entry in the Assessments column. The Relationships tab still lists it.
+An assessment of the document that has a `security_withdrawnTime` is withdrawn. It gives no status, no badge, and no entry in the Assessments column. The Relationships tab still lists it. The page does not read this property of a vulnerability itself. A withdrawn vulnerability therefore keeps its row, and its color in the package tree.
 
 When claims about one pair differ, the last claim wins. The claims of the document come first, then the files in the order given, each in the order of its statements. The Conflict column of the row lists the claims that were overridden.
 
