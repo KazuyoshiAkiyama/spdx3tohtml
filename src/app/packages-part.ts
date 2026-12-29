@@ -43,9 +43,9 @@ interface RowParts {
 export function packagesPart(host: HTMLElement, page: PageContext) {
   const { side, edits, state, user, drawing } = page, owner = host.ownerDocument;
   const treeHost = el(owner, 'div', { className: 'cards', dataRole: 'cards' }), detailsHost = el(owner, 'div', { className: 'card-details', dataRole: 'card-details' });
-  const impactHost = el(owner, 'div', { className: 'impacts', dataRole: 'impacts' }), cardsHost = el(owner, 'div');
-  treeHost.append(impactHost, cardsHost);
-  host.append(treeHost, detailsHost);
+  const impactHost = el(owner, 'div', { className: 'impacts', dataRole: 'impacts' }), treeSide = el(owner, 'div', { className: 'cards-side' });
+  treeSide.append(impactHost, treeHost);
+  host.append(treeSide, detailsHost);
   const say = (key: CopyKey, vars?: Record<string, string | number>): string => text(page.lang(), key, vars);
 
   // The numbers of the cards are those of one version, so another version starts anew.
@@ -275,7 +275,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       parts.push(line);
     }
     impacts.draw();
-    cardsHost.replaceChildren(...parts);
+    treeHost.replaceChildren(...parts);
   }
 
   const showRow = user((node: number) => {

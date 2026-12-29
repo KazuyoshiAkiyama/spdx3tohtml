@@ -904,6 +904,10 @@ header input[type="search"] {
   background: var(--panel);
 }
 
+.cards-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+.cards { flex: 1; min-height: 0; }
+
 .cards, .card-details { overflow: auto; padding: 12px; }
 
 .card-details { border-left: 1px solid var(--line); }
@@ -991,7 +995,7 @@ header input[type="search"] {
 
 .impacts, .impact-field, .impact-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 
-.impacts { margin-bottom: 8px; }
+.impacts { padding: 12px 12px 0; }
 
 .impact-field select { max-width: min(24rem, 100%); }
 
