@@ -166,6 +166,7 @@
     "test/notices.test.ts": { "categories": ["release", "page", "cli"] },
     "test/judgment.test.ts": { "categories": ["vex", "edit", "model"] },
     "test/judging.test.ts": { "categories": ["vex", "edit", "model", "page"] },
+    "test/judgment-page.test.ts": { "categories": ["vex", "edit", "page", "model", "export-and-shell"] },
     "test/openvex.test.ts": { "categories": ["vex"] },
     "test/packages.test.ts": { "categories": ["page", "export-and-shell", "graph", "table", "edit", "diff"] },
     "test/packed-page.test.ts": { "categories": ["page", "cli"] },

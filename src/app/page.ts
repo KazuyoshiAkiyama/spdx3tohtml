@@ -443,7 +443,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     if (screen.mode.kind !== 'viewOnly') dialogs = [...editor.dialogs, ...dialogs];
     if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, { afterPaint: schedule?.afterPaint, turn });
     if (api.table) tables = tablePart(api.table.tableHost, grid, page, editor, graph);
-    if (api.packagesHost) packages = packagesPart(api.packagesHost, page);
+    if (api.packagesHost) packages = packagesPart(api.packagesHost, page, editor);
     details = detailsPart(api.detailsPanel, page, licenseTexts ?? null, editor, graph);
     api.dialogHost.append(clip.element, ...dialogs.map(({ dialog }) => dialog));
     listen(editor);

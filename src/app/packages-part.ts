@@ -1,6 +1,7 @@
 // The package tree of the page: the cards that are open, the chosen one, and its details. The kernel gives one level at a time.
 import { cardImpacts, IMPACT_LABEL, type CardFlaw, type Reaching } from './card-impacts.ts';
 import { action, el } from './dom.ts';
+import type { EditsPart } from './edits-part.ts';
 import { arrowKeyStops } from './focus.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { packageFacts } from './package-facts.ts';
@@ -8,7 +9,7 @@ import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { str, type JsonObject } from '../model/json.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
+import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, NONE, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
 
 const STEP = 100;
 const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
@@ -40,7 +41,7 @@ interface RowParts {
   toggle?: (() => void) | undefined;
 }
 
-export function packagesPart(host: HTMLElement, page: PageContext) {
+export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<EditsPart, 'judge' | 'judgeIn'>) {
   const { side, edits, state, user, drawing } = page, owner = host.ownerDocument;
   const treeHost = el(owner, 'div', { className: 'cards', dataRole: 'cards' }), detailsHost = el(owner, 'div', { className: 'card-details', dataRole: 'card-details' });
   const impactHost = el(owner, 'div', { className: 'impacts', dataRole: 'impacts' }), treeSide = el(owner, 'div', { className: 'cards-side' });
@@ -53,6 +54,8 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   // The cards of each open place.
   const open = new Map<string, List>();
   let chosen: { path: string; item: Item; members: Record<Section, Member[]>; ties: Record<'needs' | 'neededBy', Tie[]>; reaching: Reaching[]; shown: Record<Part, number> } | null = null;
+  // The pair that the user judged last, whose row stays shown where its new severity puts it.
+  let judged = { group: '', node: NONE };
   // How far the details of each element were open and scrolled, for the way back to them and after an edit.
   const left = new Map<number, { shown: Record<Part, number>; top: number }>();
   let rows = new Map<string, HTMLElement>(), marked: HTMLElement | undefined;
@@ -87,6 +90,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     leave();
     const { shown, top } = left.get(item.node) ?? { shown: { ...FIRST_SHOWN }, top: 0 };
     page.afterDrawing(() => { detailsHost.scrollTop = top; });
+    shown.vulnerabilities = Math.max(shown.vulnerabilities, impacts.of(item.card).findIndex(({ group, node }) => group === judged.group && node === judged.node) + 1);
     chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, reaching: impacts.onlyFromBelow(item.card), shown };
   }
 
@@ -351,17 +355,38 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return made;
   }
 
-  const reachingRow = (card: number) => ({ flaw: { group, label, impact, key }, nearestWorst, others }: Reaching): HTMLElement => {
+  const canEdit = (): boolean => page.screen().mode.kind !== 'viewOnly';
+  function judgeButton(group: string, label: string, node: number, name: string): HTMLElement[] {
+    if (!canEdit() || !edits.canJudge(group, node)) return [];
+    const words = say(edits.given().flaws.get(node)?.some((flaw) => flaw.group === group) ? 'judge' : 'addJudgment'), made = action(owner, 'card-judge', words, drawing(() => {
+      judged = { group, node };
+      editor.judge(group, node);
+    }), 'link');
+    made.dataset['key'] = `${node} ${group}`;
+    made.setAttribute('aria-label', `${words}: ${say('judgmentTitle', { vulnerability: label, name })}`);
+    return [made];
+  }
+
+  // For a vulnerability that the card does not have.
+  function addJudgment({ card, node, name }: Item): HTMLElement[] {
+    const held = new Set(impacts.of(card).map(({ group }) => group)), groups = canEdit() ? [...edits.given().groups.keys()].filter((group) => !held.has(group) && edits.canJudge(group, node)) : [];
+    if (groups.length === 0) return [];
+    const made = action(owner, 'card-add-judgment', say('addJudgment'), drawing(() => editor.judgeIn(node, groups)));
+    made.setAttribute('aria-label', say('judgmentAddIn', { name }));
+    return [made];
+  }
+
+  const reachingRow = ({ card, node, name }: Item) => ({ flaw: { group, label, impact, key }, nearestWorst, others }: Reaching): HTMLElement => {
     const made = el(owner, 'li', { dataRole: 'card-reaching' }), what = el(owner, 'span', { className: 'card-member-name', text: `${label} ` }), way = wayDown(side, card, nearestWorst);
     const badge = el(owner, 'span', { className: 'impact', text: say(IMPACT_LABEL[impact]) }), go = action(owner, 'card-reaching-card', say('tieCard'), () => showCard(impacts.nodeOfSpreading(nearestWorst)), 'link');
     badge.dataset['impact'] = impact;
     go.setAttribute('aria-label', `${say('tieCard')}: ${way.at(-1)}`);
     what.append(badge, el(owner, 'span', { className: 'card-member-note', text: [way.join(' → '), ...(others.length > 0 ? [say('impactOthers', { count: others.length })] : [])].join('\n') }));
-    made.append(what, rangeButton(group, label, key), go);
+    made.append(what, ...judgeButton(group, label, node, name), rangeButton(group, label, key), go);
     return made;
   };
 
-  function vulnerabilityRow({ key, group, label, said, impact, name }: Vulnerability): HTMLElement {
+  function vulnerabilityRow({ key, group, label, said, impact, name, node }: Vulnerability): HTMLElement {
     const made = el(owner, 'li', { dataRole: 'card-vulnerability' }), what = el(owner, 'span', { className: 'card-member-name', text: label });
     if (said) {
       const badge = el(owner, 'span', { className: 'impact', text: said.status });
@@ -371,7 +396,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     if (said?.justification) what.append(el(owner, 'span', { className: 'card-member-note', text: said.justification }));
     const go = action(owner, 'card-vulnerability-row', say('memberRow'), () => showFinding(key), 'link');
     go.setAttribute('aria-label', `${say('memberRow')}: ${label}`);
-    made.append(what, el(owner, 'span', { className: 'card-member-kind', text: name }), rangeButton(group, label, key), go);
+    made.append(what, el(owner, 'span', { className: 'card-member-kind', text: name }), ...judgeButton(group, label, node, name), rangeButton(group, label, key), go);
     return made;
   }
 
@@ -404,7 +429,8 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       ...part('needs', 'sectionNeeds', ties.needs, tieRow),
       ...part('neededBy', 'sectionNeededBy', ties.neededBy, tieRow),
       ...part('vulnerabilities', 'tabVulnerabilities', vulnerabilities(item.card, members), vulnerabilityRow),
-      ...part('reaching', 'sectionReaching', [...reaching].sort((a, b) => Number(isChosen(b)) - Number(isChosen(a))), reachingRow(item.card)),
+      ...part('reaching', 'sectionReaching', [...reaching].sort((a, b) => Number(isChosen(b)) - Number(isChosen(a))), reachingRow(item)),
+      ...addJudgment(item),
       ...SECTIONS.flatMap((section) => part(section, SECTION_LABEL[section], members[section], memberRow(section))),
     );
   }

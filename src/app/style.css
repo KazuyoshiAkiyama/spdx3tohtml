@@ -857,7 +857,7 @@ header input[type="search"] {
   color: var(--muted);
 }
 
-.details-licenses {
+.details-licenses, .details-packages {
   margin: 0 0 8px;
   padding: 0;
   list-style: none;
@@ -866,6 +866,15 @@ header input[type="search"] {
 .details-licenses li {
   margin: 0 0 4px;
 }
+
+.details-packages li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+
+.details-packages .card-member-name { flex: 1 1 8rem; }
 
 .details-licenses .chip {
   border-radius: 12px;
@@ -1054,6 +1063,8 @@ header input[type="search"] {
 
 .card-member-note { display: block; color: var(--muted); font-size: 0.85em; white-space: pre-line; }
 
+dialog[data-role="judgment-dialog"] textarea { min-height: 0; resize: vertical; }
+
 .card-member-kind { max-width: 45%; overflow-wrap: anywhere; text-align: right; }
 
 .view-notice {
@@ -1219,7 +1230,7 @@ header input[type="search"] {
 
 .property .warn { margin: 4px 0 0; }
 
-.property input, .property textarea, .add-property input, dialog input, dialog select {
+.property input, .property textarea, .add-property input, dialog input, dialog select, dialog[data-role="judgment-dialog"] textarea {
   width: 100%;
   border: 1px solid var(--line);
   background: var(--bg);

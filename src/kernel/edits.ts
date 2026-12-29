@@ -152,19 +152,26 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     const id = idOfNode(side, node);
     return id !== null && nodesOfId(side, id)[0] === node ? id : null;
   };
-  // The pair of a vulnerability, which `group` names, and a package, or null if no assessment can be about it alone.
+  // How an assessment names the vulnerability of `group`, or null if it cannot.
+  function vulnerabilityOf(group: string): JudgedPair['vulnerability'] | null {
+    const { label, nodes, outsideId } = now().given.groups.get(group)!;
+    if (nodes.length === 0) return outsideId === null ? { name: label } : { id: outsideId };
+    const id = nodes.map(idOfFirst).find((id) => id !== null);
+    return id === undefined ? null : { id };
+  }
+  // The pair of a vulnerability and a package, or null if no assessment can be about it alone.
   function judgedPair(group: string, node: number): JudgedPair | null {
-    const { groups, flaws } = now().given, { label, nodes, outsideId } = groups.get(group)!, product = idOfFirst(node), id = nodes.length === 0 ? outsideId : nodes.map(idOfFirst).find((id) => id !== null) ?? null;
-    const assessments = flaws.get(node)?.find((flaw) => flaw.group === group)?.assessments ?? [];
-    if (product === null || (id === null && nodes.length > 0)) return null;
+    const vulnerability = vulnerabilityOf(group), product = idOfFirst(node), assessments = now().given.flaws.get(node)?.find((flaw) => flaw.group === group)?.assessments ?? [];
+    if (product === null || vulnerability === null) return null;
     if (assessments.some((at) => idOfFirst(at) === null || endpoints(elementAt(side, at)).from.length !== 1)) return null;
-    return { vulnerability: id === null ? { name: label } : { id }, product, assessments };
+    return { vulnerability, product, assessments };
   }
 
   return {
     given: (): Given => now().given,
     judged: (): ReadonlySet<string> => now().judged,
     canJudge: (group: string, node: number): boolean => judgedPair(group, node) !== null,
+    canName: (group: string): boolean => vulnerabilityOf(group) !== null,
     // For a pair that can be judged.
     judge(group: string, node: number, judgment: Judgment): void {
       const pair = judgedPair(group, node)!, nodes = inOrder([...frame(side), ...pair.assessments]), held = pair.assessments.map((at) => elementAt(side, at));

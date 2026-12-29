@@ -643,6 +643,18 @@ describe('the colors of the vulnerabilities', () => {
     assert.match(open(documentOf([...chain, ...members, says('Affected', 'CVE-1', 'affects', 'libB'), checks('src')], 'appA')).row('appA').textContent!, /from dependencies: affected 1, libB$/);
   });
 
+  it('give the focus back to the button of a row after its judgment, and keep the chosen range and card', () => {
+    const page = open(documentOf([...GRAPH, packaged('leaf'), joins('app', 'contains', 'leaf'), flaw('CVE-1'), says('Affected', 'CVE-1', 'affects', 'leaf', { security_actionStatement: 'Update' })], 'image'), '#page=packages&el=urn%3Aapp', { mode: 'edit' });
+    page.click('[data-role="card-vulnerability-range"]');
+    const button = page.find('[data-role="card-judge"]');
+    button.focus();
+    page.click('[data-role="card-judge"]');
+    page.click('[data-role="judgment-save"]');
+    const now = globalThis.document.activeElement as HTMLElement;
+    assert.deepEqual([now === button, now.dataset['role'], now.dataset['key'], now.getAttribute('aria-label')], [false, 'card-judge', button.dataset['key'], 'Edit judgment: CVE-1 in app']);
+    assert.deepEqual([page.chosen(), page.find('[data-role="card-vulnerability-range"]').getAttribute('aria-pressed')], [['app'], 'true']);
+  });
+
   it('keep the focus on a vulnerability whose range ends, also far down in its list', () => {
     const ids = Array.from({ length: 9 }, (_, at) => `CVE-${at + 1}`), page = open(documentOf([packaged('appA'), packaged('lib{count}'), packaged('libC'), joins('appA', 'dependsOn', 'lib{count}', 'libC'), ...ids.map(flaw),
       ...ids.map((id) => says('Affected', id, 'affects', 'lib{count}')), says('Affected', 'CVE-1', 'affects', 'libC')], 'appA'));

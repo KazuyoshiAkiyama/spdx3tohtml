@@ -1,0 +1,247 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import type { JsonObject } from '../src/model/json.ts';
+import { JUSTIFICATIONS } from '../src/model/judgment.ts';
+import { parseOpenVex } from '../src/model/openvex.ts';
+import type { VexStatement } from '../src/model/vex.ts';
+import { IMAGE_ID } from '../src/html/documents.ts';
+import { compressionsSettled } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
+import { fakeHistory } from './support/fake-history.ts';
+import { mount, type MountOptions } from './support/mount.ts';
+import { finder, freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { jsonInPage } from './support/page-json.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
+import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
+
+const NS = 'https://example.org/t/', NOW = '2026-12-30T00:00:00Z', INFO = { creationInfo: '_:c' };
+const packaged = (name: string): JsonObject => ({ type: 'software_Package', spdxId: NS + name, ...INFO, name, software_packageUrl: `pkg:npm/${name}@1` });
+const joins = (from: string, relationshipType: string, to: string[], more: JsonObject = {}): JsonObject => ({ type: 'Relationship', spdxId: `${NS}${from}-${relationshipType}`, ...INFO, from: NS + from, relationshipType, to: to.map((name) => NS + name), ...more });
+const vulnerability = (id: string, name: string): JsonObject => ({ type: 'security_Vulnerability', spdxId: NS + id, ...INFO, name });
+const AFFECTED: JsonObject = { type: 'security_VexAffectedVulnAssessmentRelationship', security_actionStatement: 'Update' };
+const CREATED: JsonObject[] = [{ type: 'CreationInfo', '@id': '_:c', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: [`${NS}me`] }, { type: 'Person', spdxId: `${NS}me`, ...INFO, name: 'Me' }];
+
+// app needs lib, which needs util. lib has CVE-2026-0001, util has CVE-2026-0003 by OpenVEX alone.
+function documentOf(...more: JsonObject[]): string {
+  const elements = [...CREATED.slice(1), packaged('app'), packaged('lib'), packaged('util'), joins('app', 'dependsOn', ['lib']), joins('lib', 'dependsOn', ['util']), vulnerability('v1', 'CVE-2026-0001'), vulnerability('v2', 'CVE-2026-0002'), ...more];
+  return JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [CREATED[0], ...elements, { type: 'SpdxDocument', spdxId: `${NS}doc`, ...INFO, name: 'doc', rootElement: [`${NS}app`], element: elements.map((element) => element['spdxId']!), profileConformance: ['core', 'software', 'security'] }] });
+}
+const SAMPLE = documentOf(joins('v1', 'affects', ['lib'], AFFECTED));
+const stated = (name: string, timestamp: string, status = 'affected', vulnerabilityName = 'CVE-2026-0003'): readonly VexStatement[] => parseOpenVex(JSON.stringify({
+  '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp, version: 1, statements: [{ vulnerability: { name: vulnerabilityName }, status, action_statement: 'Wait', products: [{ '@id': `pkg:npm/${name}@1` }] }],
+}), 'a.json');
+const VEX = stated('util', '2026-02-01T00:00:00Z');
+
+function open(source = SAMPLE, vex = VEX, extra: Partial<MountOptions> = {}) {
+  const document = globalThis.document, view = document.defaultView!, root = freshRoot(extra.lang), find = finder(root);
+  mount({ root, document: parseDocument(source), vex, parts: pageParts({ vex: JSON.stringify(vex), ...extra.parts }), mode: 'edit', searchDelay: 0, nav: fakeHistory('#page=packages').host, now: () => new Date(NOW), grid: mountPlainGrid, loadValidator, attachGraph: () => fakeGraph({}), ...extra });
+  openableDialogs(root);
+  const fire = (target: Element, type: string): void => void target.dispatchEvent(new view.Event(type, { bubbles: true, cancelable: true }));
+  const click = (selector: string): void => fire(find(selector), 'click');
+  const texts = (selector: string): string[] => [...root.querySelectorAll(selector)].map((one) => one.textContent!);
+  const files = async (role: string): Promise<string> => {
+    const { createObjectURL } = URL, link: { click(): void } = Object.getPrototypeOf(document.createElement('a')), original = link.click;
+    let blob: Blob | undefined;
+    URL.createObjectURL = (made: Blob) => {
+      blob = made;
+      return 'blob:test';
+    };
+    link.click = () => undefined;
+    try {
+      click(`button[data-role="${role}"]`);
+      await compressionsSettled();
+    } finally {
+      URL.createObjectURL = createObjectURL;
+      link.click = original;
+    }
+    assert.ok(blob, role);
+    return blob.text();
+  };
+  return {
+    root, find, click, texts,
+    card(name: string): void { fire([...root.querySelectorAll('[data-role="card-row"]')].find((row) => row.querySelector('strong')?.textContent === name)!, 'click'); },
+    open(name: string): void { fire([...root.querySelectorAll('[data-role="card-row"]')].find((row) => row.querySelector('strong')?.textContent === name)!.querySelector('.card-mark')!, 'click'); },
+    // Presses the button that says this to a screen reader.
+    press(label: string): void {
+      const found = [...root.querySelectorAll('button')].find((button) => (button.getAttribute('aria-label') ?? button.textContent) === label);
+      assert.ok(found, `${label} is not one of ${[...root.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? button.textContent).join()}`);
+      fire(found, 'click');
+    },
+    labels: (role: string): (string | null)[] => [...root.querySelectorAll(`button[data-role="${role}"]`)].map((button) => button.getAttribute('aria-label')),
+    choose(role: string, name: string): void {
+      const select = find<HTMLSelectElement>(`[data-role="judgment-${role}"]`), options = [...select.options], option = options.find(({ textContent }) => textContent === name);
+      assert.ok(option, `${name} is not one of ${options.map(({ textContent }) => textContent).join()}`);
+      option.selected = true;
+      fire(select, 'change');
+    },
+    write(role: string, value: string): void { find<HTMLTextAreaElement>(`[data-role="judgment-${role}"]`).value = value; },
+    save: (): void => click('[data-role="judgment-save"]'),
+    dialog: (): HTMLDialogElement => find<HTMLDialogElement>('dialog[data-role="judgment-dialog"]'),
+    // The fields that the dialog shows.
+    fields: (): string[] => ['status', 'justification', 'impact', 'action', 'notes', 'choice'].filter((role) => !find<HTMLElement>(`[data-role="judgment-${role}"]`).hidden),
+    of: (role: 'card-vulnerability' | 'card-reaching'): string[] => texts(`[data-role="${role}"] .card-member-name`),
+    colors: (): Record<string, string> => Object.fromEntries([...root.querySelectorAll('[data-role="card-row"]')].map((row) => [row.querySelector('strong')!.textContent!, row.querySelector('.card')!.getAttribute('data-impact') ?? ''])),
+    noUndo: (): boolean => find<HTMLButtonElement>('button[data-role="undo"]').disabled,
+    json: async (): Promise<SpdxDocument> => parseDocument(await files('export-json')),
+    html: (): Promise<string> => files('export-html'),
+  };
+}
+const assessments = (doc: SpdxDocument): string[] => graphOf(doc).filter((one) => String(one['type']).startsWith('security_Vex')).map((one) => `${String(one['type']).slice(12, -26)} ${String([one['to']].flat()[0]).slice(NS.length)}`);
+const isValid = (doc: SpdxDocument): void => assert.deepEqual([validateDocument(doc), checkModelConformance(doc)], [[], []]);
+
+describe('the judgment of a row in the package tree', () => {
+  it('changes the status with its justification, the colors and what reaches other cards at once, in one step', async () => {
+    const page = open();
+    page.card('lib');
+    assert.deepEqual(page.colors(), { app: '', lib: 'affected' });
+    page.card('app');
+    assert.deepEqual(page.of('card-reaching').length, 2);
+    page.card('lib');
+    page.press('Edit judgment: CVE-2026-0001 in lib');
+    assert.deepEqual([page.dialog().open, page.find('#judgment-title').textContent, page.fields()], [true, 'CVE-2026-0001 in lib', ['status', 'action', 'notes']]);
+    page.choose('status', 'not_affected');
+    assert.deepEqual(page.fields(), ['status', 'justification', 'impact', 'notes']);
+    page.save();
+    assert.deepEqual([page.dialog().open, page.find('[data-role="judgment-error"]').textContent], [true, 'The status not_affected needs a justification or an impact statement.']);
+    page.choose('justification', 'vulnerableCodeNotPresent');
+    page.save();
+    assert.equal(page.dialog().open, false);
+    assert.deepEqual(page.of('card-vulnerability'), ['CVE-2026-0001 not_affectedvulnerableCodeNotPresent']);
+    assert.equal(page.colors()['lib'], 'absent');
+    page.card('app');
+    assert.deepEqual(page.of('card-reaching').length, 1);
+    const saved = await page.json();
+    isValid(saved);
+    assert.deepEqual(assessments(saved), ['NotAffected lib']);
+    page.click('button[data-role="undo"]');
+    page.card('app');
+    assert.deepEqual([page.colors()['lib'], page.of('card-reaching').length, page.noUndo()], ['affected', 2, true]);
+    page.click('button[data-role="redo"]');
+    assert.equal(page.colors()['lib'], 'absent');
+  });
+
+  it('offers the justifications of the schema', () => {
+    const page = open();
+    page.card('lib');
+    page.press('Edit judgment: CVE-2026-0001 in lib');
+    assert.deepEqual(page.texts('[data-role="judgment-justification"] option'), ['', ...JUSTIFICATIONS]);
+  });
+
+  it('makes no edit without a change, and none on Cancel', () => {
+    const page = open();
+    page.card('lib');
+    page.press('Edit judgment: CVE-2026-0001 in lib');
+    page.save();
+    assert.deepEqual([page.dialog().open, page.noUndo()], [false, true]);
+    page.press('Edit judgment: CVE-2026-0001 in lib');
+    page.choose('status', 'fixed');
+    page.click('[data-role="judgment-cancel"]');
+    assert.deepEqual([page.dialog().open, page.noUndo()], [false, true]);
+  });
+
+  it('starts from what the OpenVEX statement says, and writes only this one into the document', async () => {
+    const other = stated('lib', '2026-02-01T00:00:00Z', 'fixed', 'CVE-2026-0002'), page = open(SAMPLE, [...VEX, ...other]);
+    page.open('lib');
+    page.card('util');
+    page.press('Edit judgment: CVE-2026-0003 in util');
+    assert.equal(page.find<HTMLTextAreaElement>('[data-role="judgment-action"]').value, 'Wait');
+    page.choose('status', 'fixed');
+    page.save();
+    assert.deepEqual(page.of('card-vulnerability'), ['CVE-2026-0003 fixed']);
+    const saved = await page.json();
+    isValid(saved);
+    assert.deepEqual(assessments(saved), ['Affected lib', 'Fixed util']);
+  });
+
+  it('adds one for the package of the card from a row of a dependency, and both stay', () => {
+    const page = open();
+    page.card('app');
+    page.press('Add judgment: CVE-2026-0001 in app');
+    assert.equal(page.find<HTMLSelectElement>('[data-role="judgment-status"]').value, 'under_investigation');
+    page.choose('status', 'fixed');
+    page.save();
+    assert.deepEqual([page.of('card-vulnerability'), page.of('card-reaching').map((text) => text.slice(0, 22))], [['CVE-2026-0001 fixed'], ['CVE-2026-0001 affected', 'CVE-2026-0003 affected']]);
+    assert.ok(page.labels('card-judge').includes('Edit judgment: CVE-2026-0001 in app'));
+  });
+
+  it('adds one for a vulnerability that the card does not have, also of an OpenVEX file alone', async () => {
+    const page = open();
+    page.card('lib');
+    page.press('Judge a vulnerability in lib');
+    assert.deepEqual(page.texts('[data-role="judgment-choice"] option'), ['CVE-2026-0002', 'CVE-2026-0003']);
+    page.save();
+    assert.equal(page.find('[data-role="judgment-error"]').textContent, 'Choose an entry in the list.');
+    page.choose('choice', 'CVE-2026-0003');
+    page.save();
+    assert.deepEqual(page.of('card-vulnerability'), ['CVE-2026-0001 affected', 'CVE-2026-0003 under_investigation']);
+    const saved = await page.json();
+    isValid(saved);
+    assert.deepEqual(assessments(saved), ['Affected lib', 'UnderInvestigation lib']);
+  });
+
+  it('is asked in Japanese on a Japanese page', () => {
+    const page = open(SAMPLE, VEX, { lang: 'ja' });
+    page.card('lib');
+    page.press('判断を編集: lib での CVE-2026-0001');
+    assert.deepEqual(page.texts('dialog[data-role="judgment-dialog"] menu button'), ['キャンセル', '保存']);
+  });
+
+  it('keeps the row shown that the new status moves to the end of the list', () => {
+    const many = Array.from({ length: 6 }, (_, at) => [vulnerability(`w${at}`, `CVE-2026-100${at}`), joins(`w${at}`, 'affects', ['lib'], AFFECTED)]).flat(), page = open(documentOf(...many));
+    page.card('lib');
+    page.press('Edit judgment: CVE-2026-1000 in lib');
+    page.choose('status', 'fixed');
+    page.save();
+    assert.equal(page.of('card-vulnerability').at(-1), 'CVE-2026-1000 fixed');
+  });
+});
+
+describe('who can judge', () => {
+  it('sees in View mode how to start, and no dialog', () => {
+    const page = open(SAMPLE, VEX, { mode: 'view' });
+    page.card('lib');
+    page.press('Edit judgment: CVE-2026-0001 in lib');
+    assert.deepEqual([page.dialog().open, page.find<HTMLElement>('[data-role="view-notice"]').hidden], [false, false]);
+  });
+
+  it('finds no button on a page without Edit mode', () => {
+    const page = open(SAMPLE, VEX, { parts: pageParts({ edit: false }) });
+    page.card('lib');
+    assert.deepEqual([page.of('card-vulnerability').length, page.root.querySelector('[data-role="card-judge"], [data-role="card-add-judgment"]')], [1, null]);
+  });
+});
+
+describe('a judgment in the exported files', () => {
+  async function judged(status: string): Promise<{ page: ReturnType<typeof open>; saved: string }> {
+    const page = open();
+    page.open('lib');
+    page.card('util');
+    page.press('Edit judgment: CVE-2026-0003 in util');
+    page.choose('status', status);
+    page.save();
+    return { page, saved: JSON.stringify((await page.json()).root) };
+  }
+  const shownAgain = (saved: string, vex: readonly VexStatement[]): string[] => {
+    const page = open(saved, vex);
+    page.open('lib');
+    page.card('util');
+    return page.of('card-vulnerability');
+  };
+
+  it('counts when the same OpenVEX file is given again, until a newer one says something else', async () => {
+    const { saved } = await judged('fixed');
+    assert.deepEqual(shownAgain(saved, VEX), ['CVE-2026-0003 fixed']);
+    assert.deepEqual(shownAgain(saved, stated('util', '2027-01-01T00:00:00Z')), ['CVE-2026-0003 affected']);
+  });
+
+  it('leaves the statement in force over an assessment that this tool did not edit, also a later one', () => {
+    const source = documentOf(vulnerability('v3', 'CVE-2026-0003'), joins('v3', 'fixedIn', ['util'], { type: 'security_VexFixedVulnAssessmentRelationship', security_modifiedTime: NOW }));
+    assert.deepEqual(shownAgain(source, VEX), ['CVE-2026-0003 affected']);
+  });
+
+  it('shows the same in the exported page', async () => {
+    const { page } = await judged('fixed');
+    assert.deepEqual(shownAgain(jsonInPage(await page.html(), IMAGE_ID.main)!, VEX), ['CVE-2026-0003 fixed']);
+  });
+});

@@ -239,7 +239,7 @@ export function buildRelationshipDialog(
   };
 }
 
-function nameBy(label: HTMLLabelElement, control: HTMLSelectElement): void {
+export function nameBy(label: HTMLLabelElement, control: HTMLElement): void {
   control.id = control.dataset['role']!;
   label.setAttribute('for', control.id);
 }
@@ -276,7 +276,7 @@ function failureText(lang: Lang, failure: DialogFailure): string {
   return text(lang, failure);
 }
 
-interface IdCandidate {
+export interface IdCandidate {
   id: string;
   label: string;
   haystack: string;
@@ -286,7 +286,7 @@ function candidateLabel({ id, name }: RelationshipEnd): string {
   return name === id ? id : `${name} (${id})`;
 }
 
-function idCandidates(ends: readonly RelationshipEnd[]): IdCandidate[] {
+export function idCandidates(ends: readonly RelationshipEnd[]): IdCandidate[] {
   const seen = new Set<string>();
   const found: IdCandidate[] = [];
   for (const end of ends) {
@@ -298,13 +298,13 @@ function idCandidates(ends: readonly RelationshipEnd[]): IdCandidate[] {
   return found;
 }
 
-function selectedValues(select: HTMLSelectElement): string[] {
+export function selectedValues(select: HTMLSelectElement): string[] {
   return [...select.options].filter((option) => option.selected).map((option) => option.value);
 }
 
 const ID_OPTION_LIMIT = 300;
 
-function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidate[], query: string, lang: Lang): void {
+export function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidate[], query: string, lang: Lang): void {
   const previous = new Set(selectedValues(select));
   const needle = query.trim().toLowerCase();
   select.replaceChildren();

@@ -1,22 +1,25 @@
 // What the user edits on the page beyond one field: the dialogs, the connection of two elements, the palette, the removal, and copy and paste.
 import type { CellSource } from '../model/cell.ts';
-import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
+import { buildBulkDialog, buildElementDialog, buildRelationshipDialog, idCandidates, type IdCandidate } from './add-dialogs.ts';
 import { clipCommands, nodesToCopy, type ClipboardApi, type ClipStatus } from './clipboard.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, deleteQuestion } from './delete-dialog.ts';
 import { restoreFocus } from './focus.ts';
 import type { ConnectHooks } from './graph-binding.ts';
 import { renderChooser } from './graph-chrome.ts';
 import { text } from './i18n.ts';
+import { buildJudgmentDialog } from './judgment-dialog.ts';
 import type { PageContext } from './page-context.ts';
 import { adopted } from './page-state.ts';
 import { buildQuestionDialog } from './question-dialog.ts';
 import { lastAnswer, questions } from './questions.ts';
 import type { PopupContent } from './screen.ts';
-import { isReadOnly } from '../model/classify.ts';
+import { isKindOf, isReadOnly } from '../model/classify.ts';
 import { isRelatable } from '../model/document.ts';
 import type { RelationshipEnd } from '../model/edit.ts';
+import type { Judgment } from '../model/judgment.ts';
 import { ADD_ROW } from '../model/tables.ts';
 import { nodeLabel, type GridTab } from '../model/tabs.ts';
+import { groupLabel } from '../model/vex.ts';
 import { classesOf, copiedOf, elementAt, legalClassesOf, legalTypesOf, relationshipEndsOf, removalOf, rootCandidatesOf } from '../kernel/index.ts';
 
 interface Hosts {
@@ -63,9 +66,33 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     const result = state.edit(() => edits.assign({ ...request, selected: state.view().picked }), ({ created }) => created > 0);
     if (result) page.report({ kind: 'bulk', ...result });
   }));
+  const judgmentDialog = buildJudgmentDialog(document, lang);
   const cascadeDialog = buildCascadeDialog(document, lang);
   const rootDialog = buildRootDialog(document, lang);
   const confirmDialog = buildQuestionDialog(document, lang, { dialog: 'confirm-dialog', text: 'confirm-text', no: 'confirm-cancel', yes: 'confirm-yes' }, deleteQuestion(() => '', () => '', () => {}));
+
+  const save = drawing((group: string, node: number, judgment: Judgment) => {
+    if (state.edit(() => edits.judge(group, node, judgment), () => true) !== null) page.report(null);
+  });
+
+  // Judges the vulnerability `group` in the package `node`.
+  function judge(group: string, node: number): void {
+    if (!allowEdit()) return;
+    const { label, said } = edits.given().flaws.get(node)?.find((flaw) => flaw.group === group) ?? { label: groupLabel(group), said: undefined };
+    page.afterDrawing(() => judgmentDialog.ask({ vulnerability: label, product: labelOf(node), said, save: (judgment) => save(group, node, judgment) }));
+  }
+  // Judges a vulnerability in the package `node`, which the user chooses.
+  function judgeIn(node: number, groups: readonly string[]): void {
+    if (!allowEdit()) return;
+    const from = groups.map((group): IdCandidate => ({ id: group, label: groupLabel(group), haystack: groupLabel(group).toLowerCase() }));
+    page.afterDrawing(() => judgmentDialog.ask({ vulnerability: '', product: labelOf(node), choice: { of: 'vulnerability', from }, save: (judgment, group) => save(group, node, judgment) }));
+  }
+  // Judges the vulnerability `group` in a package without a finding about it, which the user chooses.
+  const judgeOf = (group: string): void => openWithEnds((ends) => {
+    const { flaws } = edits.given(), nodes = new Map([...ends].reverse().map(({ id, index }) => [id, index]));
+    const from = idCandidates(ends.filter(({ type, id, index }) => isKindOf(type, 'software_Package') && nodes.get(id) === index && !flaws.get(index)?.some((flaw) => flaw.group === group)));
+    judgmentDialog.ask({ vulnerability: groupLabel(group), product: '', choice: { of: 'product', from }, save: (judgment, id) => save(group, nodes.get(id)!, judgment) });
+  })();
 
   function openElement(type?: string): void {
     if (allowEdit()) page.afterDrawing(() => elementDialog.open(type));
@@ -187,9 +214,10 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
   });
 
   return {
-    dialogs: [elementDialog, relationshipDialog, bulkDialog, cascadeDialog, rootDialog, confirmDialog, clips.dialog],
+    dialogs: [elementDialog, relationshipDialog, bulkDialog, judgmentDialog, cascadeDialog, rootDialog, confirmDialog, clips.dialog],
     clips,
     connect,
+    judge, judgeIn, judgeOf,
     // The element from which the graph offers a connection.
     connectSource(): number | null {
       const { selected } = state.view();
