@@ -28,6 +28,8 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
   let byName = new Map<string, Map<number, Impact[]>>();
   // `wanted` stays while an edit has removed the vulnerability, for an Undo.
   let wanted = '', chosen = '', reached = new Set<number>();
+  // The options of the field, which are many in a large document, and their language. Another version makes them anew.
+  let options = new Map<string, HTMLOptionElement>(), optionsLang = '';
   let present = new Set<Impact>(), all = new Map<number, CardFlaw[]>();
 
   const chip = (mark: Mark, count?: number): HTMLElement => {
@@ -38,6 +40,21 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
   // The cards of the chosen vulnerability, first those from which it spreads.
   const sources = (): { card: number; isSpreading: boolean }[] => Array.from(byName.get(chosen) ?? [], ([card, impacts]) => ({ card, isSpreading: impacts.some(spreads) }))
     .sort((a, b) => Number(b.isSpreading) - Number(a.isSpreading));
+
+  function drawOptions(): void {
+    const names = Array.from(byName, ([name, cards]) => ({ name, impact: mostSevere([...cards.values()].flat())! }));
+    names.sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact) || (a.name < b.name ? -1 : 1));
+    host.hidden = names.length === 0;
+    title.textContent = say('tabVulnerabilities');
+    const labels = [['', say('impactAll', { count: names.length })], ...names.map(({ name, impact }) => [name, `${name} · ${say(LABEL[impact])}`])] as const;
+    options = new Map(labels.map(([name, label]) => {
+      const made = el(owner, 'option', { text: label! });
+      made.value = name!;
+      return [name!, made];
+    }));
+    select.replaceChildren(...options.values());
+    optionsLang = page.lang();
+  }
 
   function choose(name: string): void {
     wanted = name;
@@ -53,6 +70,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
     // Another version of the document has other cards and can have other findings.
     settle(): void {
       const { flaws } = edits.given(), cards = cardsOf(side, [...flaws.keys()]);
+      optionsLang = '';
       byName = new Map();
       all = new Map();
       for (const [at, [node, own]] of [...flaws].entries()) {
@@ -81,17 +99,9 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
       if (worst !== undefined) box.append(chip(worst, chosen === '' ? own.filter((impact) => impact === worst).length : undefined));
     },
     draw(): void {
-      const names = Array.from(byName, ([name, cards]) => ({ name, impact: mostSevere([...cards.values()].flat())! }));
-      names.sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact) || (a.name < b.name ? -1 : 1));
-      host.hidden = names.length === 0;
-      title.textContent = say('tabVulnerabilities');
-      const option = (name: string, label: string): HTMLOptionElement => {
-        const made = el(owner, 'option', { text: label });
-        made.value = name;
-        made.selected = name === chosen;
-        return made;
-      };
-      select.replaceChildren(option('', say('impactAll', { count: names.length })), ...names.map(({ name, impact }) => option(name, `${name} · ${say(LABEL[impact])}`)));
+      if (optionsLang !== page.lang()) drawOptions();
+      const option = options.get(chosen)!;
+      if (!option.selected) option.selected = true;
       const shown = chosen === '' ? present : new Set([...byName.get(chosen)!.values()].flat());
       legend.replaceChildren(...IMPACTS.filter((impact) => shown.has(impact)).map((impact) => chip(impact)), ...(reached.size === 0 ? [] : [chip('reached'), el(owner, 'span', { text: say('impactRange', { count: reached.size }) })]));
     },
