@@ -62,7 +62,7 @@ describe('palette', () => {
     assert.deepEqual(types, [...PALETTE_CLASSES].sort((left, right) => types.indexOf(left) - types.indexOf(right)));
     assert.equal(types.length, PALETTE_CLASSES.length);
     const groups = [...root.querySelectorAll('[data-role="palette-group"]')];
-    assert.deepEqual(groups.map((group) => group.querySelector('h3')?.textContent), ['Core', 'Software', 'Simple Licensing', 'Expanded Licensing', 'AI', 'Dataset', 'Build']);
+    assert.deepEqual(groups.map((group) => group.querySelector('h3')?.textContent), ['Core', 'Software', 'Simple Licensing', 'Expanded Licensing', 'AI', 'Dataset', 'Build', 'Security']);
     assert.deepEqual(
       [...(groups[1]?.querySelectorAll('[data-role="palette-type"]') ?? [])].map((entry) => entry.getAttribute('data-type')),
       ['software_File', 'software_Package', 'software_Sbom', 'software_Snippet'],
@@ -119,7 +119,7 @@ describe('palette', () => {
     assert.equal(graphOf(mounted.getDocument()).length, before);
   });
 
-  it('creates every class of the palette valid for the schema and the model, and offers no Security class', () => {
+  it('creates every class of the palette valid for the schema and the model, and of the Security classes only the vulnerability', () => {
     const { click, mounted, root } = page();
     click('button[data-role="mode-edit"]');
     const types = [...root.querySelectorAll('[data-role="palette-type"]')].map((entry) => entry.getAttribute('data-type') ?? '');
@@ -129,7 +129,7 @@ describe('palette', () => {
       'expandedlicensing_ConjunctiveLicenseSet', 'expandedlicensing_CustomLicense', 'expandedlicensing_CustomLicenseAddition',
       'expandedlicensing_DisjunctiveLicenseSet', 'expandedlicensing_ListedLicense', 'expandedlicensing_ListedLicenseException',
       'expandedlicensing_OrLaterOperator', 'expandedlicensing_WithAdditionOperator',
-      'simplelicensing_LicenseExpression', 'simplelicensing_SimpleLicensingText',
+      'security_Vulnerability', 'simplelicensing_LicenseExpression', 'simplelicensing_SimpleLicensingText',
       'software_File', 'software_Package', 'software_Sbom', 'software_Snippet',
     ]);
     for (const type of types) {

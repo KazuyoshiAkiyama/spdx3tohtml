@@ -658,7 +658,7 @@ describe('the Delete key on a relationship that the tab shows in several rows', 
     assert.equal(page.rows().length, 3);
   });
 
-  it('asks nothing about an element of the Security profile, which the page does not delete', () => {
+  it('asks nothing about an assessment of the Security profile, which the page does not delete', () => {
     const graph = [...JSON.parse(EVERY_TAB)['@graph'], { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:s', from: 'urn:v', to: ['urn:fw', 'urn:tool'], relationshipType: 'affects' }];
     const page = open({ source: JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }) });
     page.tab('relationships');
@@ -668,7 +668,7 @@ describe('the Delete key on a relationship that the tab shows in several rows', 
       page.fire(rows[0] as Element, 'click');
       act();
       assert.equal(confirm(page).open, false);
-      assert.match(page.root.textContent ?? '', /does not change or delete them/);
+      assert.match(page.root.textContent ?? '', /assessments of the Security profile are read-only/);
       assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:s'), true);
     }
   });

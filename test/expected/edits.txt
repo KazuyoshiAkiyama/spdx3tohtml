@@ -1589,43 +1589,43 @@ seed 3693605336
 > {"do":"relate","from":"https://example.org/spdx/yocto-like-sample/relationship/235-hasAssessmentFor","to":["https://example.org/spdx/yocto-like-sample/relationship/234-hasAssessmentFor"],"relationshipType":"hasExample","type":"LifecycleScopedRelationship","nodes":[]}
 7be3da9f3bb5fbb18b285e8d3b2a9f0c56e320bd09d8397f3a1e68645dee0c64
 > {"do":"removeProperty","at":32,"key":"externalRef","nodes":[32]}
-refused
+47006baf70ce365d69ffc9d05b3fe60fe49fc1339dec315b669771f4b0e6b4ad
 > {"do":"create","type":"software_Snippet","name":"New software_Snippet","about":26,"nodes":[26]}
-2b0f173f365130784e0ccfdd4eab360830a30e651dc920c36bd565ef2fffd883
+2de28a30d3f45d3c03cb0474b450b0c1cf82e069274de871140f82d54339bb9d
 > {"do":"assign","selected":[14,62,6,58],"target":7,"relationshipType":"hasDocumentation","direction":"in","nodes":[14,62,6,58,7]}
-3e8f4a3b0c4158f8481cbee62c7888c5300ee7f6df32912165b6bb08f319f29b
+f79b517ccba44d0c78b7e972bc88b2ae2260794c76bc915999dc529dd85b7f07
 > {"do":"delete","at":1,"withReferrers":false,"nodes":[1]}
+0caa20f8adec06752d427f8fb92f0a94ffb277020202b070122b9bb31c6bd84a
+> {"do":"set","at":7,"key":"spdxId","value":"https://example.org/renamed-35745","nodes":[8]}
 refused
-> {"do":"set","at":7,"key":"spdxId","value":"https://example.org/renamed-35745","nodes":[7]}
+> {"do":"paste","of":"now","places":[42],"nodes":[43]}
 refused
-> {"do":"paste","of":"now","places":[42],"nodes":[42]}
+> {"do":"relate","from":"https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0002","to":["urn:spdx:spdx3tohtml:00000000-0000-4000-8000-000000005002"],"relationshipType":"generates","type":"Relationship","nodes":[]}
+cb85ac03c48012fd363ddf736103a28e34d8a7ed4f8c598d9a32b6872c53aed3
+> {"do":"assign","selected":[32,37,25,11],"target":10,"relationshipType":"hasTestCase","direction":"in","nodes":[33,38,26,12,11]}
+64a27b22238dd7faef1812bd493f49c20f71c5ea58954344194012ec81dddf77
+> {"do":"assign","selected":[44,22,51,25],"target":61,"relationshipType":"hasMetadata","direction":"in","nodes":[45,23,52,26,62]}
+989cf9538f0183c1ed84463d2d178b928a1d940bbe3ed03788eb519875a162e0
+> {"do":"set","at":69,"key":"to","value":["https://example.org/spdx/yocto-like-sample/relationship/250-publishedBy","https://example.org/spdx/yocto-like-sample/relationship/230-fixedIn","urn:spdx:spdx3tohtml:00000000-0000-4000-8000-000000009001"],"nodes":[70]}
+6f7b979cf2a7161f91bcd7a91068d5166c85129c004a4b3435a9e3d1e3be81f7
+> {"do":"set","at":7,"key":"spdxId","value":"https://example.org/renamed-712310","nodes":[8]}
 refused
-> {"do":"relate","from":"https://example.org/spdx/yocto-like-sample/vulnerability/SYN-2026-0001","to":["urn:spdx:spdx3tohtml:00000000-0000-4000-8000-000000005002"],"relationshipType":"generates","type":"Relationship","nodes":[]}
-86a7aea958efbf6ae7fd888cdf08175f3b93066389fe834230eaa185f313778d
-> {"do":"assign","selected":[32,37,25,11],"target":10,"relationshipType":"hasTestCase","direction":"in","nodes":[32,37,25,11,10]}
-b6697f5abbafcfe85be16d33726af48e65f6af4c36dda97699cfb38ea5dd86be
-> {"do":"set","at":4,"key":"validUntilTime","value":"2034-04-20T14:01:00Z","nodes":[4]}
-refused
-> {"do":"set","at":59,"key":"comment","value":"<b>&amp; </script>","nodes":[59]}
-1eb85dff0b6440a9eb1ecef1618ffc9a25515618707eb9dcc35245f557b2b463
-> {"do":"relate","from":"https://example.org/spdx/yocto-like-sample/relationship/239-hasAssessmentFor","to":["urn:spdx:spdx3tohtml:00000000-0000-4000-8000-000000005003"],"relationshipType":"other","type":"LifecycleScopedRelationship","nodes":[]}
-080aaa2f4d8204561be92911f7b0103bfaeae2572ca6ff2250f1480815e3abdc
-> {"do":"create","type":"expandedlicensing_ListedLicenseException","name":"New expandedlicensing_ListedLicenseException","nodes":[]}
-ddd953cbe255a06543099703d683386844bdd7669d79bf82b62106d6459e6e4a
-> {"do":"set","at":10,"key":"security_assessedElement","value":"urn:spdx:spdx3tohtml:00000000-0000-4000-8000-000000004001","nodes":[10]}
-refused
-> {"do":"assign","selected":[52,1,54],"target":72,"relationshipType":"trainedOn","direction":"out","nodes":[52,1,54,72]}
-b37c3a5a5216dc4400e1aaa5be8e04f6743fc6688806d1f2fd638712f16a7b1c
-> {"do":"delete","at":49,"withReferrers":false,"nodes":[49]}
-37b5ce01464e18bc9bd7dc093d13deb7bc96c06ff5f9e8797d2702e8db163d09
+> {"do":"set","at":53,"key":"spdxId","value":"https://example.org/renamed-523281","nodes":[54]}
+20b803f58e985f152d452bcf1a5db1b224f8a0e98693f6499f9c11b436173380
+> {"do":"create","type":"ai_AIPackage","name":"New ai_AIPackage","about":13,"nodes":[14]}
+61858116e0e932a9a3007b6c9143b0b2d5300a18e5acffe437a9a93d199d3879
+> {"do":"assign","selected":[1],"target":74,"relationshipType":"hasAssessmentFor","direction":"out","nodes":[2,75]}
+0d27c6cf065c0a72350daa4b7309efb74e04e8f1445388d5aa2297c94278b714
+> {"do":"delete","at":49,"withReferrers":false,"nodes":[50]}
+1e178348990c21d46f8377872e48308cfd37a0a4bf4f67eaf2ff7387a49ee803
 > {"do":"paste","of":"first","places":[6,27,43,52],"nodes":[6,27,43,52]}
-110d780c763253b43206e7cda6511c77ba36c2429a0f759f30beef117fb00a6e
-> {"do":"create","type":"expandedlicensing_CustomLicenseAddition","name":"New expandedlicensing_CustomLicenseAddition","nodes":[]}
-7d8f362ccf4cfb03de9b86f1370436eb79afdd083af0eab31d48ca8d92725fb2
-> {"do":"set","at":74,"key":"spdxId","value":"https://example.org/renamed-888668","nodes":[75]}
-25a667c2bf8e69d738c84c35357b3409ab571ea507a94fd583fa1981ca56d61d
+19ac178d02c8fb1cce52e2770f0ccea5d4a10dca1fb8dcd22b449a7ef6957734
+> {"do":"create","type":"expandedlicensing_DisjunctiveLicenseSet","name":"New expandedlicensing_DisjunctiveLicenseSet","nodes":[]}
+6774f1a5f2829ff8345545bd0b288c59a6dd31f94d4591a759b2a541f92e335a
+> {"do":"set","at":74,"key":"spdxId","value":"https://example.org/renamed-888668","nodes":[76]}
+ef55fb91254c9b40f122b054b69453292e1e63af295c7085072d721b11d98cb5
 export with a new CreationInfo
-1ac1d7af4585eeb40c83f931ea343d203da6643184f2fd1eadd3ac74e458bc3a
+9430e7e175eec82d127ec75bacbb204fa96d2db10054fdfc5926ebae22c17eb9
 document corpus/synthetic/wrong-types.json
 seed 2620214140
 > {"do":"relate","from":"urn:corpus:a","to":["urn:corpus:doc"],"relationshipType":"hasOptionalComponent","type":"LifecycleScopedRelationship","nodes":[]}
@@ -1938,46 +1938,46 @@ document vex/sbom.spdx.json
 seed 2829583303
 > {"do":"set","at":22,"key":"name","value":"__proto__","nodes":[22]}
 refused
-> {"do":"create","type":"expandedlicensing_ConjunctiveLicenseSet","name":"New expandedlicensing_ConjunctiveLicenseSet","nodes":[]}
-93bde20732b2060a5b7b79843dc97343efd5bee754dc78b05a23ad0e764a1003
+> {"do":"create","type":"expandedlicensing_CustomLicense","name":"New expandedlicensing_CustomLicense","nodes":[]}
+e28742da69959e86c224cc20563fa3a64354237854a2143abdb6152da512d569
 > {"do":"delete","at":12,"withReferrers":false,"nodes":[12]}
+01ae7a72813fa6a7bd9df42d96ae5a9ef1c3255a4be1a3f124bd320c80d46a16
+> {"do":"relate","from":"https://example.org/spdx/vex/package/gamma","to":["https://example.org/spdx/vex/relationship/06"],"relationshipType":"modifiedBy","type":"Relationship","nodes":[]}
+a7c2ca06d5d827dbb73063ce3ee3117bf17c9ad97f943669ba9d4319e78a7f11
+> {"do":"create","type":"expandedlicensing_ListedLicenseException","name":"New expandedlicensing_ListedLicenseException","about":13,"nodes":[14]}
+dd71d4e589b6f9b7f996176710d9dab3fee16eeca70fde442769f007a31eab7d
+> {"do":"set","at":23,"key":"comment","value":"null","nodes":[25]}
+6dd2187d7b37c95404593a1ad80786d5ad9c773f19db66447b03fe052ace300b
+> {"do":"set","at":25,"key":"expandedlicensing_licenseXml","value":"日本語 üñí 😀   ","nodes":[27]}
+3a56c0e00ede83a36282cc2b432ef19e737b226bc036b848b5faefc5794adbfd
+> {"do":"delete","at":15,"withReferrers":false,"nodes":[16]}
+c0842d77c584f671b6c40648b172afa2506004e05c084629b6d1673195a7acb2
+> {"do":"delete","at":18,"withReferrers":false,"nodes":[27]}
+9b9d682d67ea30f13ac67129308e27c45025aabad35a4c3a5f6db8aa10cdf909
+> {"do":"relate","from":"https://example.org/spdx/vex/vulnerability/CVE-2026-1004","to":["https://example.org/spdx/vex/document/vex"],"relationshipType":"hasDocumentation","type":"Relationship","nodes":[]}
+b686cd3faf2f8ffc84e4cfccd6e709b15f2811ab193664fc1f623aedd7dc931b
+> {"do":"delete","at":3,"withReferrers":true,"nodes":[3]}
+75325a14cc0302bd5b702704204abad6ac3f769ad21382534545a5925d87bfd4
+> {"do":"set","at":8,"key":"spdxId","value":"https://example.org/renamed-936959","nodes":[9]}
+15ac898742ffb64a10967854622d71191b187d6c368d5e36c141bbff6bf878f2
+> {"do":"set","at":4,"key":"originatedBy","value":["https://example.org/outside/51"],"nodes":[5]}
+7550ee38f96bc4053194b9542a99614f35168d26bbdcf3965545546dac2302c4
+> {"do":"paste","of":"now","places":[13,8,1,12],"nodes":[15,9,1,14]}
+235f5cacaf72eda694ceef96a2eb718a6f9f3a474c67d38da44a1489647e1a5e
+> {"do":"relate","from":"https://example.org/spdx/vex/spdx3tohtml-00000000-0000-4000-8000-000000002001","to":["https://example.org/spdx/vex/document/spdx3tohtml-00000000-0000-4000-8000-000000014003"],"relationshipType":"hasProvidedDependency","type":"Relationship","nodes":[]}
+223bf8cbf6b0e2577b13e6f32e5ec792c6c7976c7d6345264b692e9bf6dd1ca3
+> {"do":"set","at":14,"key":"spdxId","value":"https://example.org/renamed-188135","nodes":[18]}
 refused
-> {"do":"relate","from":"https://example.org/spdx/vex/package/gamma","to":["https://example.org/spdx/vex/relationship/05"],"relationshipType":"modifiedBy","type":"Relationship","nodes":[]}
-0c8b793c830d6ed907271eaaa40bc37982bf7c37c89d94b36cca87ad3c3bb7a5
-> {"do":"create","type":"expandedlicensing_ListedLicense","name":"New expandedlicensing_ListedLicense","about":14,"nodes":[14]}
-b0ed2500304a220cc88ae98afd839d0fed7c018e115ec6f0aae03f044b625b23
-> {"do":"set","at":25,"key":"name","value":"null","nodes":[25]}
-97043ac95a3b1203e3a247914e551af0121c3cbff1f2997b1a5cba3de6596e99
-> {"do":"set","at":27,"key":"expandedlicensing_licenseXml","value":"日本語 üñí 😀   ","nodes":[27]}
-db07889f1a38fe8fc1e51174cf5bba50018daeb5eb22483a717b75fa69135fc2
-> {"do":"delete","at":16,"withReferrers":false,"nodes":[16]}
-refused
-> {"do":"delete","at":27,"withReferrers":false,"nodes":[27]}
-834f396bd6a72a8a8992cfa497147a9a35ce244cbf86ceea42fd5e91b89bd74f
-> {"do":"relate","from":"https://example.org/spdx/vex/relationship/03","to":["https://example.org/spdx/vex/document/vex"],"relationshipType":"hasDynamicLink","type":"Relationship","nodes":[]}
-a399ac928536e8ffe07ec7ba2c5ac2865e203d6c45e1af36cbdc67c5a948a6b1
-> {"do":"delete","at":4,"withReferrers":true,"nodes":[4]}
-52305ceb888c2b50117e73f50e8fec8e6caffdc7cf0dfc3ac238c77c0303ab83
-> {"do":"set","at":13,"key":"spdxId","value":"https://example.org/renamed-936959","nodes":[14]}
-refused
-> {"do":"set","at":6,"key":"originatedBy","value":["https://example.org/outside/51"],"nodes":[7]}
-6b0a48bf5be895807073919f09776bca87d1394c6284295e7e3b35c633bcb3be
-> {"do":"paste","of":"now","places":[19,12,1],"nodes":[21,13,1]}
-c1048c1238dcfda8379f96fb738c2c0308343e23f5cfb0516d74c23fad8f5b20
-> {"do":"relate","from":"https://example.org/spdx/vex/relationship/04","to":["https://example.org/spdx/vex/spdx3tohtml-00000000-0000-4000-8000-000000010001"],"relationshipType":"hasProvidedDependency","type":"Relationship","nodes":[]}
-eb0e33faef9a054cfc29ff650d6c46b1e07c0c9625105cafb46112a83d2017bf
-> {"do":"set","at":18,"key":"spdxId","value":"https://example.org/renamed-188135","nodes":[20]}
-f8d4ac83ecfe390662ce1279044e8dd2b64bff05564c0b83e0c566afe564da8a
-> {"do":"create","type":"Person","name":"New Person","about":8,"nodes":[9]}
-e5db1542829e8ec54e85e3129666742cbf89d50795b80b8bbd3ac613079d3ac3
-> {"do":"set","at":22,"key":"spdxId","value":"https://example.org/renamed-519542","nodes":[24]}
-refused
-> {"do":"assign","selected":[8,12,26],"target":10,"relationshipType":"packagedBy","direction":"out","nodes":[9,13,29,11]}
-2701ebc8a72b303f3c46a6879cc366d4278d8616833634308eae166b17cc193f
+> {"do":"create","type":"Person","name":"New Person","about":7,"nodes":[8]}
+667348bd6e43596ce33eff4da153ec1673d805ae34b8b115041c044a9e5b61b1
+> {"do":"set","at":17,"key":"spdxId","value":"https://example.org/renamed-519542","nodes":[29]}
+f52ea7ce859f444e012a402bce540eeab33272e98dc601ed4c01c6a4abea6a09
+> {"do":"assign","selected":[6,10,20],"target":8,"relationshipType":"contains","direction":"out","nodes":[7,11,32,9]}
+8c4326dd9b3dff7fb1b4841b450f5aa7b7d4118b8b12ff9b1133e91dae2ff6ab
 > {"do":"removeProperty","at":1,"key":"name","nodes":[1]}
-387ac6b27f1d97feacd28eb13c30e7d23ecbad7b42de4a5251a6419eb58880f4
+bcc9fe31dc83e1f5d06f20dbea37fd9e391c0c8c7af794aa29a5960b0d7292af
 export with a new CreationInfo
-26bc1259872518f4cd996ffcf80f84a9a0fab3c681b6b0b3b141dde70d4640e6
+f731b9855169699b28c8114973d05e7fa4c81e056a7d8ac2a34dfc08ed9a04cc
 document yocto-like-sample.spdx.json
 seed 1546162175
 > {"do":"set","at":523,"key":"to","value":["https://example.org/outside/97"],"nodes":[523]}
@@ -2421,47 +2421,47 @@ f07f16e8ac2b16b25fd1006c12eaaf6fde9437a9f7ec57dbb67630832d08f297
 document vulnerabilities
 seed 1704009539
 > {"do":"paste","of":"first","places":[11,9,0,5],"nodes":[11,9,0,5]}
-bb231cff24cf7f3152e38412cbba1a656ae712157b171fc96fc1f1f89b68560b
-> {"do":"assign","selected":[13,3,7],"target":1,"relationshipType":"hasMetadata","direction":"out","nodes":[13,3,7,1]}
-d000d9fd73bb5267628753ef6664374726c5322c8bc99393a87a518e272eb8b8
-> {"do":"delete","at":6,"withReferrers":true,"nodes":[6]}
+eed0301f7dab01e34a668a8ba4875762b4d938002ac7dfc93c55c817e14db1ab
+> {"do":"assign","selected":[15,3,7],"target":1,"relationshipType":"hasMetadata","direction":"out","nodes":[15,3,7,1]}
+d6fab6a71d180ab6d2eb7d5240789c819e9a647d8a7b6242afd222616554bdf1
+> {"do":"delete","at":7,"withReferrers":true,"nodes":[7]}
 refused
 > {"do":"delete","at":3,"withReferrers":false,"nodes":[3]}
-refused
+ba808e0be774b72488a0ea97cc3e6903c014cf36653c422998012f2b9c8ffdac
 > {"do":"create","type":"software_Snippet","name":"New software_Snippet","nodes":[]}
-5b572c6fb11b0f191a532eb5a59e38f2677a9b5f4bad046cfe0a44e7bf8e6ae5
-> {"do":"delete","at":6,"withReferrers":false,"nodes":[6]}
+a6e8f5381dec0e9c86f89a4d1661f15c89e33173695f70a7075755290c51ac20
+> {"do":"delete","at":5,"withReferrers":false,"nodes":[6]}
+341aac7b398d5d33717acc601509eda8254d519a12e2393b753b8bed20c30719
+> {"do":"delete","at":8,"withReferrers":true,"nodes":[13]}
+43ada9b5992fbe91f78fad48b070bafd01bcdf9fc52ced5646bd2ef446b5ab06
+> {"do":"set","at":4,"key":"builtTime","value":"2029-05-16T06:37:57Z","nodes":[5]}
+c83008f79e530b5207fa530ebd67558026ee4e4361ccfe5bec6f71ea33685bc6
+> {"do":"set","at":5,"key":"spdxId","value":"https://example.org/renamed-467650","nodes":[8]}
 refused
-> {"do":"delete","at":11,"withReferrers":true,"nodes":[11]}
+> {"do":"create","type":"expandedlicensing_ConjunctiveLicenseSet","name":"New expandedlicensing_ConjunctiveLicenseSet","nodes":[]}
+a518ce7a30601a78cf96dbe736a65c20a92547d4be643294a6375699905edc50
+> {"do":"create","type":"expandedlicensing_ConjunctiveLicenseSet","name":"New expandedlicensing_ConjunctiveLicenseSet","nodes":[]}
+9e4537a22a0f9532e00ab614b676ac6217b717f03e2cceac5146cefd17b8fbd4
+> {"do":"set","at":8,"key":"spdxId","value":"https://example.org/renamed-433871","nodes":[14]}
+7d197e1df3ce642dc1a81f966db38c78feb11fec35b25ea109331df769dd39ea
+> {"do":"set","at":5,"key":"spdxId","value":"https://example.org/renamed-83240","nodes":[8]}
 refused
-> {"do":"removeProperty","at":6,"key":"name","nodes":[6]}
+> {"do":"delete","at":3,"withReferrers":false,"nodes":[4]}
+3635cb56101aaf382cc709297af3233b3e5ebed1f29be95e6c2f343666e098ba
+> {"do":"paste","of":"now","places":[4],"nodes":[8]}
 refused
-> {"do":"create","type":"simplelicensing_SimpleLicensingText","name":"New simplelicensing_SimpleLicensingText","about":6,"nodes":[6]}
-3df1c5e884a6317b3466235b2b301cab388ffea1249565084bdbd0c94a8ffbe6
-> {"do":"delete","at":5,"withReferrers":true,"nodes":[5]}
+> {"do":"set","at":2,"key":"software_homePage","value":"https://example.org/r/507","nodes":[2]}
+6f49369040b4234c8929c794daedac9a611670f02d5bc167404a62e9016f3fc5
+> {"do":"delete","at":2,"withReferrers":false,"nodes":[2]}
+dabe52400b9b60be1f49e3c3dc7bb2417515f22df0b8c71f4744a4c63c402a49
+> {"do":"set","at":3,"key":"spdxId","value":"https://example.org/renamed-421673","nodes":[8]}
 refused
-> {"do":"assign","selected":[9,2],"target":17,"relationshipType":"packagedBy","direction":"out","nodes":[9,2,17]}
-7eec5def020a1aa82a24ab1acb4272ee4c740739fe84488e7603250bb1598a2c
-> {"do":"set","at":15,"key":"spdxId","value":"https://example.org/renamed-433871","nodes":[15]}
-c3755ef856b50542f16c8668d8f1b496284fe68f54640f42dc8ff3fa5f3e6896
-> {"do":"set","at":9,"key":"spdxId","value":"https://example.org/renamed-83240","nodes":[9]}
-refused
-> {"do":"delete","at":5,"withReferrers":false,"nodes":[5]}
-refused
-> {"do":"paste","of":"now","places":[8],"nodes":[8]}
-refused
-> {"do":"set","at":5,"key":"security_publishedTime","value":"2036-02-05T06:49:46Z","nodes":[5]}
-refused
-> {"do":"delete","at":4,"withReferrers":false,"nodes":[4]}
-9591cdcb59a318a4178d10e837d47d1b747133dc2eb524c9b6496d698fda00ec
-> {"do":"set","at":6,"key":"spdxId","value":"https://example.org/renamed-421673","nodes":[7]}
-refused
-> {"do":"create","type":"expandedlicensing_CustomLicense","name":"New expandedlicensing_CustomLicense","about":11,"nodes":[12]}
-90c636303e72f2818f02320304be4b4b63ae4eefbe1bb823e266bce19ce7994e
+> {"do":"create","type":"expandedlicensing_CustomLicenseAddition","name":"New expandedlicensing_CustomLicenseAddition","about":5,"nodes":[12]}
+fefaf3d2e1922701e91aac1490b744a80f79e3c773681bfbb4fdf0dc0d781acf
 > {"do":"paste","of":"first","places":[5,0,7],"nodes":[5,0,7]}
-586c3279e2b533670faef9e08b55cf96820f7fe7604646b09acba3c26991f62c
+2e4515b7eaa140307d5b3dae86b772171b1b9f7e155c1836d4d43ff6b4161094
 export with a new CreationInfo
-5431324307ffc6ee431b3ea4f06db5c66f7309c823374020d44ceea1dd2440fa
+7e43442fb8465e47a507b1c08937cb4f3cc986ed2b3835c6d68c98dce31cc0ff
 document texts of packages
 seed 1292373147
 > {"do":"removeProperty","at":0,"key":"software_homePage","nodes":[0]}

@@ -492,7 +492,7 @@ describe('long press', () => {
 describe('graph copy and paste', () => {
   it('copies the picked elements, the relationships among them, and says what it left out', async () => {
     const page = open('view', 'graph');
-    page.pick('urn:fw', 'urn:lib', 'urn:vuln');
+    page.pick('urn:fw', 'urn:lib', 'urn:doc');
     await page.click('[data-role="graph-copy"]');
     const parsed = fragmentOf(page.board.written[0] ?? '');
     assert.deepEqual(parsed['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:fw', 'urn:lib', 'urn:r1']);
@@ -572,12 +572,15 @@ describe('graph copy and paste', () => {
     assert.match(page.status(), /lone surrogates.*: 1$/);
   });
 
-  it('never pastes a Security element', async () => {
-    const page = open('edit', 'graph', { read: clip(fragmentOf(SAMPLE)['@graph'].filter((obj) => obj['type'] === 'security_Vulnerability')) });
+  it('pastes a vulnerability, and never an assessment', async () => {
+    const page = open('edit', 'graph', { read: clip([{ type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r9', from: 'urn:vuln', relationshipType: 'fixedIn', to: ['urn:fw'] }]) });
     const before = page.mounted.getDocument();
     await page.click('[data-role="graph-paste"]');
-    assert.match(page.status(), /only elements of the Security profile/);
+    assert.match(page.status(), /read-only assessments of the Security profile/);
     assert.equal(page.mounted.getDocument(), before);
+    const other = open('edit', 'graph', { read: clip(fragmentOf(SAMPLE)['@graph'].filter((obj) => obj['type'] === 'security_Vulnerability')) });
+    await other.click('[data-role="graph-paste"]');
+    assert.equal(graphOf(other.mounted.getDocument()).at(-1)?.['name'], 'CVE-1');
   });
 
   it('takes a paste event in Edit, and in View shows the notice and changes nothing', async () => {
@@ -610,7 +613,7 @@ describe('graph copy and paste', () => {
 
   it('cuts the targets of a copied relationship to the chosen elements, and holds the context and the blank nodes in use', async () => {
     const page = open('view', 'graph', { source: TWO_EDGES });
-    page.pick('urn:fw', 'urn:lib', 'urn:vuln');
+    page.pick('urn:fw', 'urn:lib', 'urn:doc');
     await page.click('[data-role="graph-copy"]');
     const parsed = fragmentOf(page.board.written[0] ?? '');
     assert.equal(parsed['@context'], 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld');
@@ -619,15 +622,15 @@ describe('graph copy and paste', () => {
     assert.equal(page.status(), 'Copied 2 elements and 2 relationships. 1 elements that cannot be pasted were left out.');
   });
 
-  it('copies nothing when only read-only elements are picked, and copies a Security element as a whole element', async () => {
+  it('copies nothing when only elements that cannot be pasted are picked, and copies one as a whole element', async () => {
     const page = open('view', 'graph');
-    page.pick('urn:vuln');
+    page.pick('urn:doc');
     await page.click('[data-role="graph-copy"]');
     assert.deepEqual(page.board.written, []);
     assert.match(page.status(), /Select elements to copy first/);
-    page.choose('urn:vuln');
+    page.choose('urn:doc');
     await page.click('[data-role="copy-element"]');
-    assert.deepEqual(fragmentOf(page.board.written[0] ?? '')['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:vuln']);
+    assert.deepEqual(fragmentOf(page.board.written[0] ?? '')['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:doc']);
   });
 
   const copiedTwoEdges = async (): Promise<string> => {

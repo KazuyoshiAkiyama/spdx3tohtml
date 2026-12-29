@@ -104,11 +104,10 @@ export function classAssignment(name: string): ClassAssignment | undefined {
   return { profile, family: role ?? PROFILE_FAMILY[profile], group: groupOfClass(name) ?? PROFILE_DEFAULT_GROUP[profile] };
 }
 
+// A VEX assessment changes only by a judgment (judgment.ts), and the other assessments never.
 export function isReadOnlyClass(name: string): boolean {
-  return classAssignment(name)?.profile === 'security';
+  return classAssignment(name)?.profile === 'security' && name !== 'security_Vulnerability';
 }
-
-export const CREATABLE_SECURITY_CLASS = 'security_Vulnerability';
 
 export function isReadOnly(obj: JsonObject): boolean {
   return listedTypes(obj).some(isReadOnlyClass);

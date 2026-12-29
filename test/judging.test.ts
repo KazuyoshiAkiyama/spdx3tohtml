@@ -97,6 +97,24 @@ describe('a judgment on the page', () => {
   });
 });
 
+describe('a judgment about a vulnerability that changes', () => {
+  const NAMED = { ...VULNERABILITY, name: 'internal-7' }, CVE = [{ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2026-0001' }];
+
+  it('counts when a new CVE identifier joins the vulnerability with an OpenVEX statement', () => {
+    const page = open(textOf(package_('p'), NAMED, fixedIn('p')), openVex(statement('CVE-2026-0001', 'affected', 'p')));
+    page.judge('internal-7', 'urn:p', FIXED);
+    page.edits.set({ index: page.node('urn:v'), key: 'externalIdentifier' }, CVE);
+    assert.deepEqual(page.shown(), ['p internal-7 fixed']);
+  });
+
+  it('stays with it after a new name, and the statement about the old name is a finding of its own', () => {
+    const page = open(textOf(package_('p'), VULNERABILITY, fixedIn('p')), openVex(statement('CVE-2026-0001', 'affected', 'p')));
+    page.judge('CVE-2026-0001', 'urn:p', FIXED);
+    page.edits.set({ index: page.node('urn:v'), key: 'name' }, 'internal-7');
+    assert.deepEqual(page.shown(), ['p CVE-2026-0001 affected', 'p internal-7 fixed']);
+  });
+});
+
 describe('several assessments of one pair', () => {
   const also = (type: string, relationshipType: string): object => ({ ...fixedIn('p'), type, spdxId: 'urn:r2', relationshipType });
   const types = (page: ReturnType<typeof open>): string[] => graphOf(page.saved()).filter((one) => String(one['type']).includes('Vex')).map((one) => String(one['type']));

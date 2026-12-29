@@ -1,6 +1,6 @@
 import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationship, refIds, withGraph, type SpdxDocument } from './document.ts';
 import { requiredSkeleton } from './catalog.ts';
-import { CREATABLE_SECURITY_CLASS, isKindOf, isReadOnly, isReadOnlyClass, primaryType } from './classify.ts';
+import { isKindOf, isReadOnly, isReadOnlyClass, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
 import { declareProfiles, renameReferences, listInDocument, addExternalMaps, referenceIds, withKey } from './integrity.ts';
 import { bareObject, cloneJson, isNode, type Json, type JsonObject } from './json.ts';
@@ -9,7 +9,7 @@ import type { Renames } from './edited-export.ts';
 type EditFailure = 'read-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
 const EDIT_FAILURE_MESSAGE: Record<EditFailure, string> = {
-  'read-only': 'elements of the Security profile are read-only',
+  'read-only': 'the assessments of the Security profile are read-only',
   'empty-type': 'type is empty',
   'empty-name': 'name is empty',
   'empty-from': 'from is empty',
@@ -99,9 +99,9 @@ export function createElement(
 ): SpdxDocument {
   const type = input.type.trim();
   if (type === '') throw new EditError('empty-type');
-  if (isReadOnlyClass(type) && type !== CREATABLE_SECURITY_CLASS) throw new EditError('read-only');
+  if (isReadOnlyClass(type)) throw new EditError('read-only');
   const name = input.name?.trim();
-  if (type === CREATABLE_SECURITY_CLASS && !name) throw new EditError('empty-name');
+  if (type === 'security_Vulnerability' && !name) throw new EditError('empty-name');
   const obj = bareObject();
   obj['type'] = type;
   obj['spdxId'] = newId();

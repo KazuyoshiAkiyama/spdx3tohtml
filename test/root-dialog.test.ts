@@ -164,7 +164,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
 
   // The page before 0.14.0 overwrites the inline element.
   it('refuses the roots of a collection that keeps an inline read-only one, and says so', () => {
-    const inline = { type: 'security_Vulnerability', name: 'CVE-2026-0001' };
+    const inline = { type: 'security_VexAffectedVulnAssessmentRelationship', name: 'CVE-2026-0001' };
     const page = open(documentOf([{ type: 'Bundle', spdxId: 'urn:bundle', name: 'bundle', element: ['urn:a', 'urn:b'], rootElement: ['urn:a', inline] }, FILE('urn:a', 'alpha'), FILE('urn:b', 'beta')]));
     const source = page.written();
     page.remove('urn:a');
@@ -173,7 +173,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     page.click('button[data-role="root-set"]');
     assert.equal(page.written(), deleted);
     assert.deepEqual(page.roots('urn:bundle'), [inline]);
-    assert.equal(page.status(), 'Elements of the Security profile are read-only: the page does not change or delete them. It creates only security_Vulnerability');
+    assert.equal(page.status(), 'The assessments of the Security profile are read-only here. Change a VEX status in the package tree or in the details of its vulnerability');
     assert.equal(page.dialog.open, false);
     page.click('button[data-role="undo"]');
     assert.equal(page.written(), source);
@@ -181,13 +181,13 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
   });
 
   it('says so in the table view too, which hides the toolbar of the graph', () => {
-    const inline = { type: 'security_Vulnerability', name: 'CVE-2026-0001' };
+    const inline = { type: 'security_VexAffectedVulnAssessmentRelationship', name: 'CVE-2026-0001' };
     const page = open(documentOf([{ type: 'Bundle', spdxId: 'urn:bundle', name: 'bundle', element: ['urn:a', 'urn:b'], rootElement: ['urn:a', inline] }, FILE('urn:a', 'alpha'), FILE('urn:b', 'beta')]));
     page.remove('urn:a');
     page.click('[data-role="table-view"]');
     page.choose('urn:b');
     page.click('button[data-role="root-set"]');
-    assert.equal(page.find('[data-role="clip-status"]').textContent, 'Elements of the Security profile are read-only: the page does not change or delete them. It creates only security_Vulnerability');
+    assert.equal(page.find('[data-role="clip-status"]').textContent, 'The assessments of the Security profile are read-only here. Change a VEX status in the package tree or in the details of its vulnerability');
   });
 
   it('stays closed when the collection keeps a root, or keeps no member', () => {

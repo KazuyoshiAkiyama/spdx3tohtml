@@ -103,7 +103,7 @@ describe('the page', () => {
   });
 
   it('gives a field its value back when the edit would change a read-only element', () => {
-    const inline = { type: 'security_Vulnerability', spdxId: 'urn:v' };
+    const inline = { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:v' };
     const page = open(docOf([{ type: 'software_Package', spdxId: 'urn:p', name: 'p', x_held: [inline] }]), { mode: 'edit' });
     page.fire(page.row('p'), 'click');
     const field = (): HTMLTextAreaElement => page.find('#details-panel textarea[data-key="x_held"]'), before = field().value;

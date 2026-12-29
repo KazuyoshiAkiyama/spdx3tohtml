@@ -1,5 +1,5 @@
 import { classProperties, SUPPORTED_CLASSES, PROFILE_TITLE } from './catalog.ts';
-import { classAssignment, CREATABLE_SECURITY_CLASS, type ProfileId } from './classify.ts';
+import { classAssignment, type ProfileId } from './classify.ts';
 import { diffLineText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, refIds } from './document.ts';
 import { firstNode, type DocumentIndex, type NodeLookup } from './index.ts';
@@ -14,7 +14,7 @@ type RowAdd = { kind: 'create'; type: string } | { kind: 'element'; type?: strin
 
 export const ADD_ROW: Readonly<Record<GridTab, RowAdd>> = {
   packages: { kind: 'create', type: 'software_Package' },
-  vulnerabilities: { kind: 'element', type: CREATABLE_SECURITY_CLASS },
+  vulnerabilities: { kind: 'element', type: 'security_Vulnerability' },
   files: { kind: 'create', type: 'software_File' },
   licenses: { kind: 'element', type: 'simplelicensing_LicenseExpression' },
   relationships: { kind: 'relationship' },

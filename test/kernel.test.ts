@@ -342,7 +342,7 @@ describe('the edits of the graph on the kernel', () => {
   it('paste in one version, and refuse what today is refused with the same reason', () => {
     const side = openText(text), edits = editingOf(side), { text: copied } = copyFragment(doc, places), { versions } = side.facts();
     const marked = (elements: readonly object[]): string => JSON.stringify({ '@graph': elements, spdx3tohtmlClipboard: { version: 1 } });
-    for (const [reason, refused] of [['format', 'no JSON'], ['format', text], ['format', copied.replace('"version": 1', '"version": 2')], ['empty', marked([])], ['empty', marked([pack('x', { from: 'gone' }), relation('r', 'gone 2', ['x'])].slice(1))], ['readonly', marked([graph[3]!])], ['number', marked([pack('x', { size: 0 })]).replace('"size":0', '"size":12345678901234567890')]]) {
+    for (const [reason, refused] of [['format', 'no JSON'], ['format', text], ['format', copied.replace('"version": 1', '"version": 2')], ['empty', marked([])], ['empty', marked([pack('x', { from: 'gone' }), relation('r', 'gone 2', ['x'])].slice(1))], ['readonly', marked([{ ...graph[3], type: 'security_VexFixedVulnAssessmentRelationship' }])], ['number', marked([pack('x', { size: 0 })]).replace('"size":0', '"size":12345678901234567890')]]) {
       const today = pasteFragment(doc, refused!);
       assert.equal('refused' in today && today.refused, reason);
       assert.deepEqual(edits.paste(refused!), today);
@@ -368,7 +368,7 @@ describe('the edits of the graph on the kernel', () => {
   });
 
   it('refuse another id for an element if a read-only element inside names the former one', () => {
-    const side = openText(JSON.stringify({ '@graph': [pack('p', { x_own: { type: 'security_Vulnerability', createdBy: 'p' } })] }));
+    const side = openText(JSON.stringify({ '@graph': [pack('p', { x_own: { type: 'security_VexFixedVulnAssessmentRelationship', createdBy: 'p' } })] }));
     assert.equal(editingOf(side).set({ index: 0, key: 'spdxId' }, 'q'), false);
   });
 });

@@ -3,11 +3,13 @@ import { describe, it } from 'node:test';
 import { cellEditor } from '../src/model/cell-edit.ts';
 import { primaryType } from '../src/model/classify.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
+import { parseOpenVex } from '../src/model/openvex.ts';
+import { vexFindings } from '../src/model/vex.ts';
 import { mount } from './support/mount.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
@@ -19,7 +21,7 @@ function indexOf(type: string): number {
   return at;
 }
 
-const SECURITY = [...new Set(graphOf(held).map(primaryType))].filter((type) => type.startsWith('security_'));
+const SECURITY = [...new Set(graphOf(held).map(primaryType))].filter((type) => type.startsWith('security_') && type !== 'security_Vulnerability');
 
 function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
   const document = globalThis.document;
@@ -48,6 +50,13 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
     detailsPanel,
     saved: () => JSON.stringify(mounted.getDocument().root),
     press: (key: string) => void document.dispatchEvent(Object.assign(new owner.Event('keydown', { bubbles: true, cancelable: true }), { key })),
+    add(key: string, value: string) {
+      const form = root.querySelector<HTMLFormElement>('#details-panel .add-property')!;
+      form.querySelector('input')!.value = key;
+      form.querySelector('textarea')!.value = value;
+      form.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = true;
+      form.dispatchEvent(new owner.Event('submit', { bubbles: true, cancelable: true }));
+    },
     commit(key: string, value: string) {
       const field = root.querySelector<HTMLTextAreaElement>(`#details-panel textarea[data-key="${key}"]`);
       assert.ok(field, key);
@@ -59,11 +68,11 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
 
 const CONTROLS = ['.add-property', '[data-role="delete-object"]', '[data-role="class-properties"]', '.property button:not([data-role="copy-property"])'];
 
-describe('an element of the Security profile in Edit mode', () => {
+describe('an assessment of the Security profile in Edit mode', () => {
   const before = JSON.stringify(held.root);
 
-  it('covers a vulnerability, a VEX statement, and a score in the fixture', () => {
-    for (const type of ['security_Vulnerability', 'security_VexAffectedVulnAssessmentRelationship', 'security_CvssV3VulnAssessmentRelationship']) assert.ok(SECURITY.includes(type), type);
+  it('covers a VEX statement and a score in the fixture', () => {
+    for (const type of ['security_VexAffectedVulnAssessmentRelationship', 'security_CvssV3VulnAssessmentRelationship']) assert.ok(SECURITY.includes(type), type);
   });
 
   for (const type of SECURITY) {
@@ -93,12 +102,12 @@ describe('an element of the Security profile in Edit mode', () => {
 
   it('does not come from a change of the type of another element', () => {
     const page = open('software_Package');
-    page.commit('type', 'security_Vulnerability');
+    page.commit('type', 'security_VexAffectedVulnAssessmentRelationship');
     assert.equal(page.saved(), before);
   });
 
   it('stays as it is when it stands inline in a property of another element, and the rest of that element can change', () => {
-    const inline = { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'V-1' };
+    const inline = { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:v', name: 'V-1' };
     const source = parseDocument(JSON.stringify({ '@context': 'c', '@graph': [{ type: 'software_Sbom', spdxId: 'urn:s', name: 's', element: [inline, 'urn:p'] }] }));
     const page = open('software_Sbom', 'edit', source);
     const original = page.saved();
@@ -114,11 +123,11 @@ describe('an element of the Security profile in Edit mode', () => {
     const source = parseDocument(JSON.stringify({ '@context': 'c', '@graph': [{ type: ['ai_AIPackage'], spdxId: 'urn:a' }] }));
     const page = open('ai_AIPackage', 'edit', source);
     const original = page.saved();
-    page.commit('type', '["ai_AIPackage", "security_Vulnerability"]');
+    page.commit('type', '["ai_AIPackage", "security_VexAffectedVulnAssessmentRelationship"]');
     assert.equal(page.saved(), original);
   });
 
-  for (const type of SECURITY.filter((held) => held !== 'security_Vulnerability')) {
+  for (const type of SECURITY) {
     it(`does not come from the element dialog as ${type}`, () => {
       const { root, saved } = open('software_Package');
       const dialog = root.querySelector('button[data-role="create-element"]')?.closest('dialog');
@@ -131,7 +140,7 @@ describe('an element of the Security profile in Edit mode', () => {
     });
   }
 
-  it('comes from the element dialog as a vulnerability, which is read-only from then on', () => {
+  it('comes from the element dialog as a vulnerability, which can be edited', () => {
     const { root, saved, detailsPanel, press } = open('software_Package');
     const dialog = root.querySelector('button[data-role="create-element"]')?.closest('dialog');
     const [field, name] = dialog?.querySelectorAll<HTMLInputElement>('input') ?? [];
@@ -144,10 +153,9 @@ describe('an element of the Security profile in Edit mode', () => {
     assert.deepEqual(made.map((obj) => obj['type']), ['security_Vulnerability']);
     assert.deepEqual(validateDocument(doc), []);
     assert.deepEqual(checkModelConformance(doc), []);
-    assert.match(detailsPanel.querySelector('[data-role="read-only"]')?.textContent ?? '', /Security profile/);
-    const after = saved();
+    assert.equal(detailsPanel.querySelector('[data-role="read-only"]'), null);
     press('Delete');
-    assert.equal(saved(), after);
+    assert.equal(saved(), before);
   });
 
   it('does not come from the element dialog as a vulnerability with a blank name', () => {
@@ -163,11 +171,44 @@ describe('an element of the Security profile in Edit mode', () => {
   });
 });
 
-describe('an element of the Security profile in View mode', () => {
+describe('an assessment of the Security profile in View mode', () => {
   it('shows no control that would offer a change', () => {
-    const { root, detailsPanel } = open('security_Vulnerability', 'view');
+    const { root, detailsPanel } = open('security_VexAffectedVulnAssessmentRelationship', 'view');
     for (const selector of CONTROLS) assert.equal(detailsPanel.querySelector(selector), null, selector);
     assert.equal(root.querySelector('[data-role="popup-edit"]'), null);
+  });
+});
+
+describe('a vulnerability in Edit mode', () => {
+  const NAME = 'CVE-2026-9999', source = parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [
+    { type: 'CreationInfo', '@id': '_:c', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:me'] },
+    { type: 'Person', spdxId: 'urn:me', creationInfo: '_:c', name: 'Me' },
+    { type: 'software_Package', spdxId: 'urn:p', creationInfo: '_:c', name: 'p', software_packageUrl: 'pkg:npm/p@1' },
+    { type: 'security_Vulnerability', spdxId: 'urn:v', creationInfo: '_:c', name: 'internal-7' },
+    { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r', creationInfo: '_:c', from: 'urn:v', relationshipType: 'fixedIn', to: ['urn:p'] },
+  ] }));
+  const stated = parseOpenVex(JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: NAME }, status: 'affected', action_statement: 'Wait', products: [{ '@id': 'pkg:npm/p@1' }] }] }), 'a.json');
+  const labels = (saved: string): string[] => vexFindings(parseDocument(saved), stated).findings.map(({ vulnerability, claims }) => `${vulnerability}: ${claims.map(({ status }) => status).join(', ')}`);
+
+  it('takes a new name, a first external identifier, by which an OpenVEX statement is about it at once, and Undo', () => {
+    const page = open('security_Vulnerability', 'edit', source);
+    for (const selector of CONTROLS) assert.notEqual(page.detailsPanel.querySelector(selector), null, selector);
+    page.commit('name', 'internal-8');
+    assert.deepEqual(labels(page.saved()), ['internal-8: fixed', `${NAME}: affected`]);
+    page.add('externalIdentifier', JSON.stringify([{ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: NAME }]));
+    assert.deepEqual(labels(page.saved()), ['internal-8: fixed, affected']);
+    const doc = parseDocument(page.saved());
+    assert.deepEqual([validateDocument(doc), checkModelConformance(doc)], [[], []]);
+    page.root.querySelector<HTMLElement>('button[data-role="undo"]')!.click();
+    assert.deepEqual(labels(page.saved()), ['internal-8: fixed', `${NAME}: affected`]);
+  });
+
+  it('goes away with the assessments about it', () => {
+    const page = open('security_Vulnerability', 'edit', source);
+    openableDialogs(page.root);
+    page.press('Delete');
+    page.root.querySelector<HTMLElement>('[data-role="confirm-yes"]')?.click();
+    assert.deepEqual(graphOf(parseDocument(page.saved())).map(primaryType), ['CreationInfo', 'Person', 'software_Package']);
   });
 });
 
