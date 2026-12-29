@@ -56,9 +56,10 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
         for (const card of cards[at]!) {
           for (const flaw of own) {
             const { label } = flaw, impact = impactOf(flaw.status, flaw.justification), named = byName.get(label) ?? new Map<number, Impact[]>();
-            named.set(card, [...(named.get(card) ?? []), impact]);
+            const ofName = named.get(card) ?? [], ofCard = all.get(card) ?? [];
+            ofName.push(impact);
+            named.set(card, ofName);
             byName.set(label, named);
-            const ofCard = all.get(card) ?? [];
             ofCard.push({ ...flaw, node, impact });
             all.set(card, ofCard);
           }
