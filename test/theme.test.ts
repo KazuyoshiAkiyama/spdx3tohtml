@@ -107,7 +107,7 @@ describe('--theme', () => {
       const impacts = [...levels, v['--diff-added'] ?? '', ...['unassessed', 'unexplained', 'mitigated', 'unreachable'].map((impact) => v[`--impact-${impact}`] ?? '')];
       for (const [at, impact] of impacts.entries()) {
         for (const other of impacts.slice(at + 1)) assert.ok(distance(impact, other) >= 9, `${name}: ${impact} and ${other} are too near`);
-        assert.ok(contrast(v['--ink'] ?? '', impact) >= 3.9, `${name}: the text on ${impact} has a contrast of ${contrast(v['--ink'] ?? '', impact).toFixed(2)}`);
+        assert.ok(contrast(v['--ink'] ?? '', impact) >= 4.5, `${name}: the text on ${impact} has a contrast of ${contrast(v['--ink'] ?? '', impact).toFixed(2)}`);
       }
       const warn = v['--warn-bg'] ?? '';
       const redness = (color: string): number => Number.parseInt(color.slice(1, 3), 16) - Number.parseInt(color.slice(3, 5), 16);

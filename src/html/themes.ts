@@ -101,7 +101,7 @@ const PALETTES = {
   },
   'everforest': {
     summary: 'Everforest by sainnhe: warm green and beige on a dark forest background.',
-    scheme: 'dark', bg: '#2d353b', panel: '#343f44', ink: '#e0d4b8', muted: '#9da9a0', line: '#4f5b58', accent: '#a7c080', accentInk: '#2d353b',
+    scheme: 'dark', bg: '#2d353b', panel: '#343f44', ink: '#efe5cf', muted: '#9da9a0', line: '#4f5b58', accent: '#a7c080', accentInk: '#2d353b',
     red: '#e67e80', orange: '#e08a4c', yellow: '#dbbc7f', green: '#a7c080', cyan: '#83c092', blue: '#7fbbb3', purple: '#d699b6', pink: '#f2b8c6',
   },
 } as const satisfies Record<string, Palette>;
