@@ -613,11 +613,17 @@ describe('the colors of the vulnerabilities', () => {
     const page = open(VEX);
     pick(page, 'CVE-1');
     assert.deepEqual(impacts(page), { image: 'reached', app: 'reached', ssl: 'reached', tests: 'affected' });
-    assert.deepEqual(legend(page), ['affected', 'in the range', '4 cards in the range']);
+    assert.deepEqual(legend(page), ['affected', 'in the range', 'Cards in the range: 4']);
     pick(page, 'CVE-2');
-    assert.deepEqual([impacts(page)['app'], impacts(page)['image'], legend(page).at(-1)], ['absent', undefined, '0 cards in the range']);
+    assert.deepEqual([impacts(page)['app'], impacts(page)['image'], legend(page)], ['absent', undefined, ['not affected', 'not affected: not present']]);
     pick(page, '');
     assert.equal(impacts(page)['app'], 'fixed');
+  });
+
+  it('open the way also to a fix, which has no range', () => {
+    const page = open(documentOf([...GRAPH, flaw('CVE-1'), says('Fixed', 'CVE-1', 'fixedIn', 'tests')], 'image'));
+    pick(page, 'CVE-1');
+    assert.deepEqual([impacts(page), legend(page)], [{ image: undefined, app: undefined, ssl: undefined, tests: 'fixed' }, ['fixed']]);
   });
 
   it('can be chosen in the details, which give the justification', () => {

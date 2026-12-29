@@ -140,13 +140,17 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     }
   }
 
-  // Shows how far a vulnerability reaches, and opens the first cards that it comes from. `key` is that of the button to which the focus returns.
+  // Opens the first cards of the chosen vulnerability, and gives their places.
+  const openSources = (): string[] => impacts.sources().slice(0, FEW).map(({ card }) => {
+    const way = pathTo(side, card);
+    return openAbove(listOf(way), way).path;
+  });
+
+  // Shows how far a vulnerability reaches. `key` is that of the button to which the focus returns.
   const chooseVulnerability = (name: string, key?: string): void => redrawing(() => {
     impacts.choose(name);
-    for (const card of impacts.sources().slice(0, FEW)) {
-      const way = pathTo(side, card);
-      openAbove(listOf(way), way);
-    }
+    const [first] = openSources();
+    if (first !== undefined) page.afterDrawing(() => rows.get(first)?.scrollIntoView({ block: 'nearest' }));
     detailsKey = '';
     if (key !== undefined) page.afterDrawing(() => detailsHost.querySelector<HTMLElement>(`[data-role="card-vulnerability-range"][data-key="${key}"]`)?.focus());
   })();

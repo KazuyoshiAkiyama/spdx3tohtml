@@ -192,7 +192,7 @@ const en = {
   tieCard: 'Go to card',
   impactAll: 'All ({count})',
   impactShow: 'Show range',
-  impactRange: '{count} cards in the range',
+  impactRange: 'Cards in the range: {count}',
   impactReached: 'in the range',
   impactAffected: 'affected',
   impactInvestigated: 'under investigation',

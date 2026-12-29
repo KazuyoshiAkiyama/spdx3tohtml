@@ -34,12 +34,13 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
     made.dataset['impact'] = mark;
     return made;
   };
-  // The cards of the chosen vulnerability from which it spreads.
-  const sources = (): number[] => Array.from(byName.get(chosen) ?? []).flatMap(([card, impacts]) => (impacts.some(spreads) ? [card] : []));
+  // The cards of the chosen vulnerability, first those from which it spreads.
+  const sources = (): { card: number; isSpreading: boolean }[] => Array.from(byName.get(chosen) ?? [], ([card, impacts]) => ({ card, isSpreading: impacts.some(spreads) }))
+    .sort((a, b) => Number(b.isSpreading) - Number(a.isSpreading));
 
   function choose(name: string): void {
     chosen = byName.has(name) ? name : '';
-    reached = new Set(chosen === '' ? [] : cardsAbove(side, sources()));
+    reached = new Set(chosen === '' ? [] : cardsAbove(side, sources().flatMap(({ card, isSpreading }) => (isSpreading ? [card] : []))));
   }
 
   return {
@@ -90,7 +91,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
       };
       select.replaceChildren(option('', say('impactAll', { count: names.length })), ...names.map(({ name, impact }) => option(name, `${name} · ${say(LABEL[impact])}`)));
       const shown = chosen === '' ? present : new Set([...byName.get(chosen)!.values()].flat());
-      legend.replaceChildren(...IMPACTS.filter((impact) => shown.has(impact)).map((impact) => chip(impact)), ...(chosen === '' ? [] : [chip('reached'), el(owner, 'span', { text: say('impactRange', { count: reached.size }) })]));
+      legend.replaceChildren(...IMPACTS.filter((impact) => shown.has(impact)).map((impact) => chip(impact)), ...(reached.size === 0 ? [] : [chip('reached'), el(owner, 'span', { text: say('impactRange', { count: reached.size }) })]));
     },
   };
 }
