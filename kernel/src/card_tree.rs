@@ -543,6 +543,15 @@ extern "C" fn cards_above() {
     answer_input(|cards, _, input| {
         let children = cards.tree.children.iter();
         let mut parents: Pairs = children.map(|&(card, child)| (child, card)).collect();
+        // The tree has only what the roots contain.
+        let holders = cards.holders.iter();
+        let holders = holders.map(|&(inner, holder)| {
+            (
+                cards.card_of[inner as usize],
+                cards.card_of[holder as usize],
+            )
+        });
+        parents.extend(holders.filter(|&(inner, holder)| inner != NONE && holder != NONE));
         parents.sort_unstable();
         let mut above = BTreeSet::new();
         for card in words_of(input) {

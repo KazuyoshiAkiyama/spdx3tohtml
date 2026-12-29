@@ -448,4 +448,11 @@ describe('questions about many cards', () => {
     assert.deepEqual(above('in', 'side'), ['in', 'side', 'top']);
     assert.deepEqual(above(), []);
   });
+
+  it('also the cards that contain one and are no root', () => {
+    for (const type of ['dependsOn', 'contains']) {
+      const nested = opened(root('image'), packages('image', 'bundle', 'inner'), joins('image', type, 'bundle'), joins('bundle', 'contains', 'inner'));
+      assert.equal(cardsAbove(nested.kernel, [nested.card('inner').card]).length, 3, type);
+    }
+  });
 });
