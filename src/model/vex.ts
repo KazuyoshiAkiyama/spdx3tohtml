@@ -1,6 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, type SpdxDocument } from './document.ts';
-import { documentIndex, identifiersOf, PACKAGE_URL_TYPES, referenceOf } from './index.ts';
+import { EDITED_WITH } from './edited-export.ts';
+import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, referenceOf, type DocumentIndex } from './index.ts';
 import { isNode, str, type JsonObject } from './json.ts';
 
 export const VEX_STATUSES = ['affected', 'under_investigation', 'fixed', 'not_affected'] as const;
@@ -12,17 +13,26 @@ export interface VexProduct {
   purls: readonly string[];
 }
 
-export interface VexStatement {
+// What a claim says, with '' for what it does not say.
+export interface Statement {
+  status: VexStatus;
+  justification: string;
+  notes: string;
+  impact: string;
+  action: string;
+}
+
+export interface VexStatement extends Statement {
   source: string;
   vulnerability: string;
   aliases: readonly string[];
-  status: VexStatus;
   products: readonly VexProduct[];
-  justification: string;
-  details: readonly string[];
+  // When it was made or last updated, or ''.
+  time: string;
 }
 
 export const NO_VEX: readonly VexStatement[] = [];
+export const NOT_JUDGED: ReadonlySet<string> = new Set();
 
 export interface PurlParts {
   path: string;
@@ -47,12 +57,18 @@ export function purlKey(purl: string): string | null {
   return parts === null || parts.version === '' ? null : `${parts.path}@${parts.version}`;
 }
 
-interface Claim {
+interface Claim extends Statement {
   source: string | null;
-  status: VexStatus;
-  justification: string;
-  details: readonly string[];
+  // The place in the graph of its assessment, or null for a claim of an OpenVEX file.
+  at: number | null;
+  // When it was made, as Date.parse gives it. NaN if nothing says it, and also for an assessment that this tool did not edit.
+  time: number;
 }
+
+const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i;
+const instant = (time: string): number => (INSTANT.test(time) ? Date.parse(time) : NaN);
+
+export const detailsOfClaim = ({ notes, impact, action }: Statement): string[] => [notes, impact, action].filter((line) => line !== '');
 
 type Product = { kind: 'element'; index: number } | { kind: 'external'; id: string } | { kind: 'unmatched'; label: string };
 
@@ -62,6 +78,8 @@ export interface Finding {
   group: string;
   vulnerability: string;
   element: number | null;
+  // The id by which the document names a vulnerability that it does not have.
+  outsideId: string | null;
   product: Product | null;
   claims: readonly Claim[];
   assessments: readonly string[];
@@ -84,11 +102,11 @@ export interface VexFindings {
   byProduct: ReadonlyMap<number, readonly Finding[]>;
 }
 
-const VEX_CLASSES: Readonly<Record<string, VexStatus>> = {
-  security_VexAffectedVulnAssessmentRelationship: 'affected',
-  security_VexUnderInvestigationVulnAssessmentRelationship: 'under_investigation',
-  security_VexFixedVulnAssessmentRelationship: 'fixed',
-  security_VexNotAffectedVulnAssessmentRelationship: 'not_affected',
+export const VEX_RELATIONSHIPS: Readonly<Record<VexStatus, { type: string; relationshipType: string }>> = {
+  affected: { type: 'security_VexAffectedVulnAssessmentRelationship', relationshipType: 'affects' },
+  under_investigation: { type: 'security_VexUnderInvestigationVulnAssessmentRelationship', relationshipType: 'underInvestigationFor' },
+  fixed: { type: 'security_VexFixedVulnAssessmentRelationship', relationshipType: 'fixedIn' },
+  not_affected: { type: 'security_VexNotAffectedVulnAssessmentRelationship', relationshipType: 'doesNotAffect' },
 };
 
 const ASSESSMENTS: Readonly<Record<string, (obj: JsonObject) => string>> = {
@@ -104,7 +122,7 @@ function said(...parts: unknown[]): string {
   return parts.filter((part) => typeof part === 'string' || typeof part === 'number').join(' ');
 }
 
-const CVE = /^CVE-\d{4}-\d{4,}$/;
+export const CVE = /^CVE-\d{4}-\d{4,}$/;
 
 interface Named {
   at: number;
@@ -149,12 +167,14 @@ function productKey(product: Product, unlabelled: number): string {
 
 const findingsByRoot = new WeakMap<JsonObject, WeakMap<readonly VexStatement[], VexFindings>>();
 
-export function vexFindings(doc: SpdxDocument, statements: readonly VexStatement[] = NO_VEX): VexFindings {
+// `judged` has the ids of the assessments that a user judged on this page.
+export function vexFindings(doc: SpdxDocument, statements: readonly VexStatement[] = NO_VEX, judged: ReadonlySet<string> = NOT_JUDGED): VexFindings {
+  if (judged.size > 0) return deriveFindings(doc, statements, judged);
   const byStatements = findingsByRoot.get(doc.root) ?? new WeakMap<readonly VexStatement[], VexFindings>();
   findingsByRoot.set(doc.root, byStatements);
   const known = byStatements.get(statements);
   if (known) return known;
-  const built = deriveFindings(doc, statements);
+  const built = deriveFindings(doc, statements, judged);
   byStatements.set(statements, built);
   return built;
 }
@@ -168,11 +188,22 @@ interface Pair {
 
 interface VulnerabilityGroup {
   label: string;
+  outsideId: string | null;
   elements: number[];
   pairs: Map<string, Pair>;
 }
 
-function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]): VexFindings {
+// Whether the CreationInfo of the element says that this tool edited it.
+const isEdited = (index: DocumentIndex, obj: JsonObject): boolean => inlineOrReferencedNodes(index, obj['creationInfo']).some((info) => str(info, 'comment').startsWith(EDITED_WITH));
+
+// The last claim counts. The claims of OpenVEX files come after those of the document, but a judgment that this tool wrote comes after the last claim that is not newer than it. One of this page, whose time is Infinity, comes after all.
+function inForce(claims: readonly Claim[]): Claim[] {
+  const own = claims.filter(({ at }) => at !== null), stated = claims.filter(({ at }) => at === null);
+  const placeOf = ({ time }: Claim): number => (time === Infinity ? stated.length : stated.reduce((place, claim, at) => (claim.time <= time ? at + 1 : place), 0));
+  return [...own.filter((claim) => placeOf(claim) === 0), ...stated.flatMap((claim, at) => [claim, ...own.filter((judgment) => placeOf(judgment) === at + 1)])];
+}
+
+function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[], judged: ReadonlySet<string>): VexFindings {
   const index = documentIndex(doc);
   const { graph, byId, relationships } = index;
   const packages = new Map<string, number[]>();
@@ -183,8 +214,8 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]):
   const groupOfElement = new Map<number, VulnerabilityGroup>();
   const labels = new Map<number, string>();
   const groupOfExternalId = new Map<string, VulnerabilityGroup>();
-  const addGroup = (label: string): VulnerabilityGroup => {
-    const group: VulnerabilityGroup = { label, elements: [], pairs: new Map() };
+  const addGroup = (label: string, outsideId: string | null = null): VulnerabilityGroup => {
+    const group: VulnerabilityGroup = { label, outsideId, elements: [], pairs: new Map() };
     groups.push(group);
     return group;
   };
@@ -224,7 +255,7 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]):
   };
   const pairAt = (id: string, product: Product): Pair | undefined => {
     const at = byId.get(id)?.[0];
-    const group = at === undefined ? groupOfExternalId.get(id) ?? addGroup(id) : groupOfElement.get(at);
+    const group = at === undefined ? groupOfExternalId.get(id) ?? addGroup(id, id) : groupOfElement.get(at);
     if (at === undefined && group) groupOfExternalId.set(id, group);
     return group && pairOf(group, product, at);
   };
@@ -243,14 +274,18 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]):
     }
     const type = primaryType(obj);
     if (!isKindOf(type, 'security_VulnAssessmentRelationship') || str(obj, 'security_withdrawnTime') !== '') continue;
-    const status = Object.entries(VEX_CLASSES).find(([name]) => isKindOf(type, name))?.[1];
+    const status = VEX_STATUSES.find((name) => isKindOf(type, VEX_RELATIONSHIPS[name].type));
     const assess = Object.entries(ASSESSMENTS).find(([name]) => isKindOf(type, name))?.[1];
     if (status === undefined && assess === undefined) continue;
     const spdx: Claim | null = status === undefined ? null : {
       source: null,
+      at,
+      time: judged.has(elementId(obj) ?? '') ? Infinity : isEdited(index, obj) ? instant(str(obj, 'security_modifiedTime')) : NaN,
       status,
       justification: str(obj, 'security_justificationType'),
-      details: ['security_statusNotes', 'security_impactStatement', 'security_actionStatement'].map((key) => str(obj, key)).filter((line) => line !== ''),
+      notes: str(obj, 'security_statusNotes'),
+      impact: str(obj, 'security_impactStatement'),
+      action: str(obj, 'security_actionStatement'),
     };
     for (const id of from) {
       for (const target of to) {
@@ -274,8 +309,8 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]):
   };
 
   for (const statement of statements) {
-    const claimed = groupsOf(statement.vulnerability);
-    const made: Claim = { source: statement.source, status: statement.status, justification: statement.justification, details: statement.details };
+    const claimed = groupsOf(statement.vulnerability), { source, status, justification, notes, impact, action } = statement;
+    const made: Claim = { source, at: null, time: instant(statement.time), status, justification, notes, impact, action };
     for (const product of statement.products) {
       const matched = [...new Set(product.purls.flatMap((purl) => packages.get(purlKey(purl) ?? '') ?? []))];
       for (const group of claimed) {
@@ -291,11 +326,11 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]):
   for (const group of groups) {
     const nth = (sameLabel.get(group.label) ?? 0) + 1, id = `${nth} ${group.label}`;
     sameLabel.set(group.label, nth);
-    const pairs = [...group.pairs.values()];
+    const pairs = Array.from(group.pairs.values(), (pair) => ({ ...pair, claims: inForce(pair.claims) }));
     const paired = new Set(pairs.map((pair) => pair.element));
     const alone = group.elements.filter((element) => !paired.has(element)).map((element): Pair => ({ element, product: null, claims: [], assessments: [] }));
     for (const { element, product, claims, assessments } of [...pairs, ...alone]) {
-      findings.push({ key: String(findings.length), group: id, vulnerability: labels.get(element ?? -1) ?? group.label, element, product, claims, assessments });
+      findings.push({ key: String(findings.length), group: id, vulnerability: labels.get(element ?? -1) ?? group.label, element, outsideId: group.outsideId, product, claims, assessments });
       const last = claims.at(-1);
       if (product?.kind !== 'element' || !last) continue;
       const existing = tally.get(product.index) ?? new Map<VexStatus, number>();

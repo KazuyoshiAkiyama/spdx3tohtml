@@ -1,5 +1,5 @@
 import type { Change, Detail } from './diff.ts';
-import { overriddenClaims, type Finding, type VexStatus } from './vex.ts';
+import { detailsOfClaim, overriddenClaims, type Finding, type VexStatus } from './vex.ts';
 
 export type DocumentSide = 'before' | 'after';
 
@@ -33,7 +33,7 @@ const statusOf = (finding: Finding | undefined): VexStatus | null => finding?.cl
 
 function textsOf(finding: Finding): Record<'assessments' | 'justification' | 'details' | 'conflict', readonly string[]> {
   const claim = finding.claims.at(-1);
-  return { assessments: finding.assessments, justification: claim?.justification ? [claim.justification] : [], details: claim?.details ?? [], conflict: overriddenClaims(finding) };
+  return { assessments: finding.assessments, justification: claim?.justification ? [claim.justification] : [], details: claim ? detailsOfClaim(claim) : [], conflict: overriddenClaims(finding) };
 }
 
 function claimDetails(old: Finding, finding: Finding): Detail[] {

@@ -114,7 +114,7 @@ interface SkeletonOptions {
   skip?: readonly string[];
 }
 
-function timestamp(): string {
+export function timestamp(): string {
   return `${new Date().toISOString().slice(0, 19)}Z`;
 }
 

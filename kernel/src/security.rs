@@ -8,7 +8,7 @@ use spdx3_rs::{Target, json_string};
 use std::fmt::Write;
 
 /// The properties that vexFindings of src/model/vex.ts reads for the cells of src/kernel/rows.ts. `Tabs::security` leaves some of them out.
-const READ: [&str; 23] = [
+const READ: [&str; 24] = [
     "type",
     "spdxId",
     "@id",
@@ -17,6 +17,7 @@ const READ: [&str; 23] = [
     "to",
     "relationshipType",
     "security_withdrawnTime",
+    "security_modifiedTime",
     "externalIdentifierType",
     "identifier",
     "externalIdentifier",
@@ -113,12 +114,19 @@ impl Tabs {
                     .map(|node| u32::from(node.at())),
             );
         }
+        // Their comments say which assessments this tool edited.
+        let is_assessment = |node: u32| self.kind(node).is("security_VulnAssessmentRelationship");
+        for &node in about.iter().filter(|&&node| is_assessment(node)) {
+            found.extend(self.named(node, Property::CreationInfo));
+        }
         found.sort_unstable();
         found.dedup();
         let graph = self.graph_of(&found, |node, key| match key {
             "externalIdentifier" => about.binary_search(&node).is_ok(),
             // The cell of a product in this tab comes from the kernel, so an edit of the name leaves the graph as it is.
             "name" => self.kind(node).tab != PACKAGES,
+            "creationInfo" => is_assessment(node),
+            "comment" => self.kind(node).is("CreationInfo"),
             _ => READ.contains(&key),
         });
         (found, graph)

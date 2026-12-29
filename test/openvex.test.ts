@@ -38,10 +38,18 @@ describe('the OpenVEX reader', () => {
           { label: 'pkg:npm/right-pad@1.0.0', purls: ['pkg:npm/right-pad@1.0.0'] },
         ],
         justification: '',
-        details: ['Reachable through the API.', 'Update to 2.0.'],
+        notes: 'Reachable through the API.',
+        impact: '',
+        action: 'Update to 2.0.',
+        time: '2026-12-01T00:00:00Z',
       },
-      { source: 'a.openvex.json', vulnerability: 'CVE-2026-0002', aliases: [], status: 'not_affected', products: [{ label: '', purls: [] }], justification: 'component_not_present', details: [] },
+      { source: 'a.openvex.json', vulnerability: 'CVE-2026-0002', aliases: [], status: 'not_affected', products: [{ label: '', purls: [] }], justification: 'component_not_present', notes: '', impact: '', action: '', time: '2026-12-01T00:00:00Z' },
     ]);
+  });
+
+  it('takes the time of a statement from its last update, then from its start, then from the document', () => {
+    const [last, start, made] = ['2026-12-03T00:00:00Z', '2026-12-02T00:00:00Z', '2026-12-01T00:00:00Z'], times = (more: object, ofDocument: object = {}): string[] => parseOpenVex(JSON.stringify({ ...JSON.parse(document([{ ...AFFECTED, ...more }])) as object, ...ofDocument }), 'a').map(({ time }) => time);
+    assert.deepEqual([times({ timestamp: start, last_updated: last }), times({ timestamp: start }), times({}), times({}, { last_updated: last })], [[last], [start], [made], [last]]);
   });
 
   it('labels a product by its package URL, then its @id, and reads no CPE name', () => {

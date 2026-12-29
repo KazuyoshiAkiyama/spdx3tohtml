@@ -150,7 +150,7 @@ describe('the conversion with the kernel', () => {
       { type: ['ExternalIdentifier', 'software_File'], spdxId: 'i', externalIdentifierType: 'packageUrl', identifier: 'pkg:npm/a@1' }, { type: 'software_Package', spdxId: 'p', externalIdentifier: ['i'] },
     ] });
     const products = ['a', 'b'].map((label) => ({ label, purls: [`pkg:npm/${label}@1`] })) as unknown as VexStatement['products'];
-    const vex: VexStatement[] = [{ source: 's', vulnerability: 'CVE-1', aliases: [], status: 'fixed', products, justification: '', details: [] }];
+    const vex: VexStatement[] = [{ source: 's', vulnerability: 'CVE-1', aliases: [], status: 'fixed', products, justification: '', notes: '', impact: '', action: '', time: '' }];
     const { unmatched } = await streamPage({ source: [text], page, assets, licenseTexts: false, vex, put: () => {} });
     assert.deepEqual(unmatched.map(({ label }) => label), ['b']);
   });

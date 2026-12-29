@@ -140,7 +140,7 @@ export function createRelationship(
 
 const RELATIONSHIP_ENDS = ['from', 'to', 'relationshipType'];
 
-function relationshipObject(
+export function relationshipObject(
   input: RelationshipInput,
   info: Json | undefined,
   newId: () => string,

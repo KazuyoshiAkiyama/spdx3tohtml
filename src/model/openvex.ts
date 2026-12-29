@@ -42,6 +42,7 @@ export function parseOpenVex(text: string, source: string): readonly VexStatemen
     const where = failure?.instancePath.slice(1).replaceAll('/', '.') ?? '';
     throw new VexError(`${source}: not OpenVEX 0.2.x: ${where === '' ? '' : `${where} `}${failure?.message ?? 'is not valid'}`);
   }
+  const issued = isNode(data) ? str(data['last_updated']) || str(data['timestamp']) : '';
   const statements = isNode(data) && Array.isArray(data['statements']) ? data['statements'] : [];
   return statements.filter(isNode).map((item, at): VexStatement => {
     const named = isNode(item['vulnerability']) ? item['vulnerability'] : {};
@@ -54,7 +55,10 @@ export function parseOpenVex(text: string, source: string): readonly VexStatemen
       status: item['status'] as VexStatus,
       products: products.length > 0 ? products : [{ label: '', purls: [] }],
       justification: str(item['justification']),
-      details: [str(item['status_notes']), str(item['impact_statement']), str(item['action_statement'])].filter((line) => line !== ''),
+      notes: str(item['status_notes']),
+      impact: str(item['impact_statement']),
+      action: str(item['action_statement']),
+      time: str(item['last_updated']) || str(item['timestamp']) || issued,
     };
   });
 }

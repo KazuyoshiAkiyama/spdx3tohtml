@@ -5,6 +5,7 @@ import { documentIndex } from './index.ts';
 import type { JsonObject } from './json.ts';
 import { relationshipsOf } from './links.ts';
 import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
+import { VEX_RELATIONSHIPS } from './vex.ts';
 
 interface RelationshipRule {
   from: string;
@@ -44,10 +45,7 @@ const COMMON_RELATIONSHIP_TYPES: readonly string[] = [
 ];
 
 const CLASS_TYPES = new Map<string, readonly string[]>([
-  ['security_VexAffectedVulnAssessmentRelationship', ['affects']],
-  ['security_VexNotAffectedVulnAssessmentRelationship', ['doesNotAffect']],
-  ['security_VexFixedVulnAssessmentRelationship', ['fixedIn']],
-  ['security_VexUnderInvestigationVulnAssessmentRelationship', ['underInvestigationFor']],
+  ...Object.values(VEX_RELATIONSHIPS).map(({ type, relationshipType }): [string, readonly string[]] => [type, [relationshipType]]),
   ...[
     'security_CvssV2VulnAssessmentRelationship',
     'security_CvssV3VulnAssessmentRelationship',

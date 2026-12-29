@@ -164,7 +164,7 @@ export function edited(graph: readonly JsonObject[], random: Random, count = 1 +
 const STATUSES: readonly VexStatus[] = ['affected', 'under_investigation', 'fixed', 'not_affected'];
 const statements = (random: Random): VexStatement[] => Array.from({ length: random.int(4) }, (_, at) => ({
   source: `source ${at}`, vulnerability: one(random, ['CVE-2024-0001', 'zlib', 'GHSA-1']), aliases: chance(random, 30) ? ['CVE-2024-0002', 'app'] : [], status: one(random, STATUSES),
-  products: Array.from({ length: random.int(3) }, () => { const purl = one(random, PURLS); return { label: purl, purls: [purl] }; }), justification: chance(random, 30) ? 'because' : '', details: chance(random, 30) ? ['a', 'b'] : [],
+  products: Array.from({ length: random.int(3) }, () => { const purl = one(random, PURLS); return { label: purl, purls: [purl] }; }), justification: chance(random, 30) ? 'because' : '', impact: '', ...(chance(random, 30) ? { notes: 'a', action: 'b' } : { notes: '', action: '' }), time: '',
 }));
 
 export const textOf = (graph: readonly JsonObject[], root: object = { '@context': 'c' }): string => JSON.stringify({ ...root, '@graph': graph }).replace(/"#number:([^"]*)"/g, '$1').replaceAll('"#key:', '"');

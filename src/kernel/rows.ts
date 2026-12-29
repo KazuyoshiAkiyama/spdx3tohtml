@@ -7,7 +7,7 @@ import { cellOfRemovedRow, changeCell, changeOf } from '../model/diff-rows.ts';
 import type { Json, JsonObject } from '../model/json.ts';
 import { cellText, documentSections, TAB_CELL_KINDS, wholeText, withoutSource, type Cells, type DocumentSection, type KnownColumnId, type Row } from '../model/tables.ts';
 import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
-import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexStatement, type VexStatus } from '../model/vex.ts';
+import { NO_VEX, detailsOfClaim, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexStatement, type VexStatus } from '../model/vex.ts';
 import { webAddress } from '../model/web-address.ts';
 import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
 import { changeInRow, classesOf, elementAt, giveCells, IDENTIFIER, keyOf, REMOVED, tableView, type GivenCell, type RowBatch, type TableView } from './view.ts';
@@ -134,7 +134,7 @@ const listCell = (values: readonly string[], first = values[0] ?? ''): Cell => (
 
 // The cells of vulnerabilityRows of src/model/tables.ts that do not come from the element. A product in no tab with a scope is no link.
 const cellsOfFinding = (elements: readonly JsonObject[]) => (finding: Finding): Cells => {
-  const { vulnerability, product, claims, assessments } = finding, last = claims.at(-1), overridden = overriddenClaims(finding);
+  const { vulnerability, product, claims, assessments } = finding, last = claims.at(-1), details = last ? detailsOfClaim(last) : [], overridden = overriddenClaims(finding);
   const productCell = (): Cells => {
     if (product === null) return { product: { kind: 'text', text: '' } };
     if (product.kind === 'unmatched') return { product: { kind: 'link', text: product.label, target: null } };
@@ -148,7 +148,7 @@ const cellsOfFinding = (elements: readonly JsonObject[]) => (finding: Finding): 
     conflict: listCell(overridden, overridden.length === 0 ? '' : `⚠ ${overridden[0]}`),
     ...productCell(),
     justification: { kind: 'text', text: last?.justification ?? '' },
-    details: listCell(last?.details ?? [], firstLine(last?.details[0] ?? '')),
+    details: listCell(details, firstLine(details[0] ?? '')),
     assessments: listCell(assessments),
     source: { kind: 'text', text: last ? last.source ?? SPDX_SOURCE : '' },
   };

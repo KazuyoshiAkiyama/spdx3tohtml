@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/model/openvex.ts';
 import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { documentIndex } from '../src/model/index.ts';
-import { NO_VEX, purlKey, vexFindings, type Finding, type VexStatement } from '../src/model/vex.ts';
+import { detailsOfClaim, NO_VEX, purlKey, vexFindings, type Finding, type VexStatement } from '../src/model/vex.ts';
 import { fixture } from './fixture.ts';
 
 const doc = parseDocument(fixture('vex/sbom.spdx.json'));
@@ -85,7 +85,7 @@ describe('the findings of the VEX fixtures', () => {
 
   it('put every OpenVEX claim after the claims of the document', () => {
     const [pair] = vexFindings(doc, [...vendor, ...distributor]).findings.filter((finding) => finding.vulnerability === 'CVE-2026-1002' && finding.product?.kind === 'element' && nameOf(finding.product.index) === 'alpha');
-    assert.deepEqual(pair?.claims.map((claim) => [claim.source, claim.status, claim.justification, claim.details]), [
+    assert.deepEqual(pair?.claims.map((claim) => [claim.source, claim.status, claim.justification, detailsOfClaim(claim)]), [
       [null, 'affected', '', ['Reported by the SBOM author.', 'Upgrade alpha to 1.1.0.']],
       ['vendor.openvex.json', 'fixed', '', ['The vendor build carries the patch.']],
     ]);
@@ -93,7 +93,7 @@ describe('the findings of the VEX fixtures', () => {
 
   it('take the justification and the details from a statement of the document', () => {
     const found = vexFindings(doc, NO_VEX).findings.find((finding) => finding.vulnerability === 'CVE-2026-1001');
-    assert.deepEqual(found?.claims.map((claim) => [claim.justification, claim.details]), [['vulnerableCodeNotPresent', ['The parser is not linked.']]]);
+    assert.deepEqual(found?.claims.map((claim) => [claim.justification, detailsOfClaim(claim)]), [['vulnerableCodeNotPresent', ['The parser is not linked.']]]);
   });
 
   it('keep what the document says when there is no OpenVEX file', () => {
@@ -165,7 +165,7 @@ describe('the match of a product to a package', () => {
       { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v2', relationshipType: 'affects', to: ['urn:p'] },
     ];
     const product = { label: 'pkg:npm/p@1', purls: ['pkg:npm/p@1'] };
-    assert.deepEqual(read(graph, [{ source: 's', vulnerability: 'CVE-2026-0001', aliases: [], status: 'not_affected', products: [product], justification: '', details: [] }]), ['VULN-2 | p | affected SPDX, not_affected s', 'CVE-2026-0001 | no product | ']);
+    assert.deepEqual(read(graph, [{ source: 's', vulnerability: 'CVE-2026-0001', aliases: [], status: 'not_affected', products: [product], justification: '', notes: '', impact: '', action: '', time: '' }]), ['VULN-2 | p | affected SPDX, not_affected s', 'CVE-2026-0001 | no product | ']);
   });
 
   it('gives each vulnerability of the document a finding of its own, joined or not', () => {
@@ -189,7 +189,7 @@ describe('the match of a product to a package', () => {
   });
 
   it('joins two spellings of a package URL that matches no package', () => {
-    const statement = { vulnerability: 'V-1', aliases: [], justification: '', details: [] };
+    const statement = { vulnerability: 'V-1', aliases: [], justification: '', notes: '', impact: '', action: '', time: '' };
     const product = (purl: string) => [{ label: purl, purls: [purl] }];
     assert.deepEqual(read([], [{ ...statement, source: 'a', status: 'affected', products: product('pkg:npm/nu@9') }, { ...statement, source: 'b', status: 'fixed', products: product('pkg:NPM/nu@9?arch=x') }]), ['V-1 | unmatched pkg:npm/nu@9 | affected a, fixed b']);
   });
@@ -203,20 +203,20 @@ describe('the match of a product to a package', () => {
 
   it('gives each product without a label a finding of its own, so that two of them never conflict', () => {
     const unnamed = { label: '', purls: [] };
-    const statement = { source: 's', vulnerability: 'V-1', aliases: [], justification: '', details: [] };
+    const statement = { source: 's', vulnerability: 'V-1', aliases: [], justification: '', notes: '', impact: '', action: '', time: '' };
     assert.deepEqual(read([], [{ ...statement, status: 'fixed', products: [unnamed] }, { ...statement, status: 'affected', products: [unnamed] }]), ['V-1 | unmatched  | fixed s', 'V-1 | unmatched  | affected s']);
   });
 
   it('matches a package of a dataset, which is a kind of package, and no other kind of element', () => {
     const purl = [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: 'pkg:npm/d@1' }];
-    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', aliases: [], status: 'fixed', products: [{ label: 'pkg:npm/d@1', purls: ['pkg:npm/d@1'] }], justification: '', details: [] }];
+    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', aliases: [], status: 'fixed', products: [{ label: 'pkg:npm/d@1', purls: ['pkg:npm/d@1'] }], justification: '', notes: '', impact: '', action: '', time: '' }];
     const of = (type: string): string[] => read([{ type, spdxId: 'urn:d', name: 'd', externalIdentifier: purl }], statements);
     assert.deepEqual(of('dataset_DatasetPackage'), ['V-1 | d | fixed s']);
     assert.deepEqual(of('software_File'), ['V-1 | unmatched pkg:npm/d@1 | fixed s']);
   });
 
   it('matches a statement with no product to nothing, and labels it with the empty string', () => {
-    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', aliases: [], status: 'fixed', products: [{ label: '', purls: [] }], justification: '', details: [] }];
+    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', aliases: [], status: 'fixed', products: [{ label: '', purls: [] }], justification: '', notes: '', impact: '', action: '', time: '' }];
     assert.deepEqual(vexFindings(doc, statements).findings.filter((finding) => finding.product?.kind === 'unmatched').map((finding) => describeFinding(finding)), ['V-1 | unmatched  | fixed s']);
   });
 });
@@ -229,7 +229,7 @@ function findingsOf(graph: object[], statements: readonly VexStatement[] = NO_VE
 }
 
 function claim(source: string, vulnerability: string, aliases: string[], status: VexStatement['status'], purl = 'pkg:npm/p@1'): VexStatement {
-  return { source, vulnerability, aliases, status, products: [{ label: purl, purls: [purl] }], justification: '', details: [] };
+  return { source, vulnerability, aliases, status, products: [{ label: purl, purls: [purl] }], justification: '', notes: '', impact: '', action: '', time: '' };
 }
 
 describe('the package URL of a package', () => {

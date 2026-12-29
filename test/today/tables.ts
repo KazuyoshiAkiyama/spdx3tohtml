@@ -6,7 +6,7 @@ import { str, type JsonObject } from '../../src/model/json.ts';
 import { otherOrder } from '../../src/model/tab-rules.ts';
 import { chipFor, chips, documentSections, LICENSE_RELATIONSHIPS, profileTitle, propertyColumnId, strings, tabProperties, text, wholeText, withoutSource, type Cells, type DocumentSection, type PropertyKeys, type Row } from '../../src/model/tables.ts';
 import { displayName, nodeLabel, type GridTab, type TabId } from '../../src/model/tabs.ts';
-import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexFindings, type VexStatement } from '../../src/model/vex.ts';
+import { NO_VEX, detailsOfClaim, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexFindings, type VexStatement } from '../../src/model/vex.ts';
 import { webAddress } from '../../src/model/web-address.ts';
 import { asRow, TableCells, type BuiltRow } from './table-cells.ts';
 import { dependenciesOf, itemsOf, licenseUsers, positionsIn, relatedTargets, tabAt, tableIndexOf, type TableIndex } from './table-index.ts';
@@ -334,6 +334,7 @@ function vulnerabilityRows(doc: SpdxDocument, lookup: NodeLookup, tableIndex: Ta
     const obj = element === null ? undefined : lookup.at(element);
     const last = finding.claims.at(-1);
     const overridden = overriddenClaims(finding);
+    const details = last ? detailsOfClaim(last) : [];
     const own = Object.fromEntries(Object.entries(propertyCells(lookup, 'vulnerabilities', obj ?? {}, element ?? -1, keys)).map(([id, cell]) => [id, cell && withoutSource(cell)]));
     rows.push({
       key: finding.key,
@@ -345,7 +346,7 @@ function vulnerabilityRows(doc: SpdxDocument, lookup: NodeLookup, tableIndex: Ta
         conflict: listCell(overridden, overridden.length === 0 ? '' : `⚠ ${overridden[0]}`),
         product: productCell(lookup, tableIndex, product),
         justification: text(last?.justification ?? ''),
-        details: listCell(last?.details ?? [], firstLine(last?.details[0] ?? '')),
+        details: listCell(details, firstLine(details[0] ?? '')),
         comment: withoutSource(property(obj ?? {}, element ?? -1, 'comment', firstLine)),
         assessments: listCell(finding.assessments),
         source: text(last ? last.source ?? SPDX_SOURCE : ''),
