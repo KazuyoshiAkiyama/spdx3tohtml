@@ -634,6 +634,15 @@ describe('the colors of the vulnerabilities', () => {
     assert.equal(impacts(page)['app'], 'fixed');
   });
 
+  it('are on each card of a shared source, whose details list the vulnerability', () => {
+    const graph = [...['image', 'a', 'b'].map((id) => packaged(id)), { type: 'software_File', spdxId: 'urn:src', name: 'src' }, joins('image', 'dependsOn', 'a', 'b'), flaw('CVE-1'), says('Affected', 'CVE-1', 'affects', 'src'),
+      ...['a', 'b'].flatMap((id) => [{ type: 'build_Build', spdxId: `urn:${id}:do`, name: `${id}:do` }, joins(`${id}:do`, 'hasOutput', id), joins(`${id}:do`, 'hasInput', 'src')])];
+    const page = open(documentOf(graph, 'image'));
+    assert.deepEqual(impacts(page), { image: undefined, a: 'affected', b: 'affected' });
+    page.choose('b');
+    assert.match(page.find('[data-role="card-vulnerability"]').textContent!, /^CVE-1 affectedsrc · Sources/);
+  });
+
   it('are not there without vulnerabilities', () => {
     assert.equal(open().find('[data-role="impacts"]').hidden, true);
   });

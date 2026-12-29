@@ -518,22 +518,21 @@ extern "C" fn card_with(node: u32) {
     })
 }
 
-/// The input is nodes, and the answer has the card of each one, or null.
+/// The input is nodes, and the answer has for each one the cards that it is on.
 #[unsafe(no_mangle)]
 extern "C" fn cards_with() {
     answer_input(|cards, tabs, input| {
-        // The members are in the order of the cards.
-        let mut joined: Pairs = cards.members.iter().map(|it| (it.node, it.card)).collect();
-        joined.sort_unstable();
+        let own = (0..).zip(cards.card_of.iter().copied());
+        let own = own.filter(|&(_, card)| card != NONE);
+        let members = cards.members.iter().map(|it| (it.node, it.card));
+        let mut places: Pairs = own.chain(members).collect();
+        places.sort_unstable();
+        places.dedup();
         let found = words_of(input).into_iter().map(|node| {
-            let node = tabs.first(tabs.document.node(node.into())?);
-            match cards.card_of[node as usize] {
-                NONE => joined_to(&joined, node).first().copied(),
-                card => Some(card),
-            }
+            let node = tabs.document.node(node.into());
+            node.map_or(Vec::new(), |node| joined_to(&places, tabs.first(node)))
         });
-        let found = found.map(|card| card.map_or("null".into(), |card| card.to_string()));
-        format!("[{}]", found.collect::<Vec<_>>().join(","))
+        format!("{:?}", Vec::from_iter(found))
     })
 }
 

@@ -1,5 +1,5 @@
 // The package tree of the page: the cards that are open, the chosen one, and its details. The kernel gives one level at a time.
-import { cardImpacts } from './card-impacts.ts';
+import { cardImpacts, type CardFlaw } from './card-impacts.ts';
 import { action, el } from './dom.ts';
 import { arrowKeyStops } from './focus.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -8,8 +8,7 @@ import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { str, type JsonObject } from '../model/json.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { impactOf, IMPACTS, type Impact } from '../model/impact.ts';
-import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Flaw, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
+import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
 
 const STEP = 100;
 const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
@@ -18,8 +17,8 @@ const SECTIONS = Object.keys(SECTION_LABEL) as Section[];
 const FEW = 5;
 const FIRST_SHOWN = { needs: FEW, neededBy: FEW, vulnerabilities: FEW, installed: STEP, build: STEP, sources: STEP, distribution: STEP };
 type Part = keyof typeof FIRST_SHOWN;
-// `name` is that of the package or recipe that has the vulnerability. A recipe says so, because it often has the name of its package.
-interface Vulnerability extends Flaw { name: string; impact: Impact }
+// `name` is that of the member of the card that has the vulnerability.
+interface Vulnerability extends CardFlaw { name: string }
 
 type Item = Card & Partial<Pick<Child, 'via'> & Pick<OutsideCard, 'inside'>>;
 type List = CardList<Item>;
@@ -319,13 +318,13 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return made;
   }
 
-  // Those of the packages and of the recipe, to which Yocto gives them, the most severe first.
-  function vulnerabilities({ installed, build }: Record<Section, Member[]>): Vulnerability[] {
-    const { flaws } = edits.given();
-    return [...new Set([...installed, ...build].map(({ node }) => node))].flatMap((node) => {
-      const label = nodeLabel(elementAt(side, node)), name = build.some((member) => member.node === node) ? `${label} · ${say('sectionBuild')}` : label;
-      return (flaws.get(node) ?? []).map((flaw) => ({ ...flaw, name, impact: impactOf(flaw.status, flaw.justification) }));
-    }).sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact));
+  // Yocto gives them to the recipe. A member that is not installed says its section, because a recipe often has the name of its package.
+  function vulnerabilities(card: number, members: Record<Section, Member[]>): Vulnerability[] {
+    const sections = new Map([...SECTIONS].reverse().flatMap((section) => members[section].map(({ node }) => [node, section] as const)));
+    return impacts.of(card).map((flaw) => {
+      const label = nodeLabel(elementAt(side, flaw.node)), section = sections.get(flaw.node) ?? 'installed';
+      return { ...flaw, name: section === 'installed' ? label : `${label} · ${say(SECTION_LABEL[section])}` };
+    });
   }
 
   const showFinding = user((key: string) => {
@@ -379,7 +378,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       packageFacts(owner, page.lang(), elementAt(side, item.node), cellsOf(side, item.node, edits.given()), showRow),
       ...part('needs', 'sectionNeeds', ties.needs, tieRow),
       ...part('neededBy', 'sectionNeededBy', ties.neededBy, tieRow),
-      ...part('vulnerabilities', 'tabVulnerabilities', vulnerabilities(members), vulnerabilityRow),
+      ...part('vulnerabilities', 'tabVulnerabilities', vulnerabilities(item.card, members), vulnerabilityRow),
       ...SECTIONS.flatMap((section) => part(section, SECTION_LABEL[section], members[section], memberRow(section))),
     );
   }

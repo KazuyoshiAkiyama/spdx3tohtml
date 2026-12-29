@@ -42,8 +42,8 @@ export const childrenOf = (kernel: Kernel, card: number, from: number, count: nu
 export const searchCards = (kernel: Kernel, query: string, from: number, count: number): CardList<Card> => ask(kernel, 'search_cards', [from, count], needle(query));
 // The card with an element, or null.
 export const cardOf = (kernel: Kernel, node: number): number | null => ask(kernel, 'card_with', [node]);
-// The same for many elements.
-export const cardsOf = (kernel: Kernel, nodes: readonly number[]): (number | null)[] => ask(kernel, 'cards_with', [], nodes);
+// All cards that each of some elements is on. A source or a recipe can be on several.
+export const cardsOf = (kernel: Kernel, nodes: readonly number[]): number[][] => ask(kernel, 'cards_with', [], nodes);
 // The cards from which the tree leads to one of these, with these.
 export const cardsAbove = (kernel: Kernel, cards: readonly number[]): number[] => ask(kernel, 'cards_above', [], cards);
 // The shortest way from a root with both ends, or only the card if no root leads to it.

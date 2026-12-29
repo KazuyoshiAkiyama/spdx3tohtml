@@ -3,7 +3,7 @@ import { el, selectedOption } from './dom.ts';
 import { text, type CopyKey } from './i18n.ts';
 import type { PageContext } from './page-context.ts';
 import { impactOf, IMPACTS, mostSevere, spreads, type Impact } from '../model/impact.ts';
-import { cardsAbove, cardsOf } from '../kernel/index.ts';
+import { cardsAbove, cardsOf, type Flaw } from '../kernel/index.ts';
 
 // `reached` is a card that needs or contains a package with the chosen vulnerability, at any depth.
 type Mark = Impact | 'reached';
@@ -11,6 +11,9 @@ const LABEL: Record<Mark, CopyKey> = {
   affected: 'impactAffected', investigated: 'impactInvestigated', unassessed: 'impactUnassessed', fixed: 'impactFixed',
   unexplained: 'impactUnexplained', mitigated: 'impactMitigated', unreachable: 'impactUnreachable', absent: 'impactAbsent', reached: 'impactReached',
 };
+
+// A vulnerability of the element `node`.
+export interface CardFlaw extends Flaw { node: number; impact: Impact }
 
 export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (name: string) => void) {
   const { side, edits } = page, owner = host.ownerDocument;
@@ -24,7 +27,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
   // The impacts of each vulnerability by card, under its name.
   let byName = new Map<string, Map<number, Impact[]>>();
   let chosen = '', reached = new Set<number>();
-  let present = new Set<Impact>(), all = new Map<number, Impact[]>();
+  let present = new Set<Impact>(), all = new Map<number, CardFlaw[]>();
 
   const chip = (mark: Mark, count?: number): HTMLElement => {
     const made = el(owner, 'span', { className: 'impact', text: [say(LABEL[mark]), count].filter((part) => part !== undefined).join(' ') });
@@ -42,28 +45,30 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
   return {
     choose, sources,
     chosen: (): string => chosen,
+    // The vulnerabilities of a card, the most severe first.
+    of: (card: number): CardFlaw[] => [...all.get(card) ?? []].sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact)),
     // Another version of the document has other cards and can have other findings.
     settle(): void {
       const { flaws } = edits.given(), cards = cardsOf(side, [...flaws.keys()]);
       byName = new Map();
       all = new Map();
-      for (const [at, own] of [...flaws.values()].entries()) {
-        const card = cards[at];
-        if (card === null || card === undefined) continue;
-        for (const { label, status, justification } of own) {
-          const impact = impactOf(status, justification), named = byName.get(label) ?? new Map<number, Impact[]>();
-          named.set(card, [...(named.get(card) ?? []), impact]);
-          byName.set(label, named);
-          const ofCard = all.get(card) ?? [];
-          ofCard.push(impact);
-          all.set(card, ofCard);
+      for (const [at, [node, own]] of [...flaws].entries()) {
+        for (const card of cards[at]!) {
+          for (const flaw of own) {
+            const { label } = flaw, impact = impactOf(flaw.status, flaw.justification), named = byName.get(label) ?? new Map<number, Impact[]>();
+            named.set(card, [...(named.get(card) ?? []), impact]);
+            byName.set(label, named);
+            const ofCard = all.get(card) ?? [];
+            ofCard.push({ ...flaw, node, impact });
+            all.set(card, ofCard);
+          }
         }
       }
-      present = new Set([...all.values()].flat());
+      present = new Set([...all.values()].flat().map(({ impact }) => impact));
       choose(chosen);
     },
     mark(card: number, box: HTMLElement): void {
-      const own = (chosen === '' ? all : byName.get(chosen))?.get(card) ?? [], worst = mostSevere(own);
+      const own = chosen === '' ? all.get(card)?.map(({ impact }) => impact) ?? [] : byName.get(chosen)?.get(card) ?? [], worst = mostSevere(own);
       const isReached = reached.has(card) && (worst === undefined || !spreads(worst));
       const mark = isReached ? 'reached' : worst;
       if (mark === undefined) return;

@@ -435,10 +435,16 @@ describe('questions about many cards', () => {
     joins('a:do', 'hasOutput', 'a', 'a-dev'), joins('top', 'dependsOn', 'mid', 'side'), joins('mid', 'dependsOn', 'low'), joins('low', 'dependsOn', 'mid', 'a-dev'), joins('top', 'contains', 'in'));
   const { kernel, node, card, cards } = doc, nameOf = (at: number): string => cards().find((name) => card(name).card === at)!;
 
-  it('the card of each element, as one question gives it', () => {
-    const nodes = ['a-dev', 'a:do', 'idle', 'low'].map(node);
-    assert.deepEqual(cardsOf(kernel, nodes), nodes.map((at) => cardOf(kernel, at)));
-    assert.deepEqual(cardsOf(kernel, nodes).map((at) => at === null ? null : nameOf(at)), ['a', 'a', null, 'low']);
+  it('all cards of an element, also of a shared source and of a recipe with its own card', () => {
+    const shared = opened(root('top'), packages('top', 'x', 'y'), recipe('r'), file('src'), build('x:do'), build('y:do'), joins('x:do', 'hasOutput', 'x'), joins('y:do', 'hasOutput', 'y'),
+      joins('x:do', 'hasInput', 'src'), joins('y:do', 'hasInput', 'src'), joins('r', 'generates', 'x'), joins('top', 'dependsOn', 'x', 'y', 'r'));
+    const on = (id: string): string[] => cardsOf(shared.kernel, [shared.node(id)])[0]!.map((at) => shared.cards().find((name) => shared.card(name).card === at)!);
+    assert.deepEqual(on('src'), ['x', 'y']);
+    assert.deepEqual(on('r'), ['r', 'x']);
+  });
+
+  it('the card of each element', () => {
+    assert.deepEqual(cardsOf(kernel, ['a-dev', 'a:do', 'idle', 'low'].map(node)).map((found) => found.map(nameOf)), [['a'], ['a'], [], ['low']]);
     assert.deepEqual(cardsOf(kernel, []), []);
   });
 
