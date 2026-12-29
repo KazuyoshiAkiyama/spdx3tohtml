@@ -999,6 +999,8 @@ header input[type="search"] {
 
 .impacts { padding: 12px 12px 0; }
 
+.impact-field { max-width: 100%; }
+
 .impact-field select { max-width: min(24rem, 100%); }
 
 .card-version, .card-counts, .card-note, .card-member-kind, .cards-unused { color: var(--muted); }
