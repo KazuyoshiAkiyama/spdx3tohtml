@@ -2,7 +2,7 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
-## 0.16.0 - 2026-12-29
+## 0.16.0 - 2026-12-30
 
 The package tree shows which packages the vulnerabilities of the document affect, and where the impact comes from.
 
