@@ -46,11 +46,12 @@ export function parseOpenVex(text: string, source: string): readonly VexStatemen
   const statements = isNode(data) && Array.isArray(data['statements']) ? data['statements'] : [];
   return statements.filter(isNode).map((item, at): VexStatement => {
     const named = isNode(item['vulnerability']) ? item['vulnerability'] : {};
-    if (str(named['name']) === '') throw new VexError(`${source}: not OpenVEX 0.2.x: statements.${at}.vulnerability.name is empty`);
+    const name = str(named['name']).trim();
+    if (name === '') throw new VexError(`${source}: not OpenVEX 0.2.x: statements.${at}.vulnerability.name is empty`);
     const products = Array.isArray(item['products']) ? item['products'].filter(isNode).map(product) : [];
     return {
       source,
-      vulnerability: str(named['name']),
+      vulnerability: name,
       aliases: strings(named['aliases']),
       status: item['status'] as VexStatus,
       products: products.length > 0 ? products : [{ label: '', purls: [] }],

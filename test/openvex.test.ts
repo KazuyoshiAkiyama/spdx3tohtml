@@ -25,6 +25,12 @@ function failure(text: string): string {
 }
 
 describe('the OpenVEX reader', () => {
+  it('reads the name of a vulnerability without outer blanks, and refuses a blank one', () => {
+    const named = (name: string): string => document([{ ...AFFECTED, vulnerability: { name } }]);
+    assert.equal(parseOpenVex(named(' CVE-2026-0001 '), 'a')[0]!.vulnerability, 'CVE-2026-0001');
+    assert.match(failure(named(' ')), /vulnerability\.name is empty/);
+  });
+
   it('turns a statement into the data that the page uses, and keeps the order', () => {
     const second = { vulnerability: { name: 'CVE-2026-0002' }, status: 'not_affected', justification: 'component_not_present' };
     assert.deepEqual(parseOpenVex(document([AFFECTED, second]), 'a.openvex.json'), [
