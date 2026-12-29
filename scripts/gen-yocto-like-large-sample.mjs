@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { entry, externalId, externalRef, hash, minutesAfter, sha256, sha512 } from './sample-parts.mjs';
 
-// Writes an invented cockpit image in the shape of an SBOM of Yocto, with what Yocto leaves out: links, hashes of packages, and times.
+// Writes the invented products of a car cockpit in the shape of an SBOM of Yocto, with what Yocto leaves out: links, hashes of packages, and times.
 const out = process.argv[2];
 if (!out) {
   console.error('usage: node scripts/gen-yocto-like-large-sample.mjs <output.json | ->');
@@ -268,7 +268,7 @@ const BUILD = {};
 // The packages of a recipe. The first one has its name.
 const PACKAGES = {};
 const INSTALLED = [];
-const INSTALLED_FILES = [];
+const FILES = new Map();
 for (const self of RECIPES.values()) {
   const { name, kind, layer, from, splits } = self;
   self.version ??= versionOf(name);
@@ -327,12 +327,12 @@ for (const self of RECIPES.values()) {
       name: path, software_fileKind: 'file', software_primaryPurpose: purpose, verifiedUsing: [hash('sha256', sha256(`${own}/${path}`))],
       ...kept('software_copyrightText', `${own}/${path}`, 0.35, copyright),
     }));
+    FILES.set(node, files);
     if (files.length > 0) relate(node, 'contains', files, { completeness: 'complete' });
     if (chance(`declared ${own}`) < 0.95) relate(node, 'hasDeclaredLicense', declared);
     if (chance(`concluded ${own}`) < 0.35) relate(node, 'hasConcludedLicense', self.license === 'MIT OR Apache-2.0' ? license('Apache-2.0') : declared);
     if (!['dev', 'dbg', 'doc'].includes(split)) {
       INSTALLED.push(node);
-      INSTALLED_FILES.push(...files);
     }
     return node;
   });
@@ -355,41 +355,68 @@ for (const { name, kind, needs, splits } of RECIPES.values()) {
 scoped(PACKAGES[INTERPRETER][0], 'dependsOn', [PACKAGES[INTERPRETER][1]], 'runtime');
 scoped(PACKAGES[INTERPRETER][0], 'hasOptionalDependency', PACKAGES[INTERPRETER].slice(2), 'runtime');
 
-// --- the image
+// --- the products, which are the roots of the document
 
 const HOST = element('software_Package', 'package/cockpit-build-host', {
   name: 'cockpit-build-host', summary: 'Container image that the Builds run in.', software_packageVersion: '13.2', software_primaryPurpose: 'container',
   software_packageUrl: `pkg:oci/cockpit-build-host@sha256:${sha256('cockpit-build-host@13.2')}?tag=13.2`, suppliedBy: ORG.meridian, verifiedUsing: [hash('sha256', sha256('cockpit-build-host@13.2'))],
 });
-const ROOTFS_STARTED = [...TIMES.values()].map(({ end }) => end).reduce((last, end) => (end > last ? end : last));
-const ROOTFS_ENDED = minutesAfter(ROOTFS_STARTED, 14);
-const IMAGE_ENDED = minutesAfter(ROOTFS_ENDED, 22);
-const ROOTFS = element('software_Package', 'rootfs/cockpit-image', { name: 'cockpit-image-rootfs', summary: 'Root file system of the image.', software_packageVersion: VERSION, software_primaryPurpose: 'archive', suppliedBy: ORG.meridian, builtTime: ROOTFS_ENDED, verifiedUsing: [hash('sha256', sha256('cockpit-image.rootfs.tar.zst'))] });
-const PRODUCT = element('software_Package', 'package/cockpit-image', {
-  name: 'Meridian Cockpit', summary: 'The software of an invented car cockpit.', software_packageVersion: VERSION, software_primaryPurpose: 'firmware', software_packageUrl: `pkg:generic/meridian-cockpit@${VERSION}`,
-  suppliedBy: ORG.meridian, originatedBy: [ORG.meridian], builtTime: IMAGE_ENDED, releaseTime: RELEASED, software_copyrightText: 'Copyright (c) 2026 Meridian Cockpit Example GmbH',
-  verifiedUsing: [hash('sha256', sha256('cockpit-image.update'))],
+
+// The packages that these recipes need at run time, with their own.
+function installedWith(names) {
+  const found = new Set(names);
+  for (const name of found) for (const [target, kind] of RECIPES.get(name).needs) if (KINDS[kind].relationships.some(([, scope]) => scope === 'runtime') && kind !== 'optional') found.add(target);
+  return [...found].flatMap((name) => PACKAGES[name].slice(0, name === INTERPRETER ? 2 : 1));
+}
+
+function productOf({ slug, name, summary, purpose, start, packages, holds = [], formats }) {
+  const rootfsEnd = minutesAfter(start, 14), end = minutesAfter(rootfsEnd, 22);
+  const rootfs = element('software_Package', `rootfs/${slug}`, { name: `${slug}-rootfs`, summary: `Root file system of ${name}.`, software_packageVersion: VERSION, software_primaryPurpose: 'archive', suppliedBy: ORG.meridian, builtTime: rootfsEnd, verifiedUsing: [hash('sha256', sha256(`${slug}.rootfs.tar.zst`))] });
+  const product = element('software_Package', `package/${slug}`, {
+    name, summary, software_packageVersion: VERSION, software_primaryPurpose: purpose, software_packageUrl: `pkg:generic/${name.toLowerCase().replaceAll(' ', '-')}@${VERSION}`,
+    suppliedBy: ORG.meridian, originatedBy: [ORG.meridian], builtTime: end, releaseTime: RELEASED, software_copyrightText: 'Copyright (c) 2026 Meridian Cockpit Example GmbH',
+    verifiedUsing: [hash('sha256', sha256(`${slug}.${formats.at(-1)}`))],
+  });
+  const build = (part, type, from, to) => element('build_Build', `build/${slug}-${part}`, { name: `${slug}:${type}`, build_buildType: `https://meridian.example.org/bitbake/${type.replaceAll(':', '/')}`, build_buildStartTime: from, build_buildEndTime: to, build_parameter: [entry('MACHINE', 'cockpit-arm64')] });
+  const rootfsBuild = build('rootfs', 'do_create_rootfs_spdx:rootfs', start, rootfsEnd);
+  const isIn = new Set(packages);
+  scoped(rootfsBuild, 'hasInput', packages, 'build', { completeness: 'complete' });
+  scoped(rootfsBuild, 'hasOutput', [rootfs], 'build', { completeness: 'complete' });
+  scoped(rootfsBuild, 'dependsOn', Object.keys(BUILD).filter((recipe) => PACKAGES[recipe].some((node) => isIn.has(node))).map((recipe) => BUILD[recipe]), 'build');
+  relate(rootfs, 'contains', packages.flatMap((node) => FILES.get(node)), { completeness: 'complete' });
+  relate(product, 'contains', [rootfs, ...holds.map((held) => held.product), ...packages], { completeness: 'complete' });
+  relate(product, 'hasDeclaredLicense', license(PROPRIETARY));
+  let last;
+  relate(product, 'hasDistributionArtifact', formats.map((suffix) => {
+    const file = element('software_File', `image/${slug}.${suffix}`, { name: `${slug}.${suffix}`, software_fileKind: 'file', software_primaryPurpose: suffix === 'sh' ? 'install' : 'diskImage', builtTime: end, verifiedUsing: [hash('sha256', sha256(`${slug}.${suffix}`))] });
+    last = build(suffix, `do_create_image_spdx:image_${suffix}`, rootfsEnd, end);
+    scoped(last, 'hasInput', [rootfs, ...holds.map((held) => held.product)], 'build', { completeness: 'complete' });
+    scoped(last, 'hasOutput', suffix === formats.at(-1) ? [file, product] : [file], 'build', { completeness: 'complete' });
+    scoped(last, 'dependsOn', [rootfsBuild, ...holds.map((held) => held.build)], 'build');
+    relate(last, 'usesTool', [TOOL.bake, TOOL.sbom]);
+    relate(last, 'hasHost', HOST);
+    relate(last, 'invokedBy', BUILDER);
+    return file;
+  }));
+  return { product, build: last, end };
+}
+
+const RECIPES_ENDED = [...TIMES.values()].map(({ end }) => end).reduce((last, end) => (end > last ? end : last));
+const groups = (...layers) => ['meridian-kernel', ...layers.map((layer) => `packagegroup-cockpit-${layer}`)];
+const RECOVERY = productOf({
+  slug: 'recovery-image', name: 'Meridian Recovery', summary: 'The small system that repairs the cockpit. The cockpit ships it, and workshops get it alone.', purpose: 'firmware', start: RECIPES_ENDED,
+  packages: installedWith(groups('storage')), formats: ['ext4'],
 });
-const build = (slug, type, start, end) => element('build_Build', `build/${slug}`, { name: `cockpit-image:${type}`, build_buildType: `https://meridian.example.org/bitbake/${type.replaceAll(':', '/')}`, build_buildStartTime: start, build_buildEndTime: end, build_parameter: [entry('MACHINE', 'cockpit-arm64')] });
-const ROOTFS_BUILD = build('rootfs', 'do_create_rootfs_spdx:rootfs', ROOTFS_STARTED, ROOTFS_ENDED);
-scoped(ROOTFS_BUILD, 'hasInput', INSTALLED, 'build', { completeness: 'complete' });
-scoped(ROOTFS_BUILD, 'hasOutput', [ROOTFS], 'build', { completeness: 'complete' });
-scoped(ROOTFS_BUILD, 'dependsOn', Object.values(BUILD), 'build');
-relate(ROOTFS, 'contains', INSTALLED_FILES, { completeness: 'complete' });
-relate(PRODUCT, 'contains', [ROOTFS, ...INSTALLED], { completeness: 'complete' });
-relate(PRODUCT, 'hasDeclaredLicense', license(PROPRIETARY));
-const IMAGES = ['ext4', 'wic', 'update'].map((suffix) => {
-  const image = element('software_File', `image/cockpit-image.${suffix}`, { name: `cockpit-image.${suffix}`, software_fileKind: 'file', software_primaryPurpose: 'diskImage', builtTime: IMAGE_ENDED, verifiedUsing: [hash('sha256', sha256(`cockpit-image.${suffix}`))] });
-  const made = build(`image-${suffix}`, `do_create_image_spdx:image_${suffix}`, ROOTFS_ENDED, IMAGE_ENDED);
-  scoped(made, 'hasInput', [ROOTFS], 'build', { completeness: 'complete' });
-  scoped(made, 'hasOutput', suffix === 'update' ? [image, PRODUCT] : [image], 'build', { completeness: 'complete' });
-  scoped(made, 'dependsOn', [ROOTFS_BUILD], 'build');
-  relate(made, 'usesTool', [TOOL.bake, TOOL.sbom]);
-  relate(made, 'hasHost', HOST);
-  relate(made, 'invokedBy', BUILDER);
-  return image;
-});
-relate(PRODUCT, 'hasDistributionArtifact', IMAGES);
+const WITH_HEADERS = [...RECIPES.values()].filter(({ kind, splits }) => kind !== 'native' && splits.includes('dev')).map(({ name }) => name);
+const PRODUCTS = [
+  productOf({ slug: 'cockpit-image', name: 'Meridian Cockpit', summary: 'The software of an invented car cockpit.', purpose: 'firmware', start: RECOVERY.end, packages: INSTALLED, holds: [RECOVERY], formats: ['ext4', 'wic', 'update'] }),
+  productOf({ slug: 'cluster-image', name: 'Meridian Cluster', summary: 'The software of the instrument cluster, which shares its packages with the cockpit.', purpose: 'firmware', start: RECIPES_ENDED, packages: installedWith(groups('graphics', 'interface')), formats: ['wic', 'update'] }),
+  RECOVERY,
+  productOf({
+    slug: 'cockpit-sdk', name: 'Meridian Cockpit SDK', summary: 'Headers and libraries for programs of the cockpit.', purpose: 'install', start: RECIPES_ENDED,
+    packages: [...WITH_HEADERS.map((name) => PACKAGES[name][1 + RECIPES.get(name).splits.indexOf('dev')]), ...installedWith(WITH_HEADERS)], formats: ['sh'],
+  }),
+].map(({ product }) => product);
 
 // --- the security statements
 
@@ -424,8 +451,8 @@ VULNERABILITIES.forEach(({ number, statements }, index) => {
 });
 
 const profileConformance = ['core', 'software', 'simpleLicensing', 'build', 'security'];
-const SBOM = element('software_Sbom', 'sbom', { name: `Meridian Cockpit ${VERSION} SBOM`, software_sbomType: ['build'], profileConformance, rootElement: [PRODUCT] });
-element('SpdxDocument', 'document', { name: `Meridian Cockpit ${VERSION}`, summary: 'A synthetic image of many recipes, in the shape of an SBOM of Yocto.', comment: 'Generated by scripts/gen-yocto-like-large-sample.mjs. Nothing in it describes real software or a real vulnerability.', profileConformance, dataLicense: license('CC0-1.0'), rootElement: [SBOM] });
+const SBOM = element('software_Sbom', 'sbom', { name: `Meridian Cockpit ${VERSION} SBOM`, software_sbomType: ['build'], profileConformance, rootElement: PRODUCTS });
+element('SpdxDocument', 'document', { name: `Meridian Cockpit ${VERSION}`, summary: 'Four synthetic products of one set of recipes, in the shape of an SBOM of Yocto.', comment: 'Generated by scripts/gen-yocto-like-large-sample.mjs. Nothing in it describes real software or a real vulnerability.', profileConformance, dataLicense: license('CC0-1.0'), rootElement: [SBOM] });
 
 const text = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph });
 if (out === '-') process.stdout.write(text);

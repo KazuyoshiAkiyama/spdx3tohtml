@@ -47,6 +47,14 @@ describe('Yocto-like large sample', () => {
     assert.ok(inCycle.length >= 30, `${inCycle.length} packages in a cycle`);
   });
 
+  it('has several root packages, which share packages, and one of them is inside another', () => {
+    const roots = graph.find((obj) => obj['type'] === 'software_Sbom')?.['rootElement'] as string[];
+    const contains = new Map(roots.map((root) => [root, new Set(pairs(['contains']).filter(([from]) => from === root).map(([, to]) => to))]));
+    assert.equal(roots.length, 4);
+    for (const root of roots) for (const other of roots) if (root !== other) assert.ok([...contains.get(root)!].filter((node) => contains.get(other)!.has(node)).length >= 5, `${root} and ${other}`);
+    assert.deepEqual(roots.filter((root) => roots.some((other) => contains.get(other)!.has(root))).map((root) => root.split('/').at(-1)), ['recovery-image']);
+  });
+
   it('has recipes of one and of many packages, each VEX status, and names beyond ASCII', () => {
     const packages = graph.filter((obj) => obj['relationshipType'] === 'generates').map((obj) => endpoints(obj).to.length);
     assert.ok(packages.includes(1) && Math.max(...packages) >= 40);

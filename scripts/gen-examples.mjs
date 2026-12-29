@@ -27,7 +27,7 @@ export const GROUPS = [
 const DOCUMENTS = [
   { fixture: 'yocto-like-sample', text: 'A synthetic firmware product of about 1,000 objects, with an element of every class that the page creates' },
   { fixture: 'incomplete-sample', text: 'A synthetic document of 22 objects that fails validation, to show how the page reports problems' },
-  { fixture: GENERATED, text: 'A synthetic image of 400 recipes in about 10,000 objects, with shared and circular dependencies, links, and vulnerabilities, to show how the page handles a large document. The file is about 3 MB. Without a GPU, its Full graph takes a long time to draw' },
+  { fixture: GENERATED, text: 'Four synthetic products of 400 recipes in about 10,000 objects, which are the roots of the document, with shared and circular dependencies, links, and vulnerabilities, to show how the page handles a large document. The file is about 3 MB. Without a GPU, its Full graph takes a long time to draw' },
 ];
 
 const LANGUAGES = [
