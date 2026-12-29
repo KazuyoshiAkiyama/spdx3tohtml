@@ -148,14 +148,14 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   });
 
   // Shows how far a vulnerability reaches. `key` is that of the button to which the focus returns.
-  const chooseVulnerability = (name: string, key?: string): void => redrawing(() => {
-    impacts.choose(name);
+  const chooseVulnerability = (group: string, key?: string): void => redrawing(() => {
+    impacts.choose(group);
     const [first] = openSources();
     if (first !== undefined) page.afterDrawing(() => rows.get(first)?.scrollIntoView({ block: 'nearest' }));
     detailsKey = '';
     if (key !== undefined) page.afterDrawing(() => detailsHost.querySelector<HTMLElement>(`[data-role="card-vulnerability-range"][data-key="${key}"]`)?.focus());
   })();
-  const impacts = cardImpacts(page, impactHost, (name) => chooseVulnerability(name));
+  const impacts = cardImpacts(page, impactHost, (group) => chooseVulnerability(group));
 
   const focusRow = (path: string): void => page.afterDrawing(() => rows.get(path)?.focus());
   const redrawing = (change: () => void): (() => void) => drawing(() => {
@@ -337,7 +337,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     page.showView('table');
   });
 
-  function vulnerabilityRow({ key, label, status, justification, impact, name }: Vulnerability): HTMLElement {
+  function vulnerabilityRow({ key, group, label, status, justification, impact, name }: Vulnerability): HTMLElement {
     const made = el(owner, 'li', { dataRole: 'card-vulnerability' }), what = el(owner, 'span', { className: 'card-member-name', text: label });
     if (status) {
       const badge = el(owner, 'span', { className: 'impact', text: status });
@@ -345,7 +345,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       what.append(' ', badge);
     }
     if (justification !== '') what.append(el(owner, 'span', { className: 'card-member-note', text: justification }));
-    const isChosen = impacts.chosen() === label, range = action(owner, 'card-vulnerability-range', say('impactShow'), () => chooseVulnerability(isChosen ? '' : label, key), 'link');
+    const isChosen = impacts.chosen() === group, range = action(owner, 'card-vulnerability-range', say('impactShow'), () => chooseVulnerability(isChosen ? '' : group, key), 'link');
     range.setAttribute('aria-pressed', String(isChosen));
     range.setAttribute('aria-label', `${say('impactShow')}: ${label}`);
     range.dataset['key'] = key;

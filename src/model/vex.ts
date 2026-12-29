@@ -58,6 +58,8 @@ type Product = { kind: 'element'; index: number } | { kind: 'external'; id: stri
 
 export interface Finding {
   key: string;
+  // The same for all findings of one vulnerability, and of no other. An edit that leaves the vulnerabilities keeps it.
+  group: string;
   vulnerability: string;
   element: number | null;
   product: Product | null;
@@ -282,12 +284,15 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]):
 
   const findings: Finding[] = [];
   const tally = new Map<number, Map<VexStatus, number>>();
+  const sameLabel = new Map<string, number>();
   for (const group of groups) {
+    const nth = (sameLabel.get(group.label) ?? 0) + 1, id = `${nth} ${group.label}`;
+    sameLabel.set(group.label, nth);
     const pairs = [...group.pairs.values()];
     const paired = new Set(pairs.map((pair) => pair.element));
     const alone = group.elements.filter((element) => !paired.has(element)).map((element): Pair => ({ element, product: null, claims: [], assessments: [] }));
     for (const { element, product, claims, assessments } of [...pairs, ...alone]) {
-      findings.push({ key: String(findings.length), vulnerability: labels.get(element ?? -1) ?? group.label, element, product, claims, assessments });
+      findings.push({ key: String(findings.length), group: id, vulnerability: labels.get(element ?? -1) ?? group.label, element, product, claims, assessments });
       const last = claims.at(-1);
       if (product?.kind !== 'element' || !last) continue;
       const existing = tally.get(product.index) ?? new Map<VexStatus, number>();

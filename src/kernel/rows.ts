@@ -20,8 +20,8 @@ interface Part {
 
 // The cells that TypeScript computes: two columns of the packages, by element, and those of a finding, by its number. A finding has no product here if the product is a link to an element.
 export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>> & { finding(at: number): Cells; readonly flaws: ReadonlyMap<number, readonly Flaw[]> };
-// A finding of an element. `key` names its row, and `label` the vulnerability.
-export interface Flaw { key: string; label: string; status?: VexStatus; justification: string }
+// A finding of an element. `key` names its row, `group` the vulnerability, and `label` is the name of the vulnerability.
+export interface Flaw { key: string; group: string; label: string; status?: VexStatus; justification: string }
 
 const SUMMARY_KEYS = ['summary', 'statement', 'description', 'comment'];
 export const SCOPE_TABS: readonly TabId[] = ['packages', 'files', 'licenses'];
@@ -159,11 +159,11 @@ function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of
   const found = vexFindings(document, statements);
   const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
   const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
-  const flaws = new Map(Array.from(byProduct, ([index, own]) => [index, own.map(({ key, vulnerability, claims }): Flaw => {
+  const flaws = new Map(Array.from(byProduct, ([index, own]) => [index, own.map(({ key, group, vulnerability, claims }): Flaw => {
     const last = claims.at(-1);
-    return { key, label: vulnerability, ...(last && { status: last.status }), justification: last?.justification ?? '' };
+    return { key, group, label: vulnerability, ...(last && { status: last.status }), justification: last?.justification ?? '' };
   })]));
-  const labels = (index: number) => (flaws.get(index) ?? []).map(({ justification: _, ...label }) => label);
+  const labels = (index: number) => (flaws.get(index) ?? []).map(({ key, label, status }) => ({ key, label, ...(status === undefined ? {} : { status }) }));
   const pairs = found.findings.map(({ element, product }) => [element === null ? NONE : word(nodes, element), product?.kind === 'element' ? word(nodes, product.index) : NONE] as const);
   // `given` is kept for each version, and would keep all elements if a function in here named them.
   const rows = found.findings.map(cellsOfFinding(graphOf(document)));
