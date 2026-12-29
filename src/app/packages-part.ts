@@ -87,7 +87,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     leave();
     const { shown, top } = left.get(item.node) ?? { shown: { ...FIRST_SHOWN }, top: 0 };
     page.afterDrawing(() => { detailsHost.scrollTop = top; });
-    chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, reaching: impacts.reaching(item.card), shown };
+    chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, reaching: impacts.onlyFromBelow(item.card), shown };
   }
 
   // Opens the cards above a card. The way ends with the card.
@@ -147,11 +147,14 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return openAbove(listOf(way), way).path;
   });
 
+  function keepReachingShown({ shown, reaching }: { shown: Record<Part, number>; reaching: Reaching[] }, key: string | undefined): void {
+    shown.reaching = Math.max(shown.reaching, reaching.findIndex(({ flaw }) => flaw.key === key) + 1);
+  }
+
   // Shows how far a vulnerability reaches. `key` is that of the button to which the focus returns.
   const chooseVulnerability = (group: string, key?: string): void => redrawing(() => {
     impacts.choose(group);
-    // The chosen one was first in its list, and its place can be behind the lines that are shown.
-    if (chosen) chosen.shown.reaching = Math.max(chosen.shown.reaching, chosen.reaching.findIndex(({ flaw }) => flaw.key === key) + 1);
+    if (chosen) keepReachingShown(chosen, key);
     const [first] = openSources();
     if (first !== undefined) page.afterDrawing(() => rows.get(first)?.scrollIntoView({ block: 'nearest' }));
     detailsKey = '';
@@ -348,10 +351,9 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return made;
   }
 
-  // A vulnerability of a card below, with the way there.
-  const reachingRow = (card: number) => ({ flaw: { group, label, impact, key }, from: [nearest, ...others] }: Reaching): HTMLElement => {
-    const made = el(owner, 'li', { dataRole: 'card-reaching' }), what = el(owner, 'span', { className: 'card-member-name', text: `${label} ` }), way = wayDown(side, card, nearest!);
-    const badge = el(owner, 'span', { className: 'impact', text: say(IMPACT_LABEL[impact]) }), go = action(owner, 'card-reaching-card', say('tieCard'), () => showCard(impacts.nodeOf(nearest!)), 'link');
+  const reachingRow = (card: number) => ({ flaw: { group, label, impact, key }, nearestWorst, others }: Reaching): HTMLElement => {
+    const made = el(owner, 'li', { dataRole: 'card-reaching' }), what = el(owner, 'span', { className: 'card-member-name', text: `${label} ` }), way = wayDown(side, card, nearestWorst);
+    const badge = el(owner, 'span', { className: 'impact', text: say(IMPACT_LABEL[impact]) }), go = action(owner, 'card-reaching-card', say('tieCard'), () => showCard(impacts.nodeOfSpreading(nearestWorst)), 'link');
     badge.dataset['impact'] = impact;
     go.setAttribute('aria-label', `${say('tieCard')}: ${way.at(-1)}`);
     what.append(badge, el(owner, 'span', { className: 'card-member-note', text: [way.join(' → '), ...(others.length > 0 ? [say('impactOthers', { count: others.length })] : [])].join('\n') }));

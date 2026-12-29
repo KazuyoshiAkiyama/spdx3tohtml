@@ -16,10 +16,18 @@ export const IMPACT_LABEL: Record<Mark, CopyKey> = {
 // A vulnerability of the element `node`.
 export interface CardFlaw extends Flaw { node: number; impact: Impact }
 
-// A vulnerability that can reach a card from one below it: `from` has all of them, first the nearest one where it is most severe.
-export interface Reaching { flaw: CardFlaw; from: number[] }
+export interface Reaching { flaw: CardFlaw; nearestWorst: number; others: number[] }
 
 const severity = ({ impact }: { impact: Impact }): number => IMPACTS.indexOf(impact);
+
+function worstOfEach(flaws: readonly CardFlaw[]): CardFlaw[] {
+  const worst = new Map<string, CardFlaw>();
+  for (const flaw of flaws) {
+    const known = worst.get(flaw.group);
+    if (!known || severity(flaw) < severity(known)) worst.set(flaw.group, flaw);
+  }
+  return [...worst.values()];
+}
 
 export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (group: string) => void) {
   const { side, edits } = page, owner = host.ownerDocument;
@@ -42,30 +50,26 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   let options = new Map<string, HTMLOptionElement>(), optionsLang = '';
   let present = new Set<Impact>(), all = new Map<number, CardFlaw[]>();
 
-  // The cards with an own vulnerability that spreads, with their elements and names, and for each card on the screen those that it leads to, the nearest first.
-  // Each vulnerability of a card is there once, with its most severe impact.
-  let spreading = new Map<number, CardFlaw[]>(), named = new Map<number, { node: number; name: string }>(), below = new Map<number, number[]>();
-  // What the cards on the screen say about those below them, while no vulnerability is chosen.
+  let spreading = new Map<number, CardFlaw[]>(), named = new Map<number, { node: number; name: string }>(), spreadingBelow = new Map<number, number[]>();
   let summaries = new Map<number, { worst: Impact; count: number; from: number[] } | null>();
 
   function look(cards: readonly number[]): void {
-    const missing = cards.filter((card) => !below.has(card));
+    const missing = cards.filter((card) => !spreadingBelow.has(card));
     if (missing.length === 0 || spreading.size === 0) return;
-    for (const [at, found] of cardsBelow(side, missing, [...spreading.keys()]).entries()) below.set(missing[at]!, found);
+    for (const [at, found] of cardsBelow(side, missing, [...spreading.keys()]).entries()) spreadingBelow.set(missing[at]!, found);
   }
 
-  // One for each vulnerability, without those that the card has itself.
-  function reaching(card: number): Reaching[] {
+  function onlyFromBelow(card: number): Reaching[] {
     look([card]);
     const own = new Set(spreading.get(card)?.map(({ group }) => group)), found = new Map<string, Reaching>();
-    for (const from of below.get(card) ?? []) {
+    for (const from of spreadingBelow.get(card) ?? []) {
       for (const flaw of spreading.get(from)!) {
         const known = found.get(flaw.group);
         if (known && severity(flaw) < severity(known.flaw)) {
-          known.flaw = flaw;
-          known.from.unshift(from);
-        } else if (known) known.from.push(from);
-        else if (!own.has(flaw.group)) found.set(flaw.group, { flaw, from: [from] });
+          known.others.unshift(known.nearestWorst);
+          Object.assign(known, { flaw, nearestWorst: from });
+        } else if (known) known.others.push(from);
+        else if (!own.has(flaw.group)) found.set(flaw.group, { flaw, nearestWorst: from, others: [] });
       }
     }
     return [...found.values()].sort((a, b) => severity(a.flaw) - severity(b.flaw));
@@ -74,8 +78,8 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   function summary(card: number): { worst: Impact; count: number; from: number[] } | null {
     let known = summaries.get(card);
     if (known === undefined) {
-      const all = reaching(card), worst = all[0]?.flaw.impact, those = all.filter(({ flaw }) => flaw.impact === worst);
-      known = worst === undefined ? null : { worst, count: those.length, from: [...new Set(those.flatMap(({ from }) => from))] };
+      const all = onlyFromBelow(card), worst = all[0]?.flaw.impact, those = all.filter(({ flaw }) => flaw.impact === worst);
+      known = worst === undefined ? null : { worst, count: those.length, from: [...new Set(those.flatMap(({ nearestWorst, others }) => [nearestWorst, ...others]))] };
       summaries.set(card, known);
     }
     return known;
@@ -120,9 +124,8 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   }
 
   return {
-    choose, sources, look, reaching,
-    // The element that stands for a card with a vulnerability that spreads.
-    nodeOf: (card: number): number => named.get(card)!.node,
+    choose, sources, look, onlyFromBelow,
+    nodeOfSpreading: (card: number): number => named.get(card)!.node,
     chosen: (): string => chosen,
     // The vulnerabilities of a card, the most severe first.
     of: (card: number): CardFlaw[] => [...all.get(card) ?? []].sort((a, b) => severity(a) - severity(b)),
@@ -146,12 +149,12 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
         }
       }
       spreading = new Map([...all].flatMap(([card, own]) => {
-        const those = own.filter(({ impact }) => spreads(impact)).sort((a, b) => severity(b) - severity(a));
-        return those.length === 0 ? [] : [[card, [...new Map(those.map((one) => [one.group, one])).values()]]];
+        const those = worstOfEach(own.filter(({ impact }) => spreads(impact)));
+        return those.length === 0 ? [] : [[card, those]];
       }));
       const cardsOfThem = [...spreading.keys()];
       named = new Map(cardsNamed(side, cardsOfThem).map((one, at) => [cardsOfThem[at]!, one]));
-      below = new Map();
+      spreadingBelow = new Map();
       summaries = new Map();
       present = new Set([...all.values()].flat().map(({ impact }) => impact));
       choose(wanted);
@@ -162,7 +165,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
       const mark = isReached ? 'reached' : worst;
       if (mark !== undefined) box.dataset['impact'] = mark;
       if (isReached) {
-        const from = below.get(card)!.filter((one) => byGroup.get(chosen)!.get(one)?.some(spreads));
+        const from = spreadingBelow.get(card)!.filter((one) => byGroup.get(chosen)!.get(one)?.some(spreads));
         box.append(chip('reached', say('impactReachedFrom', { from: origin(from) })));
       }
       if (worst !== undefined) box.append(chip(worst, chosen === '' ? `${say(IMPACT_LABEL[worst])} ${new Set(flaws.flatMap(({ impact, group }) => (impact === worst ? [group] : []))).size}` : undefined));
