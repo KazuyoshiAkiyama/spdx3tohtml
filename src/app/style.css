@@ -1008,6 +1008,8 @@ header input[type="search"] {
   font-size: 0.85em;
 }
 
+.impacts [data-role="impacts-outside"] { color: var(--muted); }
+
 .cards-more, .link { color: var(--accent); }
 
 .cards-outside { font-weight: 650; }

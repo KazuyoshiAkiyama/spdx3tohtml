@@ -676,6 +676,15 @@ describe('the colors of the vulnerabilities', () => {
     assert.deepEqual(impacts(page), { image: undefined, app: 'fixed', ssl: 'fixed' });
   });
 
+  it('say how many vulnerabilities are on no card, and lead to their table', () => {
+    const page = open(documentOf([...GRAPH, flaw('CVE-1'), says('Affected', 'CVE-1', 'affects', 'idle'), flaw('CVE-2')], 'image'));
+    assert.equal(page.find('[data-role="impacts-outside"]').textContent, 'Vulnerabilities on no card: 2');
+    assert.equal(page.find('.impact-field').hidden, true);
+    page.click('button[data-role="impacts-to-table"]');
+    assert.equal(page.shown(), 'table');
+    assert.ok(page.root.querySelector('[data-role="tab"][data-tab="vulnerabilities"][aria-selected="true"]'));
+  });
+
   it('are not there without vulnerabilities', () => {
     assert.equal(open().find('[data-role="impacts"]').hidden, true);
   });

@@ -19,7 +19,8 @@ interface Part {
 }
 
 // The cells that TypeScript computes: two columns of the packages, by element, and those of a finding, by its number. A finding has no product here if the product is a link to an element.
-export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>> & { finding(at: number): Cells; readonly flaws: ReadonlyMap<number, readonly Flaw[]> };
+export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>> & { finding(at: number): Cells; readonly flaws: ReadonlyMap<number, readonly Flaw[]>; readonly flawCount: number };
+// `flawCount` is the number of vulnerabilities, also of those of no element.
 // A finding of an element. `key` names its row, `group` the vulnerability, and `label` is the name of the vulnerability.
 export interface Flaw { key: string; group: string; label: string; status?: VexStatus; justification: string }
 
@@ -181,7 +182,7 @@ function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of
     })),
   ];
   giveCells(side, pairs, cells, of);
-  return { ...part, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]!, flaws } };
+  return { ...part, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]!, flaws, flawCount: new Set(found.findings.map(({ group }) => group)).size } };
 }
 
 // The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph. Only statements need the packages.

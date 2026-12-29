@@ -1,5 +1,5 @@
 // The colors of the package tree: what the vulnerabilities mean for each card, and how far the chosen one reaches.
-import { el, selectedOption } from './dom.ts';
+import { action, el, selectedOption } from './dom.ts';
 import { text, type CopyKey } from './i18n.ts';
 import type { PageContext } from './page-context.ts';
 import { impactOf, IMPACTS, mostSevere, spreads, type Impact } from '../model/impact.ts';
@@ -21,7 +21,11 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   const field = el(owner, 'label', { className: 'impact-field' }), title = el(owner, 'span'), select = el(owner, 'select', { dataRole: 'impact-choice' });
   const legend = el(owner, 'span', { className: 'impact-legend', dataRole: 'impact-legend' });
   field.append(title, select);
-  host.append(field, legend);
+  const outside = el(owner, 'span', { dataRole: 'impacts-outside' }), toTable = action(owner, 'impacts-to-table', '', page.user(() => {
+    page.send({ type: 'tab', tab: 'vulnerabilities' });
+    page.showView('table');
+  }), 'link');
+  host.append(field, legend, outside, toTable);
   select.addEventListener('change', () => onChoose(selectedOption(select)?.value ?? ''));
 
   // The impacts of each vulnerability by card, under its `group`.
@@ -44,7 +48,12 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   function drawOptions(): void {
     const found = Array.from(byGroup, ([group, { label, cards }]) => ({ group, label, impact: mostSevere([...cards.values()].flat())! }));
     found.sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact) || (a.label < b.label ? -1 : 1));
-    host.hidden = found.length === 0;
+    const rest = edits.given().flawCount - found.length;
+    host.hidden = found.length + rest === 0;
+    field.hidden = found.length === 0;
+    outside.hidden = toTable.hidden = rest === 0;
+    outside.textContent = say('impactOutside', { count: rest });
+    toTable.textContent = say('impactToTable');
     title.textContent = say('tabVulnerabilities');
     const labels = [['', say('impactAll', { count: found.length })], ...found.map(({ group, label, impact }) => [group, `${label} · ${say(LABEL[impact])}`])] as const;
     options = new Map(labels.map(([group, label]) => {
