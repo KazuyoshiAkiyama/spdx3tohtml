@@ -455,6 +455,12 @@ describe('questions about many cards', () => {
     assert.deepEqual(above(), []);
   });
 
+  it('also through a container that has no card', () => {
+    const nested = opened(root('image'), packages('image', 'top', 'bundle', 'inner', 'made'), joins('image', 'dependsOn', 'top', 'made'), joins('top', 'contains', 'bundle'), joins('bundle', 'contains', 'inner'), joins('bundle', 'generates', 'made'));
+    assert.equal(nested.cards().includes('bundle'), false);
+    assert.deepEqual(cardsAbove(nested.kernel, [nested.card('inner').card]), ['image', 'top', 'inner'].map((name) => nested.card(name).card).sort((a, b) => a - b));
+  });
+
   it('also the cards that contain one and are no root', () => {
     for (const type of ['dependsOn', 'contains']) {
       const nested = opened(root('image'), packages('image', 'bundle', 'inner'), joins('image', type, 'bundle'), joins('bundle', 'contains', 'inner'));

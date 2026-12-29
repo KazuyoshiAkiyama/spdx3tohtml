@@ -542,20 +542,20 @@ extern "C" fn cards_above() {
     answer_input(|cards, _, input| {
         let children = cards.tree.children.iter();
         let mut parents: Pairs = children.map(|&(card, child)| (child, card)).collect();
-        // The tree has only what the roots contain.
+        // The tree has only what the roots contain. A package without a card has a place after the cards, because it can contain one and be in another one.
+        let end = cards.cards.len() as u32;
+        let place = |node: u32| match cards.card_of[node as usize] {
+            NONE => end + node,
+            card => card,
+        };
         let holders = cards.holders.iter();
-        let holders = holders.map(|&(inner, holder)| {
-            (
-                cards.card_of[inner as usize],
-                cards.card_of[holder as usize],
-            )
-        });
-        parents.extend(holders.filter(|&(inner, holder)| inner != NONE && holder != NONE));
+        parents.extend(holders.map(|&(inner, holder)| (place(inner), place(holder))));
         parents.sort_unstable();
         let mut above = BTreeSet::new();
         for card in words_of(input) {
             walk(card, &mut above, &|card| joined_to(&parents, card));
         }
+        above.retain(|&card| card < end);
         format!("{:?}", Vec::from_iter(above))
     })
 }
