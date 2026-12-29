@@ -100,13 +100,13 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
       choose(wanted);
     },
     mark(card: number, box: HTMLElement): void {
-      const own = chosen === '' ? all.get(card)?.map(({ impact }) => impact) ?? [] : byGroup.get(chosen)?.get(card) ?? [], worst = mostSevere(own);
+      const flaws = (all.get(card) ?? []).filter(({ group }) => chosen === '' || group === chosen), worst = mostSevere(flaws.map(({ impact }) => impact));
       const isReached = reached.has(card) && (worst === undefined || !spreads(worst));
       const mark = isReached ? 'reached' : worst;
       if (mark === undefined) return;
       box.dataset['impact'] = mark;
       if (isReached) box.append(chip('reached'));
-      if (worst !== undefined) box.append(chip(worst, chosen === '' ? own.filter((impact) => impact === worst).length : undefined));
+      if (worst !== undefined) box.append(chip(worst, chosen === '' ? new Set(flaws.flatMap(({ impact, group }) => (impact === worst ? [group] : []))).size : undefined));
     },
     draw(): void {
       if (optionsLang !== page.lang()) drawOptions();

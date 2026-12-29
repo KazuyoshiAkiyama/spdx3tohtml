@@ -667,6 +667,11 @@ describe('the colors of the vulnerabilities', () => {
     assert.match(page.find('[data-role="card-vulnerability"]').textContent!, /^CVE-1 affectedsrc · Sources/);
   });
 
+  it('count a vulnerability of several packages of a card once', () => {
+    const page = open(documentOf([...GRAPH, flaw('CVE-1'), flaw('CVE-2'), says('Affected', 'CVE-1', 'affects', 'ssl'), says('Affected', 'CVE-1', 'affects', 'libssl3'), says('Affected', 'CVE-2', 'affects', 'ssl')], 'image'));
+    assert.match(page.row('ssl').textContent!, /affected 2$/);
+  });
+
   it('have one choice for each vulnerability, whatever its names', () => {
     const named = (id: string, name: string, more: Item = {}): Item => ({ ...flaw(id), name, ...more }), cve = [{ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2024-1111' }];
     const page = open(documentOf([...GRAPH, named('v1', 'CVE-2024-1111'), named('v2', 'GHSA-x', { externalIdentifier: cve }), named('v3', 'overflow'), named('v4', 'overflow'),
