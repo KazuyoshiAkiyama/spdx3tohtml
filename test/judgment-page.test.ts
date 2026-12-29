@@ -197,6 +197,46 @@ describe('the judgment of a row in the package tree', () => {
   });
 });
 
+describe('the details of a vulnerability', () => {
+  const REST = joins('v1', 'hasAssessmentFor', ['lib'], { type: 'security_CvssV3VulnAssessmentRelationship', security_score: 9.8, security_severity: 'critical', security_vectorString: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' });
+  const details = (hash: string, extra: Partial<MountOptions> = {}) => open(documentOf(joins('v1', 'affects', ['lib', 'util'], AFFECTED), REST), VEX, { nav: fakeHistory(`#el=${encodeURIComponent(NS + hash)}`).host, ...extra });
+  const packages = (page: ReturnType<typeof open>): string[] => page.texts('[data-role="details-packages"] .card-member-name');
+
+  it('list its packages, of which each changes alone, and leave the score as it is', async () => {
+    const page = details('v1');
+    assert.deepEqual(packages(page), ['lib affected', 'util affected']);
+    page.press('Edit judgment: util');
+    assert.equal(page.find('#judgment-title').textContent, 'CVE-2026-0001 in util');
+    page.choose('status', 'fixed');
+    page.save();
+    assert.deepEqual(packages(page), ['lib affected', 'util fixed']);
+    const saved = await page.json();
+    isValid(saved);
+    assert.deepEqual(assessments(saved), ['Affected lib', 'Fixed util']);
+    assert.equal(JSON.stringify(graphOf(saved).find((one) => one['spdxId'] === REST['spdxId'])), JSON.stringify(REST));
+  });
+
+  it('add a package that is not in the list, which a search finds', () => {
+    const page = details('v1');
+    page.press('Add judgment');
+    assert.deepEqual(page.texts('[data-role="judgment-choice"] option'), [`app (${NS}app)`]);
+    page.choose('choice', `app (${NS}app)`);
+    page.save();
+    assert.deepEqual(packages(page).sort(), ['app under_investigation', 'lib affected', 'util affected']);
+    const other = details('v2');
+    other.press('Add judgment');
+    other.write('search', 'LI');
+    other.root.querySelector('[data-role="judgment-search"]')!.dispatchEvent(new globalThis.document.defaultView!.Event('input'));
+    assert.deepEqual(other.texts('[data-role="judgment-choice"] option'), [`lib (${NS}lib)`]);
+  });
+
+  it('show the list without a button on a page without Edit mode, and none for a package', () => {
+    const page = details('v1', { parts: pageParts({ edit: false }) });
+    assert.deepEqual([packages(page).length, page.root.querySelector('[data-role="details-judge"], [data-role="details-add-judgment"]')], [2, null]);
+    assert.equal(details('lib').root.querySelector('[data-role="details-packages"]'), null);
+  });
+});
+
 describe('who can judge', () => {
   it('sees in View mode how to start, and no dialog', () => {
     const page = open(SAMPLE, VEX, { mode: 'view' });

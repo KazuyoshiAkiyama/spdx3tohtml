@@ -4,7 +4,9 @@ import { propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import type { Inspected } from '../model/inspect.ts';
 import { parseExactJson, type Json } from '../model/json.ts';
 import { nodeShape } from '../model/presentation.ts';
+import { impactOf } from '../model/impact.ts';
 import { nodeLabel } from '../model/tabs.ts';
+import type { Statement } from '../model/vex.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
 import type { ListedText } from '../model/license-texts.ts';
 import type { DiffLine } from '../model/diff.ts';
@@ -14,7 +16,7 @@ import { familyColor } from './theme.ts';
 import { text } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { iconButton } from './icons.ts';
-import { button, el } from './dom.ts';
+import { action, button, el } from './dom.ts';
 import { goToControl, nodeControls, type NodeActions, type NodeHandlers, type RelatedElements } from './node-actions.ts';
 import { emptyValue, profileFields, type ClassProperty } from '../model/catalog.ts';
 import { shapeIcon } from './shapes.ts';
@@ -37,9 +39,20 @@ interface DetailsHandlers {
   select(index: number): void;
 }
 
+// A package with the vulnerability that the panel shows. Without `judge`, no assessment can be about the two alone.
+export interface JudgedPackage {
+  node: number;
+  name: string;
+  said: Statement | undefined;
+  judge: (() => void) | undefined;
+}
+
 // Only a document that is in memory as a whole can answer these.
 interface DetailsExtras {
   changes: readonly DiffLine[];
+  // Of a vulnerability.
+  packages: readonly JudgedPackage[];
+  addJudgment: (() => void) | undefined;
   copyOf?(index: number): string;
   warning(index: number): string;
   taken(id: string, index: number): boolean;
@@ -98,6 +111,7 @@ export function renderDetails(
     part.append(el(owner, 'h3', { text: text(lang, 'changeList') }), list);
     section.append(part);
   }
+  if (extras.packages.length > 0 || extras.addJudgment) section.append(...packageList(owner, extras, lang));
   if (licenses.length > 0) section.append(licenseList(owner, licenses, lang, handlers.select));
   const onGraph = handlers.graph;
   if (onGraph) {
@@ -187,6 +201,32 @@ function listedTextPart(owner: Document, { license, version, text: content }: Li
   body.setAttribute('aria-label', title);
   part.append(el(owner, 'h3', { text: title }), source, body);
   return part;
+}
+
+function packageList(owner: Document, { packages, addJudgment }: Pick<DetailsExtras, 'packages' | 'addJudgment'>, lang: Lang): HTMLElement[] {
+  const list = el(owner, 'ul', { className: 'details-packages', dataRole: 'details-packages' }), made: HTMLElement[] = [el(owner, 'h3', { text: text(lang, 'judgmentPackages') }), list];
+  for (const { node, name, said, judge } of packages) {
+    const row = el(owner, 'li'), what = el(owner, 'span', { className: 'card-member-name', text: name });
+    if (said) {
+      const badge = el(owner, 'span', { className: 'impact', text: said.status });
+      badge.dataset['impact'] = impactOf(said.status, said.justification);
+      what.append(' ', badge);
+    }
+    row.append(what);
+    if (judge) {
+      const edit = action(owner, 'details-judge', text(lang, 'judge'), judge, 'link');
+      edit.dataset['node'] = String(node);
+      edit.setAttribute('aria-label', `${text(lang, 'judge')}: ${name}`);
+      row.append(edit);
+    }
+    list.append(row);
+  }
+  if (addJudgment) {
+    const actions = el(owner, 'div', { className: 'details-actions' });
+    actions.append(action(owner, 'details-add-judgment', text(lang, 'addJudgment'), addJudgment));
+    made.push(actions);
+  }
+  return made;
 }
 
 function licenseList(owner: Document, notes: readonly LicenseNote[], lang: Lang, onSelect: (index: number) => void): HTMLElement {

@@ -1,6 +1,6 @@
 // The details panel of the page: what it asks for the selected element, and the edits of its fields.
 import { consequenceText } from './delete-dialog.ts';
-import { focusField, renderDetails } from './details-panel.ts';
+import { focusField, renderDetails, type JudgedPackage } from './details-panel.ts';
 import { rememberFocusTarget, tabStopsOf } from './focus.ts';
 import { text } from './i18n.ts';
 import { NO_RELATED, nodeActionsKey, type NodeActions, type NodeHandlers } from './node-actions.ts';
@@ -10,9 +10,9 @@ import { changeLines } from '../model/diff-rows.ts';
 import { primaryType } from '../model/classify.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { nodeLabel } from '../model/tabs.ts';
-import { copyOf, detailsOf, hasCandidates, impactOf } from '../kernel/index.ts';
+import { copyOf, detailsOf, elementAt, hasCandidates, impactOf } from '../kernel/index.ts';
 
-export function detailsPart(section: HTMLElement, page: PageContext, licenseTexts: LicenseTexts | null, editor: Pick<EditsPart, 'set' | 'removeSelected'>, graph: (Pick<NodeHandlers, 'expand' | 'collapse'> & { openNeighbors(node: number): void }) | null) {
+export function detailsPart(section: HTMLElement, page: PageContext, licenseTexts: LicenseTexts | null, editor: Pick<EditsPart, 'set' | 'removeSelected' | 'judge' | 'judgeOf'>, graph: (Pick<NodeHandlers, 'expand' | 'collapse'> & { openNeighbors(node: number): void }) | null) {
   const { side, edits, state, user } = page;
   let drawnKey = '', label = '';
   // The Tab key commits a field, and the commit draws the panel anew before the focus arrives.
@@ -32,6 +32,16 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
     page.render();
   };
 
+  // The packages with a vulnerability, and what adds one.
+  function judgments(selected: number | null): { packages: readonly JudgedPackage[]; addJudgment: (() => void) | undefined } {
+    const { groups, flaws } = edits.given(), group = selected === null ? undefined : [...groups].find(([, { nodes }]) => nodes.includes(selected))?.[0], canEdit = page.screen().mode.kind !== 'viewOnly';
+    if (group === undefined) return { packages: [], addJudgment: undefined };
+    const packages = [...flaws].flatMap(([node, own]) => own.filter((flaw) => flaw.group === group).map(({ said }): JudgedPackage => ({
+      node, name: nodeLabel(elementAt(side, node)), said, judge: canEdit && edits.canJudge(group, node) ? page.drawing(() => editor.judge(group, node)) : undefined,
+    })));
+    return { packages, addJudgment: canEdit && edits.canName(group) ? page.drawing(() => editor.judgeOf(group)) : undefined };
+  }
+
   return {
     focusField: (key: string): void => focusField(section, key),
     leaving: (): HTMLElement | null => leaving?.() ?? null,
@@ -43,6 +53,7 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
       label = shown ? `${nodeLabel(shown.element)} · ${primaryType(shown.element)}` : text(lang, 'noneSelected');
       renderDetails(section, shown, actions, related, {
         changes: changes && selected !== null ? changeLines(changes, selected) : [],
+        ...judgments(selected),
         copyOf: (node) => copyOf(side, node),
         warning(node) {
           const impact = impactOf(side, node);
