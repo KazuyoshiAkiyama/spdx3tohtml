@@ -3,6 +3,7 @@ import { action, el, selectedOption } from './dom.ts';
 import { text, type CopyKey } from './i18n.ts';
 import type { PageContext } from './page-context.ts';
 import { impactOf, IMPACTS, mostSevere, spreads, type Impact } from '../model/impact.ts';
+import { groupLabel } from '../model/vex.ts';
 import { cardsAbove, cardsOf, type Flaw } from '../kernel/index.ts';
 
 // `reached` is a card that needs or contains a package with the chosen vulnerability, at any depth.
@@ -29,7 +30,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   select.addEventListener('change', () => onChoose(selectedOption(select)?.value ?? ''));
 
   // The impacts of each vulnerability by card, under its `group`.
-  let byGroup = new Map<string, { label: string; cards: Map<number, Impact[]> }>();
+  let byGroup = new Map<string, Map<number, Impact[]>>();
   // `wanted` stays while an edit has removed the vulnerability, for an Undo.
   let wanted = '', chosen = '', reached = new Set<number>();
   // The options of the field, which are many in a large document, and their language. Another version makes them anew.
@@ -42,11 +43,11 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
     return made;
   };
   // The cards of the chosen vulnerability, first those from which it spreads.
-  const sources = (): { card: number; isSpreading: boolean }[] => Array.from(byGroup.get(chosen)?.cards ?? [], ([card, impacts]) => ({ card, isSpreading: impacts.some(spreads) }))
+  const sources = (): { card: number; isSpreading: boolean }[] => Array.from(byGroup.get(chosen) ?? [], ([card, impacts]) => ({ card, isSpreading: impacts.some(spreads) }))
     .sort((a, b) => Number(b.isSpreading) - Number(a.isSpreading));
 
   function drawOptions(): void {
-    const found = Array.from(byGroup, ([group, { label, cards }]) => ({ group, label, impact: mostSevere([...cards.values()].flat())! }));
+    const found = Array.from(byGroup, ([group, cards]) => ({ group, label: groupLabel(group), impact: mostSevere([...cards.values()].flat())! }));
     found.sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact) || (a.label < b.label ? -1 : 1));
     const rest = edits.given().flawCount - found.length;
     host.hidden = found.length + rest === 0;
@@ -85,10 +86,10 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
       for (const [at, [node, ofNode]] of [...flaws].entries()) {
         for (const card of cards[at]!) {
           for (const flaw of ofNode) {
-            const { group, label } = flaw, impact = impactOf(flaw.status, flaw.justification), own = byGroup.get(group) ?? { label, cards: new Map<number, Impact[]>() };
-            const ofGroup = own.cards.get(card) ?? [], ofCard = all.get(card) ?? [];
+            const { group } = flaw, impact = impactOf(flaw.status, flaw.justification), own = byGroup.get(group) ?? new Map<number, Impact[]>();
+            const ofGroup = own.get(card) ?? [], ofCard = all.get(card) ?? [];
             ofGroup.push(impact);
-            own.cards.set(card, ofGroup);
+            own.set(card, ofGroup);
             byGroup.set(group, own);
             ofCard.push({ ...flaw, node, impact });
             all.set(card, ofCard);
@@ -99,7 +100,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
       choose(wanted);
     },
     mark(card: number, box: HTMLElement): void {
-      const own = chosen === '' ? all.get(card)?.map(({ impact }) => impact) ?? [] : byGroup.get(chosen)?.cards.get(card) ?? [], worst = mostSevere(own);
+      const own = chosen === '' ? all.get(card)?.map(({ impact }) => impact) ?? [] : byGroup.get(chosen)?.get(card) ?? [], worst = mostSevere(own);
       const isReached = reached.has(card) && (worst === undefined || !spreads(worst));
       const mark = isReached ? 'reached' : worst;
       if (mark === undefined) return;
@@ -111,7 +112,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
       if (optionsLang !== page.lang()) drawOptions();
       const option = options.get(chosen)!;
       if (!option.selected) option.selected = true;
-      const shown = chosen === '' ? present : new Set([...byGroup.get(chosen)!.cards.values()].flat());
+      const shown = chosen === '' ? present : new Set([...byGroup.get(chosen)!.values()].flat());
       legend.replaceChildren(...IMPACTS.filter((impact) => shown.has(impact)).map((impact) => chip(impact)), ...(reached.size === 0 ? [] : [chip('reached'), el(owner, 'span', { text: say('impactRange', { count: reached.size }) })]));
     },
   };

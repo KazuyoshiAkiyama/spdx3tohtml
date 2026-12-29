@@ -58,7 +58,7 @@ type Product = { kind: 'element'; index: number } | { kind: 'external'; id: stri
 
 export interface Finding {
   key: string;
-  // The same for all findings of one vulnerability, and of no other. An edit that leaves the vulnerabilities keeps it.
+  // The same for all findings of one vulnerability, and of no other: `groupLabel` reads it. A new vulnerability with one of its names can change it.
   group: string;
   vulnerability: string;
   element: number | null;
@@ -66,6 +66,9 @@ export interface Finding {
   claims: readonly Claim[];
   assessments: readonly string[];
 }
+
+// The main name of the vulnerability, after the number that tells those with one name apart.
+export const groupLabel = (group: string): string => group.slice(group.indexOf(' ') + 1);
 
 export const SPDX_SOURCE = 'SPDX';
 

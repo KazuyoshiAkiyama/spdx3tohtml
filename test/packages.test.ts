@@ -670,7 +670,7 @@ describe('the colors of the vulnerabilities', () => {
   it('have one choice for each vulnerability, whatever its names', () => {
     const named = (id: string, name: string, more: Item = {}): Item => ({ ...flaw(id), name, ...more }), cve = [{ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2024-1111' }];
     const page = open(documentOf([...GRAPH, named('v1', 'CVE-2024-1111'), named('v2', 'GHSA-x', { externalIdentifier: cve }), named('v3', 'overflow'), named('v4', 'overflow'),
-      says('Fixed', 'v1', 'fixedIn', 'app'), says('Fixed', 'v2', 'fixedIn', 'ssl'), says('Affected', 'v3', 'affects', 'app'), says('Affected', 'v4', 'affects', 'image')], 'image'));
+      says('Fixed', 'v2', 'fixedIn', 'ssl'), says('Fixed', 'v1', 'fixedIn', 'app'), says('Affected', 'v3', 'affects', 'app'), says('Affected', 'v4', 'affects', 'image')], 'image'));
     assert.deepEqual([...page.find<HTMLSelectElement>('[data-role="impact-choice"]').options].map(({ textContent }) => textContent), ['All (3)', 'overflow · affected', 'overflow · affected', 'CVE-2024-1111 · fixed']);
     pick(page, 'CVE-2024-1111');
     assert.deepEqual(impacts(page), { image: undefined, app: 'fixed', ssl: 'fixed' });
