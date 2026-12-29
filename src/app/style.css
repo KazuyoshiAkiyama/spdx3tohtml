@@ -1001,6 +1001,8 @@ header input[type="search"] {
 
 .impacts { padding: 12px 12px 0; }
 
+.card-details .link[aria-pressed="true"] { text-decoration: underline; }
+
 .impact-field { max-width: 100%; }
 
 .impact-field select { max-width: min(24rem, 100%); }
