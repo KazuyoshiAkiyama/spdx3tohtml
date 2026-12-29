@@ -285,3 +285,44 @@ describe('a judgment in the exported files', () => {
     assert.deepEqual(shownAgain(jsonInPage(await page.html(), IMAGE_ID.main)!, VEX), ['CVE-2026-0003 fixed']);
   });
 });
+
+// As bomsmith writes it from OpenVEX alone.
+describe('a partial document', () => {
+  const vex = [joins('v1', 'affects', ['lib'], AFFECTED), joins('v2', 'affects', ['far'], AFFECTED)], elements = [CREATED[1]!, packaged('lib'), packaged('util'), vulnerability('v1', 'CVE-2026-0001'), vulnerability('v2', 'CVE-2026-0002'), ...vex];
+  const PARTIAL = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [
+    { ...CREATED[0], comment: 'Converted from the OpenVEX document https://example.org/vex' }, ...elements,
+    { type: 'SpdxDocument', spdxId: `${NS}doc`, ...INFO, name: 'doc', rootElement: vex.map((one) => one['spdxId']!), element: elements.map((one) => one['spdxId']!), profileConformance: ['security'], import: [{ type: 'ExternalMap', externalSpdxId: `${NS}far` }] },
+  ] });
+  const isPartial = (doc: SpdxDocument): boolean => !graphOf(doc).some((one) => one['type'] === 'software_Sbom') && JSON.stringify(graphOf(doc).find((one) => one['type'] === 'SpdxDocument')?.['profileConformance']) === '["security"]';
+  const buttons = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('[data-role="card-details"] button')].map((button) => button.getAttribute('aria-label') ?? button.textContent!);
+
+  it('shows the same as with an Sbom, takes judgments, and stays partial', async () => {
+    const whole = parseDocument(PARTIAL), graph = graphOf(whole), named = graph.at(-1)!;
+    named['profileConformance'] = ['core', 'software', 'security'];
+    graph.push({ type: 'software_Sbom', spdxId: `${NS}sbom`, ...INFO, element: [`${NS}lib`], rootElement: [`${NS}lib`] });
+    const seen = [JSON.stringify(whole.root), PARTIAL].map((source) => {
+      const page = open(source, []);
+      page.card('lib');
+      return [buttons(page), page.of('card-vulnerability'), page.root.querySelectorAll('[role="alert"]:not(:empty), .view-notice:not([hidden])').length];
+    });
+    assert.deepEqual(seen[1], seen[0]);
+    const page = open(PARTIAL, []);
+    page.card('lib');
+    page.press('Edit judgment: CVE-2026-0001 in lib');
+    page.choose('status', 'fixed');
+    page.save();
+    page.card('util');
+    page.press('Judge a vulnerability in util');
+    page.choose('choice', 'CVE-2026-0002');
+    page.save();
+    const saved = await page.json();
+    isValid(saved);
+    assert.deepEqual([isPartial(parseDocument(PARTIAL)), isPartial(saved), assessments(saved)], [true, true, ['Fixed lib', 'Affected far', 'UnderInvestigation util']]);
+  });
+
+  it('shows a package that it names only by an id, without a button to judge it', () => {
+    const page = open(PARTIAL, [], { nav: fakeHistory(`#el=${encodeURIComponent(`${NS}v2`)}`).host });
+    assert.equal(page.root.querySelector('[data-role="details-judge"]'), null);
+    assert.ok(page.root.querySelector('[data-role="details-add-judgment"]'));
+  });
+});

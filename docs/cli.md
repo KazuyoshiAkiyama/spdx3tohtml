@@ -88,9 +88,20 @@ The lines follow the files in the order given, each file in the order of its sta
 
 Version 0.10.0 wrote the lines in the order of the rows of the Vulnerabilities tab. Within one vulnerability, it also named every spelling of one package URL by the first one, so `pkg:npm/foo@1` after `pkg:npm/Foo@1` got no line of its own. In the same way, it wrote one line for a package URL that cannot be decoded, such as `pkg:npm/f@1%x`, and a valid one that decodes to the same text, such as `pkg:npm/f@1%25x`. Now each spelling has its own line. The Vulnerabilities tab still joins the two spellings in one row.
 
-The statements stay beside the document. They do not become elements, so Export JSON-LD writes the document as the command read it, and the page does not count as edited. Export HTML keeps the statements, and it writes the base name of each file and not its path. Two files with the same base name therefore look like one source.
+The statements stay beside the document. They do not become elements, so Export JSON-LD writes the document as the command read it, and the page does not count as edited. A statement that a person changes on the page is the exception, as described below. Export HTML keeps the statements, and it writes the base name of each file and not its path. Two files with the same base name therefore look like one source.
 
-The cells of the Vulnerabilities tab have no editor. Elements of the Security profile are read-only. The page does not change or delete them, in Edit mode too. It creates only `security_Vulnerability`, from **Add row** of the Vulnerabilities tab or from the element dialog, and only with a name. If you delete a package, the page removes it from the assessments that refer to it, and it deletes an assessment that refers to no other product.
+In Edit mode, a person can judge a vulnerability in a package: set the VEX status and the texts that belong to it. **Edit judgment** and **Add judgment** are in the details of a card in the package tree, and in the details panel of a vulnerability. The status `affected` needs an action statement, and `not_affected` needs a justification or an impact statement. One judgment is one step of **Undo**.
+
+The page writes a judgment into the document as an assessment of the SPDX 3 Security profile, and Export JSON-LD saves it. The assessment gets the time of the judgment in `security_modifiedTime`, and the exported file gives it a CreationInfo that names spdx3tohtml. These rules apply:
+
+- If the assessment is about several packages, the page takes the package out of it and makes a new assessment. The other packages keep theirs.
+- If the document has several assessments of the pair with the same status, the judgment changes all of them. If their statuses differ, it changes only the last one.
+- If the status came from an OpenVEX file, the judgment is a new assessment. The page also creates the `security_Vulnerability` if the document has none. The other statements of the file stay beside the document.
+- The judgment counts over the statements of all OpenVEX files on that page. If you convert the exported document with OpenVEX files again, the newer of the judgment and the statement counts. If one of them has no valid time, the statement counts. The Conflict column shows the other one.
+
+The page offers no judgment if the package or the vulnerability has no usable `spdxId`, or if the assessment is about several vulnerabilities.
+
+The cells of the Vulnerabilities tab have no editor. A `security_Vulnerability` can be edited and deleted as other elements can, in the details panel. To create one, use **Add row** of the Vulnerabilities tab, the palette, or the element dialog, which needs a name. The page does not change or delete the other assessments, such as CVSS, EPSS, SSVC, and the exploit catalog. If you delete a package, the page removes it from the assessments that refer to it, and it deletes an assessment that refers to no other product.
 
 `--vex` needs a table. With `--view graph` the command exits with code 2.
 
