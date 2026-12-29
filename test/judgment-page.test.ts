@@ -286,8 +286,7 @@ describe('a judgment in the exported files', () => {
   });
 });
 
-// As bomsmith writes it from OpenVEX alone.
-describe('a partial document', () => {
+describe('a partial document, which has VEX assessments and no Sbom', () => {
   const vex = [joins('v1', 'affects', ['lib'], AFFECTED), joins('v2', 'affects', ['far'], AFFECTED)], elements = [CREATED[1]!, packaged('lib'), packaged('util'), vulnerability('v1', 'CVE-2026-0001'), vulnerability('v2', 'CVE-2026-0002'), ...vex];
   const PARTIAL = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [
     { ...CREATED[0], comment: 'Converted from the OpenVEX document https://example.org/vex' }, ...elements,

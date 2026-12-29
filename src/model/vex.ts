@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, type SpdxDocument } from './document.ts';
-import { EDITED_WITH } from './edited-export.ts';
+import { EDITED_COMMENT_PREFIX } from './edited-export.ts';
 import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, referenceOf, type DocumentIndex } from './index.ts';
 import { isNode, str, type JsonObject } from './json.ts';
 
@@ -32,7 +32,7 @@ export interface VexStatement extends Statement {
 }
 
 export const NO_VEX: readonly VexStatement[] = [];
-export const NOT_JUDGED: ReadonlySet<string> = new Set();
+export const NO_JUDGED_IDS: ReadonlySet<string> = new Set();
 
 export interface PurlParts {
   path: string;
@@ -167,14 +167,13 @@ function productKey(product: Product, unlabelled: number): string {
 
 const findingsByRoot = new WeakMap<JsonObject, WeakMap<readonly VexStatement[], VexFindings>>();
 
-// `judged` has the ids of the assessments that a user judged on this page.
-export function vexFindings(doc: SpdxDocument, statements: readonly VexStatement[] = NO_VEX, judged: ReadonlySet<string> = NOT_JUDGED): VexFindings {
-  if (judged.size > 0) return deriveFindings(doc, statements, judged);
+export function vexFindings(doc: SpdxDocument, statements: readonly VexStatement[] = NO_VEX, judgedIds: ReadonlySet<string> = NO_JUDGED_IDS): VexFindings {
+  if (judgedIds.size > 0) return deriveFindings(doc, statements, judgedIds);
   const byStatements = findingsByRoot.get(doc.root) ?? new WeakMap<readonly VexStatement[], VexFindings>();
   findingsByRoot.set(doc.root, byStatements);
   const known = byStatements.get(statements);
   if (known) return known;
-  const built = deriveFindings(doc, statements, judged);
+  const built = deriveFindings(doc, statements, judgedIds);
   byStatements.set(statements, built);
   return built;
 }
@@ -193,8 +192,7 @@ interface VulnerabilityGroup {
   pairs: Map<string, Pair>;
 }
 
-// Whether the CreationInfo of the element says that this tool edited it.
-const isEdited = (index: DocumentIndex, obj: JsonObject): boolean => inlineOrReferencedNodes(index, obj['creationInfo']).some((info) => str(info, 'comment').startsWith(EDITED_WITH));
+const isEditedByThisTool = (index: DocumentIndex, obj: JsonObject): boolean => inlineOrReferencedNodes(index, obj['creationInfo']).some((info) => str(info, 'comment').startsWith(EDITED_COMMENT_PREFIX));
 
 // The last claim counts. The claims of OpenVEX files come after those of the document, but a judgment that this tool wrote comes after the last claim that is not newer than it. One of this page, whose time is Infinity, comes after all.
 function inForce(claims: readonly Claim[]): Claim[] {
@@ -203,7 +201,7 @@ function inForce(claims: readonly Claim[]): Claim[] {
   return [...own.filter((claim) => placeOf(claim) === 0), ...stated.flatMap((claim, at) => [claim, ...own.filter((judgment) => placeOf(judgment) === at + 1)])];
 }
 
-function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[], judged: ReadonlySet<string>): VexFindings {
+function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[], judgedIds: ReadonlySet<string>): VexFindings {
   const index = documentIndex(doc);
   const { graph, byId, relationships } = index;
   const packages = new Map<string, number[]>();
@@ -280,7 +278,7 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[], 
     const spdx: Claim | null = status === undefined ? null : {
       source: null,
       at,
-      time: judged.has(elementId(obj) ?? '') ? Infinity : isEdited(index, obj) ? instant(str(obj, 'security_modifiedTime')) : NaN,
+      time: judgedIds.has(elementId(obj) ?? '') ? Infinity : isEditedByThisTool(index, obj) ? instant(str(obj, 'security_modifiedTime')) : NaN,
       status,
       justification: str(obj, 'security_justificationType'),
       notes: str(obj, 'security_statusNotes'),

@@ -16,7 +16,7 @@ import type { Json } from '../src/model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../src/model/relationship-rules.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
 import { cellText, NO_FILTERS, propertyColumnId, type Row } from '../src/model/tables.ts';
-import { EDITED_WITH } from '../src/model/edited-export.ts';
+import { EDITED_COMMENT_PREFIX } from '../src/model/edited-export.ts';
 import { parseOpenVex } from '../src/model/openvex.ts';
 import { NO_VEX, vexFindings } from '../src/model/vex.ts';
 import { fixture, indented, repoPath } from './fixture.ts';
@@ -552,7 +552,7 @@ describe('the kernel', () => {
       { ...all, type: 'ExternalIdentifier', spdxId: 'i' },
       { ...all, type: 'software_Package', spdxId: 'p', externalIdentifier: ['i'] },
       ...classes.map((type) => ({ ...all, type, spdxId: type, from: 'v', to: ['v', 'p'], creationInfo: 'c', security_withdrawnTime: '' })),
-      { ...all, type: 'CreationInfo', spdxId: 'c', comment: EDITED_WITH },
+      { ...all, type: 'CreationInfo', spdxId: 'c', comment: EDITED_COMMENT_PREFIX },
     ];
     const given = JSON.parse(runThrough(readFindings(openText(JSON.stringify({ '@graph': graph })), vex)).graph) as object[];
     assert.equal(given.length, graph.length);

@@ -41,7 +41,7 @@ interface RowParts {
   toggle?: (() => void) | undefined;
 }
 
-export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<EditsPart, 'judge' | 'judgeIn'>) {
+export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<EditsPart, 'judge' | 'judgeChosenVulnerability'>) {
   const { side, edits, state, user, drawing } = page, owner = host.ownerDocument;
   const treeHost = el(owner, 'div', { className: 'cards', dataRole: 'cards' }), detailsHost = el(owner, 'div', { className: 'card-details', dataRole: 'card-details' });
   const impactHost = el(owner, 'div', { className: 'impacts', dataRole: 'impacts' }), treeSide = el(owner, 'div', { className: 'cards-side' });
@@ -54,8 +54,8 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   // The cards of each open place.
   const open = new Map<string, List>();
   let chosen: { path: string; item: Item; members: Record<Section, Member[]>; ties: Record<'needs' | 'neededBy', Tie[]>; reaching: Reaching[]; shown: Record<Part, number> } | null = null;
-  // The pair that the user judged last, whose row stays shown where its new severity puts it.
-  let judged = { group: '', node: NONE };
+  // Its row stays shown where its new severity puts it.
+  let lastJudged = { group: '', node: NONE };
   // How far the details of each element were open and scrolled, for the way back to them and after an edit.
   const left = new Map<number, { shown: Record<Part, number>; top: number }>();
   let rows = new Map<string, HTMLElement>(), marked: HTMLElement | undefined;
@@ -90,7 +90,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     leave();
     const { shown, top } = left.get(item.node) ?? { shown: { ...FIRST_SHOWN }, top: 0 };
     page.afterDrawing(() => { detailsHost.scrollTop = top; });
-    shown.vulnerabilities = Math.max(shown.vulnerabilities, impacts.of(item.card).findIndex(({ group, node }) => group === judged.group && node === judged.node) + 1);
+    shown.vulnerabilities = Math.max(shown.vulnerabilities, impacts.of(item.card).findIndex(({ group, node }) => group === lastJudged.group && node === lastJudged.node) + 1);
     chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, reaching: impacts.onlyFromBelow(item.card), shown };
   }
 
@@ -359,7 +359,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   function judgeButton(group: string, label: string, node: number, name: string): HTMLElement[] {
     if (!canEdit() || !edits.canJudge(group, node)) return [];
     const words = say(edits.given().flaws.get(node)?.some((flaw) => flaw.group === group) ? 'judge' : 'addJudgment'), made = action(owner, 'card-judge', words, drawing(() => {
-      judged = { group, node };
+      lastJudged = { group, node };
       editor.judge(group, node);
     }), 'link');
     made.dataset['key'] = `${node} ${group}`;
@@ -367,11 +367,10 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     return [made];
   }
 
-  // For a vulnerability that the card does not have.
   function addJudgment({ card, node, name }: Item): HTMLElement[] {
     const held = new Set(impacts.of(card).map(({ group }) => group)), groups = canEdit() ? [...edits.given().groups.keys()].filter((group) => !held.has(group) && edits.canJudge(group, node)) : [];
     if (groups.length === 0) return [];
-    const made = action(owner, 'card-add-judgment', say('addJudgment'), drawing(() => editor.judgeIn(node, groups)));
+    const made = action(owner, 'card-add-judgment', say('addJudgment'), drawing(() => editor.judgeChosenVulnerability(node, groups)));
     made.setAttribute('aria-label', say('judgmentAddIn', { name }));
     return [made];
   }

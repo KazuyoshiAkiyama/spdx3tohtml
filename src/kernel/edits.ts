@@ -96,15 +96,15 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     });
   }
 
-  function withFindings<T>(edit: () => T, judged?: ReadonlySet<string>): T {
+  function withFindings<T>(edit: () => T, judgedIds?: ReadonlySet<string>): T {
     const before = now(), result = edit();
-    findings.set(findingsAfter(side, before, judged));
+    findings.set(findingsAfter(side, before, judgedIds));
     return result;
   }
 
   // Gives the nodes that the operations were for.
-  function make(operations: readonly Operation[], judged?: ReadonlySet<string>): Uint32Array {
-    const nodes = withFindings(() => change(side, operations), judged), halves = operations.reduce((sum, operation) => sum + halvesOf(operation), 0);
+  function make(operations: readonly Operation[], judgedIds?: ReadonlySet<string>): Uint32Array {
+    const nodes = withFindings(() => change(side, operations), judgedIds), halves = operations.reduce((sum, operation) => sum + halvesOf(operation), 0);
     if (halves > 0) replaced?.(halves);
     return nodes;
   }
@@ -113,12 +113,12 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
   const partToAppend = (nodes: readonly number[], others: readonly JsonObject[] = []): SpdxDocument => partOf(nodes, others, true);
 
   // Gives the nodes of the new elements.
-  function append(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument, judged?: ReadonlySet<string>): number[] {
+  function append(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument, judgedIds?: ReadonlySet<string>): number[] {
     const operations = operationsOf(nodes, before, after).flatMap((operation): Operation[] => {
       if (operation.key !== 'element') return [operation];
       return (JSON.parse(operation.text!) as Json[]).map((id) => ({ ...operation, do: 'insert', text: JSON.stringify(id) }));
     });
-    return [...make(operations, judged).slice(graphOf(before).length - graphOf(after).length)];
+    return [...make(operations, judgedIds).slice(graphOf(before).length - graphOf(after).length)];
   }
 
   // The ids of elements that references in the text name. A text that is no JSON is refused later.
@@ -148,7 +148,7 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
   }
 
   // An id names its first node.
-  const idOfFirst = (node: number): string | null => {
+  const idIfFirstOfId = (node: number): string | null => {
     const id = idOfNode(side, node);
     return id !== null && nodesOfId(side, id)[0] === node ? id : null;
   };
@@ -156,20 +156,20 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
   function vulnerabilityOf(group: string): JudgedPair['vulnerability'] | null {
     const { label, nodes, outsideId } = now().given.groups.get(group)!;
     if (nodes.length === 0) return outsideId === null ? { name: label } : { id: outsideId };
-    const id = nodes.map(idOfFirst).find((id) => id !== null);
+    const id = nodes.map(idIfFirstOfId).find((id) => id !== null);
     return id === undefined ? null : { id };
   }
   // The pair of a vulnerability and a package, or null if no assessment can be about it alone.
   function judgedPair(group: string, node: number): JudgedPair | null {
-    const vulnerability = vulnerabilityOf(group), product = idOfFirst(node), assessments = now().given.flaws.get(node)?.find((flaw) => flaw.group === group)?.assessments ?? [];
+    const vulnerability = vulnerabilityOf(group), product = idIfFirstOfId(node), assessments = now().given.flaws.get(node)?.find((flaw) => flaw.group === group)?.assessments ?? [];
     if (product === null || vulnerability === null) return null;
-    if (assessments.some((at) => idOfFirst(at) === null || endpoints(elementAt(side, at)).from.length !== 1)) return null;
+    if (assessments.some((at) => idIfFirstOfId(at) === null || endpoints(elementAt(side, at)).from.length !== 1)) return null;
     return { vulnerability, product, assessments };
   }
 
   return {
     given: (): Given => now().given,
-    judged: (): ReadonlySet<string> => now().judged,
+    judgedIds: (): ReadonlySet<string> => now().judgedIds,
     canJudge: (group: string, node: number): boolean => judgedPair(group, node) !== null,
     canName: (group: string): boolean => vulnerabilityOf(group) !== null,
     // For a pair that can be judged.
@@ -178,7 +178,7 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
       const named = [pair.product, ...('id' in pair.vulnerability ? [pair.vulnerability.id] : []), ...held.flatMap((assessment) => [...endpoints(assessment).from, str(assessment, 'security_assessedElement')])];
       const before = partToAppend(nodes, definedIn([...new Set(named)].filter((id) => id !== '')));
       const { document, ids } = judge(before, { ...pair, assessments: pair.assessments.map((at) => nodes.indexOf(at)) }, judgment);
-      append(nodes, before, document, new Set([...now().judged, ...ids]));
+      append(nodes, before, document, new Set([...now().judgedIds, ...ids]));
     },
     editor({ index, key }: CellSource): CellEditor {
       const part = partOf([index]), editor = cellEditor(part, { index: 0, key });

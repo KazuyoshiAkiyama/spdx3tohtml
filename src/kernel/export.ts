@@ -3,16 +3,16 @@ import { exportedParts, NO_NEW_INFO, specVersionIn, type ExportClock, type Expor
 import type { Kernel, Operation } from './kernel.ts';
 import { elementAt, elementsJson, idOfNode, nodesOfId, renameOperations } from './view.ts';
 import type { JsonObject } from '../model/json.ts';
-import { NOT_JUDGED } from '../model/vex.ts';
+import { NO_JUDGED_IDS } from '../model/vex.ts';
 
 interface Facts { document: number | null; firstId: string | null; info: number | null; verified: boolean; references: number }
 
-// Null if the document has the content that was read. `judged` has the ids of the assessments that the user judged.
-export function newCreationInfo(kernel: Kernel, clock: ExportClock, judged = NOT_JUDGED): { operations: Operation[]; edits: ExportedEdits } | null {
+// Null if the document has the content that was read.
+export function newCreationInfo(kernel: Kernel, clock: ExportClock, judgedIds = NO_JUDGED_IDS): { operations: Operation[]; edits: ExportedEdits } | null {
   const { call, list, text } = kernel.calls;
   if (call('edited') === 0) return null;
   const named = list(0), created = list(1), { document, firstId, info, verified, references } = JSON.parse(text()) as Facts;
-  const made = [...created, ...[...judged].flatMap((id) => nodesOfId(kernel, id)[0] ?? [])];
+  const made = [...created, ...[...judgedIds].flatMap((id) => nodesOfId(kernel, id)[0] ?? [])];
   if (document === null && made.length === 0) return { operations: [], edits: { ...NO_NEW_INFO, verified, references } };
   const formerId = document === null ? null : idOfNode(kernel, document), holder = shortElement(kernel, document ?? info), fresh = new Set<string>();
   const { names, documentId, infoId, added, listed } = exportedParts({

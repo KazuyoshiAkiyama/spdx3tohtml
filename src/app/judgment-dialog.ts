@@ -1,4 +1,3 @@
-// The dialog in which the user judges a vulnerability in a package.
 import type { Lang } from '../html/page.ts';
 import { judgmentOf, JUSTIFICATIONS, knownJustification, type Judgment, type JudgmentFailure } from '../model/judgment.ts';
 import { VEX_STATUSES, type Statement, type VexStatus } from '../model/vex.ts';
@@ -12,7 +11,6 @@ export interface JudgmentQuestion {
   vulnerability: string;
   product: string;
   choice?: { of: 'vulnerability' | 'product'; from: readonly IdCandidate[] };
-  // What the pair says now. A new judgment has none.
   said?: Statement | undefined;
   // `chosen` is the id of the candidate, or '' without a choice.
   save(judgment: Judgment, chosen: string): void;

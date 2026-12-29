@@ -27,7 +27,7 @@ function open(text: string, vex = openVex(statement('CVE-1', 'fixed', 'none'))) 
     canJudge: (label: string, id: string): boolean => edits.canJudge(group(label), node(id)),
     // What the page shows of each package that has a vulnerability.
     shown: (): string[] => [...edits.given().flaws].flatMap(([at, flaws]) => flaws.map(({ label, said }) => `${String(elementAt(side, at)['name'])} ${label} ${said?.status ?? '-'}`)).sort(),
-    saved: (): SpdxDocument => parseDocument(Buffer.concat([...exportPieces(side, newCreationInfo(side, { now: new Date('2026-12-30T00:00:00Z'), version: '1' }, edits.judged())?.operations)]).toString()),
+    saved: (): SpdxDocument => parseDocument(Buffer.concat([...exportPieces(side, newCreationInfo(side, { now: new Date('2026-12-30T00:00:00Z'), version: '1' }, edits.judgedIds())?.operations)]).toString()),
     versions: (): number => side.facts().versions.length,
   };
 }

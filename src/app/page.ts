@@ -116,7 +116,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     source: {
       version: () => side.facts().version,
       write(clock) {
-        const edited = newCreationInfo(side, clock, edits.judged()), json = () => exportPieces(side, edited?.operations);
+        const edited = newCreationInfo(side, clock, edits.judgedIds()), json = () => exportPieces(side, edited?.operations);
         return {
           edits: edited?.edits ?? null,
           json: (done, failed) => questions(turn).ask(jsonBlob(json()), done, failed),

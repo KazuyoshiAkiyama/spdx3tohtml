@@ -2,8 +2,7 @@ import { bareObject, isNode, type JsonObject } from './json.ts';
 import { editedStem } from './export-name.ts';
 
 export const TOOL_NAME = 'spdx3tohtml';
-// Begins the comment of each CreationInfo that an export writes.
-export const EDITED_WITH = `Edited with ${TOOL_NAME} `;
+export const EDITED_COMMENT_PREFIX = `Edited with ${TOOL_NAME} `;
 
 const FALLBACK_SPEC_VERSION = '3.0.1';
 
@@ -92,7 +91,7 @@ export function exportedParts({ formerId, firstId, renamed, specVersion, taken }
   info['createdBy'] = [agentId];
   info['createdUsing'] = [toolId];
   info['specVersion'] = specVersion;
-  info['comment'] = `${EDITED_WITH}${version}.${firstId === null ? '' : ` Original document: ${firstId}`}`;
+  info['comment'] = `${EDITED_COMMENT_PREFIX}${version}.${firstId === null ? '' : ` Original document: ${firstId}`}`;
   const agent = bareObject();
   agent['type'] = 'SoftwareAgent';
   agent['spdxId'] = agentId;

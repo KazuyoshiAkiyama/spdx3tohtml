@@ -698,7 +698,7 @@ const ja: Catalog = {
   addJudgment: '判断を追加',
   judgmentTitle: '{name} での {vulnerability}',
   judgmentAddIn: '{name} の脆弱性を判断',
-  judgmentAddTo: '{name} をパッケージごとに判断',
+  judgmentAddTo: 'パッケージでの {name} を判断',
   judgmentVulnerability: '脆弱性',
   judgmentPackage: 'パッケージ',
   judgmentPackages: 'この脆弱性があるパッケージ',

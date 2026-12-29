@@ -75,20 +75,17 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     if (state.edit(() => edits.judge(group, node, judgment), () => true) !== null) page.report(null);
   });
 
-  // Judges the vulnerability `group` in the package `node`.
   function judge(group: string, node: number): void {
     if (!allowEdit()) return;
     const { label, said } = edits.given().flaws.get(node)?.find((flaw) => flaw.group === group) ?? { label: groupLabel(group), said: undefined };
     page.afterDrawing(() => judgmentDialog.ask({ vulnerability: label, product: labelOf(node), said, save: (judgment) => save(group, node, judgment) }));
   }
-  // Judges a vulnerability in the package `node`, which the user chooses.
-  function judgeIn(node: number, groups: readonly string[]): void {
+  function judgeChosenVulnerability(node: number, groups: readonly string[]): void {
     if (!allowEdit()) return;
     const from = groups.map((group): IdCandidate => ({ id: group, label: groupLabel(group), haystack: groupLabel(group).toLowerCase() }));
     page.afterDrawing(() => judgmentDialog.ask({ vulnerability: '', product: labelOf(node), choice: { of: 'vulnerability', from }, save: (judgment, group) => save(group, node, judgment) }));
   }
-  // Judges the vulnerability `group` in a package without a finding about it, which the user chooses.
-  const judgeOf = (group: string): void => openWithEnds((ends) => {
+  const judgeInChosenPackage = (group: string): void => openWithEnds((ends) => {
     const { flaws } = edits.given(), nodes = new Map([...ends].reverse().map(({ id, index }) => [id, index]));
     const from = idCandidates(ends.filter(({ type, id, index }) => isKindOf(type, 'software_Package') && nodes.get(id) === index && !flaws.get(index)?.some((flaw) => flaw.group === group)));
     judgmentDialog.ask({ vulnerability: groupLabel(group), product: '', choice: { of: 'product', from }, save: (judgment, id) => save(group, nodes.get(id)!, judgment) });
@@ -217,7 +214,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     dialogs: [elementDialog, relationshipDialog, bulkDialog, judgmentDialog, cascadeDialog, rootDialog, confirmDialog, clips.dialog],
     clips,
     connect,
-    judge, judgeIn, judgeOf,
+    judge, judgeChosenVulnerability, judgeInChosenPackage,
     // The element from which the graph offers a connection.
     connectSource(): number | null {
       const { selected } = state.view();

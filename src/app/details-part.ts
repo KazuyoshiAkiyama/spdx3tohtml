@@ -12,7 +12,7 @@ import type { LicenseTexts } from '../model/license-texts.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { copyOf, detailsOf, elementAt, hasCandidates, impactOf } from '../kernel/index.ts';
 
-export function detailsPart(section: HTMLElement, page: PageContext, licenseTexts: LicenseTexts | null, editor: Pick<EditsPart, 'set' | 'removeSelected' | 'judge' | 'judgeOf'>, graph: (Pick<NodeHandlers, 'expand' | 'collapse'> & { openNeighbors(node: number): void }) | null) {
+export function detailsPart(section: HTMLElement, page: PageContext, licenseTexts: LicenseTexts | null, editor: Pick<EditsPart, 'set' | 'removeSelected' | 'judge' | 'judgeInChosenPackage'>, graph: (Pick<NodeHandlers, 'expand' | 'collapse'> & { openNeighbors(node: number): void }) | null) {
   const { side, edits, state, user } = page;
   let drawnKey = '', label = '';
   // The Tab key commits a field, and the commit draws the panel anew before the focus arrives.
@@ -32,14 +32,13 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
     page.render();
   };
 
-  // The packages with a vulnerability, and what adds one.
-  function judgments(selected: number | null): { packages: readonly JudgedPackage[]; addJudgment: (() => void) | undefined } {
+  function judgmentsOfVulnerability(selected: number | null): { packages: readonly JudgedPackage[]; addJudgment: (() => void) | undefined } {
     const { groups, flaws } = edits.given(), group = selected === null ? undefined : [...groups].find(([, { nodes }]) => nodes.includes(selected))?.[0], canEdit = page.screen().mode.kind !== 'viewOnly';
     if (group === undefined) return { packages: [], addJudgment: undefined };
     const packages = [...flaws].flatMap(([node, own]) => own.filter((flaw) => flaw.group === group).map(({ said }): JudgedPackage => ({
       node, name: nodeLabel(elementAt(side, node)), said, judge: canEdit && edits.canJudge(group, node) ? page.drawing(() => editor.judge(group, node)) : undefined,
     })));
-    return { packages, addJudgment: canEdit && edits.canName(group) ? page.drawing(() => editor.judgeOf(group)) : undefined };
+    return { packages, addJudgment: canEdit && edits.canName(group) ? page.drawing(() => editor.judgeInChosenPackage(group)) : undefined };
   }
 
   return {
@@ -53,7 +52,7 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
       label = shown ? `${nodeLabel(shown.element)} · ${primaryType(shown.element)}` : text(lang, 'noneSelected');
       renderDetails(section, shown, actions, related, {
         changes: changes && selected !== null ? changeLines(changes, selected) : [],
-        ...judgments(selected),
+        ...judgmentsOfVulnerability(selected),
         copyOf: (node) => copyOf(side, node),
         warning(node) {
           const impact = impactOf(side, node);

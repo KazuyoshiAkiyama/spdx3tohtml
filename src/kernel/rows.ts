@@ -7,7 +7,7 @@ import { cellOfRemovedRow, changeCell, changeOf } from '../model/diff-rows.ts';
 import type { Json, JsonObject } from '../model/json.ts';
 import { cellText, documentSections, TAB_CELL_KINDS, wholeText, withoutSource, type Cells, type DocumentSection, type KnownColumnId, type Row } from '../model/tables.ts';
 import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
-import { NO_VEX, NOT_JUDGED, detailsOfClaim, groupLabel, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type Statement, type VexStatement } from '../model/vex.ts';
+import { NO_VEX, NO_JUDGED_IDS, detailsOfClaim, groupLabel, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type Statement, type VexStatement } from '../model/vex.ts';
 import { webAddress } from '../model/web-address.ts';
 import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
 import { changeInRow, classesOf, elementAt, giveCells, IDENTIFIER, keyOf, REMOVED, tableView, type GivenCell, type RowBatch, type TableView } from './view.ts';
@@ -127,7 +127,7 @@ export function cellsOf(side: Kernel, node: number, given: Given): Cells {
 export interface Findings {
   statements: readonly VexStatement[];
   // The ids of the assessments that the user judged since the page opened.
-  judged: ReadonlySet<string>;
+  judgedIds: ReadonlySet<string>;
   nodes: Uint32Array;
   graph: string;
   given: Given;
@@ -158,9 +158,9 @@ const cellsOfFinding = (elements: readonly JsonObject[]) => (finding: Finding): 
 };
 
 // Gives the kernel the cells for its order and its searches.
-function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of: DocumentSide = 'after', judged: ReadonlySet<string> = NOT_JUDGED): Findings {
+function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of: DocumentSide = 'after', judgedIds: ReadonlySet<string> = NO_JUDGED_IDS): Findings {
   const { statements, nodes } = part;
-  const found = vexFindings(document, statements, judged);
+  const found = vexFindings(document, statements, judgedIds);
   const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
   const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
   const flaws = new Map(Array.from(byProduct, ([index, own]) => [index, own.map(({ key, group, vulnerability, claims }): Flaw => {
@@ -191,11 +191,11 @@ function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of
     })),
   ];
   giveCells(side, pairs, cells, of);
-  return { ...part, judged, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]!, flaws, groups } };
+  return { ...part, judgedIds, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]!, flaws, groups } };
 }
 
 // The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph. Only statements need the packages.
-type SecurityPart = Omit<Findings, 'given' | 'judged'>;
+type SecurityPart = Omit<Findings, 'given' | 'judgedIds'>;
 export function security({ calls }: Kernel, statements: readonly VexStatement[], side: DocumentSide = 'after'): SecurityPart {
   calls.call('security', Number(statements.length > 0), Number(side === 'before'));
   return { statements, nodes: calls.words(), graph: calls.text() };
@@ -215,10 +215,10 @@ export function* readFindings(side: Kernel, statements: readonly VexStatement[] 
 }
 
 // The findings after an edit.
-export function findingsAfter(side: Kernel, before: Findings, judged = before.judged): Findings {
+export function findingsAfter(side: Kernel, before: Findings, judgedIds = before.judgedIds): Findings {
   const part = security(side, before.statements);
-  if (judged === before.judged && part.graph === before.graph && part.nodes.join() === before.nodes.join()) return before;
-  return findingsOf(side, part, parseDocument(`{"@graph":${part.graph}}`), 'after', judged);
+  if (judgedIds === before.judgedIds && part.graph === before.graph && part.nodes.join() === before.nodes.join()) return before;
+  return findingsOf(side, part, parseDocument(`{"@graph":${part.graph}}`), 'after', judgedIds);
 }
 
 // The tab Document. The rules of documentSections run on the elements that it names.

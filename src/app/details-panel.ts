@@ -50,7 +50,6 @@ export interface JudgedPackage {
 // Only a document that is in memory as a whole can answer these.
 interface DetailsExtras {
   changes: readonly DiffLine[];
-  // Of a vulnerability.
   packages: readonly JudgedPackage[];
   addJudgment: (() => void) | undefined;
   copyOf?(index: number): string;
