@@ -955,6 +955,8 @@ header input[type="search"] {
 
 .card-row[aria-selected="true"] .card { border-color: var(--accent); background: var(--selected); }
 
+@media (forced-colors: active) { .card-row[aria-selected="true"] .card { border-color: Highlight; } }
+
 .card[data-inferred], .card-details li[data-inferred] { border: 1px dashed var(--warn); }
 
 [data-impact="affected"] { --impact: var(--level-required); }
