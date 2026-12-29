@@ -43,7 +43,7 @@ Handles: `[data-role="card-tree"]`, `[data-role="card-row"]` with `data-path`, `
 
 ## Gotchas
 
-- The chosen vulnerability is not in the address. An edit keeps it as long as the document has it.
+- The chosen vulnerability is not in the address. An edit keeps it and opens its cards again. If the edit removes the vulnerability, Undo brings the choice back.
 - The field and the legend are hidden if no card has a vulnerability. A vulnerability of an element on no card is not in the field.
 - The open and closed cards are not in the address. A reload opens only the way to the chosen card.
 - An edit or Undo makes the cards anew, so the cards that were open close. The chosen card stays chosen, unless Undo or Redo selects the element that it brings back. The lists of its details stay open and scrolled, also after a way to another card and back.

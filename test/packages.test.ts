@@ -626,6 +626,24 @@ describe('the colors of the vulnerabilities', () => {
     assert.deepEqual([impacts(page), legend(page)], [{ image: undefined, app: undefined, ssl: undefined, tests: 'fixed' }, ['fixed']]);
   });
 
+  it('keep the choice and its open cards after an edit, and Undo brings back a removed one', () => {
+    const page = open(VEX, '#page=packages', { mode: 'edit' });
+    pick(page, 'CVE-1');
+    page.choose('image');
+    const name = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]');
+    name.value = 'product';
+    page.fire(name, 'change');
+    assert.deepEqual(impacts(page), { product: 'reached', app: 'reached', ssl: 'reached', tests: 'affected' });
+    page.click('button[data-role="table-view"]');
+    page.fire([...page.root.querySelectorAll(ROW)].find((row) => row.querySelector(cellSelector('name'))?.textContent === 'tests')!, 'click');
+    page.click('button[data-role="delete-object"]');
+    page.click('button[data-role="confirm-yes"]');
+    page.click('button[data-role="packages-view"]');
+    assert.equal(impacts(page)['app'], 'fixed');
+    page.click('button[data-role="undo"]');
+    assert.equal(impacts(page)['tests'], 'affected');
+  });
+
   it('can be chosen in the details, which give the justification', () => {
     const page = open(VEX);
     page.choose('app');

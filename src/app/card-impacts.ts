@@ -26,7 +26,8 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
 
   // The impacts of each vulnerability by card, under its name.
   let byName = new Map<string, Map<number, Impact[]>>();
-  let chosen = '', reached = new Set<number>();
+  // `wanted` stays while an edit has removed the vulnerability, for an Undo.
+  let wanted = '', chosen = '', reached = new Set<number>();
   let present = new Set<Impact>(), all = new Map<number, CardFlaw[]>();
 
   const chip = (mark: Mark, count?: number): HTMLElement => {
@@ -39,6 +40,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
     .sort((a, b) => Number(b.isSpreading) - Number(a.isSpreading));
 
   function choose(name: string): void {
+    wanted = name;
     chosen = byName.has(name) ? name : '';
     reached = new Set(chosen === '' ? [] : cardsAbove(side, sources().flatMap(({ card, isSpreading }) => (isSpreading ? [card] : []))));
   }
@@ -67,7 +69,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (nam
         }
       }
       present = new Set([...all.values()].flat().map(({ impact }) => impact));
-      choose(chosen);
+      choose(wanted);
     },
     mark(card: number, box: HTMLElement): void {
       const own = chosen === '' ? all.get(card)?.map(({ impact }) => impact) ?? [] : byName.get(chosen)?.get(card) ?? [], worst = mostSevere(own);

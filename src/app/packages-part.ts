@@ -127,6 +127,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       if (roots.total === 1 && only) open.set(`/${only.card}`, ask(`/${only.card}`, 0));
       leave();
       impacts.settle();
+      openSources();
     }
     const card = selected === null ? null : cardOf(side, selected);
     if (card === null) leave();
