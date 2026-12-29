@@ -643,6 +643,16 @@ describe('the colors of the vulnerabilities', () => {
     assert.match(open(documentOf([...chain, ...members, says('Affected', 'CVE-1', 'affects', 'libB'), checks('src')], 'appA')).row('appA').textContent!, /from dependencies: affected 1, libB$/);
   });
 
+  it('keep the focus on a vulnerability whose range ends, also far down in its list', () => {
+    const ids = Array.from({ length: 9 }, (_, at) => `CVE-${at + 1}`), page = open(documentOf([packaged('appA'), packaged('lib{count}'), packaged('libC'), joins('appA', 'dependsOn', 'lib{count}', 'libC'), ...ids.map(flaw),
+      ...ids.map((id) => says('Affected', id, 'affects', 'lib{count}')), says('Affected', 'CVE-1', 'affects', 'libC')], 'appA'));
+    assert.match(page.row('appA').textContent!, /affected 9, lib\{count\} and 1 more$/);
+    page.choose('appA');
+    pick(page, 'CVE-8');
+    page.fire(page.root.querySelector('[data-role="card-reaching"] [data-role="card-vulnerability-range"]')!, 'click');
+    assert.equal(globalThis.document.activeElement!.getAttribute('aria-label'), 'Show range: CVE-8');
+  });
+
   it('name one of several cards that a vulnerability comes from, and leave out one that the card has itself', () => {
     const page = open(documentOf([...['appA', 'libB', 'libC'].map((id) => packaged(id)), joins('appA', 'dependsOn', 'libB', 'libC'), flaw('CVE-1'), flaw('CVE-2'),
       says('Affected', 'CVE-1', 'affects', 'libB'), says('Affected', 'CVE-1', 'affects', 'libC'), says('Affected', 'CVE-2', 'affects', 'libC'), says('Affected', 'CVE-2', 'affects', 'appA')], 'appA'));

@@ -150,6 +150,8 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   // Shows how far a vulnerability reaches. `key` is that of the button to which the focus returns.
   const chooseVulnerability = (group: string, key?: string): void => redrawing(() => {
     impacts.choose(group);
+    // The chosen one was first in its list, and its place can be behind the lines that are shown.
+    if (chosen) chosen.shown.reaching = Math.max(chosen.shown.reaching, chosen.reaching.findIndex(({ flaw }) => flaw.key === key) + 1);
     const [first] = openSources();
     if (first !== undefined) page.afterDrawing(() => rows.get(first)?.scrollIntoView({ block: 'nearest' }));
     detailsKey = '';

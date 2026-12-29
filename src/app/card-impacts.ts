@@ -82,7 +82,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   }
 
   const nameOf = (card: number): string => named.get(card)!.name;
-  const origin = ([first, ...others]: readonly number[]): string => (others.length === 0 ? nameOf(first!) : say('impactOrigins', { name: nameOf(first!), count: others.length }));
+  const origin = ([first, ...others]: readonly number[]): string => (others.length === 0 ? nameOf(first!) : say('impactOrigins', { count: others.length, name: nameOf(first!) }));
 
   const chip = (mark: Mark, words = say(IMPACT_LABEL[mark])): HTMLElement => {
     const made = el(owner, 'span', { className: 'impact', text: words });
