@@ -1,6 +1,6 @@
 // The rows of a view as the table page reads them. Cells are made when they are drawn.
 import { propertyCell, type Cell, type CellKind, type Chip } from '../model/cell.ts';
-import { elementId, graphOf, parseDocument, type SpdxDocument } from '../model/document.ts';
+import { elementId, graphOf, parseDocument, refIds, type SpdxDocument } from '../model/document.ts';
 import { documentIndex } from '../model/index.ts';
 import type { DocumentSide } from '../model/diff-findings.ts';
 import { cellOfRemovedRow, changeCell, changeOf } from '../model/diff-rows.ts';
@@ -22,8 +22,8 @@ interface Part {
 export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>> & { finding(at: number): Cells; readonly flaws: ReadonlyMap<number, readonly Flaw[]>; readonly groups: ReadonlyMap<string, VulnerabilityGroup> };
 // A vulnerability, also of no element: its elements, and the id by which the document names one that it does not have.
 export interface VulnerabilityGroup { label: string; nodes: readonly number[]; outsideId: string | null }
-// A finding of an element. `key` names its row, `group` the vulnerability, and `label` is the name of the vulnerability. `said` is the claim that counts, and `assessments` are the nodes that a judgment changes: all assessments with a status if they agree, and else the last one.
-export interface Flaw { key: string; group: string; label: string; said?: Statement; assessments: readonly number[] }
+// A finding of an element. `key` names its row, `group` the vulnerability, and `label` is the name of the vulnerability. `said` is the claim that counts, and `assessments` are the nodes that a judgment changes: all assessments with a status if they agree, and else the last one. Null if one of them is also about another vulnerability.
+export interface Flaw { key: string; group: string; label: string; said?: Statement; assessments: readonly number[] | null }
 
 const SUMMARY_KEYS = ['summary', 'statement', 'description', 'comment'];
 export const SCOPE_TABS: readonly TabId[] = ['packages', 'files', 'licenses'];
@@ -163,9 +163,10 @@ function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of
   const found = vexFindings(document, statements, judgedIds);
   const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
   const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
+  const isShared = graphOf(document).map((element) => refIds(element['from']).length > 1);
   const flaws = new Map(Array.from(byProduct, ([index, own]) => [index, own.map(({ key, group, vulnerability, claims }): Flaw => {
-    const last = claims.at(-1), own = claims.filter(({ at }) => at !== null), agree = own.every(({ status }) => status === own[0]!.status);
-    return { key, group, label: vulnerability, ...(last && { said: last }), assessments: [...new Set((agree ? own : own.slice(-1)).map(({ at }) => word(nodes, at!)))] };
+    const last = claims.at(-1), own = claims.filter(({ at }) => at !== null), agree = own.every(({ status }) => status === own[0]!.status), judged = (agree ? own : own.slice(-1)).map(({ at }) => at!);
+    return { key, group, label: vulnerability, ...(last && { said: last }), assessments: judged.some((at) => isShared[at]) ? null : [...new Set(judged.map((at) => word(nodes, at)))] };
   })]));
   const labels = (index: number) => (flaws.get(index) ?? []).map(({ key, label, said }) => ({ key, label, ...(said && { status: said.status }) }));
   const groups = new Map<string, VulnerabilityGroup & { nodes: number[] }>();

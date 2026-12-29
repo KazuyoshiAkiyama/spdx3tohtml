@@ -161,9 +161,9 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
   }
   // The pair of a vulnerability and a package, or null if no assessment can be about it alone.
   function judgedPair(group: string, node: number): JudgedPair | null {
-    const vulnerability = vulnerabilityOf(group), product = idIfFirstOfId(node), assessments = now().given.flaws.get(node)?.find((flaw) => flaw.group === group)?.assessments ?? [];
-    if (product === null || vulnerability === null) return null;
-    if (assessments.some((at) => idIfFirstOfId(at) === null || endpoints(elementAt(side, at)).from.length !== 1)) return null;
+    const vulnerability = vulnerabilityOf(group), product = idIfFirstOfId(node), flaw = now().given.flaws.get(node)?.find((flaw) => flaw.group === group);
+    const assessments = flaw ? flaw.assessments : [];
+    if (product === null || vulnerability === null || assessments === null || assessments.some((at) => idIfFirstOfId(at) === null)) return null;
     return { vulnerability, product, assessments };
   }
 
