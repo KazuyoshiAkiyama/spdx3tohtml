@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cardFacts, cardOf, cardsAbove, cardsOf, change, childrenOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, sectionsOf, topCards, type Kernel } from '../src/kernel/index.ts';
+import { cardFacts, cardOf, cardsAbove, cardsBelow, cardsNamed, cardsOf, change, childrenOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, sectionsOf, topCards, wayDown, type Kernel } from '../src/kernel/index.ts';
 import { openText } from '../src/kernel/node.ts';
 
 type Item = Record<string, unknown> & { spdxId: string };
@@ -455,9 +455,18 @@ describe('questions about many cards', () => {
     assert.deepEqual(above(), []);
   });
 
+  it('which of some cards each one leads to, the nearest first, and the way there', () => {
+    const at = (name: string): number => card(name).card, below = (...names: string[]) => cardsBelow(kernel, names.map(at), ['a', 'in', 'mid'].map(at)).map((found) => found.map(nameOf));
+    assert.deepEqual(below('top', 'low', 'mid', 'side'), [['in', 'mid', 'a'], ['a', 'mid'], ['a'], []]);
+    assert.deepEqual(wayDown(kernel, at('top'), at('a')), ['top', 'mid', 'low', 'a']);
+    assert.deepEqual([wayDown(kernel, at('top'), at('top')), wayDown(kernel, at('side'), at('a'))], [['top'], []]);
+    assert.deepEqual(cardsNamed(kernel, [at('low')]), [{ node: node('low'), name: 'low' }]);
+  });
+
   it('also through a container that has no card', () => {
     const nested = opened(root('image'), packages('image', 'top', 'bundle', 'inner', 'made'), joins('image', 'dependsOn', 'top', 'made'), joins('top', 'contains', 'bundle'), joins('bundle', 'contains', 'inner'), joins('bundle', 'generates', 'made'));
     assert.equal(nested.cards().includes('bundle'), false);
+    assert.deepEqual(wayDown(nested.kernel, nested.card('image').card, nested.card('inner').card), ['image', 'top', 'bundle', 'inner']);
     assert.deepEqual(cardsAbove(nested.kernel, [nested.card('inner').card]), ['image', 'top', 'inner'].map((name) => nested.card(name).card).sort((a, b) => a - b));
   });
 

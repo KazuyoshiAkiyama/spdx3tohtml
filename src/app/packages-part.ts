@@ -1,5 +1,5 @@
 // The package tree of the page: the cards that are open, the chosen one, and its details. The kernel gives one level at a time.
-import { cardImpacts, type CardFlaw } from './card-impacts.ts';
+import { cardImpacts, IMPACT_LABEL, type CardFlaw, type Reaching } from './card-impacts.ts';
 import { action, el } from './dom.ts';
 import { arrowKeyStops } from './focus.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -8,14 +8,14 @@ import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { str, type JsonObject } from '../model/json.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
+import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
 
 const STEP = 100;
 const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
 const SECTIONS = Object.keys(SECTION_LABEL) as Section[];
 // The lists of the details. The first ones start with a few lines, so that the members of the card stay near the top.
 const FEW = 5;
-const FIRST_SHOWN = { needs: FEW, neededBy: FEW, vulnerabilities: FEW, installed: STEP, build: STEP, sources: STEP, distribution: STEP };
+const FIRST_SHOWN = { needs: FEW, neededBy: FEW, vulnerabilities: FEW, reaching: FEW, installed: STEP, build: STEP, sources: STEP, distribution: STEP };
 type Part = keyof typeof FIRST_SHOWN;
 // `name` is that of the member of the card that has the vulnerability.
 interface Vulnerability extends CardFlaw { name: string }
@@ -52,7 +52,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   let version = -1, facts: CardFacts, treeKey = '', detailsKey = '', wasShown = false;
   // The cards of each open place.
   const open = new Map<string, List>();
-  let chosen: { path: string; item: Item; members: Record<Section, Member[]>; ties: Record<'needs' | 'neededBy', Tie[]>; shown: Record<Part, number> } | null = null;
+  let chosen: { path: string; item: Item; members: Record<Section, Member[]>; ties: Record<'needs' | 'neededBy', Tie[]>; reaching: Reaching[]; shown: Record<Part, number> } | null = null;
   // How far the details of each element were open and scrolled, for the way back to them and after an edit.
   const left = new Map<number, { shown: Record<Part, number>; top: number }>();
   let rows = new Map<string, HTMLElement>(), marked: HTMLElement | undefined;
@@ -87,7 +87,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     leave();
     const { shown, top } = left.get(item.node) ?? { shown: { ...FIRST_SHOWN }, top: 0 };
     page.afterDrawing(() => { detailsHost.scrollTop = top; });
-    chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, shown };
+    chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, reaching: impacts.reaching(item.card), shown };
   }
 
   // Opens the cards above a card. The way ends with the card.
@@ -219,6 +219,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
   // The rows of one list.
   function rowsOf(path: string, list: List, level: number): HTMLElement[] {
     const { items, total } = list, hasOutside = path === ROOTS && facts.outside > 0, size = total + Number(hasOutside);
+    impacts.look(items.map(({ card }) => card));
     const made = items.map((item, at) => cardRow(path, item, { level, size, at: at + 1 }));
     if (items.length < total) {
       const more = redrawing(() => {
@@ -337,6 +338,25 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     page.showView('table');
   });
 
+  function rangeButton(group: string, label: string, key: string): HTMLElement {
+    const isChosen = impacts.chosen() === group, made = action(owner, 'card-vulnerability-range', say('impactShow'), () => chooseVulnerability(isChosen ? '' : group, key), 'link');
+    made.setAttribute('aria-pressed', String(isChosen));
+    made.setAttribute('aria-label', `${say('impactShow')}: ${label}`);
+    made.dataset['key'] = key;
+    return made;
+  }
+
+  // A vulnerability of a card below, with the way there.
+  const reachingRow = (card: number) => ({ flaw: { group, label, impact, key }, from, others }: Reaching): HTMLElement => {
+    const made = el(owner, 'li', { dataRole: 'card-reaching' }), what = el(owner, 'span', { className: 'card-member-name', text: `${label} ` }), way = wayDown(side, card, from);
+    const badge = el(owner, 'span', { className: 'impact', text: say(IMPACT_LABEL[impact]) }), go = action(owner, 'card-reaching-card', say('tieCard'), () => showCard(impacts.nodeOf(from)), 'link');
+    badge.dataset['impact'] = impact;
+    go.setAttribute('aria-label', `${say('tieCard')}: ${way.at(-1)}`);
+    what.append(badge, el(owner, 'span', { className: 'card-member-note', text: [way.join(' → '), ...(others > 0 ? [say('impactOthers', { count: others })] : [])].join('\n') }));
+    made.append(what, rangeButton(group, label, key), go);
+    return made;
+  };
+
   function vulnerabilityRow({ key, group, label, status, justification, impact, name }: Vulnerability): HTMLElement {
     const made = el(owner, 'li', { dataRole: 'card-vulnerability' }), what = el(owner, 'span', { className: 'card-member-name', text: label });
     if (status) {
@@ -345,13 +365,9 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       what.append(' ', badge);
     }
     if (justification !== '') what.append(el(owner, 'span', { className: 'card-member-note', text: justification }));
-    const isChosen = impacts.chosen() === group, range = action(owner, 'card-vulnerability-range', say('impactShow'), () => chooseVulnerability(isChosen ? '' : group, key), 'link');
-    range.setAttribute('aria-pressed', String(isChosen));
-    range.setAttribute('aria-label', `${say('impactShow')}: ${label}`);
-    range.dataset['key'] = key;
     const go = action(owner, 'card-vulnerability-row', say('memberRow'), () => showFinding(key), 'link');
     go.setAttribute('aria-label', `${say('memberRow')}: ${label}`);
-    made.append(what, el(owner, 'span', { className: 'card-member-kind', text: name }), range, go);
+    made.append(what, el(owner, 'span', { className: 'card-member-kind', text: name }), rangeButton(group, label, key), go);
     return made;
   }
 
@@ -376,7 +392,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       const isEmpty = facts.cards === 0 && selected === null;
       return detailsHost.replaceChildren(...(isEmpty ? [] : [el(owner, 'p', { dataRole: 'card-none', text: selected === null ? say('cardChoose') : say('cardAbsent', { name: displayName(elementAt(side, selected)) }) })]));
     }
-    const { item, members, ties } = chosen, heading = el(owner, 'h2', { text: item.name });
+    const { item, members, ties, reaching } = chosen, isChosen = ({ flaw }: Reaching): boolean => flaw.group === impacts.chosen(), heading = el(owner, 'h2', { text: item.name });
     if (item.version !== '') heading.append(' ', el(owner, 'span', { className: 'card-version', text: item.version }));
     detailsHost.replaceChildren(
       heading,
@@ -384,6 +400,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
       ...part('needs', 'sectionNeeds', ties.needs, tieRow),
       ...part('neededBy', 'sectionNeededBy', ties.neededBy, tieRow),
       ...part('vulnerabilities', 'tabVulnerabilities', vulnerabilities(item.card, members), vulnerabilityRow),
+      ...part('reaching', 'sectionReaching', [...reaching].sort((a, b) => Number(isChosen(b)) - Number(isChosen(a))), reachingRow(item.card)),
       ...SECTIONS.flatMap((section) => part(section, SECTION_LABEL[section], members[section], memberRow(section))),
     );
   }

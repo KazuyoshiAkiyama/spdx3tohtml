@@ -46,6 +46,11 @@ export const cardOf = (kernel: Kernel, node: number): number | null => ask(kerne
 export const cardsOf = (kernel: Kernel, nodes: readonly number[]): number[][] => ask(kernel, 'cards_with', [], nodes);
 // The cards from which the tree leads to one of these, with these.
 export const cardsAbove = (kernel: Kernel, cards: readonly number[]): number[] => ask(kernel, 'cards_above', [], cards);
+// For each card those of `wanted` that it leads to, the nearest first, without itself.
+export const cardsBelow = (kernel: Kernel, cards: readonly number[], wanted: readonly number[]): number[][] => ask(kernel, 'cards_below', [cards.length], [...cards, ...wanted]);
+// The names on the shortest way from a card to one that it leads to, with both.
+export const wayDown = (kernel: Kernel, from: number, to: number): string[] => ask(kernel, 'way_down', [from, to]);
+export const cardsNamed = (kernel: Kernel, cards: readonly number[]): { node: number; name: string }[] => ask(kernel, 'cards_named', [], cards);
 // The shortest way from a root with both ends, or only the card if no root leads to it.
 export const pathTo = (kernel: Kernel, card: number): number[] => ask(kernel, 'path_to_card', [card]);
 export const sectionsOf = (kernel: Kernel, card: number): Record<Section, Member[]> => ask(kernel, 'card_sections', [card]);

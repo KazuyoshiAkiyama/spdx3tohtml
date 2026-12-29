@@ -7,6 +7,6 @@ export { change, editing, perVersion, removeNode } from './edits.ts';
 export { ancestorsIn, askGraph, drawsElement, inlineObjectsOf, matchesOf, neighborsOf, pinsFor, type DrawnGraph, type GraphAsk } from './graph.ts';
 export { candidatesOf, detailsOf, hasCandidates, impactOf, popupOf, prepareReferences } from './details.ts';
 export { copiedOf, copyOf, legalClassesOf, legalTypesOf, relationshipEndsOf, removalOf, rootCandidatesOf } from './questions.ts';
-export { cardFacts, cardOf, cardsAbove, cardsOf, childrenOf, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from './cards.ts';
+export { cardFacts, cardOf, cardsAbove, cardsBelow, cardsNamed, cardsOf, childrenOf, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from './cards.ts';
 export { changesOf, comparison, detailsOfChange, openingOlder, type KernelChange, type SideChanges } from './differences.ts';
 export { graphNodes, validationSource } from './validation.ts';

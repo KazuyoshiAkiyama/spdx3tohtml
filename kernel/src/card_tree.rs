@@ -7,7 +7,7 @@ use crate::graph::NONE;
 use crate::packages::{Seen, nodes_of};
 use crate::scope::referrers;
 use crate::state::{weights_of, with, words_of};
-use crate::tabs::{End, Fact, Property, Tabs, join};
+use crate::tabs::{End, Fact, Property, Tabs, join, seconds};
 use spdx3_rs::{LinkKey, json_string};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -321,6 +321,44 @@ impl Cards {
         }
     }
 
+    /// A place and one below it: a card with those that it needs or contains. The tree has only what the roots contain. A package without a card has a place after the cards, because it can contain one and be in another one.
+    fn steps_down(&self) -> Pairs {
+        let end = self.cards.len() as u32;
+        let place = |node: u32| match self.card_of[node as usize] {
+            NONE => end + node,
+            card => card,
+        };
+        let holders = self.holders.iter();
+        let holders = holders.map(|&(inner, holder)| (place(holder), place(inner)));
+        let mut steps: Pairs = self.tree.children.iter().copied().chain(holders).collect();
+        steps.sort_unstable();
+        steps.dedup();
+        steps
+    }
+
+    /// The start and the places below it, the nearest first, until one is the end. Each has the index of the one before it.
+    fn search_down(
+        &self,
+        down: &Pairs,
+        start: u32,
+        is_end: &dyn Fn(u32) -> bool,
+    ) -> Vec<(u32, usize)> {
+        let mut seen = vec![false; self.cards.len() + self.card_of.len()];
+        seen[start as usize] = true;
+        let (mut found, mut at) = (vec![(start, 0)], 0);
+        while let Some(&(place, _)) = found.get(at)
+            && !is_end(place)
+        {
+            for below in seconds(down, place) {
+                if !std::mem::replace(&mut seen[below as usize], true) {
+                    found.push((below, at));
+                }
+            }
+            at += 1;
+        }
+        found
+    }
+
     fn path_to(&self, card: u32) -> Vec<u32> {
         let mut path = vec![card];
         let mut last = card;
@@ -540,23 +578,64 @@ extern "C" fn cards_with() {
 #[unsafe(no_mangle)]
 extern "C" fn cards_above() {
     answer_input(|cards, _, input| {
-        let children = cards.tree.children.iter();
-        let mut parents: Pairs = children.map(|&(card, child)| (child, card)).collect();
-        // The tree has only what the roots contain. A package without a card has a place after the cards, because it can contain one and be in another one.
-        let end = cards.cards.len() as u32;
-        let place = |node: u32| match cards.card_of[node as usize] {
-            NONE => end + node,
-            card => card,
-        };
-        let holders = cards.holders.iter();
-        parents.extend(holders.map(|&(inner, holder)| (place(inner), place(holder))));
-        parents.sort_unstable();
+        let down = cards.steps_down().into_iter();
+        let mut up: Pairs = down.map(|(place, below)| (below, place)).collect();
+        up.sort_unstable();
         let mut above = BTreeSet::new();
         for card in words_of(input) {
-            walk(card, &mut above, &|card| joined_to(&parents, card));
+            walk(card, &mut above, &|place| joined_to(&up, place));
         }
-        above.retain(|&card| card < end);
+        above.retain(|&place| place < cards.cards.len() as u32);
         format!("{:?}", Vec::from_iter(above))
+    })
+}
+
+/// The input is `count` cards and then the ones to look for. The answer has for each of the first ones those that it leads to, the nearest first, without itself.
+#[unsafe(no_mangle)]
+extern "C" fn cards_below(count: usize) {
+    answer_input(|cards, _, input| {
+        let words = words_of(input);
+        let (starts, wanted) = words.split_at(count);
+        let wanted = BTreeSet::from_iter(wanted);
+        let down = cards.steps_down();
+        let found = starts.iter().map(|&start| {
+            let found = cards.search_down(&down, start, &|_| false).into_iter();
+            let found = found.skip(1).map(|(place, _)| place);
+            Vec::from_iter(found.filter(|place| wanted.contains(place)))
+        });
+        format!("{:?}", Vec::from_iter(found))
+    })
+}
+
+/// The names on the shortest way from a card to one that it leads to, with both.
+#[unsafe(no_mangle)]
+extern "C" fn way_down(from: u32, to: u32) {
+    answer(|cards, tabs| {
+        let found = cards.search_down(&cards.steps_down(), from, &|place| place == to);
+        let mut way = Vec::new();
+        let mut at = found.iter().position(|&(place, _)| place == to);
+        while let Some(step) = at {
+            let (place, before) = found[step];
+            way.push(match cards.cards.get(place as usize) {
+                Some(card) => json_string(&card.name),
+                None => json_string(&label(tabs, place - cards.cards.len() as u32)),
+            });
+            at = (step > 0).then_some(before);
+        }
+        way.reverse();
+        format!("[{}]", way.join(","))
+    })
+}
+
+/// The input is cards, and the answer has the element and the name of each one.
+#[unsafe(no_mangle)]
+extern "C" fn cards_named() {
+    answer_input(|cards, _, input| {
+        let named = words_of(input).into_iter().map(|card| {
+            let Card { node, name } = &cards.cards[card as usize];
+            format!(r#"{{"node":{node},"name":{}}}"#, json_string(name))
+        });
+        format!("[{}]", named.collect::<Vec<_>>().join(","))
     })
 }
 

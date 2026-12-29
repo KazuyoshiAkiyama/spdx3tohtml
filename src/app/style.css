@@ -985,6 +985,8 @@ header input[type="search"] {
   overflow-wrap: anywhere;
 }
 
+.impact-below { border-style: dashed; border-color: var(--muted); background: var(--panel); }
+
 .card[data-impact], .card-row[aria-selected="true"] .card[data-impact] { background: var(--impact); }
 
 .impact[data-impact="reached"], .card[data-impact="reached"] { border-color: var(--danger); }

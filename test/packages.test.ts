@@ -605,7 +605,7 @@ describe('the colors of the vulnerabilities', () => {
     const page = open(VEX);
     page.toggle('Packages not in the tree 1');
     assert.deepEqual(impacts(page), { image: undefined, app: 'fixed', ssl: 'unassessed', lone: 'unexplained' });
-    assert.match(page.row('app').textContent!, /fixed 1$/);
+    assert.match(page.row('app').textContent!, /fixed 1from dependencies: affected 1, tests$/);
     assert.deepEqual(legend(page), ['affected', 'not assessed', 'fixed', 'not affected', 'not affected: not present']);
   });
 
@@ -618,6 +618,29 @@ describe('the colors of the vulnerabilities', () => {
     assert.deepEqual([impacts(page)['app'], impacts(page)['image'], legend(page)], ['absent', undefined, ['not affected', 'not affected: not present']]);
     pick(page, '');
     assert.equal(impacts(page)['app'], 'fixed');
+  });
+
+  it('say on a card where the impact comes from, with the way there in the details', () => {
+    const page = open(VEX), chip = (name: string): string | undefined => page.row(name).querySelector('.impact:last-child')?.textContent ?? undefined;
+    const lines = (): string[] => [...page.root.querySelectorAll('[data-role="card-reaching"] .card-member-name')].map((line) => line.textContent!);
+    assert.equal(chip('image'), 'from dependencies: affected 1, tests');
+    page.choose('image');
+    assert.deepEqual(lines(), ['CVE-1 affectedimage → ssl → tests', 'CVE-4 not assessedimage → ssl']);
+    page.fire(page.root.querySelectorAll('[data-role="card-reaching"] [data-role="card-vulnerability-range"]')[1]!, 'click');
+    assert.equal(chip('image'), 'in the range: from ssl');
+    assert.deepEqual(lines().map((line) => line.slice(0, 5)), ['CVE-4', 'CVE-1']);
+    page.fire(page.root.querySelectorAll('[data-role="card-reaching-card"]')[1]!, 'click');
+    assert.deepEqual([page.chosen(), page.focused(), lines()], [['tests'], 'tests', []]);
+  });
+
+  it('name one of several cards that a vulnerability comes from, and leave out one that the card has itself', () => {
+    const page = open(documentOf([...['appA', 'libB', 'libC'].map((id) => packaged(id)), joins('appA', 'dependsOn', 'libB', 'libC'), flaw('CVE-1'), flaw('CVE-2'),
+      says('Affected', 'CVE-1', 'affects', 'libB'), says('Affected', 'CVE-1', 'affects', 'libC'), says('Affected', 'CVE-2', 'affects', 'libC'), says('Affected', 'CVE-2', 'affects', 'appA')], 'appA'));
+    assert.match(page.row('appA').textContent!, /affected 1from dependencies: affected 1, libB$/);
+    page.choose('appA');
+    assert.deepEqual([...page.root.querySelectorAll('[data-role="card-reaching"] .card-member-name')].map((line) => line.textContent), ['CVE-1 affectedappA → libB\nAlso from other cards: 1']);
+    pick(page, 'CVE-1');
+    assert.match(page.row('appA').textContent!, /in the range: from libB and 1 more$/);
   });
 
   it('open the way also to a fix, which has no range', () => {
