@@ -55,7 +55,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   let impactOfBelow = new Map<number, ImpactBelow | null>(), flawsAsked: RankedFlaw[] = [];
 
   function look(cards: readonly number[]): void {
-    const missing = cards.filter((card) => !impactOfBelow.has(card));
+    const missing = [...new Set(cards)].filter((card) => !impactOfBelow.has(card));
     if (missing.length === 0 || flawsAsked.length === 0) return;
     for (const [at, found] of impactsOnlyFromBelow(side, missing, flawsAsked).entries()) impactOfBelow.set(missing[at]!, found);
   }

@@ -263,7 +263,7 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     open.set(path, list);
     rows = new Map();
     const parts: HTMLElement[] = [], tree = el(owner, 'div', { dataRole: 'card-tree' });
-    impacts.look([...open.values()].flatMap(({ items }) => items.map(({ card }) => card)));
+    impacts.look((isSearch(path) ? [list] : [...open.values()]).flatMap(({ items }) => items.map(({ card }) => card)));
     fill(tree, path, list);
     markChosen(query);
     if (rows.size > 0) {
