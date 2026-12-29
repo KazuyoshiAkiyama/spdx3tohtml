@@ -653,6 +653,18 @@ describe('the colors of the vulnerabilities', () => {
     assert.equal(globalThis.document.activeElement!.getAttribute('aria-label'), 'Show range: CVE-8');
   });
 
+  it('say what comes from a dependency also on a card that is itself not affected or fixed', () => {
+    for (const [own, words] of [[says('NotAffected', 'CVE-1', 'doesNotAffect', 'appA', { security_justificationType: 'vulnerableCodeNotPresent' }), 'not affected: not present'], [says('Fixed', 'CVE-1', 'fixedIn', 'appA'), 'fixed']] as const) {
+      const page = open(documentOf([packaged('appA'), packaged('libB'), joins('appA', 'dependsOn', 'libB'), flaw('CVE-1'), says('Affected', 'CVE-1', 'affects', 'libB'), own], 'appA'));
+      const chips = (): (string | null)[] => [...page.row('appA').querySelectorAll('.impact')].map((chip) => chip.textContent);
+      assert.deepEqual(chips(), [`${words} 1`, 'from dependencies: affected 1, libB']);
+      page.choose('appA');
+      assert.match(page.find('[data-role="card-reaching"]').textContent!, /^CVE-1 affectedappA → libB/);
+      pick(page, 'CVE-1');
+      assert.deepEqual(chips(), ['in the range: from libB', words]);
+    }
+  });
+
   it('name one of several cards that a vulnerability comes from, and leave out one that the card has itself', () => {
     const page = open(documentOf([...['appA', 'libB', 'libC'].map((id) => packaged(id)), joins('appA', 'dependsOn', 'libB', 'libC'), flaw('CVE-1'), flaw('CVE-2'),
       says('Affected', 'CVE-1', 'affects', 'libB'), says('Affected', 'CVE-1', 'affects', 'libC'), says('Affected', 'CVE-2', 'affects', 'libC'), says('Affected', 'CVE-2', 'affects', 'appA')], 'appA'));
