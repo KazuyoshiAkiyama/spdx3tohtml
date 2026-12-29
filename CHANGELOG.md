@@ -2,6 +2,29 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
+## 0.16.0 - 2026-12-29
+
+The package tree shows which packages the vulnerabilities of the document affect, and where the impact comes from.
+
+### Added
+
+- **Colors for vulnerabilities in the package tree.** A card has the color of its most severe vulnerability, with the status and the number of vulnerabilities in words. A package that is not affected has one of three colors for the justification: what is vulnerable is not there, it cannot be exploited, or it is mitigated. Without a justification, it has a color of its own. A legend explains the colors. The statements come from the document and from the files of `--vex`.
+- **Impact from dependencies.** If `appA` depends on `libB` and `libB` is affected, the card of `appA` says `from dependencies` and names `libB`. The details of the card list each vulnerability that comes from a dependency, with the shortest way to it, such as `appA → libB`, and **Go to card** leads there. A card that is itself not affected or fixed shows this too.
+- **The range of one vulnerability.** Choose a vulnerability in the field above the tree, or press **Show range** beside it in the details of a card. Each card that needs or contains an affected package then says `in the range`, and from which card.
+- The package tree says how many vulnerabilities belong to no card, with a link to the Vulnerabilities tab.
+
+### Changed
+
+- The details of a card list a vulnerability without a status above one that is fixed.
+- The larger demo has several root packages.
+
+### Known limits
+
+- The field above the tree lists every vulnerability. With 100,000 of them, the tree takes about 3 s to open, and an edit takes about 3 s in place of 0.5 s. The document with the most that was tried, the SBOM of an AGL image, has 313.
+- When all rows of a chain of 10,000 dependencies are open, a choice in the field takes about 3 s.
+- The choice of a vulnerability is not in the address of the page. A reload or a shared link shows the tree without it.
+- Safari itself, and a real phone, were not tried. The package tree was checked in Chrome, in Firefox 162, and in WebKit 27.2, the engine of Safari, all on Linux.
+
 ## 0.15.0 - 2026-12-29
 
 The page has a third view, the package tree. It shows which packages belong together and what they depend on.
