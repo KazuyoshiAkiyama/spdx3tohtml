@@ -3,16 +3,17 @@ import { cellEditor, PROTECTED, type CellEditor } from '../model/cell-edit.ts';
 import type { CellSource } from '../model/cell.ts';
 import { isReadOnly, primaryType } from '../model/classify.ts';
 import { requiredCount } from '../model/conformance.ts';
-import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../model/document.ts';
+import { elementId, endpoints, graphOf, parseDocument, withGraph, type SpdxDocument } from '../model/document.ts';
 import { assignRelationships, changesReadOnly, createElement, createRelationship, removeProperty, renameElement, setProperty, type AssignmentRequest, type AssignmentResult, type DeleteImpact, type RelationshipInput } from '../model/edit.ts';
 import { pasteFragment, type Pasted, type PasteRefusal } from '../model/fragment.ts';
 import { ELEMENT_REFERENCE_KEYS, referenceIds } from '../model/integrity.ts';
-import type { Json, JsonObject } from '../model/json.ts';
+import { str, type Json, type JsonObject } from '../model/json.ts';
+import { judge, type JudgedPair, type Judgment } from '../model/judgment.ts';
 import type { Candidate } from '../model/suggest.ts';
 import { candidatesOf, impactIn } from './details.ts';
 import { argument, operationsArgument, word, type Kernel, type Operation } from './kernel.ts';
 import { findingsAfter, type Findings, type Given } from './rows.ts';
-import { elementAt, elementsJson, isDefined, nodesOfId, renameOperations } from './view.ts';
+import { elementAt, elementsJson, idOfNode, isDefined, nodesOfId, renameOperations } from './view.ts';
 
 function frame({ calls }: Kernel): number[] {
   calls.call('frame');
@@ -95,15 +96,15 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     });
   }
 
-  function withFindings<T>(edit: () => T): T {
+  function withFindings<T>(edit: () => T, judged?: ReadonlySet<string>): T {
     const before = now(), result = edit();
-    findings.set(findingsAfter(side, before));
+    findings.set(findingsAfter(side, before, judged));
     return result;
   }
 
   // Gives the nodes that the operations were for.
-  function make(operations: readonly Operation[]): Uint32Array {
-    const nodes = withFindings(() => change(side, operations)), halves = operations.reduce((sum, operation) => sum + halvesOf(operation), 0);
+  function make(operations: readonly Operation[], judged?: ReadonlySet<string>): Uint32Array {
+    const nodes = withFindings(() => change(side, operations), judged), halves = operations.reduce((sum, operation) => sum + halvesOf(operation), 0);
     if (halves > 0) replaced?.(halves);
     return nodes;
   }
@@ -112,12 +113,12 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
   const partToAppend = (nodes: readonly number[], others: readonly JsonObject[] = []): SpdxDocument => partOf(nodes, others, true);
 
   // Gives the nodes of the new elements.
-  function append(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument): number[] {
+  function append(nodes: readonly number[], before: SpdxDocument, after: SpdxDocument, judged?: ReadonlySet<string>): number[] {
     const operations = operationsOf(nodes, before, after).flatMap((operation): Operation[] => {
       if (operation.key !== 'element') return [operation];
       return (JSON.parse(operation.text!) as Json[]).map((id) => ({ ...operation, do: 'insert', text: JSON.stringify(id) }));
     });
-    return [...make(operations).slice(graphOf(before).length - graphOf(after).length)];
+    return [...make(operations, judged).slice(graphOf(before).length - graphOf(after).length)];
   }
 
   // The ids of elements that references in the text name. A text that is no JSON is refused later.
@@ -146,8 +147,32 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     return true;
   }
 
+  // An id names its first node.
+  const idOfFirst = (node: number): string | null => {
+    const id = idOfNode(side, node);
+    return id !== null && nodesOfId(side, id)[0] === node ? id : null;
+  };
+  // The pair of a vulnerability, which `group` names, and a package, or null if no assessment can be about it alone.
+  function judgedPair(group: string, node: number): JudgedPair | null {
+    const { groups, flaws } = now().given, { label, nodes, outsideId } = groups.get(group)!, product = idOfFirst(node), id = nodes.length === 0 ? outsideId : nodes.map(idOfFirst).find((id) => id !== null) ?? null;
+    const assessments = flaws.get(node)?.find((flaw) => flaw.group === group)?.assessments ?? [];
+    if (product === null || (id === null && nodes.length > 0)) return null;
+    if (assessments.some((at) => idOfFirst(at) === null || endpoints(elementAt(side, at)).from.length !== 1)) return null;
+    return { vulnerability: id === null ? { name: label } : { id }, product, assessments };
+  }
+
   return {
     given: (): Given => now().given,
+    judged: (): ReadonlySet<string> => now().judged,
+    canJudge: (group: string, node: number): boolean => judgedPair(group, node) !== null,
+    // For a pair that can be judged.
+    judge(group: string, node: number, judgment: Judgment): void {
+      const pair = judgedPair(group, node)!, nodes = inOrder([...frame(side), ...pair.assessments]), held = pair.assessments.map((at) => elementAt(side, at));
+      const named = [pair.product, ...('id' in pair.vulnerability ? [pair.vulnerability.id] : []), ...held.flatMap((assessment) => [...endpoints(assessment).from, str(assessment, 'security_assessedElement')])];
+      const before = partToAppend(nodes, definedIn([...new Set(named)].filter((id) => id !== '')));
+      const { document, ids } = judge(before, { ...pair, assessments: pair.assessments.map((at) => nodes.indexOf(at)) }, judgment);
+      append(nodes, before, document, new Set([...now().judged, ...ids]));
+    },
     editor({ index, key }: CellSource): CellEditor {
       const part = partOf([index]), editor = cellEditor(part, { index: 0, key });
       return editor.kind === 'text' ? { ...editor, candidates: () => candidates(primaryType(graphOf(part)[0]!), key) } : editor;

@@ -7,7 +7,7 @@ import { cellOfRemovedRow, changeCell, changeOf } from '../model/diff-rows.ts';
 import type { Json, JsonObject } from '../model/json.ts';
 import { cellText, documentSections, TAB_CELL_KINDS, wholeText, withoutSource, type Cells, type DocumentSection, type KnownColumnId, type Row } from '../model/tables.ts';
 import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
-import { NO_VEX, detailsOfClaim, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexStatement, type VexStatus } from '../model/vex.ts';
+import { NO_VEX, NOT_JUDGED, detailsOfClaim, groupLabel, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type Statement, type VexStatement } from '../model/vex.ts';
 import { webAddress } from '../model/web-address.ts';
 import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
 import { changeInRow, classesOf, elementAt, giveCells, IDENTIFIER, keyOf, REMOVED, tableView, type GivenCell, type RowBatch, type TableView } from './view.ts';
@@ -19,10 +19,11 @@ interface Part {
 }
 
 // The cells that TypeScript computes: two columns of the packages, by element, and those of a finding, by its number. A finding has no product here if the product is a link to an element.
-export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>> & { finding(at: number): Cells; readonly flaws: ReadonlyMap<number, readonly Flaw[]>; readonly flawCount: number };
-// `flawCount` is the number of vulnerabilities, also of those of no element.
-// A finding of an element. `key` names its row, `group` the vulnerability, and `label` is the name of the vulnerability.
-export interface Flaw { key: string; group: string; label: string; status?: VexStatus; justification: string }
+export type Given = Readonly<Record<'vex' | 'vulnerabilities', (index: number) => Cell>> & { finding(at: number): Cells; readonly flaws: ReadonlyMap<number, readonly Flaw[]>; readonly groups: ReadonlyMap<string, VulnerabilityGroup> };
+// A vulnerability, also of no element: its elements, and the id by which the document names one that it does not have.
+export interface VulnerabilityGroup { label: string; nodes: readonly number[]; outsideId: string | null }
+// A finding of an element. `key` names its row, `group` the vulnerability, and `label` is the name of the vulnerability. `said` is the claim that counts, and `assessments` are the nodes that a judgment changes: all assessments with a status if they agree, and else the last one.
+export interface Flaw { key: string; group: string; label: string; said?: Statement; assessments: readonly number[] }
 
 const SUMMARY_KEYS = ['summary', 'statement', 'description', 'comment'];
 export const SCOPE_TABS: readonly TabId[] = ['packages', 'files', 'licenses'];
@@ -125,6 +126,8 @@ export function cellsOf(side: Kernel, node: number, given: Given): Cells {
 // What the kernel gives of the document for vexFindings, and the cells that come from it.
 export interface Findings {
   statements: readonly VexStatement[];
+  // The ids of the assessments that the user judged since the page opened.
+  judged: ReadonlySet<string>;
   nodes: Uint32Array;
   graph: string;
   given: Given;
@@ -155,16 +158,22 @@ const cellsOfFinding = (elements: readonly JsonObject[]) => (finding: Finding): 
 };
 
 // Gives the kernel the cells for its order and its searches.
-function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of: DocumentSide = 'after'): Findings {
+function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of: DocumentSide = 'after', judged: ReadonlySet<string> = NOT_JUDGED): Findings {
   const { statements, nodes } = part;
-  const found = vexFindings(document, statements);
+  const found = vexFindings(document, statements, judged);
   const inWhole = <T>(map: ReadonlyMap<number, T>): Map<number, T> => new Map(Array.from(map, ([at, value]) => [word(nodes, at), value]));
   const badges = inWhole(found.badges), byProduct = inWhole(found.byProduct);
   const flaws = new Map(Array.from(byProduct, ([index, own]) => [index, own.map(({ key, group, vulnerability, claims }): Flaw => {
-    const last = claims.at(-1);
-    return { key, group, label: vulnerability, ...(last && { status: last.status }), justification: last?.justification ?? '' };
+    const last = claims.at(-1), own = claims.filter(({ at }) => at !== null), agree = own.every(({ status }) => status === own[0]!.status);
+    return { key, group, label: vulnerability, ...(last && { said: last }), assessments: [...new Set((agree ? own : own.slice(-1)).map(({ at }) => word(nodes, at!)))] };
   })]));
-  const labels = (index: number) => (flaws.get(index) ?? []).map(({ key, label, status }) => ({ key, label, ...(status === undefined ? {} : { status }) }));
+  const labels = (index: number) => (flaws.get(index) ?? []).map(({ key, label, said }) => ({ key, label, ...(said && { status: said.status }) }));
+  const groups = new Map<string, VulnerabilityGroup & { nodes: number[] }>();
+  for (const { group, element, outsideId } of found.findings) {
+    const known = groups.get(group) ?? { label: groupLabel(group), nodes: [], outsideId };
+    groups.set(group, known);
+    if (element !== null && !known.nodes.includes(word(nodes, element))) known.nodes.push(word(nodes, element));
+  }
   const pairs = found.findings.map(({ element, product }) => [element === null ? NONE : word(nodes, element), product?.kind === 'element' ? word(nodes, product.index) : NONE] as const);
   // `given` is kept for each version, and would keep all elements if a function in here named them.
   const rows = found.findings.map(cellsOfFinding(graphOf(document)));
@@ -182,11 +191,11 @@ function findingsOf(side: Kernel, part: SecurityPart, document: SpdxDocument, of
     })),
   ];
   giveCells(side, pairs, cells, of);
-  return { ...part, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]!, flaws, flawCount: new Set(found.findings.map(({ group }) => group)).size } };
+  return { ...part, judged, given: { vex: (index) => ({ kind: 'statuses', statuses: badges.get(index) ?? [] }), vulnerabilities: (index) => ({ kind: 'findings', findings: labels(index) }), finding: (at) => rows[at]!, flaws, groups } };
 }
 
 // The elements that the findings about vulnerabilities come from, as nodes and as the JSON of a graph. Only statements need the packages.
-type SecurityPart = Omit<Findings, 'given'>;
+type SecurityPart = Omit<Findings, 'given' | 'judged'>;
 export function security({ calls }: Kernel, statements: readonly VexStatement[], side: DocumentSide = 'after'): SecurityPart {
   calls.call('security', Number(statements.length > 0), Number(side === 'before'));
   return { statements, nodes: calls.words(), graph: calls.text() };
@@ -206,10 +215,10 @@ export function* readFindings(side: Kernel, statements: readonly VexStatement[] 
 }
 
 // The findings after an edit.
-export function findingsAfter(side: Kernel, before: Findings): Findings {
+export function findingsAfter(side: Kernel, before: Findings, judged = before.judged): Findings {
   const part = security(side, before.statements);
-  if (part.graph === before.graph && part.nodes.join() === before.nodes.join()) return before;
-  return findingsOf(side, part, parseDocument(`{"@graph":${part.graph}}`));
+  if (judged === before.judged && part.graph === before.graph && part.nodes.join() === before.nodes.join()) return before;
+  return findingsOf(side, part, parseDocument(`{"@graph":${part.graph}}`), 'after', judged);
 }
 
 // The tab Document. The rules of documentSections run on the elements that it names.

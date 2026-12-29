@@ -90,7 +90,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   function drawOptions(): void {
     const found = Array.from(byGroup, ([group, cards]) => ({ group, label: groupLabel(group), impact: mostSevere([...cards.values()].flat())! }));
     found.sort((a, b) => IMPACTS.indexOf(a.impact) - IMPACTS.indexOf(b.impact) || (a.label < b.label ? -1 : 1));
-    const rest = edits.given().flawCount - found.length;
+    const rest = edits.given().groups.size - found.length;
     host.hidden = found.length + rest === 0;
     field.hidden = found.length === 0;
     outside.hidden = toTable.hidden = rest === 0;
@@ -131,7 +131,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
       for (const [at, [node, ofNode]] of [...flaws].entries()) {
         for (const card of cards[at]!) {
           for (const flaw of ofNode) {
-            const { group } = flaw, impact = impactOf(flaw.status, flaw.justification), own = byGroup.get(group) ?? new Map<number, Impact[]>();
+            const { group } = flaw, impact = impactOf(flaw.said?.status, flaw.said?.justification ?? ''), own = byGroup.get(group) ?? new Map<number, Impact[]>();
             const ofGroup = own.get(card) ?? [], ofCard = all.get(card) ?? [];
             ofGroup.push(impact);
             own.set(card, ofGroup);

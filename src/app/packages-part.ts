@@ -361,14 +361,14 @@ export function packagesPart(host: HTMLElement, page: PageContext) {
     return made;
   };
 
-  function vulnerabilityRow({ key, group, label, status, justification, impact, name }: Vulnerability): HTMLElement {
+  function vulnerabilityRow({ key, group, label, said, impact, name }: Vulnerability): HTMLElement {
     const made = el(owner, 'li', { dataRole: 'card-vulnerability' }), what = el(owner, 'span', { className: 'card-member-name', text: label });
-    if (status) {
-      const badge = el(owner, 'span', { className: 'impact', text: status });
+    if (said) {
+      const badge = el(owner, 'span', { className: 'impact', text: said.status });
       badge.dataset['impact'] = impact;
       what.append(' ', badge);
     }
-    if (justification !== '') what.append(el(owner, 'span', { className: 'card-member-note', text: justification }));
+    if (said?.justification) what.append(el(owner, 'span', { className: 'card-member-note', text: said.justification }));
     const go = action(owner, 'card-vulnerability-row', say('memberRow'), () => showFinding(key), 'link');
     go.setAttribute('aria-label', `${say('memberRow')}: ${label}`);
     made.append(what, el(owner, 'span', { className: 'card-member-kind', text: name }), rangeButton(group, label, key), go);
