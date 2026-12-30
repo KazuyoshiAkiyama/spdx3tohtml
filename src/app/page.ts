@@ -420,7 +420,11 @@ export function mount({ root, side, findings, older, kernel, adapter, readReport
       else user(() => showInPackages(state.view().selected))();
     },
     back: drawing(() => graph?.back()),
-    cancelGraph: drawing(() => graph?.cancel()),
+    cancelGraph: drawing(() => {
+      // A search that still waits is part of what is taken back.
+      flush();
+      graph?.cancel();
+    }),
     zoom: (kind) => graph?.zoom(kind),
     exportHtml: exporting.exportHtml, exportAs: () => void exporting.exportAs(), save: () => exporting.save?.(),
     openElement: drawing(() => editor?.openElement()),

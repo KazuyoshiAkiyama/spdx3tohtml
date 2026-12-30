@@ -117,3 +117,20 @@ it('Cancel keeps an edit that was undone during the drawing, for a redo', async 
   await page.drawn();
   assert.equal(graphOf(page.mounted.getDocument()).length, added);
 });
+
+it('Cancel takes back a search that the page has not started', async (t) => {
+  const page = slowPage(t, { searchDelay: 50 });
+  page.slow(false);
+  await page.drawn();
+  page.slow(true);
+  page.click('[data-role="graph-full"]');
+  await page.asked();
+  const field = page.find<HTMLInputElement>('input[data-role="search"]');
+  field.value = 'firmware';
+  page.fire(field, 'input');
+  page.click('[data-role="graph-cancel"]');
+  page.slow(false);
+  await new Promise((done) => setTimeout(done, 80));
+  await page.drawn();
+  assert.deepEqual([field.value, page.isPressed('simplified')], ['', true]);
+});
