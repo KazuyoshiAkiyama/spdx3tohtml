@@ -204,7 +204,8 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
   sigma.on('clickStage', () => onSelect(null, 'background'));
   sigma.on('resize', () => {
     frame();
-    if (host.clientWidth > 0 && directionOf(host) !== direction) onDirectionChange();
+    // Later, because it destroys this graph, which is in the middle of its own work here.
+    if (host.clientWidth > 0 && directionOf(host) !== direction) queueMicrotask(onDirectionChange);
   });
   sigma.on('enterNode', ({ node }) => {
     hovered = node;

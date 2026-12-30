@@ -3497,6 +3497,22 @@ async function largeDetails(page, fail) {
   return { file, relative, quick };
 }
 
+async function turnDuringLayout(page, name) {
+  await reloadPage(page);
+  await page.click('[data-role="graph-view"]');
+  await waitForRender(page);
+  const size = page.viewportSize();
+  await page.click('[data-role="graph-full"]');
+  await waitForRender(page);
+  // The click must not wait for the layout, which it starts.
+  await page.evaluate(() => { setTimeout(() => document.querySelector('[data-role="graph-simplified"]').click()); });
+  await page.setViewportSize({ width: 700, height: 1100 });
+  await waitForRender(page);
+  const { stages, labels } = await page.evaluate(() => ({ stages: document.querySelectorAll('.graph-stage').length, labels: document.querySelector('#graph').labelBoxes?.().length ?? 0 }));
+  if (stages !== 1 || labels === 0) problems.push(`[${name}] a turn of the screen during the layout leaves ${stages} graphs with ${labels} labels`);
+  await page.setViewportSize(size);
+}
+
 async function largeGraph(page, fail) {
   await page.click('[data-role="graph-view"]');
   await waitForRender(page);
@@ -3692,6 +3708,7 @@ for (const view of [
   if ((await page.locator('[data-role="mode-edit"]').count()) > 0) await graphDrag(page, view.name, shotPrefix);
   if (mode === '') await packageTree(page, view.name, shotPrefix);
   if (mode === '' && (await page.locator('[data-role="mode-edit"]').count()) > 0) await judgment(page, view.name, shotPrefix);
+  if (mode === '' && view.name === 'desktop') await turnDuringLayout(page, view.name);
   if (view.name === 'desktop') await goToRelated(page, view.name);
   if (view.name === 'desktop') await labelPriority(page, view.name);
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
