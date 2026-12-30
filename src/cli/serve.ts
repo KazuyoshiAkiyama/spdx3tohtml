@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import { PAGE_POLICY } from '../convert/stream.ts';
+import { pagePolicy } from '../convert/stream.ts';
 
 export class ServeError extends Error {}
 
@@ -9,7 +9,7 @@ interface ServerHandle {
 }
 
 // Imported here and not at the top: loading node:http slows every run, and only --serve uses it.
-export async function startServer(html: string | Uint8Array, port: number): Promise<ServerHandle> {
+export async function startServer(html: string | Uint8Array, port: number, policy = pagePolicy()): Promise<ServerHandle> {
   const { createServer } = await import('node:http');
   const server = createServer((request, response) => {
     if (!isLocalHost(request.headers.host, server.address())) {
@@ -21,14 +21,14 @@ export async function startServer(html: string | Uint8Array, port: number): Prom
     if (request.method === 'GET' && (path === '/' || path === '/index.html')) {
       response.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
-        'Content-Security-Policy': PAGE_POLICY,
+        'Content-Security-Policy': policy,
       });
       response.end(html);
       return;
     }
     response.writeHead(404, {
       'Content-Type': 'text/plain; charset=utf-8',
-      'Content-Security-Policy': PAGE_POLICY,
+      'Content-Security-Policy': policy,
     });
     response.end('Not found');
   });

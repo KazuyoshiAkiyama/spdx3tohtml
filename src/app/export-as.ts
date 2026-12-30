@@ -2,6 +2,7 @@ import { htmlStem, locationFileName, editedStem } from '../model/export-name.ts'
 import { TOOL_NAME, type ExportClock, type ExportedEdits } from '../model/edited-export.ts';
 import { TOOL_VERSION } from '../model/version.ts';
 import type { Lang } from '../html/page.ts';
+import { reasonOf, type Adapter } from './adapter.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { download } from './download.ts';
 import { buildQuestionDialog, type Question, type QuestionDialog } from './question-dialog.ts';
@@ -104,6 +105,8 @@ interface ExportContext {
   lang: () => Lang;
   validated(): boolean;
   render(): void;
+  adapter: Adapter | undefined;
+  openingNotice(lang: Lang): string;
 }
 
 export interface ExportNotice {
@@ -129,9 +132,11 @@ interface ExportCommands {
   exportAs(): Promise<void>;
   exportJson(): void;
   exportHtml(): void;
+  save: (() => void) | undefined;
+  saving(): boolean;
 }
 
-export function exportCommands({ owner, title, source, now, host, lang, validated, render }: ExportContext): ExportCommands {
+export function exportCommands({ owner, title, source, now, host, lang, validated, render, adapter, openingNotice }: ExportContext): ExportCommands {
   const dialog = buildQuestionDialog(owner, lang, { dialog: 'exported-dialog', text: 'exported-text', no: 'exported-decline', yes: 'exported-open' }, exportedQuestion('other', '', () => {}));
   let exportedVersion = source.version();
   let lastExport: ExportedEdits | null = null;
@@ -139,18 +144,24 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
   let unconfirmed: string | null = null;
   let problem: Problem | null = null;
   let noticeVersion = exportedVersion;
+  let isSaving = false;
+  let unsaved: { error: unknown } | null = null;
+  let isSaveNotice = false;
+  let isOpeningNoticeShown = true;
 
   const write = (): Writing => source.write({ now: now(), version: TOOL_VERSION });
 
   function forget(): void {
+    isSaveNotice = false;
     lastExport = null;
     exportedUnvalidated = false;
     unconfirmed = null;
     problem = null;
   }
 
+  const sentence = (reason: string): string => reason.replace(/[.。]+$/, '');
   const problemOf = (key: Problem['key'], name: string, error: unknown): Problem => ({
-    key, name, version: source.version(), reason: (error instanceof Error ? error.message : String(error)).replace(/[.。]+$/, ''),
+    key, name, version: source.version(), reason: sentence(error instanceof Error ? error.message : String(error)),
   });
 
   function failed(name: string, error: unknown): void {
@@ -160,9 +171,11 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
     render();
   }
 
-  function noteExported(version: unknown, edits: ExportedEdits | null, unsure: string | null = null, unwritten: Problem | null = null): void {
-    if (unsure === null) exportedVersion = version;
+  function noteExported(version: unknown, edits: ExportedEdits | null, { unsure = null, unwritten = null, isSave = false }: { unsure?: string | null; unwritten?: Problem | null; isSave?: boolean } = {}): void {
+    // Beside an adapter that saves, a file is only a copy.
+    if (isSave || unsure === null && !adapter?.save) exportedVersion = version;
     noticeVersion = version;
+    isSaveNotice = isSave;
     unconfirmed = unsure;
     problem = unwritten;
     exportedUnvalidated = !validated();
@@ -173,13 +186,13 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
   // A frame cannot see whether its embedding page blocked the download, so there an edited document stays not exported.
   function delivered(name: string, content: Blob, version: unknown, edits: ExportedEdits | null, unwritten: Problem | null = null): boolean {
     download(owner, name, content);
-    const counted = !host.framed || version === exportedVersion;
-    noteExported(version, edits, counted ? null : name, unwritten);
+    const counted = !host.framed || version === exportedVersion || adapter?.save !== undefined;
+    noteExported(version, edits, { unsure: counted ? null : name, unwritten });
     return counted;
   }
 
   async function exportAs(): Promise<void> {
-    const current = locationFileName(host.location.pathname), stem = htmlStem(current) ?? fileStem(title);
+    const current = adapter?.load ? null : locationFileName(host.location.pathname), stem = htmlStem(current) ?? fileStem(title);
     let wanted = `${stem}.html`;
     try {
       const version = source.version();
@@ -237,16 +250,42 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
     }
   }
 
+  async function save(send: NonNullable<Adapter['save']>): Promise<void> {
+    if (isSaving) return;
+    isSaving = true;
+    unsaved = null;
+    forget();
+    render();
+    try {
+      const version = source.version(), { edits, json } = write();
+      const content = await new Promise<Blob>((done, failed) => json(done, failed));
+      await send({ text: await content.text(), title });
+      isSaving = false;
+      noteExported(version, edits, { isSave: true });
+    } catch (error) {
+      isSaving = false;
+      unsaved = { error };
+      render();
+    }
+  }
+
   return {
     dialog,
+    save: adapter?.save && (() => void save(adapter.save!)),
+    saving: () => isSaving,
     notExported: () => source.version() !== exportedVersion,
     notice() {
       const version = source.version();
       const parts = problem !== null && problem.version === version ? [text(lang(), problem.key, { name: problem.name, reason: problem.reason })] : [];
+      if (unsaved) parts.unshift(text(lang(), 'adapterNotSaved', { name: adapter!.name, reason: sentence(reasonOf(unsaved.error, lang())) }));
+      const first = isOpeningNoticeShown ? openingNotice(lang()) : '';
+      if (first !== '') parts.unshift(first);
       if (version !== noticeVersion) return { text: parts.join(' '), unconfirmed: false };
       if (unconfirmed !== null) parts.push(text(lang(), 'exportUnconfirmed', { name: unconfirmed, button: text(lang(), 'exportReceived') }));
+      if (isSaveNotice) parts.push(text(lang(), 'adapterSaved', { name: adapter!.name }));
       if (lastExport) {
-        if (lastExport.newInfo === 'none') parts.push(text(lang(), 'exportedWithoutNewCreationInfo'));
+        if (isSaveNotice) { if (lastExport.documentId !== null) parts.push(text(lang(), 'exportedIdentifier', { id: lastExport.documentId })); }
+        else if (lastExport.newInfo === 'none') parts.push(text(lang(), 'exportedWithoutNewCreationInfo'));
         else {
           parts.push(text(lang(), 'exportedWithNewCreationInfo', { tool: TOOL_NAME }));
           if (lastExport.newInfo === 'created') parts.push(text(lang(), 'exportedNoDocument'));
@@ -262,6 +301,8 @@ export function exportCommands({ owner, title, source, now, host, lang, validate
     // The person says that the download arrived, which the frame cannot see.
     received: () => noteExported(noticeVersion, lastExport),
     dismiss() {
+      isOpeningNoticeShown = false;
+      unsaved = null;
       forget();
       render();
     },

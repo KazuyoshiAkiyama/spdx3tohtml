@@ -10,7 +10,7 @@ import type { ColumnConfig } from '../src/config/schema.ts';
 import { classProperties, SUPPORTED_CLASSES } from '../src/model/catalog.ts';
 import { COLUMN_PROPERTY, type TableLayout } from '../src/model/tables.ts';
 import { GRID_TABS, tabOfClass } from '../src/model/tabs.ts';
-import { DATA_END } from '../src/html/documents.ts';
+import { DATA_END, dataStart, IMAGE_ID } from '../src/html/documents.ts';
 import { pageStart, pageTail } from '../src/html/page.ts';
 import { run } from '../src/cli/run.ts';
 import { defaultConfigText, repoPath } from './fixture.ts';
@@ -222,7 +222,7 @@ describe('--print-default-config', () => {
 describe('the page template', () => {
   it('is the same as before for a page without a column configuration', () => {
     const input = { title: 'T', css: 'c{}', js: 'j();', graph: 'g();', validator: 'v();', notices: '{"n":1}' };
-    const html = `${pageStart(input, 'KERNEL')}IMAGE${DATA_END}${pageTail(input)}`;
+    const html = `${pageStart(input, 'KERNEL')}${dataStart(IMAGE_ID.main)}IMAGE${DATA_END}${pageTail(input)}`;
     assert.equal(html, `<!DOCTYPE html>
 <html lang="en">
 <head>

@@ -13,3 +13,4 @@ coverage/
 fixtures/external/
 # The workflow Pages publishes these on the branch gh-pages.
 examples/*.html
+examples/data/

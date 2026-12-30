@@ -2,6 +2,7 @@ import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { basename, isAbsolute, join } from 'node:path';
 import type { Lang, Views } from '../html/page.ts';
 import { isThemeName, type ThemeName } from '../html/themes.ts';
+import { oneLine } from '../model/one-line.ts';
 import { DEFAULT_TITLE, INVALID_LANG, INVALID_VIEW, unknownTheme } from '../convert/page.ts';
 
 export const RECOMPUTE_COMMAND = 'rehash';
@@ -27,6 +28,9 @@ export type ParsedCli =
     config: string | null;
     vex: string[];
     diff: string | null;
+    adapter: string | null;
+    // The value of connect-src, null without --adapter-connect.
+    connect: string | null;
     serve: boolean;
     port: number;
   };
@@ -43,6 +47,8 @@ const CONVERT_OPTIONS = {
   config: { type: 'string' },
   vex: { type: 'string', multiple: true },
   diff: { type: 'string' },
+  adapter: { type: 'string' },
+  'adapter-connect': { type: 'string', multiple: true },
   'print-default-config': { type: 'boolean', default: false },
   serve: { type: 'boolean', default: false },
   port: { type: 'string', short: 'p', default: '4173' },
@@ -88,6 +94,11 @@ export function parseCli(argv: string[]): ParsedCli {
     return { kind: 'error', message: '--serve cannot be used with -o -' };
   }
 
+  const adapter = parsed.values.adapter ?? null, sources = parsed.values['adapter-connect'] ?? [];
+  if (adapter === null && sources.length > 0) return { kind: 'error', message: '--adapter-connect needs --adapter' };
+  const refused = sources.find((source) => !isConnectSource(source));
+  if (refused !== undefined) return { kind: 'error', message: `Invalid value of --adapter-connect: ${oneLine(refused)}. Use self, or an origin such as https://sbom.example.com, with a port if it has one. http:// is for localhost and 127.0.0.1 only` };
+
   return {
     kind: 'convert',
     input: parsed.positionals[0] ?? null,
@@ -102,9 +113,19 @@ export function parseCli(argv: string[]): ParsedCli {
     config: parsed.values.config ?? null,
     vex: parsed.values.vex ?? [],
     diff: parsed.values.diff ?? null,
+    adapter,
+    connect: sources.length === 0 ? null : [...new Set(sources)].map((source) => (source === 'self' ? "'self'" : source)).join(' '),
     serve: parsed.values.serve,
     port,
   };
+}
+
+const ORIGIN = /^(?:https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*|http:\/\/(?:localhost|127\.0\.0\.1))(?::([1-9][0-9]{0,4}))?$/;
+
+// The source goes into the policy of the page as it is. A URL parser would let a semicolon and an asterisk through.
+function isConnectSource(source: string): boolean {
+  const origin = ORIGIN.exec(source);
+  return source === 'self' || origin !== null && Number(origin[1] ?? 1) <= 65535;
 }
 
 function parseRecompute(argv: string[]): ParsedCli {

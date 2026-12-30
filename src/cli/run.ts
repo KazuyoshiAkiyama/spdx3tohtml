@@ -8,6 +8,7 @@ import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, ty
 import { rehash, type Rehashed } from './verification-code.ts';
 import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
+import { pagePolicy } from '../convert/stream.ts';
 import { inputWarnings, StreamError, type ChunkSource, type Put } from '../convert/input.ts';
 import { iconType, isRefusal, NOT_AN_ICON, OptionError, pageOptions, writePage, type PageOptions } from '../convert/page.ts';
 import { openOutput, OutputError, type Output } from './output.ts';
@@ -28,6 +29,9 @@ ${themeLines()}
       --config <file>   YAML file that sets the columns of the tables: which columns, their order, and their settings. Any SPDX property of a table's elements can be a column. The default is the layout that --print-default-config prints
       --vex <file>      OpenVEX 0.2.x file whose statements the page shows: a Vulnerabilities tab, and a status badge on each package that a statement refers to. Give the option again for more files. A later file wins over an earlier one, and a file wins over the document. It needs a table, so --view graph is an error
       --diff <file>     Older SPDX 3 document to compare with. The page shows the input file and marks in the tables what was added, removed, and changed since the older one. It cannot edit or export. It needs a table, so --view graph is an error
+      --adapter <file>  JavaScript file whose functions load and save the document of the page, for example on a web server. The page contains the file and runs it. The input file is optional, and without one the command does not read standard input
+      --adapter-connect <source>
+                        Lets the adapter reach a server: self for the origin of the page, or an origin such as https://sbom.example.com. Give the option again for more. Without it the page reaches no server. It needs --adapter
       --license-texts <on|off>
                         off leaves out the texts of the SPDX License List. By default the page shows the text of a license when the document gives its identifier on the list but not its text. The exported document never contains these texts
       --print-default-config
@@ -100,13 +104,14 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     warn(io, inputWarnings(read.problems, 'the output', ''));
     return recompute(io, parsed.input, parsed.output, read);
   }
-  if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, HELP);
+  const readsStdin = parsed.input === null && parsed.adapter === null;
+  if (readsStdin && io.stdinIsTTY) return fail(io, 1, HELP);
 
   const options = await readOptions(io, parsed, assets);
   if (typeof options === 'number') return options;
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination !== null) {
-    const named: [string, string | null][] = [['--diff', parsed.diff], ['--config', parsed.config], ['--icon', parsed.icon], ...parsed.vex.map((path): [string, string] => ['--vex', path])];
+    const named: [string, string | null][] = [['--diff', parsed.diff], ['--config', parsed.config], ['--icon', parsed.icon], ['--adapter', parsed.adapter], ...parsed.vex.map((path): [string, string] => ['--vex', path])];
     const clash = await outputClash(io, destination, parsed.input, named);
     if (clash !== null) return clash;
   }
@@ -115,7 +120,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
       io.signal?.throwIfAborted();
       return output.put(text);
     };
-    const warnings = await writePage(inputSource(io, parsed.input), put, options, assets);
+    const warnings = await writePage(parsed.input === null && !readsStdin ? null : inputSource(io, parsed.input), put, options, assets);
     await output.end();
     return { warnings, html: parsed.serve ? await readFile(output.temporary).catch(() => null) : null };
   });
@@ -126,7 +131,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   if (!parsed.serve) return 0;
   if (html === null) return fail(io, 3, 'Serving failed');
   try {
-    const server = await startServer(html, parsed.port);
+    const server = await startServer(html, parsed.port, pagePolicy(options.adapter?.connect));
     io.stdout.write(`${server.url}\n`);
     await serveUntilStop(io.signal, server.close);
     return 0;
@@ -137,7 +142,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
 }
 
 async function readOptions(io: CliIo, parsed: Convert, assets: Assets): Promise<PageOptions | number> {
-  const { icon, config, diff, theme, lang, edit, view, licenseTexts } = parsed;
+  const { icon, config, diff, adapter, theme, lang, edit, view, licenseTexts } = parsed;
   // pageOptions checks this too, but the command ends with 1 here and with 2 for what pageOptions refuses.
   if (icon !== null && iconType(icon) === null) return fail(io, 1, NOT_AN_ICON);
   const text = (path: string, message: string) => (): Promise<string> => readFile(resolveInput(io.cwd, path), 'utf8').catch(() => {
@@ -154,6 +159,7 @@ async function readOptions(io: CliIo, parsed: Convert, assets: Assets): Promise<
     config: config === null ? null : text(config, 'Cannot read the config file'),
     vex: parsed.vex.map((path) => ({ name: basename(path), text: text(path, `Cannot read the OpenVEX file ${path}`) })),
     diff: diff === null ? null : { name: basename(diff), input: () => inputSource(io, diff) },
+    adapter: adapter === null ? null : { bytes: () => readFile(resolveInput(io.cwd, adapter)).catch(() => { throw new OptionError('Cannot read the adapter file'); }), connect: parsed.connect },
   }, assets));
   if (typeof read === 'number') return read;
   warn(io, read.warnings);

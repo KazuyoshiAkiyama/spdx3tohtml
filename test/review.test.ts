@@ -11,7 +11,7 @@ import { text } from '../src/app/i18n.ts';
 import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
-import { CONTENT_SECURITY_POLICY, GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
+import { pagePolicy, GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
@@ -355,8 +355,8 @@ describe('embedded source', () => {
   });
 
   it('forbids base and form targets in the page policy', () => {
-    assert.match(CONTENT_SECURITY_POLICY, /base-uri 'none'/);
-    assert.match(CONTENT_SECURITY_POLICY, /form-action 'none'/);
+    assert.match(pagePolicy(), /base-uri 'none'/);
+    assert.match(pagePolicy(), /form-action 'none'/);
   });
 
   for (const file of ['app.js', GRAPH_SCRIPT.file, VALIDATOR_SCRIPT.file]) {

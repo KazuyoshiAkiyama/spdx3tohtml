@@ -2,18 +2,18 @@
 import { pipeline } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
 import { isUint8Array } from 'node:util/types';
-import { createGzip } from 'node:zlib';
+import { createGzip, gzipSync } from 'node:zlib';
 import type { Assets } from '../assets.ts';
 import { escapeHtmlText } from '../html/escape.ts';
 import { DATA_END, dataStart, IMAGE_ID } from '../html/documents.ts';
 import { pageStart, pageTail, type PageInput } from '../html/page.ts';
 import { encoding, Refused, seedHashes } from '../kernel/index.ts';
-import { LICENSES_READ, textCollector } from '../model/license-texts.ts';
+import { usedTexts } from '../model/license-texts.ts';
 import { oneLine } from '../model/one-line.ts';
 import { PACKAGES_READ, unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { inputWarnings, StreamError, type ChunkSource, type InputProblems, type Put } from './input.ts';
 
-export { CONTENT_SECURITY_POLICY as PAGE_POLICY } from '../html/page.ts';
+export { pagePolicy } from '../html/page.ts';
 
 export type StreamAssets = Pick<Assets, 'kernel' | 'licenseTexts'>;
 
@@ -21,8 +21,9 @@ export type StreamAssets = Pick<Assets, 'kernel' | 'licenseTexts'>;
 export type Base = { name: string; packed: string };
 
 interface PageStream {
-  source: ChunkSource;
-  page: Omit<PageInput, 'licenseTexts'>;
+  // Null for a page whose adapter loads the document.
+  source: ChunkSource | null;
+  page: Omit<PageInput, 'licenseTexts' | 'allLicenseTexts'>;
   diff?: Base;
   assets: StreamAssets;
   licenseTexts: boolean;
@@ -95,25 +96,25 @@ export async function readBase(name: string, source: ChunkSource, assets: Stream
   });
 }
 
-export async function streamPage({ source, page, diff, assets, licenseTexts, vex, put }: PageStream): Promise<{ problems: InputProblems; unmatched: UnmatchedProduct[] }> {
-  const kernel = assets.kernel(), instance = kernel.start();
+export async function streamPage({ source, page, diff, assets, licenseTexts, vex, put }: PageStream): Promise<{ problems: InputProblems | null; unmatched: UnmatchedProduct[] }> {
+  const kernel = assets.kernel(), older = diff === undefined ? '' : dataStart(IMAGE_ID.base, ` data-name="${escapeHtmlText(diff.name)}"`) + diff.packed + DATA_END;
+  const every = licenseTexts && page.adapter ? { allLicenseTexts: gzipSync(JSON.stringify(assets.licenseTexts())).toString('base64') } : null;
+  if (source === null) {
+    await put(pageStart(page, kernel.packed));
+    await put(older + pageTail({ ...page, ...every }));
+    return { problems: null, unmatched: [] };
+  }
+  const instance = kernel.start();
   return refusing('', async () => {
     const { reading, problems } = await read(source, instance);
-    const collector = textCollector(assets.licenseTexts), unmatched = unmatchedProducts(vex);
-    const wanted = [
-      ...(licenseTexts ? [{ ...LICENSES_READ, add: collector.add }] : []),
-      ...(vex.length > 0 ? [{ ...PACKAGES_READ, add: unmatched.add }] : []),
-    ];
-    for (const { classes, properties, add } of wanted) {
-      for (const name of classes) for await (const { elements } of paced(reading.elements(name, properties))) elements.forEach(add);
-    }
-    const texts = collector.texts();
+    const unmatched = unmatchedProducts(vex);
+    if (vex.length > 0) for (const name of PACKAGES_READ.classes) for await (const { elements } of paced(reading.elements(name, PACKAGES_READ.properties))) elements.forEach(unmatched.add);
+    const texts = licenseTexts && !every ? await usedTexts((name, properties) => paced(reading.elements(name, properties)), assets.licenseTexts) : null;
     // Nothing is written before this line, so a failure until here leaves no part of a page.
-    await put(pageStart(page, kernel.packed));
+    await put(pageStart(page, kernel.packed) + dataStart(IMAGE_ID.main));
     for await (const piece of packed(reading)) await put(piece);
     await put(DATA_END);
-    if (diff !== undefined) await put(dataStart(IMAGE_ID.base, ` data-name="${escapeHtmlText(diff.name)}"`) + diff.packed + DATA_END);
-    await put(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
+    await put(older + pageTail({ ...page, ...every, ...(texts && { licenseTexts: JSON.stringify(texts) }) }));
     return { problems, unmatched: unmatched.products() };
   });
 }

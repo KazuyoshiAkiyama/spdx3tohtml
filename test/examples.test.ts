@@ -95,7 +95,7 @@ describe('examples', () => {
 
   it('links every sample from the front page, by group, with one line for each', () => {
     const page = frontPage();
-    assert.deepEqual(GROUPS.map((group) => group.title), ['Samples', 'Themes', 'Customization', 'Comparison']);
+    assert.deepEqual(GROUPS.map((group) => group.title), ['Samples', 'Themes', 'Customization', 'Comparison', 'Adapter']);
     assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]), GROUPS.map((group) => group.title));
     const links = [...page.matchAll(/<li><a href="([^"]+)">[^<]+<\/a><span>([^<]+)<\/span><\/li>/g)];
     assert.deepEqual(links.map((match) => match[1]), SAMPLES.map((sample) => sample.file));

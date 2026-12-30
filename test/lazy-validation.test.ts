@@ -122,7 +122,7 @@ describe('a page that validates after it is shown', () => {
     const page = openPage(SOURCE, t);
     page.run(page.frames);
     assert.equal(await exportFile(page), indented(page.doc));
-    assert.match(page.find('[data-role="export-notice-text"]').textContent ?? '', /exported before the validation finished/);
+    assert.match(page.find('[data-role="export-notice-text"]').textContent ?? '', /written before the validation finished/);
     page.run(page.soon);
     await Promise.resolve();
     assert.equal(page.find('[data-role="export-notice"]').hidden, true);
@@ -133,7 +133,7 @@ describe('a page that validates after it is shown', () => {
     page.run(page.frames);
     page.run(page.soon);
     assert.equal(await exportFile(page), indented(page.doc));
-    assert.doesNotMatch(page.find('[data-role="export-notice-text"]').textContent ?? '', /exported before the validation finished/);
+    assert.doesNotMatch(page.find('[data-role="export-notice-text"]').textContent ?? '', /written before the validation finished/);
     assert.equal(page.find('[data-role="export-notice"]').hidden, true);
   });
 });

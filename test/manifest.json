@@ -83,7 +83,7 @@
     { "match": "test/support/**", "categories": ["export-and-shell"] },
     { "match": "scripts/fetch-samples.mjs", "categories": ["corpus"] },
     { "match": "scripts/browser/**", "categories": ["page", "release"] },
-    { "match": "scripts/{browser-smoke,wait-for-render,shoot-themes}.mjs", "categories": ["page"] },
+    { "match": "scripts/{browser-smoke,adapter-smoke,wait-for-render,shoot-themes}.mjs", "categories": ["page"] },
     { "match": "scripts/{generate-columns.mjs,columns-source.*}", "categories": ["config"] },
     { "match": "scripts/{generate-validator.mjs,validator-source.*}", "categories": ["validate", "vex", "config"] },
     { "match": "scripts/{model-cardinality.*,schema-facts.mjs,gen-yocto-like-sample.mjs,sample-parts.mjs}", "categories": ["model"] },
@@ -106,6 +106,7 @@
     { "match": ".gitignore", "categories": ["release"] }
   ],
   "tests": {
+    "test/adapter.test.ts": { "categories": ["cli", "page"] },
     "test/api.test.ts": { "categories": ["cli", "page"] },
     "test/assert-dom.test.ts": { "categories": ["release"] },
     "test/browser-smoke.test.ts": { "categories": ["page"], "reads": ["scripts/*.mjs"] },
@@ -222,6 +223,7 @@
     "The move to a validation issue, on a page with both views and on a page with one": ["validate", "page", "cli"],
     "The VEX column, which only a configuration shows, a row of an OpenVEX file, and the text of a license": ["vex", "config", "page", "cli"],
     "The page of a diff, with one element of each change": ["diff", "page", "cli"],
-    "The messages of a page whose kernel stops, refuses an edit or cannot start, and a page of --serve": ["page", "table", "edit", "cli"]
+    "The messages of a page whose kernel stops, refuses an edit or cannot start, and a page of --serve": ["page", "table", "edit", "cli"],
+    "A page with an adapter, which loads, cancels and saves, and reaches the listed server alone": ["page", "cli", "export-and-shell"]
   }
 }

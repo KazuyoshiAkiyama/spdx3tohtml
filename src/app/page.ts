@@ -8,6 +8,7 @@ import { editsPart, type EditsPart } from './edits-part.ts';
 import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
 import { commitField, focusIsLost, isTextTarget, rememberFocusTarget, restoreFocus } from './focus.ts';
 import { text } from './i18n.ts';
+import type { Adapter } from './adapter.ts';
 import type { GraphAttach } from './graph-binding.ts';
 import { fillTypeFilter } from './graph-chrome.ts';
 import { graphPart } from './graph-part.ts';
@@ -36,7 +37,7 @@ import { layoutPropertyKeys, type TableLayout } from '../model/tables.ts';
 import { gridTabFor, type TabId } from '../model/tabs.ts';
 import type { ValidationSource } from '../model/validate.ts';
 import { parseNotices } from '../notice/notices.ts';
-import { cardFacts, classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, graphNodes, newCreationInfo, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Kernel } from '../kernel/index.ts';
+import { cardFacts, classesOf, countIn, editing, elementAt, exportPieces, firstNodeOfId, graphNodes, newCreationInfo, NONE, perVersion, prepareReferences, prepareUsers, showProperties, validationSource, type Findings, type Report as ReadReport, type Kernel } from '../kernel/index.ts';
 
 const SEARCH_DELAY = 200;
 // What takes the focus in each view when nothing else does.
@@ -44,12 +45,21 @@ const FOCUS_OF: Record<ViewName, string> = { table: '[data-role="tab"][aria-sele
 const REFUSED: Record<Lang, string> = { en: 'The change was refused', ja: '変更できませんでした' };
 const HALVES_REPLACED: Record<Lang, string> = { en: 'Halves of characters (lone surrogates) replaced with U+FFFD', ja: 'U+FFFD に置き換えた片方だけのサロゲートの数' };
 
+function changedInReading({ halves, inexactNumbers }: ReadReport, lang: Lang): string {
+  return [
+    ...(halves > 0 ? [text(lang, 'readHalves', { count: halves })] : []),
+    ...(inexactNumbers > 0 ? [text(lang, 'readInexact', { count: inexactNumbers })] : []),
+  ].join(' ');
+}
+
 export interface PageOptions {
   root: HTMLElement;
   side: Kernel;
   findings: Findings;
   older?: OlderDocument | undefined;
   kernel: PackedKernel;
+  adapter?: Adapter;
+  readReport?: ReadReport | undefined;
   parts: Omit<PageInput, 'lang'>;
   lang: Lang;
   mode?: InteractionMode;
@@ -70,7 +80,7 @@ export interface PageOptions {
   turn?: () => Promise<void>;
 }
 
-export function mount({ root, side, findings, older, kernel, parts, lang, mode = 'view', grid, clipboard, layout: ownLayout = DEFAULT_LAYOUT, licenseTexts, host, now = () => new Date(), nav: navHost, searchDelay = SEARCH_DELAY, schedule, turn, attachGraph, loadValidator, start = 'table' }: PageOptions): { unmount: () => void } {
+export function mount({ root, side, findings, older, kernel, adapter, readReport, parts, lang, mode = 'view', grid, clipboard, layout: ownLayout = DEFAULT_LAYOUT, licenseTexts, host, now = () => new Date(), nav: navHost, searchDelay = SEARCH_DELAY, schedule, turn, attachGraph, loadValidator, start = 'table' }: PageOptions): { unmount: () => void } {
   const layout = older ? withChangeColumn(ownLayout) : ownLayout;
   showProperties(side, layoutPropertyKeys(layout));
   const edits = editing(side, findings, (count) => {
@@ -120,7 +130,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
         return {
           edits: edited?.edits ?? null,
           json: (done, failed) => questions(turn).ask(jsonBlob(json()), done, failed),
-          page: () => pageBlob({ ...parts, lang }, json(), kernel, turn),
+          page: () => pageBlob({ ...parts, lang }, json(), kernel, turn, adapter && licenseTexts ? licenseTexts : null),
         };
       },
     },
@@ -129,6 +139,9 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     lang: () => lang,
     validated: () => checks.done(),
     render,
+    // A page that cannot edit has nothing to save.
+    adapter: adapter && (screen.mode.kind === 'viewOnly' ? { ...adapter, save: undefined } : adapter),
+    openingNotice: (language) => readReport ? changedInReading(readReport, language) : '',
   });
   let dialogs: readonly { dialog: HTMLDialogElement; apply(): void }[] = [exporting.dialog, licenses];
 
@@ -308,7 +321,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     const { breadcrumb, picked, graphStyle, layout } = state.view();
     shell.update({
       counts: graph?.counts() ?? '', backHidden: breadcrumb.length === 0, detailsLabel: details.draw(graph?.actions() ?? NO_NODE_ACTIONS), undoDisabled: !state.canStep(false), redoDisabled: !state.canStep(true),
-      bulkStatus: reportText(report, lang), boxSelect: graph?.boxSelect() ?? false, bulkDisabled: picked.length === 0, graphStyle, notExported: exporting.notExported(), exportNotice: exporting.notice(), layout, isPackage: isPackage(state.view().selected),
+      bulkStatus: reportText(report, lang), boxSelect: graph?.boxSelect() ?? false, bulkDisabled: picked.length === 0, graphStyle, notExported: exporting.notExported(), saving: exporting.saving(), exportNotice: exporting.notice(), layout, isPackage: isPackage(state.view().selected),
     });
     nav.drawn();
   }
@@ -408,7 +421,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
     },
     back: drawing(() => graph?.back()),
     zoom: (kind) => graph?.zoom(kind),
-    exportHtml: exporting.exportHtml, exportAs: () => void exporting.exportAs(),
+    exportHtml: exporting.exportHtml, exportAs: () => void exporting.exportAs(), save: () => exporting.save?.(),
     openElement: drawing(() => editor?.openElement()),
     openRelationship: drawing(() => editor?.openRelationship()),
     bulk: drawing(() => editor?.openBulk()),
@@ -461,7 +474,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
         event.preventDefault();
         if (isBusy) return;
         commitField(document);
-        return void exporting.exportAs();
+        return exporting.save ? exporting.save() : void exporting.exportAs();
       }
       if (isBusy) return;
       const isEditable = isFree(event) && screen.mode.kind !== 'viewOnly', { selected } = state.view();
@@ -492,7 +505,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
       clips.applyPaste(pasted);
     };
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
-      if (!exporting.notExported()) return;
+      if (!exporting.notExported() && !exporting.saving()) return;
       event.preventDefault();
       event.returnValue = true;
     };
@@ -510,7 +523,7 @@ export function mount({ root, side, findings, older, kernel, parts, lang, mode =
 
   root.replaceChildren();
   const app = createApp(App, {
-    initialLang: lang, initialScreen: screen, title: parts.title, icon: parts.icon ?? '', exportable: !older, commands, onReady: wire,
+    initialLang: lang, initialScreen: screen, title: parts.title, icon: parts.icon ?? '', exportable: !older, adapter: adapter?.name ?? null, saves: exporting.save !== undefined, commands, onReady: wire,
   });
   app.mount(root);
   return {

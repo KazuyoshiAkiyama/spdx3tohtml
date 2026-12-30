@@ -1,5 +1,5 @@
 export { NONE, Refused, seedHashes, type Bytes, type Kernel, type Operation } from './kernel.ts';
-export { elementJson, encoding, exportPieces, opening } from './document.ts';
+export { elementJson, encoding, exportPieces, opening, type Report } from './document.ts';
 export { changeInRow, classesOf, countIn, elementAt, firstNodeOfId, giveCells, idOfNode, keyOf, needle, prepareUsers, REMOVED, showProperties, tableView, type TableView, type ViewAsk } from './view.ts';
 export { cellsOf, documentTab, findingsAfter, readFindings, rowsOf, SCOPE_TABS, type Findings, type Flaw, type Given, type VulnerabilityGroup } from './rows.ts';
 export { newCreationInfo } from './export.ts';

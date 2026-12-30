@@ -44,18 +44,22 @@ export function listedText(list: LicenseTexts | null, obj: JsonObject): ListedTe
   return list && license !== undefined ? { license, version: list.version, text: list.texts[license] ?? '' } : null;
 }
 
-export function textCollector(load: () => LicenseTexts): { add(obj: JsonObject): void; texts(): LicenseTexts | null } {
+type ElementsOf = (type: string, properties: readonly string[]) => AsyncIterable<{ elements: readonly JsonObject[] }>;
+
+// The texts that a document needs. The list is large, so it loads only for a document that names a license.
+export async function usedTexts(elementsOf: ElementsOf, load: () => LicenseTexts): Promise<LicenseTexts | null> {
   let list: LicenseTexts | undefined;
   let find: ((obj: JsonObject) => string | undefined) | undefined;
   const used = new Set<string>();
-  return {
-    add(obj) {
-      if (candidateIds(obj).length === 0) return;
-      list ??= load();
-      find ??= finderOf(list);
-      const license = find(obj);
-      if (license !== undefined) used.add(license);
-    },
-    texts: () => list === undefined || used.size === 0 ? null : { version: list.version, texts: Object.fromEntries([...used].sort().map((license) => [license, list?.texts[license] ?? ''])) },
-  };
+  for (const name of LICENSES_READ.classes) {
+    for await (const { elements } of elementsOf(name, LICENSES_READ.properties)) {
+      for (const obj of elements) {
+        if (candidateIds(obj).length === 0) continue;
+        find ??= finderOf(list = load());
+        const license = find(obj);
+        if (license !== undefined) used.add(license);
+      }
+    }
+  }
+  return list === undefined || used.size === 0 ? null : { version: list.version, texts: Object.fromEntries([...used].sort().map((license) => [license, list!.texts[license] ?? ''])) };
 }

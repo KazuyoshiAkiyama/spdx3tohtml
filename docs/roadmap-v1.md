@@ -21,11 +21,12 @@ A point that the owner did not decide is listed under [Open questions](#open-que
 | [0.14.0](#0140-the-kernel-in-webassembly) | The page and the command on a kernel in WebAssembly, every feature for a document over the heap limit, and the menu of a column heading. |
 | [0.15.0](#0150-the-package-tree) | The package tree, and fixes of the browser history and of the menus on a touch screen. |
 | [0.16.0](#0160-the-impact-of-vulnerabilities) | The package tree shows which packages the vulnerabilities affect, and where the impact comes from. |
+| [0.17.0](#0170-judgments-and-the-adapter) | Judgments about vulnerabilities can be edited, and an adapter loads and saves the document. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
 Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. 0.11.0 is released with no part complete. Each of its parts also keeps its plan and starts with its status.
 
-0.12.0, 0.13.0, 0.14.0, 0.15.0, and 0.16.0 have no parts. Each section says what the release delivers and what remains.
+0.12.0 to 0.17.0 have no parts. Each section says what the release delivers and what remains.
 
 Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
@@ -39,6 +40,7 @@ From 1.0, a minor or patch release does not break the items in the first table.
 | The meaning of exported JSON-LD | A document that the page exports means the same when spdx3tohtml or another SPDX 3 tool reads it again. |
 | Reproducible pages | One version of the command writes the same bytes for the same input and the same options, on every operating system and on Node.js 22 and 24. |
 | SPDX 3.0.1 | The command reads SPDX 3.0.1 JSON-LD and the page validates against it. |
+| The adapter | The interface of version 1 that [docs/adapter.md](adapter.md) describes, and what the page does with it. A new optional member can come in any release. |
 | Node.js 22 or later | The command runs on Node.js 22 and on every later release line. |
 
 | Not promised | What can change in any release |
@@ -651,6 +653,15 @@ The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that
 - A card of the package tree has the color of its most severe vulnerability, and of the justification if the package is not affected.
 - A card says which vulnerabilities reach it from its dependencies, and its details show the way there.
 - The page shows how far one chosen vulnerability reaches.
+
+## 0.17.0: Judgments and the adapter
+
+**Status.** In preparation. [CHANGELOG.md](../CHANGELOG.md) lists what 0.17.0 contains.
+
+0.17.0 delivers these parts:
+
+- The page edits and makes judgments about vulnerabilities, and saves them as elements of the document.
+- An adapter, which the operator of a server writes, loads the document of a page and saves it. [adapter-design.md](adapter-design.md) is its design. The owner decided on 2026-12-30 that it is part of the compatibility promise and is not experimental.
 
 ## 1.0.0: the compatibility declaration
 

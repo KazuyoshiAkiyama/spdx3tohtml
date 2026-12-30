@@ -32,6 +32,8 @@ Only a small document whose license permits redistribution is committed.
 
 `node scripts/fetch-samples.mjs` fetches the other documents into `fixtures/external/`, which git ignores, and checks each one against its SHA-256. Only the heavy tests, `npm run test:heavy`, read them. Without them, it skips the tests that need them. With the environment variable `CORPUS=all`, a missing document is a failure.
 
+The sample page of [the adapter](adapter.md) shows the SBOM of the Yocto Project image `core-image-minimal-dev`, release 5.2. Neither the document nor its publisher states a license. The workflow that publishes the examples fetches it, and [scripts/adapter-sample.json](../scripts/adapter-sample.json) gives its URL and its SHA-256.
+
 Two documents are for measurements, and [scripts/measure-samples.json](../scripts/measure-samples.json) lists them. One is the Syft document of the table. The other is the SBOM of the AGL image `agl-ivi-demo-flutter`, snapshot `2026-12-13-b3952`, with 107,566 objects and no stated license. It is fetched and never committed.
 
 A revision changes only by a decision, because it changes what the tests check. To change one, edit the URL, the SHA-256, and the expected result in the manifest.

@@ -1,8 +1,9 @@
 // Opens the kernel that the page contains, in tasks that end soon.
-import type { PackedKernel } from './exported-files.ts';
+import { imageOf, type PackedKernel } from './exported-files.ts';
 import type { OlderDocument } from './page-context.ts';
-import { IMAGE_ID, KERNEL_ID } from '../html/documents.ts';
-import { comparison, opening, openingOlder, readFindings, seedHashes, type Findings, type Kernel } from '../kernel/index.ts';
+import { ALL_TEXTS_ID, IMAGE_ID, KERNEL_ID } from '../html/documents.ts';
+import { comparison, opening, openingOlder, readFindings, seedHashes, type Bytes, type Findings, type Kernel, type Report } from '../kernel/index.ts';
+import type { LicenseTexts } from '../model/license-texts.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { base64Bytes } from './base64.ts';
 
@@ -75,17 +76,68 @@ async function openOlder(script: HTMLElement, side: Kernel, statements: readonly
 
 const STAGES = ['openRead', 'openPrepare', 'openReadOlder', 'openCompare'] as const;
 
-export async function openKernel(statements: readonly VexStatement[], onTrap: (error: unknown) => void, say: (stage: typeof STAGES[number], step: number, steps: number) => void): Promise<{ side: Kernel; findings: Findings; older: OlderDocument | undefined; kernel: PackedKernel }> {
-  const base = take(IMAGE_ID.base), steps = base ? 4 : 2;
+const inflated = (gzipText: string): Response => new Response(fromBase64(gzipText).pipeThrough(new DecompressionStream('gzip')));
+
+// Every text of the SPDX License List, which only a page with an adapter contains.
+export async function allLicenseTexts(): Promise<LicenseTexts | null> {
+  const script = take(ALL_TEXTS_ID);
+  return script && await inflated(script.textContent).json() as LicenseTexts;
+}
+
+export async function startKernel(): Promise<PackedKernel> {
+  const packed = takeText(KERNEL_ID), module = await WebAssembly.compile(await inflated(packed).arrayBuffer());
+  return { packed, start: () => WebAssembly.instantiate(module) };
+}
+
+type Opens = (kernel: PackedKernel, onTrap: (error: unknown) => void) => Promise<{ side: Kernel; readReport?: Report }>;
+
+// Works once, because takeText removes the image from the page.
+export const openImage: Opens = async (kernel, onTrap) => {
+  const instance = await kernel.start(), text = takeText(IMAGE_ID.main);
+  seedHashes(instance);
+  return { side: await inTurns(await filled(opening(instance, lengthInside(text), onTrap), text)) };
+};
+
+function* encoded(text: string): Generator<Bytes> {
+  const encoder = new TextEncoder(), PIECE = 1 << 18;
+  for (let at = 0, end; at < text.length; at = end) {
+    end = at + PIECE;
+    // A piece does not end between the two halves of a character.
+    if (/[\ud800-\udbff]/.test(text.charAt(end - 1))) end += 1;
+    yield encoder.encode(text.slice(at, end));
+  }
+}
+
+export const openText = (text: string): Opens => async (kernel, onTrap) => {
+  const pieces: Bytes[] = [], reading = imageOf(encoded(text), kernel, turn);
+  let read;
+  while (!(read = await reading.next()).done) pieces.push(read.value);
+  const instance = await kernel.start(), image = opening(instance, pieces.reduce((sum, { length }) => sum + length, 0), onTrap);
+  seedHashes(instance);
+  for (const piece of pieces) image.add(piece);
+  await turn();
+  return { side: await inTurns(image.steps()), readReport: read.value };
+};
+
+export interface Opened {
+  side: Kernel;
+  findings: Findings;
+  older: OlderDocument | undefined;
+  kernel: PackedKernel;
+  readReport: Report | undefined;
+}
+
+export async function openKernel(kernel: PackedKernel, open: Opens, statements: readonly VexStatement[], onTrap: (error: unknown) => void, say: (stage: typeof STAGES[number], step: number, steps: number) => void): Promise<Opened> {
+  const base = document.getElementById(IMAGE_ID.base), steps = base ? 4 : 2;
   let step = 0;
   const onStage = (): void => { say(STAGES[step]!, step += 1, steps); };
   onStage();
-  const packed = takeText(KERNEL_ID), { instance, module } = await WebAssembly.instantiate(await new Response(new Blob([base64Bytes(packed)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), text = takeText(IMAGE_ID.main);
-  seedHashes(instance);
-  const side = await inTurns(await filled(opening(instance, lengthInside(text), onTrap), text));
+  const { side, readReport } = await open(kernel, onTrap);
   onStage();
   await turn();
   const findings = await inTurns(readFindings(side, statements));
   await turn();
-  return { side, findings, older: base ? await openOlder(base, side, statements, onStage) : undefined, kernel: { packed, start: () => WebAssembly.instantiate(module) } };
+  const older = base ? await openOlder(base, side, statements, onStage) : undefined;
+  base?.remove();
+  return { side, findings, older, kernel, readReport };
 }

@@ -28,4 +28,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node scripts/gen-examples.mjs
+      - name: Fetch the document of the adapter sample, checked against its SHA-256
+        run: |
+          node scripts/fetch-samples.mjs scripts/adapter-sample.json
+          mkdir -p examples/data
+          cp fixtures/external/adapter-sample/*.json examples/data/
       - run: bash scripts/publish-examples.sh

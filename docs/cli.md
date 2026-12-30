@@ -29,6 +29,8 @@ The input is a JSON object, the root, with an array `@graph` of objects. Each ke
 | `--vex <file>` | OpenVEX 0.2.x file whose statements the page shows. Give the option again for more files. See [Add OpenVEX statements](#add-openvex-statements). | No statements |
 | `--license-texts <on\|off>` | `off` leaves out the texts of the SPDX License List. See [Read the texts of listed licenses](#read-the-texts-of-listed-licenses). | `on` |
 | `--diff <file>` | Older SPDX 3 document to compare the input with. See [Compare with an older document](#compare-with-an-older-document). | No comparison |
+| `--adapter <file>` | JavaScript file that loads and saves the document of the page. The input file is then optional. See [Load and save through an adapter](adapter.md). | No adapter |
+| `--adapter-connect <source>` | Server that the adapter can reach: `self`, or an origin such as `https://sbom.example.com`. Give the option again for more. It needs `--adapter`. | None |
 | `--print-default-config` | Print the default column configuration to standard output and exit. | |
 | `--serve` | Serve the HTML on `127.0.0.1` and print the URL. Cannot be combined with `-o -`. | Off |
 | `-p, --port <number>` | Port for `--serve`. `0` picks a free port. | `4173` |
@@ -37,7 +39,7 @@ The input is a JSON object, the root, with an array `@graph` of objects. Each ke
 
 An option that takes a value needs the value in the next argument. Without it, the command ends with exit code 1 and an error that names the option, such as `-o needs a value`. To give a value that starts with `-`, join it to the option with `=`, as in `--title=-x`.
 
-The output path cannot be the input file or a file that `--diff`, `--config`, `--vex`, or `--icon` names. A symbolic link or a hard link to such a file counts as the file. The command then ends with exit code 1 and writes nothing.
+The output path cannot be the input file or a file that `--diff`, `--config`, `--vex`, `--icon`, or `--adapter` names. A symbolic link or a hard link to such a file counts as the file. The command then ends with exit code 1 and writes nothing.
 
 ## Configure the columns of the tables
 
@@ -180,7 +182,7 @@ The page adds a text only if one identifier of the list names the license, such 
 
 The text is not a part of the document. **Export JSON-LD** does not write it, and the Text column of the Licenses tab stays blank, because it says what the document contains. **Export HTML** keeps it in the page.
 
-The command contains all texts of the list and puts only those into the page that the document uses. It does not use the network. A license that you add in Edit mode gets a text only if the page already contains it. To write a page without these texts, use `--license-texts off`.
+The command contains all texts of the list and puts only those into the page that the document uses. A page with an [adapter](adapter.md) contains all of them, which adds 1.3 MB. The command does not use the network. A license that you add in Edit mode gets a text only if the page already contains it. To write a page without these texts, use `--license-texts off`.
 
 ## Write a page without Edit mode
 
@@ -216,7 +218,7 @@ The option removes the other views from the page. It does not remove data. The p
 
 The page contains a WebAssembly module, the kernel, that holds the document and answers the questions of the tables, the graph, and the details panel. The document, and the older document of `--diff`, are in the page as gzip in base64, in the form in which the kernel holds them. That form is internal and can change with each version. To get the JSON out of a page, use Export JSON-LD.
 
-The Content Security Policy of the page allows `'wasm-unsafe-eval'`, which a browser needs to compile the module. The page makes no network request. When WebAssembly is not available, the page says `This page needs WebAssembly, and it is not available here` and what to do. If a server sends its own `Content-Security-Policy` header with the page, that header must allow `'wasm-unsafe-eval'` too.
+The Content Security Policy of the page allows `'wasm-unsafe-eval'`, which a browser needs to compile the module. The page makes no network request, unless you give it [an adapter](adapter.md). When WebAssembly is not available, the page says `This page needs WebAssembly, and it is not available here` and what to do. If a server sends its own `Content-Security-Policy` header with the page, that header must allow `'wasm-unsafe-eval'` too.
 
 Export HTML and Export as compress the document again. An exported page contains the same document as the command's, but the browser compresses it with its own gzip, so an exported page is not byte-identical to the page that the command wrote, also without an edit. Export JSON-LD writes the document as indented JSON, in pieces, so it needs no string as long as the document.
 
@@ -319,7 +321,7 @@ A code covers every file that the package contains, including a file inside a di
 | --- | --- |
 | 0 | Success. |
 | 1 | The arguments are wrong. |
-| 2 | The input is wrong: it cannot be read, it is not JSON, a key repeats in an object, `@graph` is not an array of objects, or a value is over a limit, such as 64 levels of nesting. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
+| 2 | The input is wrong: it cannot be read, it is not JSON, a key repeats in an object, `@graph` is not an array of objects, or a value is over a limit, such as 64 levels of nesting. The file of `--config` is wrong: it cannot be read or it is not valid. The file of `--adapter` is wrong: it cannot be read, or HTML cannot contain it. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
 | 3 | Writing or serving failed. For example, the output path is a folder or a loop of symbolic links, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full, or WebAssembly cannot start in Node.js. See [Convert a large input](#convert-a-large-input). |
 | 130 | SIGINT stopped the command before it wrote the output. |
 | 134 | Node.js ran out of memory and aborted. |

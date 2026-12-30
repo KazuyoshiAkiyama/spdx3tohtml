@@ -17,6 +17,7 @@ export interface ShellValues {
   bulkDisabled: boolean;
   graphStyle: GraphStyle;
   notExported: boolean;
+  saving: boolean;
   exportNotice: ExportNotice;
   layout: LayoutName;
   // The package tree can show the selected element.
@@ -69,6 +70,7 @@ export interface ShellCommands {
   exportJson(): void;
   exportHtml(): void;
   exportAs(): void;
+  save(): void;
   openElement(): void;
   openRelationship(): void;
   bulk(): void;

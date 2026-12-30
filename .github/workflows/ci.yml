@@ -122,6 +122,8 @@ jobs:
         run: |
           node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en --view table -o "$RUNNER_TEMP/table.html"
           node scripts/kernel-trap.mjs "$RUNNER_TEMP/table.html"
+      - name: A page with an adapter, which loads, cancels and saves, and reaches the listed server alone
+        run: node scripts/adapter-smoke.mjs fixtures/small-package.spdx.json
 
   measure:
     runs-on: ubuntu-latest

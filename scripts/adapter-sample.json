@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {
+      "id": "adapter-sample",
+      "origin": "Yocto Project release 5.2, core-image-minimal-dev for qemuarm64. Neither the document nor the publisher states a license for the SBOM data",
+      "samples": [
+        {"file":"fixtures/external/adapter-sample/yocto-5.2-core-image-minimal-dev.spdx.json","url":"https://downloads.yoctoproject.org/releases/yocto/yocto-5.2/machines/qemu/qemuarm64/core-image-minimal-dev-qemuarm64.rootfs.spdx.json","sha256":"072cbdca24f8265f0c91e6d7999f1524df761000bb47014ba3f01ac1a8499aab"}
+      ]
+    }
+  ]
+}

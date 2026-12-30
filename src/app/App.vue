@@ -21,6 +21,8 @@ const props = defineProps<{
   title: string;
   icon: string;
   exportable: boolean;
+  adapter: string | null;
+  saves: boolean;
   commands: ShellCommands;
   onReady: (handle: ShellHandle) => void;
 }>();
@@ -53,6 +55,7 @@ const boxSelect = ref(false);
 const bulkDisabled = ref(true);
 const graphStyle = ref<'simplified' | 'full'>('simplified');
 const notExported = ref(false);
+const saving = ref(false);
 const isPackage = ref(false);
 const layout = ref<'dagre' | 'concentric'>('dagre');
 
@@ -66,6 +69,7 @@ interface MenuEntry {
   copy: CopyKey;
   tab?: TabId;
   edit?: boolean;
+  onlyWithSave?: boolean;
   views?: readonly Views[];
   act(): void;
 }
@@ -99,6 +103,7 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
     id: 'export',
     copy: 'menuExport',
     entries: [
+      { role: 'menu-export-as', copy: 'exportAs', onlyWithSave: true, act: () => props.commands.exportAs() },
       { role: 'menu-export-json', copy: 'exportJson', act: () => props.commands.exportJson() },
       { role: 'menu-export-html', copy: 'exportHtml', act: () => props.commands.exportHtml() },
     ],
@@ -112,7 +117,7 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
 
 const visibleGroups = computed(() => menuGroups
   .filter((group) => props.exportable || group.id !== 'export')
-  .map((group) => ({ ...group, entries: group.entries.filter((entry) => !(entry.edit && viewOnly.value) && (entry.views?.includes(views.value) ?? true)) }))
+  .map((group) => ({ ...group, entries: group.entries.filter((entry) => !(entry.edit && viewOnly.value) && !(entry.onlyWithSave && !props.saves) && (entry.views?.includes(views.value) ?? true)) }))
   .filter((group) => group.entries.length > 0));
 const exportAsHint = computed<CopyKey>(() => (viewOnly.value ? 'exportAsHintViewOnly' : 'exportAsHint'));
 const shortcutsBody = computed(() => shortcutsText(lang.value, views.value, viewOnly.value));
@@ -166,8 +171,8 @@ const paletteGroups = computed(() => {
   })).filter((group) => group.classes.length > 0);
 });
 
-function t(key: CopyKey): string {
-  return text(lang.value, key);
+function t(key: CopyKey, vars?: Readonly<Record<string, string>>): string {
+  return text(lang.value, key, vars);
 }
 
 function colorFor(type: string): string {
@@ -233,6 +238,7 @@ function update(next: ShellValues): void {
   bulkDisabled.value = next.bulkDisabled;
   graphStyle.value = next.graphStyle;
   notExported.value = next.notExported;
+  saving.value = next.saving;
   exportNotice.value = next.exportNotice;
   layout.value = next.layout;
   isPackage.value = next.isPackage;
@@ -304,12 +310,14 @@ onMounted(() => {
         <button type="button" class="tool" data-role="undo" :disabled="undoDisabled" @click="props.commands.undo()" :title="t('undo')" :aria-label="t('undo')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.undo" /></svg><span class="tool-label sr-only" data-label>{{ t('undo') }}</span></button>
         <button type="button" class="tool" data-role="redo" :disabled="redoDisabled" @click="props.commands.redo()" :title="t('redo')" :aria-label="t('redo')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.redo" /></svg><span class="tool-label sr-only" data-label>{{ t('redo') }}</span></button>
       </div>
-      <template v-if="exportable">
+      <button v-if="props.saves" type="button" class="primary tool" data-role="save" :aria-disabled="saving" @click="props.commands.save()" :title="t('saveHint', { name: props.adapter ?? '' })" :aria-label="t('saveHint', { name: props.adapter ?? '' })"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.export" /></svg><span class="tool-label" data-label>{{ t('save') }}</span></button>
+      <template v-else-if="exportable">
       <button type="button" class="action tool" data-role="export-as" @click="props.commands.exportAs()" :title="t(exportAsHint)" :aria-label="t(exportAsHint)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.exportAs" /></svg><span class="tool-label sr-only" data-label>{{ t('exportAs') }}</span></button>
       <button type="button" class="primary tool" data-role="export-json" @click="props.commands.exportJson()" :title="t('exportJson')" :aria-label="t('exportJson')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.export" /></svg><span class="tool-label" data-label>{{ t('exportJsonShort') }}</span></button>
       <button type="button" class="action tool" data-role="export-html" @click="props.commands.exportHtml()" :title="t('exportHtml')" :aria-label="t('exportHtml')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.export" /></svg><span class="tool-label" data-label>{{ t('exportHtmlShort') }}</span></button>
       </template>
-      <span v-if="!viewOnly" class="not-exported" data-role="not-exported" :hidden="!notExported">{{ t('notExported') }}</span>
+      <span v-if="!viewOnly" class="not-exported" data-role="not-exported" :hidden="!notExported">{{ t(props.saves ? 'notSaved' : 'notExported') }}</span>
+      <span v-if="props.adapter !== null" class="adapter-name" data-role="adapter-name">{{ t('adapterName', { name: props.adapter }) }}</span>
       <button v-if="!viewOnly" type="button" class="action edit-only" data-role="open-relationship" @click="props.commands.openRelationship()">{{ t('openRelationship') }}</button>
       <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerCollapsed ? 'false' : 'true'" @click="props.commands.collapseHeader(!headerCollapsed)" :title="t(headerCollapsed ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerCollapsed ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.collapse" /></svg><span class="tool-label sr-only" data-label>{{ t(headerCollapsed ? 'expandHeader' : 'collapseHeader') }}</span></button>
     </header>

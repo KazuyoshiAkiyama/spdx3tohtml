@@ -21,7 +21,7 @@ const bytesOf = (text: string): Buffer => Buffer.from(text);
 async function converted(source: ChunkSource, given = assets): Promise<{ html: string; warnings: string[] }> {
   let html = '';
   const { problems } = await streamPage({ source, page, assets: given, licenseTexts: true, vex: [], put: (text) => { html += text; } });
-  return { html, warnings: inputWarnings(problems, 'the page', '') };
+  return { html, warnings: inputWarnings(problems!, 'the page', '') };
 }
 
 // The message of a refused input, of which nothing was written.

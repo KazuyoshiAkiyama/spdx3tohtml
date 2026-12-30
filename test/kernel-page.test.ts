@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/page.ts';
 import { loadAssets } from '../src/assets.ts';
-import { DATA_END } from '../src/html/documents.ts';
+import { DATA_END, dataStart, IMAGE_ID } from '../src/html/documents.ts';
 import { pageStart, pageTail } from '../src/html/page.ts';
 import { readFindings } from '../src/kernel/index.ts';
 import { openText, runThrough } from '../src/kernel/node.ts';
@@ -184,7 +184,7 @@ describe('the page', () => {
     const texts = await Promise.all(blobs.map((blob) => blob.text())), html = texts.find((text) => text.startsWith('<!DOCTYPE'))!, json = texts.find((text) => text !== html)!;
     assert.equal(json, indented(parseDocument(pack('read'))));
     assert.equal(await embeddedJson(html), json);
-    assert.equal(html.replace(/(<script type="text\/plain" id="image">)[^<]*/, '$1'), pageStart({ ...parts, lang: 'ja' }, PACKED_KERNEL.packed) + DATA_END + pageTail(parts));
+    assert.equal(html.replace(/(<script type="text\/plain" id="image">)[^<]*/, '$1'), pageStart({ ...parts, lang: 'ja' }, PACKED_KERNEL.packed) + dataStart(IMAGE_ID.main) + DATA_END + pageTail(parts));
     assert.equal(find('[data-role="not-exported"]').hidden, false);
     page.unmount();
   });

@@ -22,6 +22,7 @@ export const GROUPS = [
   { id: 'themes', title: 'Themes', note: `The firmware sample in each theme of --theme. ${DOCS}/themes.md describes the themes and gives their sources and licenses.` },
   { id: 'custom', title: 'Customization', note: `Pages with a title and an icon of their own, and with the columns of a configuration file. ${LICENCE_REVIEW} is the configuration file of the license review page: open it beside the page. ${DOCS}/cli.md describes the options.` },
   { id: 'diff', title: 'Comparison', note: `The firmware sample written with --diff, compared with an older version of it. ${DOCS}/cli.md describes the comparison.` },
+  { id: 'adapter', title: 'Adapter', note: `A page that loads its document from the server that it is on. ${DOCS}/adapter.md describes the option --adapter.` },
 ];
 
 const DOCUMENTS = [
@@ -72,6 +73,12 @@ export const SAMPLES = [
     group: 'diff',
     text: `The firmware sample compared with an older version of it, in which one package is missing, one is extra, one has an older version, and one has another license. ${name} interface.`,
   })),
+  {
+    file: 'adapter-sample.en.html',
+    options: ['--lang', 'en', '--adapter', join('examples', 'adapter-sample.js'), '--adapter-connect', 'self'],
+    group: 'adapter',
+    text: 'Loads the SBOM of core-image-minimal-dev, an image of the Yocto Project 5.2 with 157 packages. Save writes a download. It needs a web server, because a browser loads no data for a page on a disk.',
+  },
 ];
 
 const checked = SAMPLES.find((sample) => sample.file === 'yocto-like-sample.en.html');
@@ -80,6 +87,7 @@ export const CHECKED = checked;
 
 export function writeSample(sample, output) {
   const run = (...args) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' });
+  if (!sample.fixture) return run(join('dist', 'cli.js'), ...sample.options, '-o', output);
   const name = `${sample.fixture}.spdx.json`;
   const write = (input, ...more) => run(join('dist', 'cli.js'), input, ...sample.options, ...more, '-o', output);
   if (sample.older) {
@@ -139,7 +147,7 @@ footer { margin-top: 2rem; }
 </head>
 <body>
 <h1>spdx3tohtml examples</h1>
-<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that contains the document and the viewer, and it loads nothing else.</p>
+<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that contains the document and the viewer, and it loads nothing else. The page under Adapter alone loads its document.</p>
 ${sections.join('\n')}
 <footer>
   <p>The viewer, the synthetic documents, and the icon of the s-bomb-sample page: <a href="../LICENSE">MIT License</a>. The entry Licenses in the menu of each page gives the notices of the bundled libraries.</p>

@@ -176,7 +176,7 @@ These limits matter:
 
 A page with `edit: false` cannot change the document, and a page with `view: 'table'` or `view: 'graph'` shows one view. Both suit a frame that only shows the SBOM.
 
-The page keeps one document per frame. It does not talk to the parent page, and the parent page cannot send it a document. For a page that loads and saves through your server, see the design of [the storage adapter](adapter-design.md), which is not built.
+The page keeps one document per frame. It does not talk to the parent page, and the parent page cannot send it a document. For a page that loads and saves through your server, write one with the option `--adapter` of the command. [adapter.md](adapter.md) describes it. `convert` has no such option.
 
 ### How this was checked
 

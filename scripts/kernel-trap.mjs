@@ -21,10 +21,10 @@ const appText = (page) => page.locator('#app').innerText();
     const { instantiate } = WebAssembly;
     // The kernel gets ranks for a column that it does not have, which is a trap of its own code.
     WebAssembly.instantiate = async (...args) => {
-      const { instance, module } = await instantiate(...args), { exports } = instance;
+      const { exports } = await instantiate(...args);
       window.called = [];
       const seen = Object.fromEntries(Object.entries(exports).map(([name, value]) => [name, typeof value === 'function' ? (...given) => { window.called.push(name); return value(...given); } : value]));
-      return { module, instance: { exports: { ...seen, view: () => (window.isBroken ? exports.set_ranks(0, 999) : exports.view()) } } };
+      return { exports: { ...seen, view: () => (window.isBroken ? exports.set_ranks(0, 999) : exports.view()) } };
     };
   });
   await page.goto(url);

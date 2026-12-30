@@ -4,10 +4,11 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 
 ## Unreleased
 
-You can edit the judgments about vulnerabilities on the page.
+You can edit the judgments about vulnerabilities on the page, and a page can load its document from your server and save it there.
 
 ### Added
 
+- **An adapter for your server.** `--adapter <file>` embeds a JavaScript file whose `load` and `save` functions get the document and store it. The page then shows **Save**, which Ctrl+S presses, and the mark **Not saved**. `--adapter-connect <source>` names each server that the page can reach. The page contains every text of the SPDX License List, for the documents that it will load, so it is 1.3 MB larger. The interface is part of the compatibility promise. [docs/adapter.md](docs/adapter.md) describes it and says how to keep your server safe. A page without the option still reaches no server.
 - **Edit a judgment.** In the details of a card of the package tree, or in the details of a vulnerability, change the status that a package has for a vulnerability. The fields follow the status: a justification or an impact statement if the package is not affected, and an action statement if it is affected. The colors, the range, and the impact from dependencies change at once, and **Undo** takes the judgment back. If the document has several judgments of the two with one status, the edit changes all of them. If their statuses differ, it changes the last one, which the page shows.
 - **Make a judgment.** A vulnerability and a package that have no judgment can get one, also from a vulnerability that comes from a dependency.
 - **Edit a vulnerability.** The details panel edits the properties of a `security_Vulnerability`. You can add an external identifier, such as a CVE identifier, at any time.
