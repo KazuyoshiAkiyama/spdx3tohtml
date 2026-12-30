@@ -204,7 +204,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   const chooseVulnerability = (group: string, key?: string): void => redrawing(() => {
     impacts.choose(group);
     if (chosen) keepReachingShown(chosen, key);
-    // The first card on the screen that has the vulnerability, which is not always the first of the sources.
+    // The first of the sources can stand below another one in the tree.
     if (openSources().length > 0) page.afterDrawing(() => treeHost.querySelector('.card[data-impact]:not([data-impact="reached"])')?.closest('[data-role="card-row"]')?.scrollIntoView({ block: 'start' }));
     detailsKey = '';
     if (key !== undefined) page.afterDrawing(() => detailsHost.querySelector<HTMLElement>(`[data-role="card-vulnerability-range"][data-key="${key}"]`)?.focus());

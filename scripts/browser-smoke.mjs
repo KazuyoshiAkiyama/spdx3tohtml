@@ -3497,7 +3497,6 @@ async function largeDetails(page, fail) {
   return { file, relative, quick };
 }
 
-// A search, a sort and a filter of the Files tab of the large document.
 async function largeGraph(page, fail) {
   await page.click('[data-role="graph-view"]');
   await waitForRender(page);
@@ -3515,6 +3514,7 @@ async function largeGraph(page, fail) {
   await waitForRender(page);
 }
 
+// A search, a sort and a filter of the Files tab of the large document.
 async function largeQuestions(page, fail) {
   const names = () => page.locator('.tabulator-row .tabulator-cell[tabulator-field="c-name"]').allTextContents();
   const count = async () => Number((await page.textContent('[data-role="table-shown"]')).replace(/,(?=\d{3})/g, '').match(/\d+/)[0]);

@@ -134,7 +134,7 @@ export function pageState(side: Kernel, { refused, edited, selectionChanges, sel
       }
       return result;
     },
-    // Gives the way back to what is shown now, with its steps of undo. It says false after an edit, which stays.
+    // The way back says false after an edit, which stays.
     wayBack(): () => boolean {
       const saved = now(), steps = [past, future] as const;
       return () => {

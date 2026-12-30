@@ -25,7 +25,7 @@ export function questions(turn?: () => Promise<void>) {
   };
 }
 
-// Keeps the answer to the last question, and asks again when a part of the question is another one. `keep` gives what makes the present answer the last one again.
+// Keeps the answer to the last question, and asks again when a part of the question is another one.
 export function lastAnswer<T>() {
   let known: { question: readonly unknown[]; answer: T } | null = null;
   const answerTo = function* (question: readonly unknown[], ask: () => Generator<void, T>): Generator<void, T> {

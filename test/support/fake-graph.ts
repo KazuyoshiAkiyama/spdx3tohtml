@@ -1,7 +1,6 @@
 import type { GraphBinding, GraphLook } from '../../src/app/graph-binding.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
 
-// `drawn` gets each graph that the page draws.
 export function fakeGraph(overrides: Partial<GraphBinding> = {}, drawn: (elements: GraphElements, layout: string, look: GraphLook) => void = () => {}): GraphBinding {
   return {
     *draw(elements, layout, look) { drawn(elements, layout, look); },

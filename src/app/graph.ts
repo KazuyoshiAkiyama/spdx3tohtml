@@ -56,7 +56,6 @@ interface EdgeAttributes {
 
 type Hooks = Parameters<GraphAttach> extends [HTMLElement, ...infer Rest] ? Rest : never;
 
-// What the user moved, which each new drawing keeps.
 interface Moved {
   droppedByKey: Map<string, Point>;
   reached: Extent | null;
@@ -71,11 +70,12 @@ function* batches<T>(items: readonly T[]): Generator<T[]> {
 
 const START_VIEW: GraphView = { x: 0.5, y: 0.5, ratio: 1 };
 const FIRST_FRAME_MS = 100;
-// A growing graph spends at most about a quarter of the time on its frames, because each one draws all of it.
+// Each frame draws the whole graph, so frames get at most a quarter of the time.
 const FRAME_REST = 3;
+// A painting blocks the page if the user can see it. So a computer without a graphics processor paints the rest out of sight.
+const SLOW_PAINT_MS = 40;
 
-// One drawing, in an element of its own. `fill` adds the nodes and edges in steps.
-function stageOf(host: HTMLElement, elements: GraphElements, layout: string, start: GraphLook, view: GraphView, moved: Moved, [onSelect, onBox, , connect, redraw]: Hooks) {
+function stageOf(host: HTMLElement, elements: GraphElements, layout: string, start: GraphLook, view: GraphView, moved: Moved, [onSelect, onBox, , connect, onDirectionChange]: Hooks) {
   const container = host.ownerDocument.createElement('div');
   container.className = 'graph-stage';
   container.inert = true;
@@ -85,7 +85,7 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
   const direction = directionOf(host);
   let positions: ReadonlyMap<string, Point> = new Map();
   let look = start;
-  // Null while the nodes and edges change to another look.
+  // Null until every node and edge has the look.
   let shownLook: string | null = null;
   let selectedNodes = new Set<string>();
   let selectedEdges = new Set<string>();
@@ -170,7 +170,7 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
       const clear = clarity(attributes);
       if (clear < 1) return { ...data, opacity: clear, labelVisibility: 'hidden', label: '', backdropVisibility: 'hidden' };
       // 'visible' takes the label out of Sigma's own grid, which does not avoid
-      // collisions. Sigma prepares the letters of a hidden label too, so that one is empty.
+      // collisions. Sigma prepares the letters of a hidden label too, hence the empty text.
       const shown = labelsShown.get(key);
       const label = shown === undefined ? { labelVisibility: 'hidden' as const, label: '' } : { labelVisibility: 'visible' as const, labelPosition: shown.side, label: shown.text };
       if (focus.has(key)) return { ...data, ...label, backdropVisibility: selectedNodes.has(key) ? 'visible' : data.backdropVisibility ?? 'hidden' };
@@ -188,8 +188,8 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
     },
   });
   sigma.getCamera().setState({ ...view, angle: 0 });
-  // Sigma asks for a drawing after each change.
-  let isQuiet = false, fitting: Promise<void> | null = null;
+  // Sigma schedules a frame after each change, and a step must draw none.
+  let isQuiet = false, fitting: Promise<void> | null = null, isPainting = (): boolean => false;
   const scheduleRender = sigma.scheduleRender.bind(sigma);
   sigma.scheduleRender = () => (isQuiet ? sigma : scheduleRender());
 
@@ -204,7 +204,7 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
   sigma.on('clickStage', () => onSelect(null, 'background'));
   sigma.on('resize', () => {
     frame();
-    if (host.clientWidth > 0 && directionOf(host) !== direction) redraw();
+    if (host.clientWidth > 0 && directionOf(host) !== direction) onDirectionChange();
   });
   sigma.on('enterNode', ({ node }) => {
     hovered = node;
@@ -229,8 +229,7 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
     return id === undefined ? null : onScreen(graph.getNodeAttributes(id));
   };
   const linker = connectLayer(container, connect, locate, placed);
-  // For the tests in a browser.
-  const probes = {
+  const testProbes = {
     labelBoxes: () => labelBoxes.map((box) => ({ ...box })),
     nodeAt: locate,
     nodePlaces: () => graph.mapNodes((_id, attributes) => ({ index: attributes.index, x: attributes.x, y: attributes.y })),
@@ -271,8 +270,7 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
   const box = boxLayer(container, placed, choose, () => onSelect(null, 'background'), onBox, dragLayer);
 
   return {
-    elements, layout, direction, probes, fill, show,
-    // From now on it is the graph that the user works with.
+    elements, layout, direction, testProbes, fill, show,
     open() {
       container.inert = false;
       container.classList.add('shown');
@@ -308,7 +306,7 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
       } else if (kind === 'in') void camera.zoomIn({ factor: 1.4, duration: 150 });
       else void camera.zoomOut({ factor: 1.4, duration: 150 });
     },
-    // A move to the whole graph counts as done when it starts, for a drawing that ends during it.
+    // A drawing can end during the move to the whole graph, so the end of the move counts.
     view(): GraphView {
       if (fitting) return START_VIEW;
       const { x, y, ratio } = sigma.getCamera().getState();
@@ -322,24 +320,26 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
       badges.remove();
       linker.remove();
       box.remove();
-      sigma.kill();
       container.remove();
+      isQuiet = true;
+      // An end during a painting would block the page until it is over.
+      const end = (): void => { if (isPainting()) setTimeout(end, 50); else sigma.kill(); };
+      end();
     },
   };
 
-  // Changes the graph without a drawing.
   function quietly(work: () => void): void {
     isQuiet = true;
     work();
     isQuiet = false;
   }
 
-  // Draws at once, with what changed since the last drawing.
+  // Without a `partialGraph`, Sigma computes every node and edge again.
   function render(): void {
     sigma.refresh({ partialGraph: {}, skipIndexation: true });
   }
 
-  // Draws, and tells whether the graphics processor still works on it. To use the graph before that would block the page.
+  // The graph opens only when the graphics processor is done, because its use would block the page before that.
   function paint(): () => boolean {
     render();
     const gl = sigma.getWebGLContext(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -352,27 +352,32 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
     render();
   }
 
-  // With `grows` the user sees the graph while it gets its nodes.
   function* fill(grows: boolean): Generator<void, void> {
     positions = layoutPositions(elements, layout, direction);
     yield;
     sigma.resize();
     frame();
-    let due = performance.now() + FIRST_FRAME_MS, from: number | null = null, isPainting = (): boolean => false;
+    // An empty graph already gives Sigma the places on the screen, which the labels need before the one large painting.
+    quietly(render);
+    let due = performance.now() + FIRST_FRAME_MS, frameStart: number | null = null, painted = 0;
     const add = function* <T>(items: readonly T[], one: (item: T) => void): Generator<void, void> {
       for (const some of batches(items)) {
         quietly(() => some.forEach(one));
-        // Sigma marks the ends of a new edge, to compute them again. Their look does not depend on it.
+        // Sigma would compute the ends of each new edge again, but no edge changes their look.
         sigma['stateManager'].clearDirtyTracking();
         yield;
         if (!grows || isPainting()) continue;
         const now = performance.now();
-        if (from !== null) due = now + Math.max(FIRST_FRAME_MS, (now - from) * FRAME_REST);
-        from = null;
-        if (now < due) continue;
-        from = now;
-        container.classList.add('shown');
+        if (frameStart !== null) {
+          grows = now - painted <= SLOW_PAINT_MS;
+          container.classList.toggle('shown', grows);
+          due = now + Math.max(FIRST_FRAME_MS, (now - frameStart) * FRAME_REST);
+          frameStart = null;
+        }
+        if (!grows || now < due) continue;
+        frameStart = now;
         isPainting = paint();
+        painted = performance.now();
         yield;
       }
     };
@@ -407,9 +412,9 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
     });
     labelOrder = priorityOrder(graph);
     yield;
+    quietly(() => relabel(true));
     isPainting = paint();
     shownLook = keyOf(look);
-    // The user can still cancel here.
     do yield; while (isPainting());
   }
 
@@ -445,7 +450,7 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
     if (index >= 0) onSelect(index, 'node');
   }
 
-  function relabel(): void {
+  function relabel(areNodesNew = false): void {
     const { width, height } = sigma.getDimensions();
     const origin = sigma.graphToViewport({ x: 0, y: 0 });
     const unitX = sigma.graphToViewport({ x: 1, y: 0 });
@@ -489,10 +494,10 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
       if (!next.has(id) && graph.hasNode(id)) changed.push(id);
     }
     labelsShown = next;
-    if (changed.length > 0) sigma.scheduleRefresh({ partialGraph: { nodes: changed }, skipIndexation: true });
+    if (changed.length > 0) sigma.scheduleRefresh({ partialGraph: { nodes: changed }, skipIndexation: !areNodesNew });
   }
 
-  // From the elements, because the first look is known before the graph has its nodes.
+  // Reads `elements`, because `graph` has no nodes at the first call.
   function mark(): void {
     const indexes = new Set(look.picked);
     selectedNodes = new Set(elements.nodes.flatMap(({ data }) => (indexes.has(data.index) ? [data.id] : [])));
@@ -565,13 +570,13 @@ export const attachSigma: GraphAttach = (container, ...hooks): GraphBinding => {
       const { stage, steps, from } = pending!;
       while (!steps.next().done) yield;
       pending = null;
-      // The user may have moved the graph before, which stays in use until here.
+      // The user can move the former graph until here.
       const now = shown?.view();
       if (now && shown?.layout === layout && !isSameView(now, from)) stage.setView(now);
       shown?.destroy();
       shown = stage;
       stage.open();
-      for (const [name, value] of Object.entries(stage.probes)) Object.defineProperty(container, name, { value, configurable: true });
+      for (const [name, value] of Object.entries(stage.testProbes)) Object.defineProperty(container, name, { value, configurable: true });
     },
     cancel,
     *show(look) { if (shown) yield* shown.show(look); },

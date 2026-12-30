@@ -627,7 +627,7 @@ header input[type="search"] {
 
 .shell[data-mode="edit"] #graph { cursor: crosshair; }
 
-/* A graph that is not complete lies over the former one, which stays for a cancel. */
+/* The stage of a new graph lies over the former one until it replaces it. */
 .graph-stage {
   position: absolute;
   inset: 0;

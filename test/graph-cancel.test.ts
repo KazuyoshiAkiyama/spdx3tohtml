@@ -6,11 +6,10 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { open, SAMPLE } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
 
-// A page whose graph is complete only when the test says so.
 function slowPage(t: TestContext, more: Partial<Parameters<typeof open>[1]> = {}) {
   let isSlow = true, shown: GraphElements | null = null, canceled = 0;
   const turn = (): Promise<void> => new Promise((done) => setTimeout(done));
-  // Each step takes longer than a task may, so the page ends its task after it.
+  // Each step outlasts `TASK_MS`, so the page ends its task after it.
   let now = 0;
   t.mock.method(performance, 'now', () => (now += 20));
   const binding: Partial<GraphBinding> = {

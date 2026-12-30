@@ -37,10 +37,8 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
   // What the next drawing takes out of the selection if it does not draw it.
   let check: 'selection' | 'picked' | null = null;
   let afterDrawn: (() => void)[] = [];
-  // Brings back the graph that is shown, when the user cancels the drawing of another one.
   let wayBack: (() => boolean) | null = null;
-  // What the user stopped the drawing of, with no graph to go back to.
-  let stopped: readonly unknown[] | null = null;
+  let canceledQuestion: readonly unknown[] | null = null;
 
   // A long question about an edited document leaves the former graph on the screen, and its nodes can be gone.
   const isCurrent = (): boolean => drawnVersion === side.facts().version;
@@ -125,7 +123,7 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
   function* drawBinding(elements: GraphElements, layout: string): Generator<void, void> {
     try {
       binding ??= attach(hosts.graphHost, ifCurrent(pick), ifCurrent(applyBox), depth.step, { ...editor.connect, probe: (source, target) => isCurrent() && editor.connect.probe(source, target), complete: ifCurrent(editor.connect.complete) }, page.render);
-      // After an edit the former graph is nearly right, so it stays until the new one is complete.
+      // After an edit the former graph is nearly right, so it stays in view.
       yield* binding.draw(elements, layout, lookOf(), { view: pendingView, grows: wayBack === null || isCurrent() });
       hasFailed = false;
     } catch {
@@ -232,7 +230,6 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     return [side.facts().version, scope, graphStyle, query, type, layout, depthLimit, expansion, breadcrumb];
   };
 
-  // Takes back the drawing, and what the user did since the graph that is shown. An edit stays, and then the user sees no graph.
   function cancel(): void {
     question.drop();
     binding?.cancel();
@@ -243,8 +240,9 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     page.report(null);
     const goBack = wayBack;
     wayBack = null;
+    // After an edit there is no way back, because the shown graph is of the former document.
     if (goBack?.()) return;
-    stopped = asked();
+    canceledQuestion = asked();
     pendingView = binding?.view() ?? null;
     binding?.destroy();
     binding = null;
@@ -270,13 +268,13 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     isDrawing = false;
     if (page.screen().page.kind !== 'graph') {
       afterDrawn = [];
-      stopped = null;
+      canceledQuestion = null;
       return;
     }
-    if (stopped !== null && asked().every((part, at) => part === stopped?.[at])) {
-      return renderEmpty(hosts.emptyHost, { kind: 'stopped' }, page.lang(), drawing(() => { stopped = null; }));
+    if (canceledQuestion !== null && asked().every((part, at) => part === canceledQuestion?.[at])) {
+      return renderEmpty(hosts.emptyHost, { kind: 'stopped' }, page.lang(), drawing(() => { canceledQuestion = null; }));
     }
-    stopped = null;
+    canceledQuestion = null;
     ask();
   }
 
