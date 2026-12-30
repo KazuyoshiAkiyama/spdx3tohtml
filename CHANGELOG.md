@@ -2,7 +2,7 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
-## Unreleased
+## 0.17.0 - 2026-12-30
 
 You can edit the judgments about vulnerabilities on the page, and a page can load its document from your server and save it there.
 
@@ -21,6 +21,13 @@ You can edit the judgments about vulnerabilities on the page, and a page can loa
 ### Fixed
 
 - After an edit, the package tree keeps the branches that you opened, and the card stays in the place where you chose it.
+
+### Known limits
+
+- An edit of a judgment that covers several packages makes a new judgment for the package that you edit. The new one does not take over other properties of the old one, such as its comment and its supplier. The old one keeps them for the other packages.
+- The page compares the date of a `--vex` statement with the time of your edit. A statement that has a later date than the edit wins when you open the saved document with that file.
+- The page sets no limit on the length of a document that an adapter loads. A document that needs more memory than the browser has stops the page.
+- Judgments and adapters were tried in Chromium, Firefox, and WebKit on a desktop computer, and not on a phone or in Safari itself.
 
 ## 0.16.0 - 2026-12-30
 
