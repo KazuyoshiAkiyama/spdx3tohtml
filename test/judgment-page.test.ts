@@ -264,6 +264,12 @@ describe('the details of a vulnerability', () => {
     assert.equal(JSON.stringify(graphOf(saved).find((one) => one['spdxId'] === REST['spdxId'])), JSON.stringify(REST));
   });
 
+  it('tell packages of one name apart', () => {
+    const page = open(documentOf({ ...packaged('lib'), spdxId: `${NS}lib-2` }, joins('v1', 'affects', ['lib', 'lib-2', 'util'], AFFECTED)), [], { nav: fakeHistory(`#el=${encodeURIComponent(`${NS}v1`)}`).host });
+    assert.deepEqual(packages(page), [`lib (${NS}lib) affected`, `lib (${NS}lib-2) affected`, 'util affected']);
+    assert.deepEqual(page.labels('details-judge'), [`Edit judgment: lib (${NS}lib)`, `Edit judgment: lib (${NS}lib-2)`, 'Edit judgment: util']);
+  });
+
   it('add a package that is not in the list, which a search finds', () => {
     const page = details('v1');
     page.press('Add judgment');

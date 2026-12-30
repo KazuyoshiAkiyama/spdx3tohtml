@@ -9,6 +9,7 @@ import type { PageContext } from './page-context.ts';
 import { changeLines } from '../model/diff-rows.ts';
 import { primaryType } from '../model/classify.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
+import { str } from '../model/json.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { copyOf, detailsOf, elementAt, hasCandidates, impactOf } from '../kernel/index.ts';
 
@@ -35,9 +36,11 @@ export function detailsPart(section: HTMLElement, page: PageContext, licenseText
   function judgmentsOfVulnerability(selected: number | null): { packages: readonly JudgedPackage[]; addJudgment: (() => void) | undefined } {
     const { groups, flaws } = edits.given(), group = selected === null ? undefined : [...groups].find(([, { nodes }]) => nodes.includes(selected))?.[0], canEdit = page.screen().mode.kind !== 'viewOnly';
     if (group === undefined) return { packages: [], addJudgment: undefined };
-    const packages = [...flaws].flatMap(([node, own]) => own.filter((flaw) => flaw.group === group).map(({ said }): JudgedPackage => ({
+    const found = [...flaws].flatMap(([node, own]) => own.filter((flaw) => flaw.group === group).map(({ said }): JudgedPackage => ({
       node, name: nodeLabel(elementAt(side, node)), said, judge: canEdit && edits.canJudge(group, node) ? page.drawing(() => editor.judge(group, node)) : undefined,
     })));
+    const first = new Map(found.map(({ name, node }) => [name, node])), twice = new Set(found.filter(({ name, node }) => first.get(name) !== node).map(({ name }) => name));
+    const packages = found.map((one) => (!twice.has(one.name) ? one : { ...one, name: `${one.name} (${str(elementAt(side, one.node), 'spdxId')})` }));
     return { packages, addJudgment: canEdit && edits.canName(group) ? page.drawing(() => editor.judgeInChosenPackage(group)) : undefined };
   }
 
