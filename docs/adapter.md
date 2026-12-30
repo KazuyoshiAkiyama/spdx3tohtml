@@ -88,4 +88,4 @@ If your server sends a `Content-Security-Policy` header with the page, the brows
 
 ## The sample
 
-[This page](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/adapter-sample.en.html) loads the SBOM of an image of Automotive Grade Linux, with about 109,000 objects, from a compressed file beside the page. The document has no stated license. [The sources of the samples](sample-sources.md) say where it comes from. **Save** writes a download, to show what `save` receives. [examples/adapter-sample.js](../examples/adapter-sample.js) is its adapter.
+The adapter sample, [in English](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/adapter-sample.en.html) and [in Japanese](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/adapter-sample.ja.html), loads the SBOM of an image of Automotive Grade Linux, with about 109,000 objects, from a compressed file beside the page. The document has no stated license. [The sources of the samples](sample-sources.md) say where it comes from. **Save** writes a download, to show what `save` receives. [examples/adapter-sample.js](../examples/adapter-sample.js) is its adapter.

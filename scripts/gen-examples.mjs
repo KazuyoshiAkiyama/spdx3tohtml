@@ -73,12 +73,12 @@ export const SAMPLES = [
     group: 'diff',
     text: `The firmware sample compared with an older version of it, in which one package is missing, one is extra, one has an older version, and one has another license. ${name} interface.`,
   })),
-  {
-    file: 'adapter-sample.en.html',
-    options: ['--lang', 'en', '--adapter', join('examples', 'adapter-sample.js'), '--adapter-connect', 'self'],
+  ...LANGUAGES.map(({ lang, name }) => ({
+    file: `adapter-sample.${lang}.html`,
+    options: ['--lang', lang, '--adapter', join('examples', 'adapter-sample.js'), '--adapter-connect', 'self'],
     group: 'adapter',
-    text: 'Loads the SBOM of agl-ivi-demo-flutter, an image of Automotive Grade Linux 22.0.1, with about 109,000 objects. The download has 7 MB, and the document has 84 MB. Automotive Grade Linux publishes the document. Neither the document nor the download server states a license for it, and the MIT License of spdx3tohtml does not cover it. Save writes a download. It needs a web server, because a browser loads no data for a page on a disk.',
-  },
+    text: `Loads the SBOM of agl-ivi-demo-flutter, an image of Automotive Grade Linux 22.0.1, with about 109,000 objects. The download has 7 MB, and the document has 84 MB. Automotive Grade Linux publishes the document. Neither the document nor the download server states a license for it, and the MIT License of spdx3tohtml does not cover it. Save writes a download. It needs a web server, because a browser loads no data for a page on a disk. ${name} interface.`,
+  })),
 ];
 
 const checked = SAMPLES.find((sample) => sample.file === 'yocto-like-sample.en.html');
@@ -147,7 +147,7 @@ footer { margin-top: 2rem; }
 </head>
 <body>
 <h1>spdx3tohtml examples</h1>
-<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that contains the document and the viewer, and it loads nothing else. The page under Adapter alone loads its document.</p>
+<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that contains the document and the viewer, and it loads nothing else. The pages under Adapter alone load their document.</p>
 ${sections.join('\n')}
 <footer>
   <p>The viewer, the synthetic documents, and the icon of the s-bomb-sample page: <a href="../LICENSE">MIT License</a>. The entry Licenses in the menu of each page gives the notices of the bundled libraries.</p>
