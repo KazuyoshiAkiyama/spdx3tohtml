@@ -180,6 +180,26 @@ describe('the judgment of a row in the package tree', () => {
     assert.deepEqual(assessments(saved), ['Affected lib', 'UnderInvestigation lib']);
   });
 
+  it('starts anew each time, without the message, the notes and the search of the last one', () => {
+    const page = open();
+    page.card('lib');
+    page.press('Edit judgment: CVE-2026-0001 in lib');
+    page.write('notes', 'Of the last one');
+    page.choose('status', 'not_affected');
+    page.save();
+    assert.notEqual(page.find('[data-role="judgment-error"]').textContent, '');
+    page.click('[data-role="judgment-cancel"]');
+    const left = (): string[] => [page.find('[data-role="judgment-error"]').textContent!, ...['notes', 'search'].map((role) => page.find<HTMLInputElement>(`[data-role="judgment-${role}"]`).value)];
+    page.press('Edit judgment: CVE-2026-0001 in lib');
+    assert.deepEqual(left(), ['', '', '']);
+    page.click('[data-role="judgment-cancel"]');
+    page.press('Add judgment: lib');
+    page.write('search', 'CVE');
+    page.click('[data-role="judgment-cancel"]');
+    page.press('Add judgment: lib');
+    assert.deepEqual(left(), ['', '', '']);
+  });
+
   it('is asked in Japanese on a Japanese page', () => {
     const page = open(SAMPLE, VEX, { lang: 'ja' });
     page.card('lib');

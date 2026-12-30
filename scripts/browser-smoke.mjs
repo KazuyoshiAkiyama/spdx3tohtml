@@ -2603,6 +2603,37 @@ async function packageTree(page, name, shotPrefix) {
   console.log(name, 'packageTree:', JSON.stringify({ start, wanted, table, found }));
 }
 
+async function judgment(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] judgment: ${message}`);
+  await reloadPage(page);
+  await page.click('[data-role="packages-view"]');
+  await waitForRender(page);
+  const choice = page.locator('[data-role="impact-choice"]');
+  if (!(await choice.isVisible())) return;
+  await page.click('[data-role="mode-edit"]');
+  await choice.selectOption({ index: 1 });
+  await waitForRender(page);
+  await page.locator('[data-role="card-row"]:has(.card[data-impact]:not([data-impact="reached"]))').first().locator('.card').click();
+  await waitForRender(page);
+  const judge = page.locator('[data-role="card-judge"]').first();
+  await judge.click();
+  await waitForRender(page);
+  await audit(page, name, 'judgment dialog');
+  const fields = {};
+  for (const status of ['under_investigation', 'fixed', 'affected', 'not_affected']) {
+    await page.selectOption('[data-role="judgment-status"]', status);
+    fields[status] = await page.locator('[data-role="judgment-dialog"] textarea:visible').evaluateAll((shown) => shown.map((area) => area.dataset.role.replace('judgment-', '')).join());
+  }
+  if (JSON.stringify(Object.values(fields)) !== JSON.stringify(['notes', 'notes', 'action,notes', 'impact,notes'])) fail(`the dialog does not show the fields of each status alone: ${JSON.stringify(fields)}`);
+  await page.fill('[data-role="judgment-impact"]', 'Not reachable');
+  await page.click('[data-role="judgment-save"]');
+  await waitForRender(page);
+  const saved = await page.evaluate(() => ({ isOpen: document.querySelector('[data-role="judgment-dialog"]').open, focus: document.activeElement.dataset.role ?? document.activeElement.tagName }));
+  if (saved.isOpen || saved.focus !== 'card-judge') fail(`Save does not return the focus to the button of the judgment: ${JSON.stringify(saved)}`);
+  await page.screenshot({ path: `${shotPrefix}-${name}-judged.png` });
+  console.log(name, 'judgment:', JSON.stringify({ fields, saved }));
+}
+
 async function backForward(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] backForward: ${message}`);
   const look = () => page.evaluate(() => ({
@@ -3627,6 +3658,7 @@ for (const view of [
   }
   if ((await page.locator('[data-role="mode-edit"]').count()) > 0) await graphDrag(page, view.name, shotPrefix);
   if (mode === '') await packageTree(page, view.name, shotPrefix);
+  if (mode === '' && (await page.locator('[data-role="mode-edit"]').count()) > 0) await judgment(page, view.name, shotPrefix);
   if (view.name === 'desktop') await goToRelated(page, view.name);
   if (view.name === 'desktop') await labelPriority(page, view.name);
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
