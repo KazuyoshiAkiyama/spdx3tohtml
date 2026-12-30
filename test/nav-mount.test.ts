@@ -60,17 +60,9 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     nav: past.host,
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, elements, _layout, select) => {
-      seen.push(elements);
+    attachGraph: (_container, select) => {
       pick = select;
-      return fakeGraph({
-        update(next) {
-          seen.push(next);
-        },
-        show(indexes) {
-          shownPicks = [...indexes];
-        },
-      });
+      return fakeGraph({ *show({ picked }) { shownPicks = [...picked]; } }, (elements) => void seen.push(elements));
     },
     ...extra,
   });

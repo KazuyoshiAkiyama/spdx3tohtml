@@ -83,7 +83,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
     },
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, _elements, _layout, onSelect, _box, _wheel, connect) => {
+    attachGraph: (_container, onSelect, _box, _wheel, connect) => {
       select = onSelect;
       hooks = connect;
       return fakeGraph({ setConnect: (from) => void connectSources.push(from) });

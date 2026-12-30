@@ -190,7 +190,7 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
     searchDelay: 0,
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, _elements, _layout, onSelect) => {
+    attachGraph: (_container, onSelect) => {
       select = onSelect;
       return fakeGraph({ resize });
     },

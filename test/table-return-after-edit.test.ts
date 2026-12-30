@@ -25,14 +25,9 @@ it('Back to the table after a delete in the opened graph shows the table, its ta
   const { cell, fire, find, tab, click, row, root, inspected, page, names } = open(SOURCE, {
     mode: 'edit',
     loadValidator,
-    attachGraph: (_container, elements, _layout, select) => {
-      shown = elements;
+    attachGraph: (_container, select) => {
       pick = select;
-      return fakeGraph({
-        update(next) {
-          shown = next;
-        },
-      });
+      return fakeGraph({}, (elements) => { shown = elements; });
     },
   });
   openableDialogs(root);

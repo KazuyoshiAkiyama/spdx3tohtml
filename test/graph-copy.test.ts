@@ -12,7 +12,7 @@ function graphPage() {
     page: 'graph',
     loadValidator,
     attachGraph: (...args) => {
-      pick = args[4];
+      pick = args[2];
       return fakeGraph();
     },
   });

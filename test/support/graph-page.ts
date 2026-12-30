@@ -25,22 +25,16 @@ export function page(source: string = fixture('small-package.spdx.json')) {
     searchDelay: 0,
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, elements, _layout, select, _box, onDepthWheel) => {
-      seen.push(elements);
+    attachGraph: (_container, select, _box, onDepthWheel) => {
       onSelect = select;
       onWheel = onDepthWheel;
       return fakeGraph({
-        update(next) {
-          seen.push(next);
-        },
-        setDepthFade(next) {
-          fades.push(next);
-        },
+        *show({ fade }) { fades.push(fade); },
         view: () => ({ x: 0.2, y: 0.7, ratio: 0.5 }),
         setView(view) {
           views.push(view);
         },
-      });
+      }, (elements) => void seen.push(elements));
     },
   });
   const click = (selector: string): void => {

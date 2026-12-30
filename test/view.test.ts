@@ -27,14 +27,7 @@ describe('mount', () => {
       searchDelay: 0,
       grid: mountPlainGrid,
       loadValidator,
-      attachGraph: (_container, elements) => {
-        seen.push(elements);
-        return fakeGraph({
-          update(next: GraphElements) {
-            seen.push(next);
-          },
-        });
-      },
+      attachGraph: () => fakeGraph({}, (elements) => void seen.push(elements)),
     });
 
     showPage(root, document, 'table');
@@ -421,10 +414,9 @@ describe('mount', () => {
       searchDelay: 0,
       grid: mountPlainGrid,
       loadValidator,
-      attachGraph: (_container, elements, _layout, onSelect) => {
-        seen.push(elements);
+      attachGraph: (_container, onSelect) => {
         select = onSelect;
-        return fakeGraph({ update: (next: GraphElements) => void seen.push(next) });
+        return fakeGraph({}, (elements) => void seen.push(elements));
       },
     });
     const edges = (): string[] => (seen.at(-1)?.edges ?? []).filter((edge) => edge.data.label === 'other').map((edge) => `${edge.data.source}>${edge.data.target}`).sort();
@@ -462,14 +454,7 @@ describe('graph controls', () => {
       searchDelay: 0,
       grid: mountPlainGrid,
       loadValidator,
-      attachGraph: (_container, elements, layout) => {
-        seen.push(snapshot(elements, layout));
-        return fakeGraph({
-          update(next, nextLayout) {
-            seen.push(snapshot(next, nextLayout));
-          },
-        });
-      },
+      attachGraph: () => fakeGraph({}, (elements, layout) => void seen.push(snapshot(elements, layout))),
     });
 
     const area = root.querySelector('.graph-area');
@@ -660,14 +645,9 @@ describe('graph controls', () => {
       searchDelay: 0,
       grid: mountPlainGrid,
       loadValidator,
-      attachGraph: (_container, _elements, layout, onSelect) => {
+      attachGraph: (_container, onSelect) => {
         selectNode = onSelect;
-        layouts.push(layout);
-        return fakeGraph({
-          update(_next, nextLayout) {
-            layouts.push(nextLayout);
-          },
-        });
+        return fakeGraph({}, (_elements, layout) => void layouts.push(layout));
       },
     });
     const graph = graphOf(doc);

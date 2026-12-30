@@ -145,14 +145,9 @@ export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {})
     searchDelay: 0,
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, elements) => {
+    attachGraph: () => {
       attached += 1;
-      seen.push(elements);
-      return fakeGraph({
-        update(next) {
-          seen.push(next);
-        },
-      });
+      return fakeGraph({}, (elements) => void seen.push(elements));
     },
     ...extra,
   });

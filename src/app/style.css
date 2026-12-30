@@ -627,6 +627,38 @@ header input[type="search"] {
 
 .shell[data-mode="edit"] #graph { cursor: crosshair; }
 
+/* A graph that is not complete lies over the former one, which stays for a cancel. */
+.graph-stage {
+  position: absolute;
+  inset: 0;
+  background: var(--panel);
+  visibility: hidden;
+}
+
+.graph-stage.shown { visibility: visible; }
+
+.drawing-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  /* A short drawing does not flash it. */
+  animation: drawing-bar 0.1s 0.2s both;
+}
+
+.drawing-bar[hidden] { display: none; }
+
+@keyframes drawing-bar { from { opacity: 0; } }
+
 .graph-body {
   display: flex;
   flex: 1;

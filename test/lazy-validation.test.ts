@@ -137,24 +137,3 @@ describe('a page that validates after it is shown', () => {
     assert.equal(page.find('[data-role="export-notice"]').hidden, true);
   });
 });
-
-describe('a page that validates after it is shown', () => {
-  const SOURCE = packagesSource(300);
-
-  it('says that it prepares the graph, and draws it after that is painted', (t) => {
-    const page = openPage(SOURCE, t);
-    page.click('[data-role="graph-view"]');
-    assert.equal(page.attached(), 0);
-    assert.match(page.find('[data-role="graph-preparing"][role="status"]').textContent ?? '', /Preparing the graph/);
-    page.run(page.frames);
-    assert.equal(page.attached(), 1);
-    assert.equal(page.root.querySelector('[data-role="graph-preparing"]'), null);
-  });
-
-  it('shows the counts of the graph that it draws after the notice', (t) => {
-    const page = openPage(SOURCE, t);
-    page.click('[data-role="graph-view"]');
-    page.run(page.frames);
-    assert.match(page.find('[data-role="counts"]').textContent ?? '', /^Nodes [1-9]/);
-  });
-});

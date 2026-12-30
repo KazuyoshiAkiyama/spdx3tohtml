@@ -11,8 +11,8 @@ import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
 
-type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
-type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
+type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[1];
+type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[2];
 
 interface Page {
   document: Document;
@@ -46,18 +46,10 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
     mode: 'edit',
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, elements, _layout, onSelect, onBox) => {
+    attachGraph: (_container, onSelect, onBox) => {
       selectNode = onSelect;
       selectBox = onBox;
-      seen.push(elements);
-      return fakeGraph({
-        update(next) {
-          seen.push(next);
-        },
-        show(indexes) {
-          shown.push([...indexes]);
-        },
-      });
+      return fakeGraph({ *show({ picked }) { shown.push([...picked]); } }, (elements) => void seen.push(elements));
     },
     ...extra,
   });

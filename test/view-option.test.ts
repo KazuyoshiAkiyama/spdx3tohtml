@@ -115,7 +115,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
     },
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, _elements, _layout, onSelect) => {
+    attachGraph: (_container, onSelect) => {
       attached += 1;
       select = onSelect;
       return fakeGraph();

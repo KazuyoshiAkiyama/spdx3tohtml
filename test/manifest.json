@@ -185,6 +185,7 @@
     "test/expected.heavy.test.ts": { "categories": ["model", "table", "graph", "edit", "diff", "vex", "validate", "docs", "cli", "corpus"], "reads": ["fixtures/**"] },
     "test/expected.test.ts": { "categories": ["model", "table", "graph", "edit", "diff", "vex", "validate", "docs", "cli", "corpus"], "reads": ["fixtures/**", "test/expected/**"] },
     "test/export-as.test.ts": { "categories": ["export-and-shell", "page"] },
+    "test/graph-cancel.test.ts": { "categories": ["graph", "table", "page"] },
     "test/graph-destroy-failure.test.ts": { "categories": ["graph", "table", "page"] },
     "test/graph-copy.test.ts": { "categories": ["graph", "edit", "page"] },
     "test/table-return-after-edit.test.ts": { "categories": ["table", "edit", "page"] },

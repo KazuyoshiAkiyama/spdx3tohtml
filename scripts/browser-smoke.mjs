@@ -3493,6 +3493,23 @@ async function largeDetails(page, fail) {
 }
 
 // A search, a sort and a filter of the Files tab of the large document.
+async function largeGraph(page, fail) {
+  await page.click('[data-role="graph-view"]');
+  await waitForRender(page);
+  const facts = () => page.evaluate(() => ({ counts: document.querySelector('[data-role="counts"]').textContent, isSimplified: document.querySelector('[data-role="graph-simplified"]').getAttribute('aria-pressed') }));
+  const before = await facts();
+  await page.click('[data-role="graph-full"]');
+  await page.click('[data-role="graph-cancel"]', { timeout: 10_000 });
+  await waitForRender(page);
+  const after = await facts();
+  if (JSON.stringify(after) !== JSON.stringify(before)) fail(`Cancel does not go back to the graph before: ${JSON.stringify({ before, after })}`);
+  await page.click('[data-role="graph-full"]');
+  await page.locator('[data-role="graph-cancel"]').waitFor({ timeout: 10_000 });
+  await page.click('[data-role="table-view"]');
+  if ((await page.locator('.tabulator-row').count()) === 0 || (await page.locator('[data-role="graph-cancel"]').isVisible())) fail('the table does not open while the graph is drawn');
+  await waitForRender(page);
+}
+
 async function largeQuestions(page, fail) {
   const names = () => page.locator('.tabulator-row .tabulator-cell[tabulator-field="c-name"]').allTextContents();
   const count = async () => Number((await page.textContent('[data-role="table-shown"]')).replace(/,(?=\d{3})/g, '').match(/\d+/)[0]);
@@ -3562,6 +3579,7 @@ async function largeView(page, name, shotPrefix) {
 
   const details = await largeDetails(page, fail);
   await largeQuestions(page, fail);
+  await largeGraph(page, fail);
   console.log(name, 'largeView:', JSON.stringify({ trip, first, second: await firstRow(), wanted, details }));
 }
 

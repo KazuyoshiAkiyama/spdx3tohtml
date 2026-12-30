@@ -83,11 +83,10 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
     ...(options.layout ? { layout: options.layout } : {}),
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, elements, _layout, select, box) => {
-      seen.push(elements);
+    attachGraph: (_container, select, box) => {
       apply = box;
       choose = select;
-      return fakeGraph({ update: (next) => void seen.push(next) });
+      return fakeGraph({}, (elements) => void seen.push(elements));
     },
   } satisfies MountOptions);
   openableDialogs(root);

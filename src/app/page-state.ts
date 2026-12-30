@@ -134,11 +134,23 @@ export function pageState(side: Kernel, { refused, edited, selectionChanges, sel
       }
       return result;
     },
+    // Gives the way back to what is shown now, with its steps of undo. It says false after an edit, which stays.
+    wayBack(): () => boolean {
+      const saved = now(), steps = [past, future] as const;
+      return () => {
+        if (side.facts().version !== saved.version) return false;
+        ({ view } = saved);
+        [past, future] = steps;
+        showPopup(saved.popup);
+        return true;
+      };
+    },
     canStep: (isForward: boolean): boolean => (isForward ? future : past).length > 0,
     step(isForward: boolean): void {
-      const [from, to] = isForward ? [future, past] : [past, future], saved = from.pop();
+      const saved = (isForward ? future : past).at(-1);
       if (!saved) return;
-      to.push(now());
+      if (isForward) [past, future] = [[...past, now()], future.slice(0, -1)];
+      else [past, future] = [past.slice(0, -1), [...future, now()]];
       while (side.facts().version !== saved.version) side.step(isForward);
       ({ view } = saved);
       showPopup(saved.popup);

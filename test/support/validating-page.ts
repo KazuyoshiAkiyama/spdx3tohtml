@@ -25,7 +25,6 @@ export function openPage(source: string, t: TestContext, extra: Partial<MountOpt
   const root = freshRoot();
   const soon: (() => void)[] = [];
   const frames: (() => void)[] = [];
-  let attached = 0;
   let loaded = 0;
   const doc = parseDocument(source);
   mount({
@@ -39,15 +38,12 @@ export function openPage(source: string, t: TestContext, extra: Partial<MountOpt
       loaded += 1;
       return loadValidator();
     },
-    attachGraph: () => {
-      attached += 1;
-      return fakeGraph();
-    },
+    attachGraph: () => fakeGraph(),
     ...extra,
   });
   const find = finder(root);
   const run = (tasks: (() => void)[]): void => {
     for (let task = tasks.shift(); task; task = tasks.shift()) task();
   };
-  return { doc, root, find, soon, frames, run, attached: () => attached, loaded: () => loaded, click: (selector: string) => find(selector).dispatchEvent(new (document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true })) };
+  return { doc, root, find, soon, frames, run, loaded: () => loaded, click: (selector: string) => find(selector).dispatchEvent(new (document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true })) };
 }

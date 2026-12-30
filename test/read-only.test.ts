@@ -37,7 +37,7 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
     lang: 'en',
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_host, _elements, _layout, onSelect) => {
+    attachGraph: (_host, onSelect) => {
       select = onSelect;
       return fakeGraph();
     },

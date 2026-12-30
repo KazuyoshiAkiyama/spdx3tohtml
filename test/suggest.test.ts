@@ -222,7 +222,7 @@ describe('the fields of the details panel that offer candidates', () => {
       lang: 'en',
       grid: mountPlainGrid,
       loadValidator,
-      attachGraph: (_host, _elements, _layout, onSelect) => {
+      attachGraph: (_host, onSelect) => {
         select = onSelect;
         return fakeGraph();
       },

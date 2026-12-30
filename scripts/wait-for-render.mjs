@@ -37,10 +37,10 @@ export function trackPending() {
   const settled = (limit) => new Promise((resolve, reject) => {
     const deadline = timer(() => {
       const left = [...pending].map(([id, what]) => `${id}: ${what.replace(/\s+/g, ' ').slice(0, 120)}`);
-      reject(new Error(`the page did not stop changing in ${limit} ms, still pending: ${left.join(' | ') || (drawn() ? 'nothing, but it draws no frames' : 'the shell of the page')}`));
+      reject(new Error(`the page did not stop changing in ${limit} ms, still pending: ${left.join(' | ') || (drawn() ? 'nothing, but it draws no frames' : 'the shell of the page or the graph')}`));
     }, limit);
-    // The page decompresses its document before it draws its shell, and nothing here tracks that work.
-    const drawn = () => document.querySelector('[data-role="app-title"]') !== null;
+    // Nothing here tracks the work of the page before it draws its shell, and while it draws a graph.
+    const drawn = () => document.querySelector('[data-role="app-title"]') !== null && !document.querySelector('[data-role="graph-drawing"]:not([hidden])');
     let quiet = 0;
     const look = () => {
       quiet = pending.size === 0 && drawn() ? quiet + 1 : 0;

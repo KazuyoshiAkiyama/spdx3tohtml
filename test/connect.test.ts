@@ -28,14 +28,10 @@ function page(source = fixture('small-package.spdx.json')) {
     searchDelay: 0,
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, elements, _layout, select, _box, _wheel, connect) => {
-      seen.push(elements);
+    attachGraph: (_container, select, _box, _wheel, connect) => {
       onSelect = select;
       hooks = connect;
-      return fakeGraph({
-        update: (next) => void seen.push(next),
-        setConnect: (source) => void sources.push(source),
-      });
+      return fakeGraph({ setConnect: (source) => void sources.push(source) }, (elements) => void seen.push(elements));
     },
   });
   const find = finder(root);

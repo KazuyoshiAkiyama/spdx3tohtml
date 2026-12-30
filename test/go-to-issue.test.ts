@@ -38,10 +38,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
     searchDelay: options.searchDelay ?? 0,
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, elements) => {
-      drawn = elements;
-      return fakeGraph({ update(next) { drawn = next; }, center(index) { centered.push(index); } });
-    },
+    attachGraph: () => fakeGraph({ center(index) { centered.push(index); } }, (elements) => { drawn = elements; }),
   });
   const all = (selector: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];
   const find = (selector: string): HTMLElement => {

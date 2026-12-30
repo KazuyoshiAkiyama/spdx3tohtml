@@ -25,13 +25,19 @@ export function questions(turn?: () => Promise<void>) {
   };
 }
 
-// Keeps the answer to the last question, and asks again when a part of the question is another one.
+// Keeps the answer to the last question, and asks again when a part of the question is another one. `keep` gives what makes the present answer the last one again.
 export function lastAnswer<T>() {
   let known: { question: readonly unknown[]; answer: T } | null = null;
-  return function* (question: readonly unknown[], ask: () => Generator<void, T>): Generator<void, T> {
+  const answerTo = function* (question: readonly unknown[], ask: () => Generator<void, T>): Generator<void, T> {
     if (known?.question.every((part, at) => part === question[at])) return known.answer;
     const answer = yield* ask();
     known = { question, answer };
     return answer;
   };
+  return Object.assign(answerTo, {
+    keep: (): (() => void) => {
+      const kept = known;
+      return () => { known = kept; };
+    },
+  });
 }

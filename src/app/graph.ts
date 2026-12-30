@@ -3,7 +3,7 @@ import Sigma from 'sigma';
 import { extremityArrow, layerDashed, layerPlain, pathCurved, pathLine, pathLoop } from 'sigma/rendering';
 import { levelOpacity, LABEL_DEPTH } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
-import type { ConnectHooks, GraphAttach } from './graph-binding.ts';
+import type { ConnectHooks, GraphAttach, GraphBinding, GraphLook, GraphView } from './graph-binding.ts';
 import type { MouseCoords } from 'sigma/types';
 import { indexesInRect, isClick, isDragPress, nearestNode, layoutPlace, nodeDrag, nodeUnder, PICK_PADDING, type DragEnd, type PlacedNode, type Point } from './hit.ts';
 import { chooseLabels, comparePriority, LABEL_EDGE, LABEL_SIZE, type LabelBox, type LabelCandidate, type LabelSide } from './labels.ts';
@@ -54,15 +54,42 @@ interface EdgeAttributes {
   index: number;
 }
 
-export const attachSigma: GraphAttach = (container, elements, layout, onSelect, onBox, onDepthWheel, connect) => {
+type Hooks = Parameters<GraphAttach> extends [HTMLElement, ...infer Rest] ? Rest : never;
+
+// What the user moved, which each new drawing keeps.
+interface Moved {
+  droppedByKey: Map<string, Point>;
+  reached: Extent | null;
+}
+
+// So few that a step takes about 1 ms.
+const BATCH = 50;
+
+function* batches<T>(items: readonly T[]): Generator<T[]> {
+  for (let at = 0; at < items.length; at += BATCH) yield items.slice(at, at + BATCH);
+}
+
+const START_VIEW: GraphView = { x: 0.5, y: 0.5, ratio: 1 };
+const FIRST_FRAME_MS = 100;
+// A growing graph spends at most about a quarter of the time on its frames, because each one draws all of it.
+const FRAME_REST = 3;
+
+// One drawing, in an element of its own. `fill` adds the nodes and edges in steps.
+function stageOf(host: HTMLElement, elements: GraphElements, layout: string, start: GraphLook, view: GraphView, moved: Moved, [onSelect, onBox, , connect, redraw]: Hooks) {
+  const container = host.ownerDocument.createElement('div');
+  container.className = 'graph-stage';
+  container.inert = true;
+  host.append(container);
+  const { droppedByKey } = moved;
   const graph = new MultiDirectedGraph<NodeAttributes, EdgeAttributes>();
-  let current = elements;
-  let layoutName = layout;
-  let direction = directionOf(container);
+  const direction = directionOf(host);
+  let positions: ReadonlyMap<string, Point> = new Map();
+  let look = start;
+  // Null while the nodes and edges change to another look.
+  let shownLook: string | null = null;
   let selectedNodes = new Set<string>();
   let selectedEdges = new Set<string>();
   let focus = new Set<string>();
-  let wanted: readonly number[] = [];
   let labelLimit = LABEL_DEPTH;
   let labelBoxes: LabelBox[] = [];
   let labelsShown = new Map<string, ShownLabel>();
@@ -70,18 +97,15 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   let labelOrder: string[] = [];
   const measure = textMeasure(container);
   const shorten = labelShortener(measure);
-  let depthValue: number | null = null;
-  const droppedByKey = new Map<string, Point>();
-  let reached: Extent | null = null;
   const clarity = (attributes: NodeAttributes): number => {
     if (attributes.shownByExpansion || attributes.depth < 0) return 1;
-    return levelOpacity(attributes.depth, depthValue);
+    return levelOpacity(attributes.depth, look.fade);
   };
   const edgeClarity = (key: string): number => Math.min(...graph.extremities(key).map((end) => clarity(graph.getNodeAttributes(end))));
 
   const owner = container.ownerDocument;
   const colors = graphColors(owner);
-  refill();
+  mark();
 
   const sigma = new Sigma(graph, container, {
     primitives: {
@@ -98,7 +122,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
           gap: { type: 'number', default: 0 },
         },
         layers: [layerPlain(), layerDashed({
-          gapColor: stageColor(container),
+          gapColor: stageColor(host),
           dashSize: { attribute: 'dash', default: 0, mode: 'pixels' },
           gapSize: { attribute: 'gap', default: 0, mode: 'pixels' },
         })],
@@ -144,14 +168,14 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     },
     nodeReducer(key, data, attributes, state) {
       const clear = clarity(attributes);
-      if (clear < 1) return { ...data, opacity: clear, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
+      if (clear < 1) return { ...data, opacity: clear, labelVisibility: 'hidden', label: '', backdropVisibility: 'hidden' };
       // 'visible' takes the label out of Sigma's own grid, which does not avoid
-      // collisions.
+      // collisions. Sigma prepares the letters of a hidden label too, so that one is empty.
       const shown = labelsShown.get(key);
-      const label = shown === undefined ? { labelVisibility: 'hidden' as const } : { labelVisibility: 'visible' as const, labelPosition: shown.side, label: shown.text };
+      const label = shown === undefined ? { labelVisibility: 'hidden' as const, label: '' } : { labelVisibility: 'visible' as const, labelPosition: shown.side, label: shown.text };
       if (focus.has(key)) return { ...data, ...label, backdropVisibility: selectedNodes.has(key) ? 'visible' : data.backdropVisibility ?? 'hidden' };
       if (state.isHovered) return { ...data, ...label, backdropVisibility: 'hidden' };
-      if (focus.size > 0) return { ...data, opacity: FADED, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
+      if (focus.size > 0) return { ...data, opacity: FADED, labelVisibility: 'hidden', label: '', backdropVisibility: 'hidden' };
       return { ...data, ...label };
     },
     edgeReducer(key, data, _attrs, _state, _graphState, source) {
@@ -163,7 +187,11 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       return data;
     },
   });
-  frame();
+  sigma.getCamera().setState({ ...view, angle: 0 });
+  // Sigma asks for a drawing after each change.
+  let isQuiet = false, fitting: Promise<void> | null = null;
+  const scheduleRender = sigma.scheduleRender.bind(sigma);
+  sigma.scheduleRender = () => (isQuiet ? sigma : scheduleRender());
 
   const dragLayer = nodeDragLayer(sigma, graph, droppedByKey, (id) => clarity(graph.getNodeAttributes(id)) >= 1);
   sigma.on('clickNode', ({ node }) => {
@@ -175,12 +203,8 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   });
   sigma.on('clickStage', () => onSelect(null, 'background'));
   sigma.on('resize', () => {
-    const next = directionOf(container);
-    if (next !== direction) {
-      direction = next;
-      refill();
-    }
     frame();
+    if (host.clientWidth > 0 && directionOf(host) !== direction) redraw();
   });
   sigma.on('enterNode', ({ node }) => {
     hovered = node;
@@ -205,21 +229,16 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     return id === undefined ? null : onScreen(graph.getNodeAttributes(id));
   };
   const linker = connectLayer(container, connect, locate, placed);
-  Object.defineProperty(container, 'labelBoxes', { value: () => labelBoxes.map((box) => ({ ...box })), configurable: true });
-  Object.defineProperty(container, 'nodeAt', { value: locate, configurable: true });
-  Object.defineProperty(container, 'nodePlaces', {
-    value: () => graph.mapNodes((_id, attributes) => ({ index: attributes.index, x: attributes.x, y: attributes.y })),
-    configurable: true,
-  });
-  Object.defineProperty(container, 'edgeLabels', {
-    value: () => ({
+  // For the tests in a browser.
+  const probes = {
+    labelBoxes: () => labelBoxes.map((box) => ({ ...box })),
+    nodeAt: locate,
+    nodePlaces: () => graph.mapNodes((_id, attributes) => ({ index: attributes.index, x: attributes.x, y: attributes.y })),
+    edgeLabels: () => ({
       rendered: sigma.getSetting('renderEdgeLabels'),
       labelled: graph.filterEdges((_edge, attributes) => 'label' in attributes).length,
     }),
-    configurable: true,
-  });
-  Object.defineProperty(container, 'depthLevels', {
-    value: () => {
+    depthLevels: () => {
       const levels = new Map<number, { depth: number; nodes: number; opacity: number; edges: number; edgeOpacity: number }>();
       const at = (depth: number) => {
         const level = levels.get(depth) ?? { depth, nodes: 0, opacity: 1, edges: 0, edgeOpacity: 1 };
@@ -238,47 +257,27 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       });
       return [...levels.values()].sort((left, right) => left.depth - right.depth);
     },
-    configurable: true,
-  });
+  };
   sigma.on('afterRender', () => {
     relabel();
     badges.draw();
     linker.place();
   });
 
-  const onWheel = (event: WheelEvent): void => {
-    if (!event.altKey || event.deltaY === 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    onDepthWheel(event.deltaY < 0 ? 1 : -1);
-  };
-  container.addEventListener('wheel', onWheel, { capture: true, passive: false });
-
-  const Observer = container.ownerDocument.defaultView?.ResizeObserver;
-  const watcher = Observer ? new Observer(() => {
-    sigma.resize();
-    sigma.refresh();
-  }) : null;
+  const Observer = owner.defaultView?.ResizeObserver;
+  const watcher = Observer ? new Observer(fitToSize) : null;
   watcher?.observe(container);
 
   const box = boxLayer(container, placed, choose, () => onSelect(null, 'background'), onBox, dragLayer);
 
   return {
-    update(next, nextLayout) {
-      const layoutChanged = nextLayout !== layoutName;
-      current = next;
-      layoutName = nextLayout;
-      refill();
-      frame();
-      if (layoutChanged) sigma.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1, angle: 0 });
-      sigma.refresh();
+    elements, layout, direction, probes, fill, show,
+    // From now on it is the graph that the user works with.
+    open() {
+      container.inert = false;
+      container.classList.add('shown');
     },
-    show(indexes) {
-      wanted = [...indexes];
-      mark();
-      sigma.refresh({ skipIndexation: true });
-    },
-    center(index) {
+    center(index: number) {
       const node = graph.findNode((_node, attributes) => attributes.index === index);
       const edge = node === undefined ? graph.findEdge((_edge, attributes) => attributes.index === index) : undefined;
       const ends = node !== undefined ? [node] : edge !== undefined ? graph.extremities(edge) : [];
@@ -287,50 +286,153 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       const middle = (axis: 'x' | 'y'): number => shown.reduce((sum, at) => sum + at[axis], 0) / shown.length;
       sigma.getCamera().setState({ x: middle('x'), y: middle('y') });
     },
-    setBoxSelect(enabled) {
+    setBoxSelect(enabled: boolean) {
       box.enable(enabled);
     },
-    setNodeDrag(enabled) {
+    setNodeDrag(enabled: boolean) {
       dragLayer.enable(enabled);
     },
-    setConnect(source) {
+    setConnect(source: number | null) {
       linker.setSource(source);
     },
-    setDepthFade(next) {
-      depthValue = next;
-      sigma.refresh({ skipIndexation: true });
-    },
-    resize() {
-      sigma.resize();
-      frame();
-      sigma.refresh();
-    },
-    zoom(kind) {
+    resize: fitToSize,
+    zoom(kind: 'in' | 'out' | 'fit') {
       const camera = sigma.getCamera();
       if (kind === 'fit') {
-        reached = graph.reduceNodes((box, _id, attributes) => (droppedByKey.has(attributes.key) ? grown(box, attributes, attributes.size) : box), reached ?? NO_EXTENT);
+        moved.reached = graph.reduceNodes((box, _id, attributes) => (droppedByKey.has(attributes.key) ? grown(box, attributes, attributes.size) : box), moved.reached ?? NO_EXTENT);
         frame();
-        sigma.refresh();
-        void camera.animate({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }, { duration: 200 });
+        sigma.refresh({ partialGraph: {} });
+        const move = camera.animate({ ...START_VIEW, angle: 0 }, { duration: 200 });
+        fitting = move;
+        void move.then(() => { if (fitting === move) fitting = null; });
       } else if (kind === 'in') void camera.zoomIn({ factor: 1.4, duration: 150 });
       else void camera.zoomOut({ factor: 1.4, duration: 150 });
     },
-    view() {
+    // A move to the whole graph counts as done when it starts, for a drawing that ends during it.
+    view(): GraphView {
+      if (fitting) return START_VIEW;
       const { x, y, ratio } = sigma.getCamera().getState();
       return { x, y, ratio };
     },
-    setView(view) {
+    setView(view: GraphView) {
       sigma.getCamera().setState({ x: view.x, y: view.y, ratio: view.ratio, angle: 0 });
     },
     destroy() {
       watcher?.disconnect();
-      container.removeEventListener('wheel', onWheel, { capture: true });
       badges.remove();
       linker.remove();
       box.remove();
       sigma.kill();
+      container.remove();
     },
   };
+
+  // Changes the graph without a drawing.
+  function quietly(work: () => void): void {
+    isQuiet = true;
+    work();
+    isQuiet = false;
+  }
+
+  // Draws at once, with what changed since the last drawing.
+  function render(): void {
+    sigma.refresh({ partialGraph: {}, skipIndexation: true });
+  }
+
+  // Draws, and tells whether the graphics processor still works on it. To use the graph before that would block the page.
+  function paint(): () => boolean {
+    render();
+    const gl = sigma.getWebGLContext(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return () => sync !== null && gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.UNSIGNALED;
+  }
+
+  function fitToSize(): void {
+    sigma.resize();
+    render();
+  }
+
+  // With `grows` the user sees the graph while it gets its nodes.
+  function* fill(grows: boolean): Generator<void, void> {
+    positions = layoutPositions(elements, layout, direction);
+    yield;
+    sigma.resize();
+    frame();
+    let due = performance.now() + FIRST_FRAME_MS, from: number | null = null, isPainting = (): boolean => false;
+    const add = function* <T>(items: readonly T[], one: (item: T) => void): Generator<void, void> {
+      for (const some of batches(items)) {
+        quietly(() => some.forEach(one));
+        // Sigma marks the ends of a new edge, to compute them again. Their look does not depend on it.
+        sigma['stateManager'].clearDirtyTracking();
+        yield;
+        if (!grows || isPainting()) continue;
+        const now = performance.now();
+        if (from !== null) due = now + Math.max(FIRST_FRAME_MS, (now - from) * FRAME_REST);
+        from = null;
+        if (now < due) continue;
+        from = now;
+        container.classList.add('shown');
+        isPainting = paint();
+        yield;
+      }
+    };
+    yield* add(elements.nodes, ({ data }) => {
+      if (graph.hasNode(data.id)) return;
+      const home = homeOf(data.id);
+      graph.addNode(data.id, {
+        ...(droppedByKey.get(data.key) ?? home),
+        size: data.size / 2,
+        color: nodeColor(owner, data.color),
+        label: data.label,
+        shape: shapeName(data.shape),
+        index: data.index,
+        external: data.external ?? null,
+        depth: data.depth ?? -1,
+        degree: data.degree,
+        badge: data.badge ?? 0,
+        shownByExpansion: data.zone === 'expanded-child',
+        key: data.key,
+        home,
+      });
+      measure(data.label);
+    });
+    yield* add(elements.edges, ({ data }) => {
+      if (graph.hasEdge(data.id) || !graph.hasNode(data.source) || !graph.hasNode(data.target)) return;
+      graph.addEdgeWithKey(data.id, data.source, data.target, {
+        size: 1.4,
+        color: data.color,
+        index: data.index ?? -1,
+        ...DASH[data.kind],
+      });
+    });
+    labelOrder = priorityOrder(graph);
+    yield;
+    isPainting = paint();
+    shownLook = keyOf(look);
+    // The user can still cancel here.
+    do yield; while (isPainting());
+  }
+
+  function* show(next: GraphLook): Generator<void, void> {
+    if (keyOf(next) === shownLook) return;
+    shownLook = null;
+    look = next;
+    mark();
+    for (const nodes of batches(graph.nodes())) {
+      quietly(() => sigma.refresh({ partialGraph: { nodes }, schedule: true }));
+      yield;
+    }
+    for (const edges of batches(graph.edges())) {
+      quietly(() => sigma.refresh({ partialGraph: { edges }, schedule: true }));
+      yield;
+    }
+    render();
+    shownLook = keyOf(next);
+  }
+
+  function homeOf(id: string): Point {
+    return layoutPlace(positions.get(id));
+  }
 
   function choose(node: string): void {
     if (clarity(graph.getNodeAttributes(node)) < 1) return;
@@ -341,15 +443,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     }
     const index = graph.getNodeAttribute(node, 'index');
     if (index >= 0) onSelect(index, 'node');
-  }
-
-  function refill(): void {
-    fill(owner, graph, current, layoutName, direction, droppedByKey);
-    labelOrder = priorityOrder(graph);
-    labelsShown = new Map();
-    labelBoxes = [];
-    if (hovered !== null && !graph.hasNode(hovered)) hovered = null;
-    mark();
   }
 
   function relabel(): void {
@@ -399,16 +492,17 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     if (changed.length > 0) sigma.scheduleRefresh({ partialGraph: { nodes: changed }, skipIndexation: true });
   }
 
+  // From the elements, because the first look is known before the graph has its nodes.
   function mark(): void {
-    const indexes = new Set(wanted);
-    selectedNodes = new Set(graph.filterNodes((_node, attributes) => indexes.has(attributes.index)));
-    selectedEdges = new Set(graph.filterEdges((_edge, attributes) => indexes.has(attributes.index)));
+    const indexes = new Set(look.picked);
+    selectedNodes = new Set(elements.nodes.flatMap(({ data }) => (indexes.has(data.index) ? [data.id] : [])));
+    selectedEdges = new Set();
     focus = new Set(selectedNodes);
-    for (const node of selectedNodes) {
-      for (const neighbor of graph.neighbors(node)) focus.add(neighbor);
-    }
-    for (const edge of selectedEdges) {
-      for (const end of graph.extremities(edge)) focus.add(end);
+    for (const { data: { id, index, source, target } } of elements.edges) {
+      const isSelected = indexes.has(index ?? -1);
+      if (isSelected) selectedEdges.add(id);
+      if (isSelected || selectedNodes.has(source)) focus.add(target);
+      if (isSelected || selectedNodes.has(target)) focus.add(source);
     }
   }
 
@@ -427,7 +521,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const fullWidth = Math.max(1, width - STAGE_PADDING * 2);
     const innerWidth = Math.max(1, fullWidth - STAGE_INSET_LEFT);
     const innerHeight = Math.max(1, height - STAGE_PADDING * 2);
-    const { left, right, top, bottom } = graph.reduceNodes((box, _id, attributes) => grown(box, attributes.home, attributes.size), reached ?? NO_EXTENT);
+    const { left, right, top, bottom } = elements.nodes.reduce((box, { data }) => grown(box, homeOf(data.id), data.size / 2), moved.reached ?? NO_EXTENT);
     if (!Number.isFinite(left) || !Number.isFinite(top)) {
       sigma.setCustomBBox(null);
       return;
@@ -436,6 +530,65 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const start = left - STAGE_INSET_LEFT * scale;
     sigma.setCustomBBox({ x: [start, start + fullWidth * scale], y: [top - innerHeight * scale, top] });
   }
+}
+
+const isSameView = (a: GraphView, b: GraphView | undefined): boolean => a.x === b?.x && a.y === b.y && a.ratio === b.ratio;
+const keyOf = ({ picked, fade }: GraphLook): string => `${fade} ${picked.join()}`;
+
+type Stage = ReturnType<typeof stageOf>;
+
+export const attachSigma: GraphAttach = (container, ...hooks): GraphBinding => {
+  const moved: Moved = { droppedByKey: new Map(), reached: null }, [, , onDepthWheel] = hooks;
+  let shown: Stage | null = null, pending: { stage: Stage; steps: Generator<void, void>; from: GraphView | undefined } | null = null;
+  const isFor = (stage: Stage | undefined | null, elements: GraphElements, layout: string): boolean => stage?.elements === elements && stage.layout === layout && stage.direction === directionOf(container);
+  const cancel = (): void => {
+    pending?.stage.destroy();
+    pending = null;
+  };
+
+  const onWheel = (event: WheelEvent): void => {
+    if (!event.altKey || event.deltaY === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onDepthWheel(event.deltaY < 0 ? 1 : -1);
+  };
+  container.addEventListener('wheel', onWheel, { capture: true, passive: false });
+
+  return {
+    *draw(elements, layout, look, { view, grows }) {
+      if (isFor(shown, elements, layout)) return cancel();
+      if (!isFor(pending?.stage, elements, layout)) {
+        cancel();
+        const stage = stageOf(container, elements, layout, look, view ?? (shown?.layout === layout ? shown.view() : START_VIEW), moved, hooks);
+        pending = { stage, steps: stage.fill(grows), from: shown?.view() };
+      }
+      const { stage, steps, from } = pending!;
+      while (!steps.next().done) yield;
+      pending = null;
+      // The user may have moved the graph before, which stays in use until here.
+      const now = shown?.view();
+      if (now && shown?.layout === layout && !isSameView(now, from)) stage.setView(now);
+      shown?.destroy();
+      shown = stage;
+      stage.open();
+      for (const [name, value] of Object.entries(stage.probes)) Object.defineProperty(container, name, { value, configurable: true });
+    },
+    cancel,
+    *show(look) { if (shown) yield* shown.show(look); },
+    center: (index) => shown?.center(index),
+    setBoxSelect: (enabled) => shown?.setBoxSelect(enabled),
+    setNodeDrag: (enabled) => shown?.setNodeDrag(enabled),
+    setConnect: (source) => shown?.setConnect(source),
+    resize: () => shown?.resize(),
+    zoom: (kind) => shown?.zoom(kind),
+    view: () => shown?.view() ?? START_VIEW,
+    setView: (view) => shown?.setView(view),
+    destroy() {
+      container.removeEventListener('wheel', onWheel, { capture: true });
+      cancel();
+      shown?.destroy();
+    },
+  };
 };
 
 function stageColor(container: HTMLElement): string {
@@ -446,41 +599,6 @@ function stageColor(container: HTMLElement): string {
 
 function directionOf(container: HTMLElement): FlowDirection {
   return flowDirection(container.clientWidth, container.clientHeight);
-}
-
-function fill(owner: Document, graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, elements: GraphElements, layout: string, direction: FlowDirection, droppedByKey: ReadonlyMap<string, Point>): void {
-  graph.clear();
-  const positions = layoutPositions(elements, layout, direction);
-  for (const node of elements.nodes) {
-    const data = node.data;
-    if (graph.hasNode(data.id)) continue;
-    const home = layoutPlace(positions.get(data.id));
-    graph.addNode(data.id, {
-      ...(droppedByKey.get(data.key) ?? home),
-      size: data.size / 2,
-      color: nodeColor(owner, data.color),
-      label: data.label,
-      shape: shapeName(data.shape),
-      index: data.index,
-      external: data.external ?? null,
-      depth: data.depth ?? -1,
-      degree: data.degree,
-      badge: data.badge ?? 0,
-      shownByExpansion: data.zone === 'expanded-child',
-      key: data.key,
-      home,
-    });
-  }
-  for (const edge of elements.edges) {
-    const data = edge.data;
-    if (graph.hasEdge(data.id) || !graph.hasNode(data.source) || !graph.hasNode(data.target)) continue;
-    graph.addEdgeWithKey(data.id, data.source, data.target, {
-      size: 1.4,
-      color: data.color,
-      index: data.index ?? -1,
-      ...DASH[data.kind],
-    });
-  }
 }
 
 const LABEL_REACH = 600;

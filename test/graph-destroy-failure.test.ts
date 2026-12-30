@@ -17,9 +17,7 @@ it('a graph that fails to update and then fails to close is replaced by a new on
       attached += 1;
       if (attached > 1) return fakeGraph();
       return fakeGraph({
-        update() {
-          if (lost) fail();
-        },
+        *draw() { if (lost) fail(); },
         destroy: fail,
       });
     },

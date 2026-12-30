@@ -94,9 +94,9 @@ export function renderScope(host: HTMLElement, name: string | null, lang: Lang, 
   host.append(scopeChip(owner, lang, name, onClear));
 }
 
-export type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string };
+export type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string } | { kind: 'stopped' };
 
-export function renderEmpty(host: HTMLElement, reason: EmptyReason | null, lang: Lang, onClear: () => void): void {
+export function renderEmpty(host: HTMLElement, reason: EmptyReason | null, lang: Lang, onPress: () => void): void {
   host.replaceChildren();
   host.hidden = reason === null;
   if (reason === null) return;
@@ -107,22 +107,13 @@ export function renderEmpty(host: HTMLElement, reason: EmptyReason | null, lang:
   if (reason.kind === 'document') {
     box.append(el(owner, 'p', { text: text(lang, 'emptyDocument') }));
   } else {
-    box.append(el(owner, 'p', { text: text(lang, 'emptyFilter', { filter: reason.filter }) }));
-    const reset = button(owner, text(lang, 'clearFilter'), 'primary');
-    reset.dataset['role'] = 'clear-filter';
-    reset.addEventListener('click', () => onClear());
-    box.append(reset);
+    const isStopped = reason.kind === 'stopped';
+    box.append(el(owner, 'p', { text: isStopped ? text(lang, 'graphStopped') : text(lang, 'emptyFilter', { filter: reason.filter }) }));
+    const press = button(owner, text(lang, isStopped ? 'drawGraph' : 'clearFilter'), 'primary');
+    press.dataset['role'] = isStopped ? 'draw-graph' : 'clear-filter';
+    press.addEventListener('click', () => onPress());
+    box.append(press);
   }
-  host.append(box);
-}
-
-export function renderPreparing(host: HTMLElement, lang: Lang): void {
-  host.replaceChildren();
-  host.hidden = false;
-  const box = el(host.ownerDocument, 'div', { className: 'empty-state' });
-  box.dataset['role'] = 'graph-preparing';
-  box.setAttribute('role', 'status');
-  box.append(el(host.ownerDocument, 'p', { text: text(lang, 'graphPreparing') }));
   host.append(box);
 }
 

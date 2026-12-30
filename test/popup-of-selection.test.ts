@@ -15,7 +15,7 @@ const SOURCE = readFileSync(new URL('../fixtures/yocto-like-sample.spdx.json', i
 function open(start: 'graph' | 'table' = 'graph') {
   const root = freshRoot();
   let pick: GraphSelect = () => {};
-  mount({ root, document: parseDocument(SOURCE), parts: pageParts(), page: start, searchDelay: 0, grid: mountPlainGrid, loadValidator, attachGraph: (...args) => { pick = args[3]; return fakeGraph(); } });
+  mount({ root, document: parseDocument(SOURCE), parts: pageParts(), page: start, searchDelay: 0, grid: mountPlainGrid, loadValidator, attachGraph: (...args) => { pick = args[1]; return fakeGraph(); } });
   openableDialogs(root);
   const click = (el: Element | null): void => void el?.dispatchEvent(new globalThis.Event('click', { bubbles: true }));
   const popup = (): number => root.querySelector('[data-role="graph-popup"]')?.childElementCount ?? 0;

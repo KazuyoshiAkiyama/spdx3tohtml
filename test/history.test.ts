@@ -24,10 +24,9 @@ function page() {
     searchDelay: 0,
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, elements, layout, select) => {
-      seen.push({ elements, layout });
+    attachGraph: (_container, select) => {
       onSelect = select;
-      return fakeGraph({ update: (next, nextLayout) => void seen.push({ elements: next, layout: nextLayout }) });
+      return fakeGraph({}, (elements, layout) => void seen.push({ elements, layout }));
     },
   });
   openableDialogs(root);

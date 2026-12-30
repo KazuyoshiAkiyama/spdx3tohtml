@@ -1,7 +1,7 @@
 // The graph of the page: its questions, what the user does in it, and what stands around it. What a step of undo keeps is in View of page-state.ts.
 import { depthSlider } from './depth-control.ts';
-import type { GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
-import { renderBreadcrumb, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, type EmptyReason } from './graph-chrome.ts';
+import type { GraphAttach, GraphBinding, GraphLook, GraphSelectOrigin, GraphView } from './graph-binding.ts';
+import { renderBreadcrumb, renderEmpty, renderLegend, renderPopup, renderScope, type EmptyReason } from './graph-chrome.ts';
 import { text } from './i18n.ts';
 import { layoutEngine } from './layout.ts';
 import { NO_NODE_ACTIONS, NO_RELATED, nodeActionsKey, type NodeActions } from './node-actions.ts';
@@ -25,18 +25,11 @@ interface Drawing { graph: DrawnGraph; matching: number; inline: number }
 
 const startState = (scope: string | null, selected: number | null) => ({ ...START_DEPTH, ...adopted(selected), scope }) satisfies Partial<View>;
 
-export interface GraphTiming {
-  // Runs work after the drawing. With it, the page says that it prepares the graph.
-  afterPaint?: ((work: () => void) => void) | undefined;
-  // Ends the task in a long question.
-  turn?: (() => Promise<void>) | undefined;
-}
-
-export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageContext, editor: Pick<EditsPart, 'connect' | 'connectSource'>, { afterPaint, turn }: GraphTiming) {
+export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageContext, editor: Pick<EditsPart, 'connect' | 'connectSource'>, turn: (() => Promise<void>) | undefined) {
   const { side, state, user, drawing } = page;
-  const { view } = state, question = questions(turn);
+  const { view } = state, question = questions(turn), looks = questions(turn);
   const levelsOf = lastAnswer<readonly number[]>(), matchingOf = lastAnswer<number>(), inlineOf = lastAnswer<number>(), graphOf = lastAnswer<DrawnGraph>();
-  let binding: GraphBinding | null = null, hasFailed = false, waitsForPaint = false;
+  let binding: GraphBinding | null = null, hasFailed = false, isDrawing = false;
   let savedView: GraphView | null = null, pendingView: GraphView | null = null, tableReturn: TableReturn | null = null;
   let boxSelect = false;
   let levels: readonly number[] = [];
@@ -44,6 +37,10 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
   // What the next drawing takes out of the selection if it does not draw it.
   let check: 'selection' | 'picked' | null = null;
   let afterDrawn: (() => void)[] = [];
+  // Brings back the graph that is shown, when the user cancels the drawing of another one.
+  let wayBack: (() => boolean) | null = null;
+  // What the user stopped the drawing of, with no graph to go back to.
+  let stopped: readonly unknown[] | null = null;
 
   // A long question about an edited document leaves the former graph on the screen, and its nodes can be gone.
   const isCurrent = (): boolean => drawnVersion === side.facts().version;
@@ -69,7 +66,7 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
       page.render();
     },
     render: page.render,
-    setFade: (at) => binding?.setDepthFade(at),
+    setFade: showLook,
   });
   depth.place(hosts.depthHost);
 
@@ -93,6 +90,8 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     state.show({ expansion: pinned, toPin: [], depthLimit: depthLimit !== null && depthLimit >= levels.length - 1 ? null : depthLimit });
   }
 
+  const layoutOf = (): string => (center() === null ? view().layout : 'neighbors');
+
   function* drawingOf(): Generator<void, Drawing> {
     const { made } = side.facts(), scope = state.scope(), { graphStyle: style, query, type } = view(), at = center();
     // The full graph has a node for each element.
@@ -103,29 +102,49 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     const graph = yield* graphOf([made, at, ...(at === null ? [scope, style, query, type, fade, expansion] : [])], function* () {
       return at === null ? yield* askGraph(side, { style, scope, query, type, depth: fade, expansion }) : neighborsOf(side, at);
     });
+    yield* drawBinding(graph.elements, layoutOf());
     return { graph, matching, inline };
   }
 
-  function drawBinding(elements: GraphElements, layout: string): void {
+  const lookOf = (fade = depth.fade()): GraphLook => ({ picked: view().picked, fade: center() === null ? fade : null });
+  function showLook(fade?: number | null): void {
+    if (binding) looks.ask(binding.show(lookOf(fade)), () => {}, dropBinding);
+  }
+
+  function dropBinding(): void {
+    hasFailed = true;
     try {
-      if (binding) binding.update(elements, layout);
-      else binding = attach(hosts.graphHost, elements, layout, ifCurrent(pick), ifCurrent(applyBox), depth.step, { ...editor.connect, probe: (source, target) => isCurrent() && editor.connect.probe(source, target), complete: ifCurrent(editor.connect.complete) });
-      binding.show(view().picked);
+      binding?.destroy();
+    } catch {
+      // It is replaced by a new one.
+    }
+    binding = null;
+    hosts.graphHost.replaceChildren();
+  }
+
+  function* drawBinding(elements: GraphElements, layout: string): Generator<void, void> {
+    try {
+      binding ??= attach(hosts.graphHost, ifCurrent(pick), ifCurrent(applyBox), depth.step, { ...editor.connect, probe: (source, target) => isCurrent() && editor.connect.probe(source, target), complete: ifCurrent(editor.connect.complete) }, page.render);
+      // After an edit the former graph is nearly right, so it stays until the new one is complete.
+      yield* binding.draw(elements, layout, lookOf(), { view: pendingView, grows: wayBack === null || isCurrent() });
+      hasFailed = false;
+    } catch {
+      dropBinding();
+    }
+  }
+
+  function setUpBinding(): void {
+    if (!binding) return;
+    try {
       binding.setBoxSelect(boxSelect);
       binding.setNodeDrag(page.screen().mode.kind === 'edit');
       binding.setConnect(editor.connectSource());
       if (pendingView) binding.setView(pendingView);
       pendingView = null;
-      hasFailed = false;
     } catch {
-      hasFailed = true;
-      try {
-        binding?.destroy();
-      } catch {
-        // It is replaced by a new one.
-      }
-      binding = null;
+      dropBinding();
     }
+    showLook();
   }
 
   // The graph style and the depth can take the selected element out of the graph.
@@ -184,7 +203,8 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
   }
 
   function place({ graph, matching, inline }: Drawing): void {
-    const lang = page.lang(), at = center(), layout = at === null ? view().layout : 'neighbors';
+    const lang = page.lang(), at = center();
+    isDrawing = false;
     drawnVersion = side.facts().version;
     drawn = withoutFadingNodes(graph.elements);
     keepDrawn(drawn);
@@ -192,41 +212,72 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     depth.update();
     renderLegend(hosts.legendHost, drawn, at === null ? graph.types : null, lang, at === null ? view().type : null, user((type) => state.change({ type: view().type === type ? '' : type })));
     renderEmpty(hosts.emptyHost, emptyReason(drawn), lang, user(() => state.change({ query: '', type: '' })));
-    hosts.graphHost.removeAttribute('aria-busy');
-    drawBinding(graph.elements, layout);
-    binding?.setDepthFade(at === null ? depth.fade() : null);
+    setUpBinding();
     drawPopup();
-    counts = countsLine(drawn, matching, inline, layoutEngine(layout, graph.elements) === 'columns');
+    counts = countsLine(drawn, matching, inline, layoutEngine(layoutOf(), graph.elements) === 'columns');
     const tasks = afterDrawn;
     afterDrawn = [];
     for (const task of tasks) task();
+    const back = state.wayBack(), keepAnswer = graphOf.keep(), views = [savedView, tableReturn] as const;
+    wayBack = () => {
+      if (!back()) return false;
+      keepAnswer();
+      [savedView, tableReturn] = views;
+      return true;
+    };
+  }
+
+  const asked = (): readonly unknown[] => {
+    const { scope, graphStyle, query, type, layout, depthLimit, expansion, breadcrumb } = view();
+    return [side.facts().version, scope, graphStyle, query, type, layout, depthLimit, expansion, breadcrumb];
+  };
+
+  // Takes back the drawing, and what the user did since the graph that is shown. An edit stays, and then the user sees no graph.
+  function cancel(): void {
+    question.drop();
+    binding?.cancel();
+    isDrawing = false;
+    afterDrawn = [];
+    check = pendingView = null;
+    depth.forget();
+    page.report(null);
+    const goBack = wayBack;
+    wayBack = null;
+    if (goBack?.()) return;
+    stopped = asked();
+    pendingView = binding?.view() ?? null;
+    binding?.destroy();
+    binding = null;
   }
 
   // The answer can come at once, in the drawing that asks, or after it.
-  function ask(isInDrawing: boolean): void {
-    let isLater = !isInDrawing;
+  function ask(): void {
+    let isLater = false;
+    isDrawing = true;
     question.ask(drawingOf(), (answer) => (isLater ? page.drawLater(() => place(answer)) : place(answer)));
     isLater = true;
   }
 
   function draw(): void {
     question.drop();
+    looks.drop();
     const { scope } = view(), scopeNode = state.scope();
     if (tableReturn && tableReturn.to !== scope) tableReturn = null;
     if (scope !== drawnScope) depth.forget();
     drawnScope = scope;
     renderScope(hosts.scopeHost, scopeNode === null ? null : displayName(elementAt(side, scopeNode)), page.lang(), drawing(() => state.setScope(null)), tableReturn ? user(returnToTable) : null);
     renderBreadcrumb(hosts.breadcrumbHost, view().breadcrumb.map((node) => nodeLabel(elementAt(side, node))), page.lang(), drawing(leaveTo));
-    if (page.screen().page.kind !== 'graph') afterDrawn = [];
-    if (page.screen().page.kind !== 'graph' || waitsForPaint) return;
-    if (!afterPaint || binding || hasFailed) return ask(true);
-    renderPreparing(hosts.emptyHost, page.lang());
-    hosts.graphHost.setAttribute('aria-busy', 'true');
-    waitsForPaint = true;
-    afterPaint(() => {
-      waitsForPaint = false;
-      if (page.screen().page.kind === 'graph') ask(false);
-    });
+    isDrawing = false;
+    if (page.screen().page.kind !== 'graph') {
+      afterDrawn = [];
+      stopped = null;
+      return;
+    }
+    if (stopped !== null && asked().every((part, at) => part === stopped?.[at])) {
+      return renderEmpty(hosts.emptyHost, { kind: 'stopped' }, page.lang(), drawing(() => { stopped = null; }));
+    }
+    stopped = null;
+    ask();
   }
 
   function closePopup(): void {
@@ -431,6 +482,11 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
       savedView = null;
       breadcrumb.forEach(openNeighbors);
     },
-    stop: question.drop,
+    cancel,
+    isDrawing: () => isDrawing,
+    stop(): void {
+      question.drop();
+      looks.drop();
+    },
   };
 }

@@ -45,7 +45,7 @@ function open(source: SpdxDocument) {
     searchDelay: 0,
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, _elements, _layout, select) => {
+    attachGraph: (_container, select) => {
       onSelect = select;
       return fakeGraph();
     },

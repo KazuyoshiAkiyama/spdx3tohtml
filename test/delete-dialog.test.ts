@@ -51,7 +51,7 @@ function open(source: SpdxDocument, clipboard?: ClipboardApi) {
     ...(clipboard ? { clipboard } : {}),
     grid: mountPlainGrid,
     loadValidator,
-    attachGraph: (_container, _elements, _layout, select, _box, _wheel, connect) => {
+    attachGraph: (_container, select, _box, _wheel, connect) => {
       onSelect = select;
       hooks = connect;
       return fakeGraph();

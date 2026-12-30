@@ -321,7 +321,7 @@ export function mount({ root, side, findings, older, kernel, adapter, readReport
     const { breadcrumb, picked, graphStyle, layout } = state.view();
     shell.update({
       counts: graph?.counts() ?? '', backHidden: breadcrumb.length === 0, detailsLabel: details.draw(graph?.actions() ?? NO_NODE_ACTIONS), undoDisabled: !state.canStep(false), redoDisabled: !state.canStep(true),
-      bulkStatus: reportText(report, lang), boxSelect: graph?.boxSelect() ?? false, bulkDisabled: picked.length === 0, graphStyle, notExported: exporting.notExported(), saving: exporting.saving(), exportNotice: exporting.notice(), layout, isPackage: isPackage(state.view().selected),
+      bulkStatus: reportText(report, lang), boxSelect: graph?.boxSelect() ?? false, bulkDisabled: picked.length === 0, graphStyle, notExported: exporting.notExported(), saving: exporting.saving(), exportNotice: exporting.notice(), layout, isPackage: isPackage(state.view().selected), isDrawing: graph?.isDrawing() ?? false,
     });
     nav.drawn();
   }
@@ -420,6 +420,7 @@ export function mount({ root, side, findings, older, kernel, adapter, readReport
       else user(() => showInPackages(state.view().selected))();
     },
     back: drawing(() => graph?.back()),
+    cancelGraph: drawing(() => graph?.cancel()),
     zoom: (kind) => graph?.zoom(kind),
     exportHtml: exporting.exportHtml, exportAs: () => void exporting.exportAs(), save: () => exporting.save?.(),
     openElement: drawing(() => editor?.openElement()),
@@ -454,7 +455,7 @@ export function mount({ root, side, findings, older, kernel, adapter, readReport
     };
     editor = editsPart({ root, chooserHost: api.graph?.chooserHost ?? null, clip, board: clipboard, turn }, page);
     if (screen.mode.kind !== 'viewOnly') dialogs = [...editor.dialogs, ...dialogs];
-    if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, { afterPaint: schedule?.afterPaint, turn });
+    if (api.graph) graph = graphPart(api.graph, attachGraph, page, editor, turn);
     if (api.table) tables = tablePart(api.table.tableHost, grid, page, editor, graph);
     if (api.packagesHost) packages = packagesPart(api.packagesHost, page, editor);
     details = detailsPart(api.detailsPanel, page, licenseTexts ?? null, editor, graph);

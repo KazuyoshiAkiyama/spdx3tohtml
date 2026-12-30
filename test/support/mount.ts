@@ -11,7 +11,7 @@ import { indented, repoPath } from '../fixture.ts';
 import { compareWith } from './kernel-older.ts';
 import type { DiffBase } from '../today/diff-rows.ts';
 
-export interface MountOptions extends Pick<PageOptions, 'root' | 'parts' | 'attachGraph' | 'loadValidator' | 'grid'>, Partial<Pick<PageOptions, 'lang' | 'mode' | 'layout' | 'licenseTexts' | 'host' | 'now' | 'searchDelay' | 'schedule' | 'nav'>> {
+export interface MountOptions extends Pick<PageOptions, 'root' | 'parts' | 'attachGraph' | 'loadValidator' | 'grid'>, Partial<Pick<PageOptions, 'lang' | 'mode' | 'layout' | 'licenseTexts' | 'host' | 'now' | 'searchDelay' | 'schedule' | 'nav' | 'turn'>> {
   document: SpdxDocument;
   vex?: readonly VexStatement[];
   diff?: DiffBase;
@@ -25,14 +25,14 @@ export const PACKED_KERNEL: PackedKernel = { packed: readFileSync(repoPath('dist
 
 const exported = (side: Kernel): SpdxDocument => parseDocument(Buffer.concat([...exportPieces(side)]).toString());
 
-export function mount({ root, document, parts, lang = 'en', mode = 'view', vex, grid, clipboard, host, now, searchDelay, layout, licenseTexts, nav, page: start, diff, attachGraph, loadValidator, schedule }: MountOptions): { getDocument(): SpdxDocument } {
+export function mount({ root, document, parts, lang = 'en', mode = 'view', vex, grid, clipboard, host, now, searchDelay, layout, licenseTexts, nav, page: start, diff, attachGraph, loadValidator, schedule, turn }: MountOptions): { getDocument(): SpdxDocument } {
   page?.unmount();
   const side = openText(indented(document)), findings = runThrough(readFindings(side, vex)), read = perVersion<SpdxDocument>(side);
   const older = diff && { name: diff.name, given: compareWith(side, indented(diff.doc), vex) };
   page = mountPage({
     root, side, findings, older, kernel: PACKED_KERNEL, parts, lang, mode, grid, attachGraph, loadValidator,
     clipboard: () => clipboard ?? undefined, ...(searchDelay !== undefined && { searchDelay }), ...(layout && { layout }), ...(licenseTexts && { licenseTexts }), ...(nav !== undefined && { nav }),
-    ...(start && { start }), ...(host && { host }), ...(now && { now }), ...(schedule && { schedule }),
+    ...(start && { start }), ...(host && { host }), ...(now && { now }), ...(schedule && { schedule }), ...(turn && { turn }),
   });
   read.set(document);
   return {

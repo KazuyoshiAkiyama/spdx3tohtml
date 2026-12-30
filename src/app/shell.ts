@@ -22,6 +22,8 @@ export interface ShellValues {
   layout: LayoutName;
   // The package tree can show the selected element.
   isPackage: boolean;
+  // A graph is not complete.
+  isDrawing: boolean;
 }
 
 export interface GraphHosts {
@@ -77,6 +79,8 @@ export interface ShellCommands {
   copy(): void;
   paste(): void;
   back(): void;
+  // Goes back to the graph before the one that the page draws.
+  cancelGraph(): void;
   zoom(kind: 'in' | 'out' | 'fit'): void;
   palette(type: string): void;
   show(page: ViewName): void;

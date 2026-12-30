@@ -145,7 +145,7 @@ describe('the page', () => {
     let click: GraphSelect = () => {}, drawn = 0;
     const page = mount({
       root, side, findings: runThrough(readFindings(side)), kernel: PACKED_KERNEL, parts: pageParts({ title: 't' }), lang: 'en', mode: 'edit', start: 'graph', grid: mountPlainGrid, nav: null, clipboard: () => undefined, loadValidator,
-      attachGraph: (_host, _elements, _layout, select) => { click = select; drawn++; return fakeGraph({ update: () => void drawn++ }); },
+      attachGraph: (_host, select) => { click = select; return fakeGraph({}, () => void drawn++); },
       turn: () => new Promise((done) => setTimeout(done)),
     });
     const until = async (count: number): Promise<void> => { while (drawn < count) await new Promise((done) => setTimeout(done)); };

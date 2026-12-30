@@ -1,14 +1,16 @@
-import type { GraphBinding } from '../../src/app/graph-binding.ts';
+import type { GraphBinding, GraphLook } from '../../src/app/graph-binding.ts';
+import type { GraphElements } from '../../src/model/presentation.ts';
 
-export function fakeGraph(overrides: Partial<GraphBinding> = {}): GraphBinding {
+// `drawn` gets each graph that the page draws.
+export function fakeGraph(overrides: Partial<GraphBinding> = {}, drawn: (elements: GraphElements, layout: string, look: GraphLook) => void = () => {}): GraphBinding {
   return {
-    update() {},
-    show() {},
+    *draw(elements, layout, look) { drawn(elements, layout, look); },
+    cancel() {},
+    *show() {},
     center() {},
     setBoxSelect() {},
     setNodeDrag() {},
     setConnect() {},
-    setDepthFade() {},
     resize() {},
     zoom() {},
     view: () => ({ x: 0.5, y: 0.5, ratio: 1 }),

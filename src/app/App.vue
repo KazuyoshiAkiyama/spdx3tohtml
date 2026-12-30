@@ -57,6 +57,7 @@ const graphStyle = ref<'simplified' | 'full'>('simplified');
 const notExported = ref(false);
 const saving = ref(false);
 const isPackage = ref(false);
+const isDrawing = ref(false);
 const layout = ref<'dagre' | 'concentric'>('dagre');
 
 const menuButton = shallowRef<HTMLButtonElement | null>(null);
@@ -242,6 +243,7 @@ function update(next: ShellValues): void {
   exportNotice.value = next.exportNotice;
   layout.value = next.layout;
   isPackage.value = next.isPackage;
+  isDrawing.value = next.isDrawing;
   draw();
 }
 
@@ -393,6 +395,10 @@ onMounted(() => {
             <HostElement ref="popupHostRef" class="popup-host" />
             <HostElement ref="legendHostRef" class="legend-host" data-role="legend" />
             <HostElement ref="emptyHostRef" class="empty-host" />
+            <div class="drawing-bar" data-role="graph-drawing" :hidden="!isDrawing">
+              <span role="status">{{ isDrawing ? t('graphDrawing') : '' }}</span>
+              <button type="button" class="action" data-role="graph-cancel" @click="props.commands.cancelGraph()">{{ t('cancel') }}</button>
+            </div>
             <HostElement ref="depthHostRef" class="depth-host" />
             <HostElement ref="chooserHostRef" class="chooser-host" />
             <HostElement ref="graphHostRef" id="graph" role="group" tabindex="-1" :aria-label="t('graphLabel')" />
