@@ -1,11 +1,13 @@
 // The sample of docs/adapter.md: the document comes from the server of the page, and a save is a download.
+// The server must send the .gz file without Content-Encoding, as GitHub Pages does.
 globalThis.spdx3tohtmlAdapter = {
 	apiVersion: 1,
-	name: 'Yocto sample',
+	name: 'AGL sample',
 	async load({ signal }) {
-		const response = await fetch('data/yocto-5.2-core-image-minimal-dev.spdx.json', { signal });
+		const response = await fetch('data/agl-ivi-demo-flutter-qemux86-64.spdx.json.gz', { signal });
 		if (!response.ok) throw new Error(`The sample data answered ${response.status}`);
-		return { text: await response.text(), title: 'core-image-minimal-dev' };
+		const document = response.body.pipeThrough(new DecompressionStream('gzip'));
+		return { text: await new Response(document).text(), title: 'agl-ivi-demo-flutter' };
 	},
 	async save({ text, title }) {
 		const link = document.createElement('a');

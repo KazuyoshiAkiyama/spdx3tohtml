@@ -32,7 +32,9 @@ Only a small document whose license permits redistribution is committed.
 
 `node scripts/fetch-samples.mjs` fetches the other documents into `fixtures/external/`, which git ignores, and checks each one against its SHA-256. Only the heavy tests, `npm run test:heavy`, read them. Without them, it skips the tests that need them. With the environment variable `CORPUS=all`, a missing document is a failure.
 
-The sample page of [the adapter](adapter.md) shows the SBOM of the Yocto Project image `core-image-minimal-dev`, release 5.2. Neither the document nor its publisher states a license. The workflow that publishes the examples fetches it, and [scripts/adapter-sample.json](../scripts/adapter-sample.json) gives its URL and its SHA-256.
+The sample page of [the adapter](adapter.md) shows the SBOM of the image `agl-ivi-demo-flutter` for `qemux86-64`, from release 22.0.1 (Vibrant Vimba) of Automotive Grade Linux. The project publishes it at [this address](https://download.automotivelinux.org/AGL/release/vimba/22.0.1/qemux86-64/deploy/images/qemux86-64/agl-ivi-demo-flutter-qemux86-64.spdx.json). Neither the document nor the download server states a license for it, and the rights stay with their owners. The owner of spdx3tohtml decided on 2026-12-30 to publish a copy as a demo sample all the same. The decision is for this sample alone.
+
+The workflow [Pages](../.github/workflows/pages.yml) fetches the document each time it publishes, and compresses the copy without another change. Automotive Grade Linux moves an old release to <https://archive.automotivelinux.org/>. The workflow then stops with an error until somebody sets the new address.
 
 Two documents are for measurements, and [scripts/measure-samples.json](../scripts/measure-samples.json) lists them. One is the Syft document of the table. The other is the SBOM of the AGL image `agl-ivi-demo-flutter`, snapshot `2026-12-13-b3952`, with 107,566 objects and no stated license. It is fetched and never committed.
 

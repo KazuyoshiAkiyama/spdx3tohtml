@@ -18,4 +18,4 @@ Serve a page that `--adapter` wrote. `--serve` shows the page and answers no req
 
 ## Gotchas
 
-- The sample page that `scripts/gen-examples.mjs` writes needs the document of `scripts/adapter-sample.json` in the folder `data` beside it. Only the workflow Pages puts it there.
+- The sample page that `scripts/gen-examples.mjs` writes needs its compressed document in the folder `data` beside it. Only `.github/workflows/pages.yml` puts it there.

@@ -4,7 +4,7 @@ The storage adapter is a script that replaces how a generated page gets its SPDX
 
 A page without an adapter stays one HTML file that holds the document and the viewer and that loads nothing else. The adapter is for a person who serves the same view from a web server and wants the document to come from that server.
 
-The owner made these decisions, and the design takes them as fixed. The first three are of 2026-12-13, and the others are of 2026-12-30. On 2026-12-30 the owner also changed two decisions of 2026-12-13. The adapter was to be experimental, and its sample was to be a document of Automotive Grade Linux.
+The owner made these decisions, and the design takes them as fixed. The first three are of 2026-12-13, and the others are of 2026-12-30. On 2026-12-30 the owner also changed one decision of 2026-12-13. The adapter was to be experimental.
 
 | Decision | Consequence for the design |
 | --- | --- |
@@ -13,8 +13,8 @@ The owner made these decisions, and the design takes them as fixed. The first th
 | The sample adapter reads a copy of its document from GitHub Pages. | The workflow that publishes the pages fetches the document and puts the copy beside the sample page. The document is not committed. |
 | The adapter is inside [the compatibility promise](roadmap-v1.md#the-compatibility-promise-of-10). | The options, the interface, and what the page does with an adapter do not break in a minor or patch release from 1.0. No text calls the adapter experimental, and the command prints no line about its status. |
 | The option is `--adapter`. | The option that opens the policy is `--adapter-connect`. |
-| The large sample is chosen from measurements. | [The measurements](#the-measurements) are in this document. |
-| The workflow fetches the sample from its release address on each publish and compares its SHA-256. | The project stores no copy. A publish fails while the server of the source is down, and when the address moves. |
+| The large sample is the SBOM of the image `agl-ivi-demo-flutter` of Automotive Grade Linux, although it states no license. | [The sources of the samples](sample-sources.md) name the publisher and say that no license is stated. [The measurements](#the-measurements) are in this document. |
+| The workflow fetches the sample from its release address on each publish, without a SHA-256. | The document is not committed. A publish fails while the server of the source is down, and when the address moves. |
 | The loaded text has no limit on its length. | [The guide](adapter.md) states the risk. |
 
 The owner did not decide the other points. The design settles them, argues each in its section, and lists them under [Choices of the design](#choices-of-the-design).
@@ -351,43 +351,44 @@ The adapter covers this case without a protocol of the tool, because an adapter 
 
 ## The sample adapter
 
-The sample shows that the mechanism works, and it lets a person open a real SPDX 3 document on a phone.
+The sample shows that the mechanism works, with a real SPDX 3 document that is large.
 
 ### What the sample does
 
-[examples/adapter-sample.js](../examples/adapter-sample.js) is the adapter. Its `load` fetches a copy of the document on the same origin. Its `save` is a download whose file name contains the date, because it only has to show that the page calls `save` with the text. The page is generated with `--adapter-connect self` and without an input file.
+[examples/adapter-sample.js](../examples/adapter-sample.js) is the adapter. Its `load` fetches a compressed copy of the document on the same origin and decompresses it with `DecompressionStream`. The copy has 7 MB, and the document has 84 MB. Its `save` is a download whose file name contains the date, because it only has to show that the page calls `save` with the text. The page is generated with `--adapter-connect self` and without an input file.
 
 The design holds no sample that calls a REST server, because the owner decided on 2026-12-13 to leave that sample out.
 
 ### The measurements
 
-The owner decided to choose the document after a measurement. The two candidates were the rootfs document of Automotive Grade Linux, release `vimba/22.0.1`, and the SBOM of the image `core-image-minimal-dev` of Yocto 5.2.
+The document is the SBOM of the image `agl-ivi-demo-flutter` for `qemux86-64`, release 22.0.1.
 
-| Fact | Automotive Grade Linux | Yocto 5.2 |
+| Fact | Value |
+| --- | --- |
+| Size | 84,015,641 bytes |
+| Objects | 108,972 |
+| Installed packages | 2,877 |
+| Packages of every purpose | 6,426 |
+| Files | 80,044 |
+| Vulnerabilities | 395 |
+
+The sample page loaded the document from a server on the same computer. The times start at the navigation, and each is the median of three runs on 2026-12-30.
+
+| Device | Table shown | Validation finished |
 | --- | --- | --- |
-| Size | 17,125,381 bytes | 2,758,671 bytes |
-| Elements | 4,178 | 4,107 |
-| Packages | 1 | 157 |
-| Files | 4,168 | 2,509 |
-| Vulnerabilities | 0 | 38 |
+| Desktop, headless Chrome 159 | 1.3 s | 2.5 s |
+| Phone viewport, processor slowed 4 times | 5.5 s | 10.4 s |
+| Phone viewport, processor slowed 6 times | 8.4 s | 16.0 s |
 
-An adapter page loaded each one from a server on the same computer. The times start at the navigation, and each is the median of three runs on 2026-12-30.
-
-| Device | Automotive Grade Linux: table shown | Validation finished | Yocto 5.2: table shown | Validation finished |
-| --- | --- | --- | --- | --- |
-| Desktop, headless Chrome 159 | 0.48 s | 0.67 s | 0.35 s | 0.46 s |
-| Phone viewport, processor slowed 4 times | 1.9 s | 2.8 s | 1.4 s | 1.9 s |
-| Phone viewport, processor slowed 6 times | 2.9 s | 4.2 s | 2.3 s | 3.1 s |
-
-No real phone was measured. The slowed processor does not show the memory limit of a phone, nor the time of a mobile network.
-
-Both documents open fast enough. The sample uses the Yocto document, because it has packages, licenses, and vulnerabilities to show, and the other one is a table of files.
+The process of the page used up to 585 MiB of memory. No real phone was measured. The slowed processor does not show the memory limit of a phone, nor the time of a mobile network. A phone with little memory may stop the page.
 
 ### Where the copy lives
 
-A browser cannot fetch either document from the server of its publisher, because the servers send no `Access-Control-Allow-Origin` header. Therefore a copy lies on GitHub Pages beside the sample page. An adapter author has the same general answer, which is to put the page and the data on one origin.
+A browser cannot fetch the document from the server of its publisher, because the server sends no `Access-Control-Allow-Origin` header. Therefore a copy lies on GitHub Pages beside the sample page. An adapter author has the same general answer, which is to put the page and the data on one origin.
 
-The repository holds no copy. The workflow [Pages](../.github/workflows/pages.yml) fetches the document from its release address each time it publishes, and compares the SHA-256 of [scripts/adapter-sample.json](../scripts/adapter-sample.json). When the address stops working or the file changes, the publication fails, and somebody sets a new address.
+The document is not committed. The workflow [Pages](../.github/workflows/pages.yml) fetches it from its release address each time it publishes.
+
+Automotive Grade Linux keeps a snapshot of its main branch for about a week, and a release for longer. It later moves a release to its archive, where the address is different. Such an address can answer with an HTML page and without an error. Therefore the workflow converts the document once, and an HTML page or a damaged file stops the publication. Somebody then sets the new address.
 
 GitHub Pages serves every project site of one account from one origin. The sample therefore breaks the rule that the origin serves nothing else. The sample can accept the break, because its data is public and it uses no cookie.
 

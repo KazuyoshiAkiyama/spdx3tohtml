@@ -28,9 +28,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node scripts/gen-examples.mjs
-      - name: Fetch the document of the adapter sample, checked against its SHA-256
+      - name: Fetch the document of the adapter sample, and refuse an HTML page or a damaged file
         run: |
-          node scripts/fetch-samples.mjs scripts/adapter-sample.json
           mkdir -p examples/data
-          cp fixtures/external/adapter-sample/*.json examples/data/
+          document=examples/data/agl-ivi-demo-flutter-qemux86-64.spdx.json
+          curl --fail --silent --show-error --retry 3 --speed-limit 1000 --speed-time 60 -o "$document" https://download.automotivelinux.org/AGL/release/vimba/22.0.1/qemux86-64/deploy/images/qemux86-64/agl-ivi-demo-flutter-qemux86-64.spdx.json
+          node dist/cli.js "$document" -o "$RUNNER_TEMP/adapter-sample.html"
+          gzip -9n "$document"
       - run: bash scripts/publish-examples.sh

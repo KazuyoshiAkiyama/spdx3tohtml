@@ -77,7 +77,7 @@ export const SAMPLES = [
     file: 'adapter-sample.en.html',
     options: ['--lang', 'en', '--adapter', join('examples', 'adapter-sample.js'), '--adapter-connect', 'self'],
     group: 'adapter',
-    text: 'Loads the SBOM of core-image-minimal-dev, an image of the Yocto Project 5.2 with 157 packages. Save writes a download. It needs a web server, because a browser loads no data for a page on a disk.',
+    text: 'Loads the SBOM of agl-ivi-demo-flutter, an image of Automotive Grade Linux 22.0.1, with about 109,000 objects. The download has 7 MB, and the document has 84 MB. Automotive Grade Linux publishes the document. Neither the document nor the download server states a license for it, and the MIT License of spdx3tohtml does not cover it. Save writes a download. It needs a web server, because a browser loads no data for a page on a disk.',
   },
 ];
 
