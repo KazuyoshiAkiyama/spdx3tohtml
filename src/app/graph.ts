@@ -274,6 +274,11 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
     direction: () => direction,
     keepLayout() { direction = directionOf(host); },
     open() {
+      // The user can move a node of the former graph until here.
+      if (droppedByKey.size > 0) graph.forEachNode((id, { key, x, y }) => {
+        const at = droppedByKey.get(key);
+        if (at && (at.x !== x || at.y !== y)) graph.mergeNodeAttributes(id, at);
+      });
       container.inert = false;
       container.classList.add('shown');
     },
