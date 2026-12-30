@@ -12,6 +12,7 @@ path = [
   ".suikou/**",
   "config/**",
   "docs/**",
+  "examples/adapter-sample.js",
   "examples/licence-review.yaml",
   "fixtures/corpus/manifest.json",
   "fixtures/corpus/synthetic/**",
