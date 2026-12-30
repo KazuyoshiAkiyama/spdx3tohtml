@@ -25,7 +25,7 @@ You can edit the judgments about vulnerabilities on the page, and see the files 
 ### Fixed
 
 - The home page of a package is a link in the table and in the details panel, as the download location is.
-- A download location that starts with `git+https` or `git+http` is a link. It leads to the page of the commit if the location has the hash of one, and otherwise to the repository. The page knows the addresses of commits on GitHub, GitLab, Bitbucket, Codeberg, SourceHut, and some other hosts. On any other host it adds `/commit/` and the hash, so the link can fail there.
+- A download location that starts with `git+https` or `git+http` is a link. It leads to the page of the commit if the location has the hash of one, and otherwise to the repository. The page knows the addresses of commits on GitHub, GitLab, Bitbucket, Codeberg, SourceHut, and some other hosts. A location on the Gerrit server of Automotive Grade Linux leads to `git.automotivelinux.org`, which shows the same commit. On any other host it adds `/commit/` and the hash, so the link can fail there.
 - A search finds a word that ends in `Σ`, also where a longer word goes on after it.
 - If you choose a vulnerability in the package tree, the first affected card comes to the top of the tree, not to its bottom.
 - After an edit, the package tree keeps the branches that you opened, and the card stays in the place where you chose it.
