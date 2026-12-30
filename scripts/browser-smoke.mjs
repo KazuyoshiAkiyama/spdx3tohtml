@@ -2559,6 +2559,11 @@ async function packageTree(page, name, shotPrefix) {
     await choice.selectOption({ index: 1 });
     await waitForRender(page);
     const inRange = await marks();
+    const top = await page.evaluate(() => {
+      const tree = document.querySelector('[data-role="cards"]'), row = document.querySelector('.card[data-impact]:not([data-impact="reached"])')?.closest('[data-role="card-row"]');
+      return { gap: row && Math.round(row.getBoundingClientRect().top - tree.getBoundingClientRect().top), left: Math.round(tree.scrollHeight - tree.clientHeight - tree.scrollTop), scrolled: tree.scrollTop };
+    });
+    if (top.gap === undefined || top.gap < -1 || (top.gap > 2 && top.left > 1 && top.scrolled > 0)) fail(`the first card of the chosen vulnerability is not at the top: ${JSON.stringify(top)}`);
     if (inRange.length === 0 || inRange.some(({ words }) => words === '')) fail(`the chosen vulnerability colors no card, or one without words: ${JSON.stringify(inRange)}`);
     await audit(page, name, 'range of a vulnerability');
     await page.screenshot({ path: `${shotPrefix}-${name}-range.png` });

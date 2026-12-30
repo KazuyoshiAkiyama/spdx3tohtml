@@ -710,6 +710,14 @@ describe('the colors of the vulnerabilities', () => {
     assert.equal(impacts(page)['app'], 'fixed');
   });
 
+  it('bring the first affected card on the screen to the top, not the cards above it', (t) => {
+    const page = open(documentOf([...GRAPH, flaw('CVE-1'), says('Affected', 'CVE-1', 'affects', 'ssl'), says('Affected', 'CVE-1', 'affects', 'lone')], 'image'));
+    const moved: unknown[] = [];
+    t.mock.method(window.HTMLElement.prototype, 'scrollIntoView', function (this: HTMLElement, how: unknown) { moved.push([this.querySelector('strong')?.textContent, how]); });
+    pick(page, 'CVE-1');
+    assert.deepEqual([moved, impacts(page)['image']], [[['ssl', { block: 'start' }]], 'reached']);
+  });
+
   it('say on a card where the impact comes from, with the way there in the details', () => {
     const page = open(VEX), chip = (name: string): string | undefined => page.row(name).querySelector('.impact:last-child')?.textContent ?? undefined;
     const lines = (): string[] => [...page.root.querySelectorAll('[data-role="card-reaching"] .card-member-name')].map((line) => line.textContent!);
