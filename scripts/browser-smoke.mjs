@@ -3504,7 +3504,7 @@ async function turnDuringLayout(page, name) {
   const size = page.viewportSize();
   await page.click('[data-role="graph-full"]');
   await waitForRender(page);
-  // The click ends only after the layout, during which the screen turns.
+  // The click runs the layout, so the turn is sent before the click ends.
   await Promise.all([page.evaluate(() => document.querySelector('[data-role="graph-simplified"]').click()), page.setViewportSize({ width: 700, height: 1100 })]);
   await waitForRender(page);
   const { stages, labels } = await page.evaluate(() => ({ stages: document.querySelectorAll('.graph-stage').length, labels: document.querySelector('#graph').labelBoxes?.().length ?? 0 }));

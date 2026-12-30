@@ -135,10 +135,10 @@ export function pageState(side: Kernel, { refused, edited, selectionChanges, sel
       }
       return result;
     },
-    // The way back says false after an edit, also one that was undone: the version is the former one again, but the steps to redo are others.
     wayBack(): () => boolean {
       const saved = now(), steps = [past, future] as const, editsBefore = edits;
       return () => {
+        // The version alone misses an edit that was undone, after which the saved steps to redo are no longer valid.
         if (edits !== editsBefore || side.facts().version !== saved.version) return false;
         ({ view } = saved);
         [past, future] = steps;

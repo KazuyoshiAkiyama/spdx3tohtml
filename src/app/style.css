@@ -637,7 +637,7 @@ header input[type="search"] {
 
 .graph-stage.shown { visibility: visible; }
 
-/* The user cannot see a graph below another one. */
+/* The new stage is inert, so the mouse would go through it to the former one. */
 .graph-stage:has(~ .graph-stage.shown) { pointer-events: none; }
 
 .drawing-bar {

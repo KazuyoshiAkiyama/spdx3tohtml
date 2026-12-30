@@ -204,7 +204,7 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
   sigma.on('clickStage', () => onSelect(null, 'background'));
   sigma.on('resize', () => {
     frame();
-    // Later, because it destroys this graph, which is in the middle of its own work here.
+    // Whoever resized Sigma still uses this graph after this event, and onDirectionChange can destroy it.
     if (host.clientWidth > 0 && directionOf(host) !== direction) queueMicrotask(onDirectionChange);
   });
   sigma.on('enterNode', ({ node }) => {
@@ -588,7 +588,7 @@ export const attachSigma: GraphAttach = (container, ...hooks): GraphBinding => {
     },
     cancel() {
       cancel();
-      // The place of the graph can have another shape now, and the former graph stays as it is.
+      // Otherwise the next draw would replace the former graph if the screen has turned.
       shown?.keepLayout();
     },
     *show(look) { if (shown) yield* shown.show(look); },
