@@ -162,7 +162,6 @@ pub struct Needle<'a> {
     /// The text of a list can hold it although no item does.
     may_join: bool,
     spellings: Spellings,
-    /// Of each spelling.
     pub hits: Vec<Hits>,
 }
 

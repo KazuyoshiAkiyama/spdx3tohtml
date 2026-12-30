@@ -7,7 +7,7 @@ import { otherOrder } from '../../src/model/tab-rules.ts';
 import { chipFor, chips, documentSections, LICENSE_RELATIONSHIPS, profileTitle, propertyColumnId, strings, tabProperties, text, wholeText, withoutSource, type Cells, type DocumentSection, type PropertyKeys, type Row } from '../../src/model/tables.ts';
 import { displayName, nodeLabel, type GridTab, type TabId } from '../../src/model/tabs.ts';
 import { NO_VEX, detailsOfClaim, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexFindings, type VexStatement } from '../../src/model/vex.ts';
-import { ADDRESSES, webAddress } from '../../src/model/web-address.ts';
+import { LINK_PROPERTIES, webAddress } from '../../src/model/web-address.ts';
 import { asRow, TableCells, type BuiltRow } from './table-cells.ts';
 import { dependenciesOf, itemsOf, licenseUsers, positionsIn, relatedTargets, tabAt, tableIndexOf, type TableIndex } from './table-index.ts';
 
@@ -66,7 +66,7 @@ function propertyCells(lookup: NodeLookup, tab: GridTab, obj: JsonObject, at: nu
   const properties = tabProperties(tab);
   return Object.fromEntries(keys.map((key) => {
     const cell = propertyCell(obj, at, key, properties.get(key), (ids, source) => chips(lookup, ids, source));
-    return [propertyColumnId(key), ADDRESSES.has(key) ? withAddress(cell) : cell];
+    return [propertyColumnId(key), LINK_PROPERTIES.has(key) ? withAddress(cell) : cell];
   }));
 }
 

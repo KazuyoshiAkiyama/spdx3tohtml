@@ -1,6 +1,4 @@
-//! How a search text can be written in a text in lower case.
-
-/// The lower case of `Σ` is `ς` at the end of a word and else `σ`. So a search text has another one than a longer text in which the word goes on, or has begun before.
+/// The lower case of `Σ` is `ς` at the end of a word and else `σ`, so one search text has several: as it is, and in a longer word.
 pub struct Spellings(pub Vec<String>);
 
 impl Spellings {
@@ -14,7 +12,9 @@ impl Spellings {
             let lower = format!("{before}{capital}{after}").to_lowercase();
             lower[before.len()..lower.len() - after.len()].into()
         };
-        let mut found = Vec::from([("", ""), ("α", ""), ("", "α"), ("α", "α")].map(within));
+        let mut found: Vec<String> =
+            Vec::from([("", ""), ("α", ""), ("", "α"), ("α", "α")].map(within));
+        found.push(text.into());
         found.sort_unstable();
         found.dedup();
         Spellings(found)

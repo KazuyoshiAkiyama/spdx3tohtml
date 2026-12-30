@@ -695,7 +695,7 @@ extern "C" fn card_sections(card: u32) {
     answer(|cards, tabs| cards.sections(tabs, card))
 }
 
-/// The order of the code points, but a run of digits counts as one number, so that `lib2` comes before `lib10`.
+/// By code points, but a run of digits is one number: `lib2` comes before `lib10`.
 fn numeric_order(a: &str, b: &str) -> Ordering {
     let number = |text: &[u8]| text.iter().take_while(|byte| byte.is_ascii_digit()).count();
     let (mut a, mut b) = (a.as_bytes(), b.as_bytes());

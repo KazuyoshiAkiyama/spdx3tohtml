@@ -6,7 +6,7 @@ export interface Filter {
   type: string;
 }
 
-// Text to compare without case. A Σ at the end of a word has a lower case of its own, which here is that of any other Σ.
+// For a comparison without case. `toLowerCase` gives a Σ at the end of a word another letter, ς.
 export function folded(text: string): string {
   return text.toLowerCase().replaceAll('ς', 'σ');
 }

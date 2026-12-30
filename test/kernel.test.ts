@@ -632,6 +632,8 @@ it('finds a word that ends in a sigma, also where the word goes on, in each lowe
     assert.equal(names.filter((name) => objectMatches({ name }, { query: text, type: '' })).length, 3, text);
   }
   assert.deepEqual(shownNodes(tableView(side, { tab: 'packages', query: 'ΟΔΟΣΑ' })), [1]);
+  const small = openText(JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: id('k'), name: 'limit kσ = 3' }] }));
+  assert.deepEqual(shownNodes(tableView(small, { tab: 'packages', query: 'kσ = 3' })), [0]);
 });
 
 // spdx3-rs reads only the rows of a table that has at most a 32nd of all values, and else the whole document. The files move that limit over the same tables.

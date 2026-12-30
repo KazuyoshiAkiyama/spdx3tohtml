@@ -1,5 +1,4 @@
-// The properties whose web address is a link.
-export const ADDRESSES: ReadonlySet<string> = new Set(['software_downloadLocation', 'software_homePage']);
+export const LINK_PROPERTIES: ReadonlySet<string> = new Set(['software_downloadLocation', 'software_homePage']);
 
 const WEB = /^https?:\/\/(?!\/)[^\s\\\p{Cc}\p{Cf}]+$/iu;
 
