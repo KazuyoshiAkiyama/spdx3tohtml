@@ -22,7 +22,7 @@ import { emptyValue, profileFields, type ClassProperty } from '../model/catalog.
 import { shapeIcon } from './shapes.ts';
 import type { Screen } from './screen.ts';
 import { diffLine, webLink } from './cells.ts';
-import { webAddress } from '../model/web-address.ts';
+import { ADDRESSES, webAddress } from '../model/web-address.ts';
 
 const TEXT_COLUMNS = 16;
 
@@ -142,7 +142,7 @@ export function renderDetails(
       label.append(note);
     }
     row.append(label);
-    const href = key === 'software_downloadLocation' && typeof value === 'string' ? webAddress(value) : null;
+    const href = ADDRESSES.has(key) && typeof value === 'string' ? webAddress(value) : null;
     const taken = key === 'spdxId' || key === '@id'
       ? (id: string): boolean => extras.taken(id, index)
       : undefined;

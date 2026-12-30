@@ -8,7 +8,7 @@ import type { Json, JsonObject } from '../model/json.ts';
 import { cellText, documentSections, TAB_CELL_KINDS, wholeText, withoutSource, type Cells, type DocumentSection, type KnownColumnId, type Row } from '../model/tables.ts';
 import { displayName, gridTabFor, type GridTab, type TabId } from '../model/tabs.ts';
 import { NO_VEX, NO_JUDGED_IDS, detailsOfClaim, groupLabel, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type Statement, type VexStatement } from '../model/vex.ts';
-import { webAddress } from '../model/web-address.ts';
+import { ADDRESSES, webAddress } from '../model/web-address.ts';
 import { NONE, utf8, word, type Column, type Kernel } from './kernel.ts';
 import { changeInRow, classesOf, elementAt, giveCells, IDENTIFIER, keyOf, REMOVED, tableView, type GivenCell, type RowBatch, type TableView } from './view.ts';
 
@@ -44,7 +44,7 @@ function cellOf({ name: id, property, fact }: Column, kind: CellKind | undefined
   // The first part of the column of a property is the JSON of its value, and the others are what it names.
   if (kind === undefined) {
     const cell = propertyCell(parts.length === 0 ? {} : { [property]: JSON.parse(text) as Json }, index, property, fact, (_, source) => ({ kind: 'chips', chips: parts.slice(1).map(chipOf), withoutPackage: false, source }));
-    return property === 'software_downloadLocation' ? withAddress(cell) : cell;
+    return ADDRESSES.has(property) ? withAddress(cell) : cell;
   }
   if (kind === 'number') return { kind, value: number };
   if (kind === 'chips') return { kind, chips: parts.map(chipOf), withoutPackage: id === 'package' && parts.length === 0, ...source };
@@ -56,7 +56,7 @@ function cellOf({ name: id, property, fact }: Column, kind: CellKind | undefined
   if (id === 'summary') return { kind: 'text', text, ...(text !== '' && { source: { index, key: SUMMARY_KEYS[number]! } }) };
   if (id === 'copyright' || id === 'comment') { const cut = firstLine(text); return { kind: 'text', text: cut, ...(cut === text ? {} : { whole: text }), ...source }; }
   const cell: Cell = { kind: 'text', text, ...source };
-  return id === 'download' ? withAddress(cell) : cell;
+  return ADDRESSES.has(property) ? withAddress(cell) : cell;
 }
 
 // A finding has the comment, the id and the properties of its vulnerability, without a source, because its cells are not edited.

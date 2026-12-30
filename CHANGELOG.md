@@ -24,6 +24,7 @@ You can edit the judgments about vulnerabilities on the page, and see the files 
 
 ### Fixed
 
+- The home page of a package is a link in the table and in the details panel, as the download location is.
 - A search finds a word that ends in `Σ`, also where a longer word goes on after it.
 - If you choose a vulnerability in the package tree, the first affected card comes to the top of the tree, not to its bottom.
 - After an edit, the package tree keeps the branches that you opened, and the card stays in the place where you chose it.

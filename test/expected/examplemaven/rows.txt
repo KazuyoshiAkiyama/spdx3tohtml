@@ -10,7 +10,7 @@ packages 47 {"index":47,"marked":false}
   download {"kind":"text","source":{"index":47,"key":"software_downloadLocation"},"text":"NOASSERTION"}
   files {"kind":"number","value":2}
   hashes {"first":"sha1: c12417def36d…","kind":"overflow","source":{"index":47,"key":"verifiedUsing"},"values":["sha1: c12417def36d7804096521de4280721e5863e68b"]}
-  homePage {"kind":"text","source":{"index":47,"key":"software_homePage"},"text":"https://github.com/spdx/spdx-examples"}
+  homePage {"href":"https://github.com/spdx/spdx-examples","kind":"text","source":{"index":47,"key":"software_homePage"},"text":"https://github.com/spdx/spdx-examples"}
   id {"identifier":true,"kind":"text","source":{"index":47,"key":"spdxId"},"text":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd4"}
   name {"kind":"link","text":"examplemaven"}
   notice {"first":"Copyright (c) 2022 Source Auditor Inc.","kind":"overflow","values":["Copyright (c) 2022 Source Auditor Inc.","Copyright (c) 2020 Source Auditor Inc.","SPDX-License-Identifier: Apache-2.0\nCopyright (c) 2022 Source Auditor Inc."]}
@@ -79,7 +79,7 @@ packages 50 {"index":50,"marked":false}
   download {"kind":"text","source":{"index":50,"key":"software_downloadLocation"},"text":"NOASSERTION"}
   files {"kind":"number","value":0}
   hashes {"first":"","kind":"overflow","source":{"index":50,"key":"verifiedUsing"},"values":[]}
-  homePage {"kind":"text","source":{"index":50,"key":"software_homePage"},"text":"http://www.slf4j.org"}
+  homePage {"href":"http://www.slf4j.org/","kind":"text","source":{"index":50,"key":"software_homePage"},"text":"http://www.slf4j.org"}
   id {"identifier":true,"kind":"text","source":{"index":50,"key":"spdxId"},"text":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd26"}
   name {"kind":"link","text":"SLF4J API Module"}
   notice {"first":"UNSPECIFIED","kind":"overflow","values":["UNSPECIFIED"]}
@@ -125,7 +125,7 @@ packages 52 {"index":52,"marked":false}
   download {"kind":"text","source":{"index":52,"key":"software_downloadLocation"},"text":"NOASSERTION"}
   files {"kind":"number","value":0}
   hashes {"first":"","kind":"overflow","source":{"index":52,"key":"verifiedUsing"},"values":[]}
-  homePage {"kind":"text","source":{"index":52,"key":"software_homePage"},"text":"http://junit.org"}
+  homePage {"href":"http://junit.org/","kind":"text","source":{"index":52,"key":"software_homePage"},"text":"http://junit.org"}
   id {"identifier":true,"kind":"text","source":{"index":52,"key":"spdxId"},"text":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd44"}
   name {"kind":"link","text":"JUnit"}
   notice {"first":"UNSPECIFIED","kind":"overflow","values":["UNSPECIFIED"]}

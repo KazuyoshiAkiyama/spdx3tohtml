@@ -7,7 +7,7 @@ import { otherOrder } from '../../src/model/tab-rules.ts';
 import { chipFor, chips, documentSections, LICENSE_RELATIONSHIPS, profileTitle, propertyColumnId, strings, tabProperties, text, wholeText, withoutSource, type Cells, type DocumentSection, type PropertyKeys, type Row } from '../../src/model/tables.ts';
 import { displayName, nodeLabel, type GridTab, type TabId } from '../../src/model/tabs.ts';
 import { NO_VEX, detailsOfClaim, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexFindings, type VexStatement } from '../../src/model/vex.ts';
-import { webAddress } from '../../src/model/web-address.ts';
+import { ADDRESSES, webAddress } from '../../src/model/web-address.ts';
 import { asRow, TableCells, type BuiltRow } from './table-cells.ts';
 import { dependenciesOf, itemsOf, licenseUsers, positionsIn, relatedTargets, tabAt, tableIndexOf, type TableIndex } from './table-index.ts';
 
@@ -66,7 +66,7 @@ function propertyCells(lookup: NodeLookup, tab: GridTab, obj: JsonObject, at: nu
   const properties = tabProperties(tab);
   return Object.fromEntries(keys.map((key) => {
     const cell = propertyCell(obj, at, key, properties.get(key), (ids, source) => chips(lookup, ids, source));
-    return [propertyColumnId(key), key === DOWNLOAD ? withAddress(cell) : cell];
+    return [propertyColumnId(key), ADDRESSES.has(key) ? withAddress(cell) : cell];
   }));
 }
 
@@ -204,7 +204,7 @@ function packageCells(lookup: NodeLookup, related: Related | null, obj: JsonObje
     originator: references(lookup, obj, at, 'originatedBy'),
     download: withAddress(property(obj, at, DOWNLOAD)),
     hashes: hashes(lookup, obj, at),
-    homePage: property(obj, at, 'software_homePage'),
+    homePage: withAddress(property(obj, at, 'software_homePage')),
     copyright: property(obj, at, 'software_copyrightText', firstLine),
     purl: text([...purl].join(', ')),
     cpe: text(identifiersOf(lookup, obj['externalIdentifier'], ['cpe22', 'cpe23']).join(', ')),

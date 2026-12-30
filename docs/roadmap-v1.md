@@ -355,7 +355,7 @@ These are the exit criteria.
 
 **Status.** Complete. `test/download-link.test.ts` holds it.
 
-The owner added this part on 2026-12-14. A `software_downloadLocation` that is an absolute `http` or `https` URL is a link in the table and in the details panel. Any other value, such as `NOASSERTION` or a `git+https` location, stays plain text. The link opens in a new tab, and the target page gets neither a referrer nor access to this page.
+The owner added this part on 2026-12-14, and `software_homePage` on 2026-12-30. A `software_downloadLocation` or a `software_homePage` that is an absolute `http` or `https` URL is a link in the table and in the details panel. Any other value, such as `NOASSERTION` or a `git+https` location, stays plain text. The link opens in a new tab, and the target page gets neither a referrer nor access to this page.
 
 ## 0.9.0: diff view and large SBOMs
 
