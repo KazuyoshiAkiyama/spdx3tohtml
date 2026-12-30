@@ -81,8 +81,8 @@ export function judge(doc: SpdxDocument, { vulnerability, product, assessments }
 function change(doc: SpdxDocument, at: number, product: string, judgment: Judgment, newId: () => string, now: string): Made {
   const graph = graphOf(doc), held = graph[at]!, id = elementId(held)!, others = [held['to'] ?? []].flat().filter((end) => refIds(end)[0] !== product);
   if (others.length === 0) return { document: withGraph(doc, graph.map((element) => (element === held ? judged(held, judgment, now) : element))), id };
-  const left = withGraph(doc, graph.map((element) => (element === held ? withKey(held, 'to', others) : element))), assessed = held['security_assessedElement'];
-  const made = addAssessment(left, endpoints(held).from[0]!, product, judgment, newId, now, typeof assessed === 'string' ? { security_assessedElement: assessed } : {});
+  const left = withGraph(doc, graph.map((element) => (element === held ? withKey(held, 'to', others) : element))), kept = ['comment', 'suppliedBy', 'security_assessedElement'].filter((key) => typeof held[key] === 'string');
+  const made = addAssessment(left, endpoints(held).from[0]!, product, judgment, newId, now, Object.fromEntries(kept.map((key) => [key, held[key]!])));
   const isRoot = (element: JsonObject): boolean => refIds(element['rootElement']).includes(id);
   return { ...made, document: withGraph(made.document, graphOf(made.document).map((element) => (isRoot(element) ? withKey(element, 'rootElement', [element['rootElement']!, made.id].flat()) : element))) };
 }

@@ -30,7 +30,7 @@ You can edit the judgments about vulnerabilities on the page, and see the files 
 
 ### Known limits
 
-- An edit of a judgment that covers several packages makes a new judgment for the package that you edit. The new one does not take over other properties of the old one, such as its comment and its supplier. The old one keeps them for the other packages.
+- An edit of a judgment that covers several packages makes a new judgment for the package that you edit. The new one takes over the comment, the supplier, and the assessed element of the old one, but no other property, such as the time of publication. The old one keeps all of them for the other packages.
 - The page compares the date of a `--vex` statement with the time of your edit. A statement that has a later date than the edit wins when you open the saved document with that file.
 - The page sets no limit on the length of a document that an adapter loads. A document that needs more memory than the browser has stops the page.
 - Judgments and adapters were tried in Chromium, Firefox, and WebKit on a desktop computer, and not on a phone or in Safari itself.

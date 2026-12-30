@@ -88,9 +88,9 @@ describe('an edited judgment', () => {
   });
 
   it('leaves an assessment of several packages, which keeps the others', () => {
-    const doc = documentOf([assessment({ to: [`${NS}p`, `${NS}q`], comment: 'c', security_assessedElement: `${NS}q` })], { rootElement: [`${NS}r`] }), { document, id } = judged(doc, FIXED);
+    const doc = documentOf([assessment({ to: [`${NS}p`, `${NS}q`], comment: 'c', suppliedBy: `${NS}a`, security_assessedElement: `${NS}q` }), { type: 'Organization', spdxId: `${NS}a`, creationInfo: '_:info', name: 'A' }], { rootElement: [`${NS}r`] }), { document, id } = judged(doc, FIXED);
     assert.deepEqual({ ...of(document, 'r') }, { ...of(doc, 'r'), to: [`${NS}q`] });
-    assert.deepEqual({ ...of(document, id) }, { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: id, creationInfo: '_:info', from: `${NS}v`, to: [`${NS}p`], relationshipType: 'fixedIn', security_modifiedTime: NOW, security_assessedElement: `${NS}q` });
+    assert.deepEqual({ ...of(document, id) }, { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: id, creationInfo: '_:info', from: `${NS}v`, to: [`${NS}p`], relationshipType: 'fixedIn', security_modifiedTime: NOW, comment: 'c', suppliedBy: `${NS}a`, security_assessedElement: `${NS}q` });
     assert.deepEqual(statuses(document), ['CVE-2026-0001 q: affected SPDX', 'CVE-2026-0001 p: fixed SPDX']);
     assert.deepEqual(of(document, 'doc')['rootElement'], [`${NS}r`, id]);
     isValid(document);
