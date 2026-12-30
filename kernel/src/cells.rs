@@ -2,6 +2,7 @@
 
 use crate::columns::{Reads, Row, SUMMARY};
 use crate::graph::individual;
+use crate::spelling::Spellings;
 use crate::state::Seeded;
 use crate::tabs::{End, Tabs};
 use spdx3_rs::{Hits, Object, Text, TextId};
@@ -160,22 +161,30 @@ pub struct Needle<'a> {
     pub text: &'a str,
     /// The text of a list can hold it although no item does.
     may_join: bool,
-    pub hits: Hits,
+    spellings: Spellings,
+    /// Of each spelling.
+    pub hits: Vec<Hits>,
 }
 
 impl<'a> Needle<'a> {
     pub fn new(tabs: &Tabs, text: &'a str, rows: &[Row]) -> Needle<'a> {
-        let nodes = rows.iter().map(|row| row.node.into());
+        let spellings = Spellings::new(text);
+        let hits = spellings.0.iter().map(|spelling| {
+            let nodes = rows.iter().map(|row| row.node.into());
+            tabs.document.find_in(spelling, nodes)
+        });
         Needle {
             text,
             may_join: text.contains([',', ':', '\n']),
-            hits: tabs.document.find_in(text, nodes),
+            hits: hits.collect(),
+            spellings,
         }
     }
     fn is_in(&self, tabs: &Tabs, text: TextId) -> bool {
-        self.hits
-            .contains(&tabs.document, text)
-            .expect("the document has not changed")
+        self.hits.iter().any(|hits| {
+            hits.contains(&tabs.document, text)
+                .expect("the document has not changed")
+        })
     }
 }
 
@@ -378,17 +387,16 @@ impl Cells {
             Cell::Hash(algorithm, value) => {
                 needle.is_in(tabs, algorithm)
                     || needle.is_in(tabs, value)
-                    || needle.may_join && self.text(tabs, cell).to_lowercase().contains(needle.text)
+                    || needle.may_join && needle.spellings.are_in(&self.text(tabs, cell))
             }
-            Cell::Given(text) => self.given.texts[text as usize].lower.contains(needle.text),
+            Cell::Given(text) => needle
+                .spellings
+                .are_in_lower(&self.given.texts[text as usize].lower),
             Cell::List(_) if !needle.may_join => self.items(&cell).iter().any(|&item| match item {
-                Cell::Id(_) => self
-                    .item_text(tabs, item)
-                    .to_lowercase()
-                    .contains(needle.text),
+                Cell::Id(_) => needle.spellings.are_in(&self.item_text(tabs, item)),
                 _ => self.holds(tabs, item, needle),
             }),
-            _ => self.text(tabs, cell).to_lowercase().contains(needle.text),
+            _ => needle.spellings.are_in(&self.text(tabs, cell)),
         }
     }
 

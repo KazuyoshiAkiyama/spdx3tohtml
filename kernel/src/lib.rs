@@ -24,6 +24,7 @@ mod purl;
 mod questions;
 mod scope;
 mod security;
+mod spelling;
 mod state;
 mod tabs;
 mod verification;

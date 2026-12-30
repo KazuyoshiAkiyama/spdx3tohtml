@@ -1,7 +1,7 @@
 import type { SpdxDocument } from '../../src/model/document.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import type { JsonObject } from '../../src/model/json.ts';
-import { needleOf, objectMatches, type Filter } from '../../src/model/query.ts';
+import { folded, needleOf, objectMatches, type Filter } from '../../src/model/query.ts';
 import type { Cell } from '../../src/model/cell.ts';
 import { activeColumns, cellText, showsIdentifier, type ColumnFilters, type ColumnId, type Facet, type Row, type TableSort } from '../../src/model/tables.ts';
 
@@ -29,7 +29,7 @@ export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filte
       const obj = row.index === null ? row.removedElement : graph[row.index];
       if (obj ? !objectMatches(obj, typed) : filter.type !== '') return false;
       if (needle === '' || (obj && matches(row, obj))) return true;
-      return Object.values(row.cells()).some((cell) => cellText(cell).toLowerCase().includes(needle));
+      return Object.values(row.cells()).some((cell) => folded(cellText(cell)).includes(needle));
     });
   }
   if (sort === null) return kept;
@@ -68,11 +68,11 @@ function identifierValues(cell: Cell | undefined): readonly string[] {
 export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?: ColumnId): readonly Row[] {
   const tests = activeColumns(filters).filter((column) => column !== except).map((column) => {
     const filter = filters[column];
-    const needle = filter?.contains.trim().toLowerCase() ?? '';
+    const needle = needleOf(filter?.contains ?? '');
     const allowed = filter?.values ? new Set(filter.values) : null;
     return (row: Row): boolean => {
       const cell = row.cells()[column];
-      if (needle !== '' && !cellText(cell).toLowerCase().includes(needle)) return false;
+      if (needle !== '' && !folded(cellText(cell)).includes(needle)) return false;
       return allowed === null || filterValues(cell).some((value) => allowed.has(value));
     };
   });
@@ -83,7 +83,7 @@ export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?
 export function searchRows(rows: readonly Row[], query: string): readonly Row[] {
   const needle = needleOf(query);
   if (needle === '') return rows;
-  return rows.filter((row) => Object.values(row.cells()).some((cell) => cellText(cell).toLowerCase().includes(needle)));
+  return rows.filter((row) => Object.values(row.cells()).some((cell) => folded(cellText(cell)).includes(needle)));
 }
 
 export function columnFacets(rows: readonly Row[], column: ColumnId): readonly Facet[] {

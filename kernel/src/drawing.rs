@@ -5,6 +5,7 @@ use crate::depth::{Depth, Limit, Limited};
 use crate::graph::{Graph, NONE, OUTSIDE_ORDER, Outside, individual};
 use crate::labels::Labels;
 use crate::neighbors::neighbors_of;
+use crate::spelling::Spellings;
 use crate::state::{Made, State, with};
 use crate::tabs::{Property, Tabs};
 use crate::whole::Whole;
@@ -26,12 +27,14 @@ impl Filter {
     /// objectMatches of src/model/query.ts, by node.
     fn matches(&self, tabs: &Tabs) -> Vec<bool> {
         let mut found = vec![false; tabs.node_end()];
-        tabs.document
-            .find(&self.query)
-            .nodes(&tabs.document)
-            .expect("the document has not changed")
-            .filter(|&node| self.class.is_empty() || tabs.has_class(node, &self.class))
-            .for_each(|node| found[u32::from(node.at()) as usize] = true);
+        for spelling in Spellings::new(&self.query).0 {
+            tabs.document
+                .find(&spelling)
+                .nodes(&tabs.document)
+                .expect("the document has not changed")
+                .filter(|&node| self.class.is_empty() || tabs.has_class(node, &self.class))
+                .for_each(|node| found[u32::from(node.at()) as usize] = true);
+        }
         found
     }
 }

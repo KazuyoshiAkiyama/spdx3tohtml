@@ -6,8 +6,13 @@ export interface Filter {
   type: string;
 }
 
+// Text to compare without case. A Σ at the end of a word has a lower case of its own, which here is that of any other Σ.
+export function folded(text: string): string {
+  return text.toLowerCase().replaceAll('ς', 'σ');
+}
+
 export function needleOf(query: string): string {
-  return query.trim().toLowerCase();
+  return folded(query.trim());
 }
 
 export function objectMatches(obj: JsonObject, filter: Filter): boolean {
@@ -19,7 +24,7 @@ export function objectMatches(obj: JsonObject, filter: Filter): boolean {
 
 function containsText(value: Json, needle: string): boolean {
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return String(value).toLowerCase().includes(needle);
+    return folded(String(value)).includes(needle);
   }
   if (Array.isArray(value)) return value.some((item) => containsText(item, needle));
   if (isNode(value)) {

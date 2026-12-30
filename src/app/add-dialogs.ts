@@ -5,6 +5,7 @@ import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { button, el, selectedOption } from './dom.ts';
 import { PALETTE_CLASSES } from '../model/catalog.ts';
+import { folded, needleOf } from '../model/query.ts';
 
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
 
@@ -104,11 +105,11 @@ export function buildBulkDialog(
 
   const fillTargets = (): void => {
     const previous = target.value;
-    const needle = search.value.trim().toLowerCase();
+    const needle = needleOf(search.value);
     target.replaceChildren();
     const matches = candidates.filter((item) => {
       if (needle === '') return true;
-      const haystack = `${candidateLabel(item)}\n${item.type}`.toLowerCase();
+      const haystack = folded(`${candidateLabel(item)}\n${item.type}`);
       return haystack.includes(needle);
     });
     for (const item of matches) {
@@ -293,7 +294,7 @@ export function idCandidates(ends: readonly RelationshipEnd[]): IdCandidate[] {
     if (seen.has(end.id)) continue;
     seen.add(end.id);
     const label = candidateLabel(end);
-    found.push({ id: end.id, label, haystack: `${label}\n${end.type}`.toLowerCase() });
+    found.push({ id: end.id, label, haystack: folded(`${label}\n${end.type}`) });
   }
   return found;
 }
@@ -306,7 +307,7 @@ const ID_OPTION_LIMIT = 300;
 
 export function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidate[], query: string, lang: Lang): void {
   const previous = new Set(selectedValues(select));
-  const needle = query.trim().toLowerCase();
+  const needle = needleOf(query);
   select.replaceChildren();
   const owner = select.ownerDocument;
   let listed = 0;

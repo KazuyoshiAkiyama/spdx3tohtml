@@ -5,7 +5,8 @@ import { describe, it } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { kernelRows, type Question } from '../src/app/kernel-rows.ts';
 import { fromBase64, lengthInside } from '../src/app/open.ts';
-import { change, copiedOf, detailsOf, editing, encoding, exportPieces, giveCells, impactOf, legalClassesOf, legalTypesOf, opening, perVersion, readFindings, removalOf, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
+import { change, copiedOf, detailsOf, editing, encoding, exportPieces, filesOf, giveCells, impactOf, legalClassesOf, legalTypesOf, opening, perVersion, readFindings, removalOf, searchCards, showProperties, tableView, type Kernel } from '../src/kernel/index.ts';
+import { objectMatches } from '../src/model/query.ts';
 import { encode, newInstance, openImage, openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship, renameElement, setProperty } from '../src/model/edit.ts';
@@ -615,6 +616,22 @@ it('shares the cells of properties between the rows of a relationship that names
   const rows = shown({ tab: 'relationships', scope: null, type: '', sort: { column: propertyColumnId('to'), direction: 'asc' }, query: 'f/7', within: '', filters: NO_FILTERS }).rows.slice(0, 1000);
   assert.deepEqual([...new Set(rows.slice(0, 100).map((row) => cellText(row.cells()[propertyColumnId('to')]).split(', ').length))], [20_000]);
   assert.ok(performance.now() - start < 2000);
+});
+
+it('finds a word that ends in a sigma, also where the word goes on, in each lower case', () => {
+  const id = (name: string): string => `https://example.org/${name}`, names = ['ΟΔΟΣ', 'ΟΔΟΣΑ 1', 'x οδος', 'ΟΔΟ'];
+  const side = openText(JSON.stringify({ '@graph': [
+    ...names.map((name, i) => ({ type: 'software_Package', spdxId: id(`p${i}`), name })),
+    ...names.map((name, i) => ({ type: 'software_File', spdxId: id(`f${i}`), name })),
+    { type: 'Relationship', spdxId: id('r'), from: id('p0'), to: names.map((_, i) => id(`f${i}`)), relationshipType: 'contains' },
+  ] }));
+  for (const text of ['ΟΔΟΣ', 'οδος', 'οδοσ', 'Σ']) {
+    for (const asked of [{ query: text }, { within: text }, { filters: { name: { contains: text, values: null } } }]) assert.deepEqual(shownNodes(tableView(side, { tab: 'packages', ...asked })), [0, 1, 2], text);
+    assert.deepEqual(searchCards(side, text, 0, 9).items.map(({ name }) => name).sort(), names.slice(0, 3).sort(), text);
+    assert.equal(filesOf(side, 0, text, 0, 9).total, 3, text);
+    assert.equal(names.filter((name) => objectMatches({ name }, { query: text, type: '' })).length, 3, text);
+  }
+  assert.deepEqual(shownNodes(tableView(side, { tab: 'packages', query: 'ΟΔΟΣΑ' })), [1]);
 });
 
 // spdx3-rs reads only the rows of a table that has at most a 32nd of all values, and else the whole document. The files move that limit over the same tables.

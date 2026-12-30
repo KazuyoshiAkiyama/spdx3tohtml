@@ -6,6 +6,7 @@ use crate::cards::{
 use crate::graph::NONE;
 use crate::packages::{Seen, nodes_of};
 use crate::scope::referrers;
+use crate::spelling::Spellings;
 use crate::state::{weights_of, with, words_of};
 use crate::tabs::{End, Fact, Property, Tabs, join};
 use spdx3_rs::{LinkKey, json_string};
@@ -320,7 +321,8 @@ impl Cards {
 
     /// The cards whose name or whose joined elements hold a text in lower case.
     fn search(&self, tabs: &Tabs, text: &str) -> Vec<u32> {
-        let holds = |name: &str| name.to_lowercase().contains(text);
+        let spellings = Spellings::new(text);
+        let holds = |name: &str| spellings.are_in(name);
         // A member that has a card of its own is not joined.
         let is_joined =
             |member: &Member| [NONE, member.card].contains(&self.card_of[member.node as usize]);
@@ -724,11 +726,10 @@ fn numeric_order(a: &str, b: &str) -> Ordering {
 #[unsafe(no_mangle)]
 extern "C" fn package_files(node: u32, from: usize, count: usize) {
     answer_input(|_, tabs, input| {
-        let text = str::from_utf8(input).expect("JS writes UTF-8");
+        let text = Spellings::new(str::from_utf8(input).expect("JS writes UTF-8"));
         let files = tabs.files(node, &mut Seen::new(tabs));
         let files = files.into_iter().map(|file| (label(tabs, file), file));
-        let mut files =
-            Vec::from_iter(files.filter(|(name, _)| name.to_lowercase().contains(text)));
+        let mut files = Vec::from_iter(files.filter(|(name, _)| text.are_in(name)));
         files.sort_unstable_by(|a, b| numeric_order(&a.0, &b.0).then_with(|| a.cmp(b)));
         let shown = files
             .iter()

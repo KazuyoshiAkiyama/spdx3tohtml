@@ -17,6 +17,7 @@ import { isKindOf, isReadOnly } from '../model/classify.ts';
 import { isRelatable } from '../model/document.ts';
 import type { RelationshipEnd } from '../model/edit.ts';
 import type { Judgment } from '../model/judgment.ts';
+import { folded } from '../model/query.ts';
 import { ADD_ROW } from '../model/tables.ts';
 import { nodeLabel, type GridTab } from '../model/tabs.ts';
 import { groupLabel } from '../model/vex.ts';
@@ -84,7 +85,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
   }
   function judgeChosenVulnerability(node: number, groups: readonly string[]): void {
     if (!allowEdit()) return;
-    const from = groups.map((group): IdCandidate => ({ id: group, label: groupLabel(group), haystack: groupLabel(group).toLowerCase() }));
+    const from = groups.map((group): IdCandidate => ({ id: group, label: groupLabel(group), haystack: folded(groupLabel(group)) }));
     page.afterDrawing(() => judgmentDialog.ask({ vulnerability: '', product: labelOf(node), choice: { of: 'vulnerability', from }, save: (judgment, group) => save(group, node, judgment) }));
   }
   const judgeInChosenPackage = (group: string): void => openWithEnds((ends) => {

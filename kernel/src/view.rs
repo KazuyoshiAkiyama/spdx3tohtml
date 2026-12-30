@@ -321,11 +321,12 @@ impl View {
     /// Cells of the node's own strings are made only for the rows whose node has it.
     fn search(&mut self, tabs: &Tabs, needle: &Needle, whole_nodes: bool) -> Vec<bool> {
         let mut is_hit = vec![false; tabs.node_end()];
-        let hits = needle
-            .hits
-            .nodes(&tabs.document)
-            .expect("the document has not changed");
-        hits.for_each(|node| is_hit[u32::from(node.at()) as usize] = true);
+        for hits in &needle.hits {
+            let nodes = hits
+                .nodes(&tabs.document)
+                .expect("the document has not changed");
+            nodes.for_each(|node| is_hit[u32::from(node.at()) as usize] = true);
+        }
         let hit: Vec<bool> = self
             .open()
             .rows

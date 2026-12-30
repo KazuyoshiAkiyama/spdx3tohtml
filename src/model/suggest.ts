@@ -1,6 +1,7 @@
 import { classProperties } from './catalog.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
 import type { Json, JsonObject } from './json.ts';
+import { folded, needleOf } from './query.ts';
 
 const SUGGESTION_LIMIT = 100;
 
@@ -10,13 +11,13 @@ interface Suggestions {
 }
 
 export function filterCandidates(candidates: readonly Candidate[], query: string): Suggestions {
-  const needle = query.trim().toLowerCase();
+  const needle = needleOf(query);
   let matched = candidates;
   if (needle !== '') {
     const starts: Candidate[] = [];
     const contains: Candidate[] = [];
     for (const candidate of candidates) {
-      const at = candidate.value.toLowerCase().indexOf(needle);
+      const at = folded(candidate.value).indexOf(needle);
       if (at === 0) starts.push(candidate);
       else if (at > 0) contains.push(candidate);
     }

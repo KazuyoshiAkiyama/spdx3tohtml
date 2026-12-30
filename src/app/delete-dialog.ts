@@ -1,4 +1,5 @@
 import type { DeleteImpact, RootCandidate } from '../model/edit.ts';
+import { folded, needleOf } from '../model/query.ts';
 import type { Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { push, type Question } from './question-dialog.ts';
@@ -132,14 +133,14 @@ export function buildRootDialog(owner: Document, lang: () => Lang): RootDialog {
   const chosen = (): string[] => [...list.options].filter((option) => option.selected && !option.disabled).map((option) => option.value);
   const fill = (): void => {
     const kept = new Set(chosen());
-    const needle = search.value.trim().toLowerCase();
+    const needle = needleOf(search.value);
     list.replaceChildren();
     let listed = 0;
     let hidden = 0;
     for (const candidate of asked?.candidates ?? []) {
       const selected = kept.has(candidate.id);
       if (!selected) {
-        if (needle !== '' && !`${candidate.name}\n${candidate.id}\n${candidate.type}`.toLowerCase().includes(needle)) continue;
+        if (needle !== '' && !folded(`${candidate.name}\n${candidate.id}\n${candidate.type}`).includes(needle)) continue;
         if (listed >= ROOT_LIST_LIMIT) {
           hidden += 1;
           continue;

@@ -14,7 +14,7 @@ import { text, type CopyKey } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
 import type { Grid, GridColumn, GridMount, GridPoint, SelectHow } from './table.ts';
 import { clipOf, type Clip } from '../model/tsv.ts';
-import type { Filter } from '../model/query.ts';
+import { folded, needleOf, type Filter } from '../model/query.ts';
 import { action, el } from './dom.ts';
 import { tablePager, type PagedRows } from './table-pager.ts';
 import { tableStatus } from './table-status.ts';
@@ -498,8 +498,8 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       all.indeterminate = checked.size > 0 && checked.size < facets.length;
     };
     const narrow = (): void => {
-      const needle = contains.value.trim().toLowerCase();
-      for (const entry of entries) entry.item.hidden = needle !== '' && !entry.value.toLowerCase().includes(needle);
+      const needle = needleOf(contains.value);
+      for (const entry of entries) entry.item.hidden = needle !== '' && !folded(entry.value).includes(needle);
     };
     if (facets.length > 0) {
       const allLabel = el(owner, 'label', { className: 'check filter-all' });
