@@ -175,7 +175,7 @@ export function editing(side: Kernel, first: Findings, replaced?: (count: number
     // For a pair that can be judged.
     judge(group: string, node: number, judgment: Judgment): void {
       const pair = judgedPair(group, node)!, nodes = inOrder([...frame(side), ...pair.assessments]), held = pair.assessments.map((at) => elementAt(side, at));
-      const named = [pair.product, ...('id' in pair.vulnerability ? [pair.vulnerability.id] : []), ...held.flatMap((assessment) => [...endpoints(assessment).from, str(assessment, 'security_assessedElement')])];
+      const named = [pair.product, ...('id' in pair.vulnerability ? [pair.vulnerability.id] : []), ...held.flatMap((assessment) => [...endpoints(assessment).from, str(assessment, 'security_assessedElement'), str(assessment, 'suppliedBy')])];
       const before = partToAppend(nodes, definedIn([...new Set(named)].filter((id) => id !== '')));
       const { document, ids } = judge(before, { ...pair, assessments: pair.assessments.map((at) => nodes.indexOf(at)) }, judgment);
       append(nodes, before, document, new Set([...now().judgedIds, ...ids]));

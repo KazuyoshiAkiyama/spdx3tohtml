@@ -89,6 +89,14 @@ describe('a judgment on the page', () => {
     assert.ok(page.shown().includes('alpha CVE-2026-1004 affected'));
   });
 
+  it('keeps the supplier, and does not say that it is outside of the document', () => {
+    const maker = { type: 'Organization', spdxId: 'urn:maker', name: 'maker' }, holder = { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', rootElement: ['urn:p'], element: ['urn:p', 'urn:q', 'urn:v', 'urn:maker'] };
+    const page = open(textOf(holder, package_('p'), package_('q'), VULNERABILITY, maker, { ...fixedIn('p', 'q'), suppliedBy: 'urn:maker' }));
+    page.judge('CVE-2026-0001', 'urn:p', AFFECTED);
+    const saved = graphOf(page.saved()), made = saved.find((one) => one['type'] === 'security_VexAffectedVulnAssessmentRelationship');
+    assert.deepEqual([made?.['suppliedBy'], saved.find((one) => one['type'] === 'SpdxDocument')?.['import']], ['urn:maker', undefined]);
+  });
+
   it('uses the id of a vulnerability outside of the document', () => {
     const page = open(textOf(package_('p'), package_('q'), fixedIn('p')));
     page.judge('urn:v', 'urn:q', FIXED);
