@@ -17,6 +17,10 @@ You can edit the judgments about vulnerabilities on the page.
 - **Export JSON-LD** writes each judgment that you edit or make, as an element of the SPDX 3 Security profile. Its creation information then says that it was edited with spdx3tohtml. Statements of `--vex` files that you do not edit are still not written.
 - If you give the same `--vex` file again with the saved document, your judgment wins over the older statement. A statement that is newer than your judgment wins. With several files, the last statement about the two is the one that is compared. The row shows a conflict mark if the two differ.
 
+### Fixed
+
+- After an edit, the package tree keeps the branches that you opened, and the card stays in the place where you chose it.
+
 ## 0.16.0 - 2026-12-30
 
 The package tree shows which packages the vulnerabilities of the document affect, and where the impact comes from.

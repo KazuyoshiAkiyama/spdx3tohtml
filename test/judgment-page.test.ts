@@ -226,6 +226,25 @@ describe('the judgment of a row in the package tree', () => {
   });
 });
 
+describe('the place of a card after a judgment', () => {
+  it('stays, with the branches that were open', () => {
+    // app leads to util on two ways, of which the page opens the one through lib by itself.
+    const page = open(documentOf(joins('v1', 'affects', ['lib', 'util'], AFFECTED), packaged('way'), joins('app', 'dependsOn', ['way']), joins('way', 'dependsOn', ['util']))), all = () => [...page.root.querySelectorAll<HTMLElement>('[data-role="card-row"]')];
+    const places = (): string[] => all().map((row) => `${row.getAttribute('aria-level')} ${row.querySelector('strong')?.textContent}${row.getAttribute('aria-selected') === 'true' ? ' chosen' : ''}`);
+    page.open('lib');
+    page.open('way');
+    all().at(-1)!.dispatchEvent(new globalThis.document.defaultView!.Event('click', { bubbles: true }));
+    const before = places();
+    assert.deepEqual(before, ['1 app', '2 lib', '3 util', '2 way', '3 util chosen']);
+    page.press('Edit judgment: CVE-2026-0001 in util');
+    page.choose('status', 'fixed');
+    page.save();
+    assert.deepEqual(places(), before);
+    page.click('button[data-role="undo"]');
+    assert.deepEqual(places(), before);
+  });
+});
+
 describe('the details of a vulnerability', () => {
   const REST = joins('v1', 'hasAssessmentFor', ['lib'], { type: 'security_CvssV3VulnAssessmentRelationship', security_score: 9.8, security_severity: 'critical', security_vectorString: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' });
   const details = (hash: string, extra: Partial<MountOptions> = {}) => open(documentOf(joins('v1', 'affects', ['lib', 'util'], AFFECTED), REST), VEX, { nav: fakeHistory(`#el=${encodeURIComponent(NS + hash)}`).host, ...extra });

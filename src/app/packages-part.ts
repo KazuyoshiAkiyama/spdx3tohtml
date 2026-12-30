@@ -117,25 +117,48 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     });
   }
 
+  // Opens the same places in the present version, and gives what finds one of them again. The elements keep their numbers, and the cards do not.
+  function reopen(): (path: string) => string | undefined {
+    const were = [...open].filter(([path]) => !isSearch(path)).sort(([a], [b]) => a.split('/').length - b.split('/').length), nodes = new Map(were.flatMap(([, { items }]) => items.map(({ card, node }) => [card, node] as const)));
+    const moved = new Map([[ROOTS, ROOTS], [OUTSIDE, OUTSIDE]]);
+    const find = (path: string): string | undefined => {
+      const cut = path.lastIndexOf('/'), list = moved.get(path.slice(0, cut)), node = nodes.get(Number(path.slice(cut + 1))), card = node === undefined ? null : cardOf(side, node);
+      return list !== undefined && open.get(list)?.items.some((item) => item.card === card) ? `${list}/${card}` : undefined;
+    };
+    open.clear();
+    const roots = ask(ROOTS, 0), [only] = roots.items;
+    open.set(ROOTS, roots);
+    if (were.length === 0 && roots.total === 1 && only) open.set(`/${only.card}`, ask(`/${only.card}`, 0));
+    for (const [path, { items }] of were) {
+      const now = moved.get(path) ?? find(path);
+      if (now === undefined) continue;
+      let list = ask(now, 0);
+      while (list.items.length < Math.min(items.length, list.total)) list = longer(now, list);
+      moved.set(path, now);
+      open.set(now, list);
+    }
+    return find;
+  }
+
   // The selected element of the page says which card is chosen.
   function settle(isOpening: boolean): void {
     const now = side.facts().version, { selected } = state.view();
+    let kept: string | undefined;
     if (now !== version) {
       version = now;
       facts = cardFacts(side);
-      open.clear();
-      const roots = ask(ROOTS, 0), [only] = roots.items;
-      open.set(ROOTS, roots);
-      if (roots.total === 1 && only) open.set(`/${only.card}`, ask(`/${only.card}`, 0));
+      const place = chosen?.path, find = reopen();
       leave();
+      kept = place === undefined ? undefined : find(place);
       impacts.settle();
       openSources();
     }
     const card = selected === null ? null : cardOf(side, selected);
     if (card === null) leave();
     else if (chosen?.item.card !== card) {
-      const way = pathTo(side, card);
-      openWay(listOf(way), way);
+      const [list, ...way] = kept?.split('/') ?? [];
+      if (list !== undefined && Number(way.at(-1)) === card) openWay(list, way.map(Number));
+      else openWay(listOf(pathTo(side, card)), pathTo(side, card));
     } else if (isOpening) {
       // The user can have closed a card above it.
       const [list, ...way] = chosen.path.split('/');
