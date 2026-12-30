@@ -82,7 +82,7 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
   host.append(container);
   const { droppedByKey } = moved;
   const graph = new MultiDirectedGraph<NodeAttributes, EdgeAttributes>();
-  const direction = directionOf(host);
+  let direction = directionOf(host);
   let positions: ReadonlyMap<string, Point> = new Map();
   let look = start;
   // Null until every node and edge has the look.
@@ -270,7 +270,9 @@ function stageOf(host: HTMLElement, elements: GraphElements, layout: string, sta
   const box = boxLayer(container, placed, choose, () => onSelect(null, 'background'), onBox, dragLayer);
 
   return {
-    elements, layout, direction, testProbes, fill, show,
+    elements, layout, testProbes, fill, show,
+    direction: () => direction,
+    keepLayout() { direction = directionOf(host); },
     open() {
       container.inert = false;
       container.classList.add('shown');
@@ -545,7 +547,7 @@ type Stage = ReturnType<typeof stageOf>;
 export const attachSigma: GraphAttach = (container, ...hooks): GraphBinding => {
   const moved: Moved = { droppedByKey: new Map(), reached: null }, [, , onDepthWheel] = hooks;
   let shown: Stage | null = null, pending: { stage: Stage; steps: Generator<void, void>; from: GraphView | undefined } | null = null;
-  const isFor = (stage: Stage | undefined | null, elements: GraphElements, layout: string): boolean => stage?.elements === elements && stage.layout === layout && stage.direction === directionOf(container);
+  const isFor = (stage: Stage | undefined | null, elements: GraphElements, layout: string): boolean => stage?.elements === elements && stage.layout === layout && stage.direction() === directionOf(container);
   const cancel = (): void => {
     pending?.stage.destroy();
     pending = null;
@@ -578,7 +580,11 @@ export const attachSigma: GraphAttach = (container, ...hooks): GraphBinding => {
       stage.open();
       for (const [name, value] of Object.entries(stage.testProbes)) Object.defineProperty(container, name, { value, configurable: true });
     },
-    cancel,
+    cancel() {
+      cancel();
+      // The place of the graph can have another shape now, and the former graph stays as it is.
+      shown?.keepLayout();
+    },
     *show(look) { if (shown) yield* shown.show(look); },
     center: (index) => shown?.center(index),
     setBoxSelect: (enabled) => shown?.setBoxSelect(enabled),
