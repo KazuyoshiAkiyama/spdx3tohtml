@@ -152,11 +152,10 @@ impl Tabs {
         found
     }
 
-    /// How many files a package contains.
-    pub fn file_count(&self, node: u32, seen: &mut Seen) -> u32 {
-        let members = self.contents(node, seen).into_iter();
-        let files = members.filter(|&member| self.kind(member).tab == FILES);
-        files.count() as u32
+    pub fn files(&self, node: u32, seen: &mut Seen) -> Vec<u32> {
+        let mut members = self.contents(node, seen);
+        members.retain(|&member| self.kind(member).tab == FILES);
+        members
     }
 
     pub fn dependencies(&self, node: u32) -> Vec<u32> {

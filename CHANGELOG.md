@@ -4,17 +4,19 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 
 ## 0.17.0 - 2026-12-30
 
-You can edit the judgments about vulnerabilities on the page, and a page can load its document from your server and save it there.
+You can edit the judgments about vulnerabilities on the page, and see the files of a package in the package tree. A page can load its document from your server and save it there.
 
 ### Added
 
 - **An adapter for your server.** `--adapter <file>` embeds a JavaScript file whose `load` and `save` functions get the document and store it. The page then shows **Save**, which Ctrl+S presses, and the mark **Not saved**. `--adapter-connect <source>` names each server that the page can reach. The page contains every text of the SPDX License List, for the documents that it will load, so it is 1.3 MB larger. The interface is part of the compatibility promise. [docs/adapter.md](docs/adapter.md) describes it and says how to keep your server safe. A page without the option still reaches no server.
 - **Edit a judgment.** In the details of a card of the package tree, or in the details of a vulnerability, change the status that a package has for a vulnerability. The fields follow the status: a justification or an impact statement if the package is not affected, and an action statement if it is affected. The colors, the range, and the impact from dependencies change at once, and **Undo** takes the judgment back. If the document has several judgments of the two with one status, the edit changes all of them. If their statuses differ, it changes the last one, which the page shows.
+- **Files in the package tree.** In the details of a card, press the number of files below a package to see their names. The list has a search field if there are more than 5, and **Go to row** leads to the row of a file. A source package has such a list too, if the document names its files.
 - **Make a judgment.** A vulnerability and a package that have no judgment can get one, also from a vulnerability that comes from a dependency.
 - **Edit a vulnerability.** The details panel edits the properties of a `security_Vulnerability`. You can add an external identifier, such as a CVE identifier, at any time.
 
 ### Changed
 
+- The details of a card show the sources in three lists: source code, patches, and other.
 - **Export JSON-LD** writes each judgment that you edit or make, as an element of the SPDX 3 Security profile. Its creation information then says that it was edited with spdx3tohtml. Statements of `--vex` files that you do not edit are still not written.
 - If you give the same `--vex` file again with the saved document, your judgment wins over the older statement. A statement that is newer than your judgment wins. With several files, the last statement about the two is the one that is compared. The row shows a conflict mark if the two differ.
 

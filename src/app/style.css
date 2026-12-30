@@ -1064,6 +1064,16 @@ header input[type="search"] {
 
 dialog[data-role="judgment-dialog"] textarea { min-height: 0; resize: vertical; }
 
+.card-files { flex: 1 1 100%; min-width: 0; }
+
+.card-files ul { margin-left: 12px; }
+
+[data-role="card-files-toggle"]::before { content: '▸ '; }
+
+[data-role="card-files-toggle"][aria-expanded="true"]::before { content: '▾ '; }
+
+.card-files input { display: block; width: calc(100% - 12px); margin: 4px 0 4px 12px; }
+
 .card-member-kind { max-width: 45%; overflow-wrap: anywhere; text-align: right; }
 
 .view-notice {

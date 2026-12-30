@@ -14,8 +14,9 @@ export interface CardList<T> { items: T[]; total: number }
 export interface CardFacts { cards: number; outside: number; idleRecipes: number; unusedSources: number }
 // Another card that a card depends on, or that depends on it, with the relationships between them. `scope` is '' for one without a scope, and `via` is as in `Child`.
 export interface Tie { node: number; name: string; version: string; via: string | null; kinds: { type: string; scope: string }[] }
-// `files` is how many files an installed package contains, and 0 in the other sections.
+// `files` is a count, and 0 for an element that is not a package.
 export interface Member { node: number; isInferred: boolean; files: number }
+export interface PackageFile { node: number; name: string }
 
 // The first question about a version makes its cards.
 function ask<T>(kernel: Kernel, name: string, args: readonly number[] = [], input?: string | readonly number[]): T {
@@ -57,6 +58,7 @@ export const cardsNamed = (kernel: Kernel, cards: readonly number[]): { node: nu
 // The shortest way from a root with both ends, or only the card if no root leads to it.
 export const pathTo = (kernel: Kernel, card: number): number[] => ask(kernel, 'path_to_card', [card]);
 export const sectionsOf = (kernel: Kernel, card: number): Record<Section, Member[]> => ask(kernel, 'card_sections', [card]);
+export const filesOf = (kernel: Kernel, node: number, query: string, from: number, count: number): CardList<PackageFile> => ask(kernel, 'package_files', [node, from, count], needle(query));
 // Those that only one split package causes come last.
 export const needsOf = (kernel: Kernel, card: number): Tie[] => ask(kernel, 'card_ties', [card, 0]);
 export const neededBy = (kernel: Kernel, card: number): Tie[] => ask(kernel, 'card_ties', [card, 1]);

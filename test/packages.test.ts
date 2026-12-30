@@ -166,9 +166,9 @@ describe('the package tree', () => {
     const page = open(SAMPLE, '#page=packages', { lang: 'ja' });
     page.choose('ssl');
     assert.equal(page.find('[data-role="packages-view"]').getAttribute('aria-label'), 'パッケージツリー');
-    assert.deepEqual(Object.keys(page.details()), ['依存先 2', '依存元 2', 'インストール 3', 'ビルド 1', 'ソース 1']);
+    assert.deepEqual(Object.keys(page.details()), ['依存先 2', '依存元 2', 'インストール 3', 'ビルド 1', 'ソース: その他 1']);
     page.click('button[data-lang="en"]');
-    assert.deepEqual([Object.keys(page.details()), page.tree().at(-1)], [['Depends on 2', 'Needed by 2', 'Installed 3', 'Build 1', 'Sources 1'], 'Packages not in the tree 1']);
+    assert.deepEqual([Object.keys(page.details()), page.tree().at(-1)], [['Depends on 2', 'Needed by 2', 'Installed 3', 'Build 1', 'Sources: other 1'], 'Packages not in the tree 1']);
   });
 });
 
@@ -177,7 +177,7 @@ describe('the details of a card', () => {
     const page = open();
     assert.match(page.find('[data-role="card-none"]').textContent!, /^Choose a card/);
     page.choose('ssl');
-    assert.deepEqual(page.details(), { 'Depends on 2': ['app', 'tests'], 'Needed by 2': ['app', 'image'], 'Installed 3': ['libssl3', 'ssl 3.5', 'ssl-ptest'], 'Build 1': ['ssl:do'], 'Sources 1': ['ssl.tar'] });
+    assert.deepEqual(page.details(), { 'Depends on 2': ['app', 'tests'], 'Needed by 2': ['app', 'image'], 'Installed 3': ['libssl3', 'ssl 3.5', 'ssl-ptest'], 'Build 1': ['ssl:do'], 'Sources: other 1': ['ssl.tar'] });
   });
 
   it('give 100 members at a time', () => {
@@ -232,14 +232,104 @@ describe('the details of a card', () => {
     assert.equal(globalThis.document.activeElement, page.root.querySelectorAll('button[data-role="card-tie-card"]')[5]);
   });
 
-  it('say how many files a package has, what a Build is, and where a source comes from', () => {
+  it('say what a Build is and where a source comes from', () => {
     const page = open(documentOf([
       packaged('a', { software_downloadLocation: 'https://a.example/a' }), packaged('a-dev'), packaged('src', { software_primaryPurpose: 'source', software_downloadLocation: 'https://a.example/a.tar' }), packaged('src2', { software_primaryPurpose: 'source', software_downloadLocation: 'NOASSERTION' }),
       { type: 'software_File', spdxId: 'urn:f1', name: 'f1' }, { type: 'software_File', spdxId: 'urn:f2', name: 'f2' }, joins('a', 'contains', 'f1', 'f2'),
       { type: 'build_Build', spdxId: 'urn:b', name: 'b', build_buildType: 'urn:make', build_buildStartTime: '2026-01-01T00:00:00Z', build_parameter: [{ type: 'DictionaryEntry', key: 'k', value: 'v' }] }, joins('b', 'hasOutput', 'a', 'a-dev'), joins('b', 'hasInput', 'src', 'src2'),
     ]), '#page=packages&el=urn%3Aa');
     const notes = Object.fromEntries([...page.root.querySelectorAll('[data-role="card-member"]')].map((line) => [line.querySelector('.card-member-name')!.firstChild!.textContent, line.querySelector('.card-member-note')?.textContent ?? null]));
-    assert.deepEqual(notes, { a: 'Files: 2', 'a-dev': null, b: 'urn:make\n2026-01-01T00:00:00Z\nParameters: 1', src: 'https://a.example/a.tar', src2: null });
+    assert.deepEqual([...page.root.querySelectorAll('[data-role="card-files-toggle"]')].map((toggle) => [toggle.textContent, toggle.getAttribute('aria-label')]), [['Files: 2', 'Files: 2, a']]);
+    assert.deepEqual(notes, { a: null, 'a-dev': null, b: 'urn:make\n2026-01-01T00:00:00Z\nParameters: 1', src: 'https://a.example/a.tar', src2: null });
+  });
+
+  describe('the files of a package', () => {
+    const many = Array.from({ length: 230 }, (_, at) => `usr/lib/${String(229 - at).padStart(3, '0')}.so`);
+    const graph = [packaged('app'), packaged('tiny'), packaged('src', { software_primaryPurpose: 'source' }), { type: 'build_Build', spdxId: 'urn:b', name: 'b' }, joins('b', 'hasOutput', 'app', 'tiny'), joins('b', 'hasInput', 'src'),
+      ...[...many, 'usr/bin/App', 'main.c', 'etc/tiny'].map((id) => ({ type: 'software_File', spdxId: `urn:${id}`, name: id })), joins('app', 'contains', ...many, 'usr/bin/App'), joins('src', 'contains', 'main.c'), joins('tiny', 'contains', 'etc/tiny')];
+    const openFiles = () => {
+      const page = open(documentOf(graph, 'app'), '#page=packages&el=urn%3Aapp'), listAt = (name: string): HTMLElement => page.root.querySelector<HTMLElement>(`[aria-label$=", ${name}"]`)!.parentElement!;
+      return {
+        page, listAt,
+        toggle: (name: string) => page.fire(listAt(name).querySelector('button')!, 'click'),
+        files: (name: string) => [...listAt(name).querySelectorAll('[data-role="card-file"] .card-member-name')].map((file) => file.textContent),
+        search: (value: string) => { const field = listAt('app').querySelector<HTMLInputElement>('input')!; field.value = value; page.fire(field, 'input'); return field; },
+      };
+    };
+
+    it('open below it by name, 100 at a time, and close', () => {
+      const { page, listAt, toggle, files } = openFiles();
+      assert.deepEqual(files('app'), []);
+      toggle('app');
+      assert.deepEqual([files('app').length, files('app').slice(0, 2), files('tiny')], [100, ['usr/bin/App', 'usr/lib/000.so'], []]);
+      page.click('button[data-role="card-files-more"]');
+      assert.equal(files('app').length, 200);
+      assert.equal(globalThis.document.activeElement, listAt('app').querySelectorAll('button[data-role="card-file-row"]')[100]);
+      page.click('button[data-role="card-files-more"]');
+      assert.deepEqual([files('app').length, page.root.querySelector('[data-role="card-files-more"]')], [231, null]);
+      toggle('app');
+      assert.deepEqual([files('app'), listAt('app').querySelector('button')!.getAttribute('aria-expanded')], [[], 'false']);
+    });
+
+    it('are searched by name in any case, and only in a list of more than 5', () => {
+      const { listAt, toggle, files, search } = openFiles();
+      toggle('app');
+      toggle('tiny');
+      assert.deepEqual([files('tiny'), listAt('tiny').querySelector('input')], [['etc/tiny'], null]);
+      const field = search(' BIN/app ');
+      assert.deepEqual([files('app'), field.isConnected], [['usr/bin/App'], true]);
+      search('nothing');
+      assert.match(listAt('app').textContent!, /No file matches the search$/);
+    });
+
+    it('open below a source that has some', () => {
+      const { toggle, files } = openFiles();
+      toggle('src');
+      assert.deepEqual(files('src'), ['main.c']);
+    });
+
+    it('open in each section that has the package, apart from each other', () => {
+      const page = open(documentOf([packaged('app'), packaged('dual'), { type: 'build_Build', spdxId: 'urn:b', name: 'b' }, joins('b', 'hasOutput', 'app'), joins('b', 'hasInput', 'dual'), joins('app', 'hasDistributionArtifact', 'dual'), { type: 'software_File', spdxId: 'urn:f', name: 'f' }, joins('dual', 'contains', 'f')], 'app'), '#page=packages&el=urn%3Aapp');
+      const files = (): number[] => ['sources', 'distribution'].map((section) => page.root.querySelectorAll(`[data-section="${section}"] [data-role="card-file"]`).length);
+      page.click('[data-section="sources"] button[data-role="card-files-toggle"]');
+      assert.deepEqual(files(), [1, 0]);
+      page.click('[data-section="distribution"] button[data-role="card-files-toggle"]');
+      assert.deepEqual(files(), [1, 1]);
+    });
+
+    it('keep the search field while a search is on, also when 5 files are left', () => {
+      const six = Array.from({ length: 6 }, (_, at) => `six${at}`);
+      const page = open(documentOf([packaged('app'), ...six.map((id) => ({ type: 'software_File', spdxId: `urn:${id}`, name: id })), joins('app', 'contains', ...six)], 'app'), '#page=packages&el=urn%3Aapp', { mode: 'edit' });
+      page.click('button[data-role="card-files-toggle"]');
+      const field = page.find<HTMLInputElement>('[data-role="card-files-search"]');
+      field.value = 'six5';
+      page.fire(field, 'input');
+      page.click('button[data-role="card-file-row"]');
+      page.click('button[data-role="delete-object"]');
+      page.click('button[data-role="confirm-yes"]');
+      page.click('button[data-role="packages-view"]');
+      page.choose('app');
+      assert.match(page.find('[data-role="card-files"]').textContent!, /^Files: 5/);
+      assert.equal(page.find<HTMLInputElement>('[data-role="card-files-search"]').value, 'six5');
+    });
+
+    it('lead to their row, and Back shows the same list again', () => {
+      const { page, toggle, files, search } = openFiles();
+      toggle('app');
+      search('00');
+      const before = files('app');
+      page.click('button[data-role="card-file-row"]');
+      assert.equal(page.root.querySelector(`${ROW}[aria-selected="true"] ${cellSelector('name')}`)?.textContent, 'usr/lib/000.so');
+      page.past.back();
+      assert.deepEqual([files('app'), page.find<HTMLInputElement>('[data-role="card-files-search"]').value], [before, '00']);
+    });
+  });
+
+  it('give the sources by their purpose, and packages before files', () => {
+    const inputs = [{ type: 'software_File', spdxId: 'urn:a.cfg', name: 'a.cfg', software_primaryPurpose: 'source' }, packaged('b.tar', { software_primaryPurpose: 'source' }), { type: 'software_File', spdxId: 'urn:c.patch', name: 'c.patch', software_primaryPurpose: 'patch' }, { type: 'software_File', spdxId: 'urn:d', name: 'd' }];
+    const page = open(documentOf([packaged('app'), { type: 'build_Build', spdxId: 'urn:b', name: 'b' }, joins('b', 'hasOutput', 'app'), joins('b', 'hasInput', 'a.cfg', 'b.tar', 'c.patch', 'd'), ...inputs], 'app'), '#page=packages&el=urn%3Aapp');
+    const { 'Sources: source code 2': code, 'Sources: patches 1': patches, 'Sources: other 1': other } = page.details();
+    assert.deepEqual([code, patches, other], [['b.tar', 'a.cfg'], ['c.patch'], ['d']]);
   });
 
   it('change without new rows in the tree', () => {
@@ -255,7 +345,7 @@ describe('the details of a card', () => {
     page.toggle('app');
     page.choose('ssl');
     const path = page.row('ssl').dataset['path'], steps = page.past.entries.length;
-    page.click('[data-section="sources"] button[data-role="card-member-row"]');
+    page.click('[data-section="otherSources"] button[data-role="card-member-row"]');
     assert.equal(page.shown(), 'table');
     assert.equal(page.root.querySelector(`${ROW}[aria-selected="true"] ${cellSelector('name')}`)?.textContent, 'ssl.tar');
     assert.equal(page.past.entries.length, steps + 1);

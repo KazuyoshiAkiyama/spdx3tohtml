@@ -2574,6 +2574,14 @@ async function packageTree(page, name, shotPrefix) {
   if (chosen.chosen !== wanted || chosen.details !== wanted) fail(`a click on ${wanted} does not show its details: ${JSON.stringify(chosen)}`);
   await audit(page, name, 'details of a card');
   await page.screenshot({ path: `${shotPrefix}-${name}-packages.png` });
+  const files = page.locator('[data-role="card-files-toggle"]').first();
+  if (await files.count() > 0) {
+    await files.focus();
+    await page.keyboard.press('Enter');
+    const opened = await files.evaluate((toggle) => ({ hasFocus: document.activeElement === toggle, files: toggle.parentElement.querySelectorAll('[data-role="card-file"]').length }));
+    if (!opened.hasFocus || opened.files === 0) fail(`Enter does not open the files of a package, or loses the focus: ${JSON.stringify(opened)}`);
+    await audit(page, name, 'files of a package');
+  }
   await page.locator('[data-role="card-member-row"]').first().focus();
   await page.keyboard.press('Enter');
   await waitForRender(page);

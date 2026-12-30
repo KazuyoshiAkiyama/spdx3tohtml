@@ -9,15 +9,16 @@ import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { str, type JsonObject } from '../model/json.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
+import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, filesOf, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
 
 const STEP = 100;
 const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
 const SECTIONS = Object.keys(SECTION_LABEL) as Section[];
 // The lists of the details. The first ones start with a few lines, so that the members of the card stay near the top.
 const FEW = 5;
-const FIRST_SHOWN = { needs: FEW, neededBy: FEW, vulnerabilities: FEW, reaching: FEW, installed: STEP, build: STEP, sources: STEP, distribution: STEP };
+const FIRST_SHOWN = { needs: FEW, neededBy: FEW, vulnerabilities: FEW, reaching: FEW, installed: STEP, build: STEP, sources: STEP, patches: STEP, otherSources: STEP, distribution: STEP };
 type Part = keyof typeof FIRST_SHOWN;
+type OpenFiles = Map<`${Section} ${number}`, { query: string; shown: number }>;
 // `name` is that of the member of the card that has the vulnerability.
 interface Vulnerability extends CardFlaw { name: string }
 
@@ -53,9 +54,9 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   let version = -1, facts: CardFacts, treeKey = '', detailsKey = '', wasShown = false;
   // The cards of each open place.
   const open = new Map<string, List>();
-  let chosen: { path: string; item: Item; members: Record<Section, Member[]>; ties: Record<'needs' | 'neededBy', Tie[]>; reaching: Reaching[]; shown: Record<Part, number> } | null = null;
+  let chosen: { path: string; item: Item; members: Record<Section, Member[]>; ties: Record<'needs' | 'neededBy', Tie[]>; reaching: Reaching[]; shown: Record<Part, number>; files: OpenFiles } | null = null;
   // How far the details of each element were open and scrolled, for the way back to them and after an edit.
-  const left = new Map<number, { shown: Record<Part, number>; top: number }>();
+  const left = new Map<number, { shown: Record<Part, number>; files: OpenFiles; top: number }>();
   let rows = new Map<string, HTMLElement>(), marked: HTMLElement | undefined;
 
   const listAbove = (path: string): string => path.slice(0, path.lastIndexOf('/')), cardAt = (path: string): number => Number(path.slice(path.lastIndexOf('/') + 1));
@@ -95,16 +96,16 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   }
 
   function leave(): void {
-    if (chosen) left.set(chosen.item.node, { shown: chosen.shown, top: detailsHost.scrollTop });
+    if (chosen) left.set(chosen.item.node, { shown: chosen.shown, files: chosen.files, top: detailsHost.scrollTop });
     chosen = null;
   }
 
   function choose(path: string, item: Item): void {
     leave();
-    const { shown, top } = left.get(item.node) ?? { shown: { ...FIRST_SHOWN }, top: 0 };
+    const { shown, files, top } = left.get(item.node) ?? { shown: { ...FIRST_SHOWN }, files: new Map(), top: 0 };
     page.afterDrawing(() => { detailsHost.scrollTop = top; });
     shown.vulnerabilities = Math.max(shown.vulnerabilities, impacts.of(item.card).findIndex(({ group, node }) => group === editor.lastJudged().group && node === editor.lastJudged().node) + 1);
-    chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, reaching: impacts.onlyFromBelow(item.card), shown };
+    chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, reaching: impacts.onlyFromBelow(item.card), shown, files };
   }
 
   // Opens the cards above a card. The way ends with the card.
@@ -340,11 +341,10 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     page.showView('table');
   });
 
-  // What a member has beside its name: its files, the type, the times and the parameters of a Build, or where a source comes from.
-  function memberNote(section: Section, element: JsonObject, files: number): string {
+  function memberNote(section: Section, element: JsonObject): string {
     const parameters = element['build_parameter'], count = Array.isArray(parameters) ? parameters.length : 0, location = section === 'sources' ? str(element, 'software_downloadLocation') : '';
     const times = [str(element, 'build_buildStartTime'), str(element, 'build_buildEndTime')].filter((time) => time !== '').join(' – ');
-    return [files > 0 ? say('memberFiles', { count: files }) : '', str(element, 'build_buildType'), times, count > 0 ? say('memberParameters', { count }) : '', location === 'NOASSERTION' ? '' : location].filter((part) => part !== '').join('\n');
+    return [str(element, 'build_buildType'), times, count > 0 ? say('memberParameters', { count }) : '', location === 'NOASSERTION' ? '' : location].filter((part) => part !== '').join('\n');
   }
 
   const memberRow = (section: Section) => ({ node, isInferred, files }: Member): HTMLElement => {
@@ -354,15 +354,81 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     go.dataset['node'] = String(node);
     go.setAttribute('aria-label', `${say('memberRow')}: ${name}`);
     const what = el(owner, 'span', { className: 'card-member-name', text: typeof version === 'string' ? `${name} ${version}` : name });
-    const note = memberNote(section, element, files);
+    const note = memberNote(section, element);
     if (note !== '') what.append(el(owner, 'span', { className: 'card-member-note', text: note }));
     made.append(
       what,
       el(owner, 'span', { className: 'card-member-kind', text: typeof purpose === 'string' ? purpose : primaryType(element).replace(/^.*_/, '') }),
       go,
+      ...(files > 0 ? [fileList(section, node, name, files)] : []),
     );
     return made;
   };
+
+  // A search draws only the list again, so the field keeps the focus.
+  function fileList(section: Section, node: number, name: string, count: number): HTMLElement {
+    const { files } = chosen!, key = `${section} ${node}` as const, label = say('memberFiles', { count });
+    const made = el(owner, 'div', { className: 'card-files', dataRole: 'card-files' }), body = el(owner, 'div'), search = el(owner, 'input', { dataRole: 'card-files-search' }), list = el(owner, 'ul'), message = el(owner, 'p');
+    const toggle = action(owner, 'card-files-toggle', label, () => {
+      if (!files.delete(key)) files.set(key, { query: '', shown: STEP });
+      draw();
+    }, 'link');
+    const more = action(owner, 'card-files-more', '', () => {
+      const from = list.children.length;
+      files.get(key)!.shown += STEP;
+      addFiles(STEP);
+      list.children[from]?.querySelector('button')?.focus();
+    }, 'link');
+    toggle.setAttribute('aria-label', `${label}, ${name}`);
+    message.setAttribute('role', 'status');
+    search.type = 'search';
+    search.placeholder = say('filesSearch');
+    search.setAttribute('aria-label', `${say('filesSearch')}: ${name}`);
+    search.addEventListener('input', () => {
+      files.set(key, { query: search.value, shown: STEP });
+      list.replaceChildren();
+      addFiles(STEP);
+    });
+    function addFiles(most: number): void {
+      const { items, total } = filesOf(side, node, files.get(key)!.query, list.children.length, most);
+      list.append(...items.map((file) => {
+        const line = el(owner, 'li', { dataRole: 'card-file' }), go = action(owner, 'card-file-row', say('memberRow'), () => showRow(file.node), 'link');
+        go.setAttribute('aria-label', `${say('memberRow')}: ${file.name}`);
+        line.append(el(owner, 'span', { className: 'card-member-name', text: file.name }), go);
+        return line;
+      }));
+      const left = total - list.children.length;
+      message.textContent = total === 0 ? say('filesNoMatch') : '';
+      more.textContent = say('cardsMore', { count: left });
+      if (left > 0) body.append(more);
+      else more.remove();
+    }
+    function draw(): void {
+      const open = files.get(key);
+      toggle.setAttribute('aria-expanded', String(open !== undefined));
+      list.replaceChildren();
+      body.replaceChildren(...(open ? [...(count > FEW || open.query !== '' ? [search] : []), list, message] : []));
+      if (!open) return;
+      search.value = open.query;
+      addFiles(open.shown);
+    }
+    made.append(toggle, body);
+    draw();
+    return made;
+  }
+
+  // A package without the purpose patch is source code, whatever else its purpose says.
+  function sourceLists(sources: readonly Member[]): Record<'sources' | 'patches' | 'otherSources', Member[]> {
+    const made: ReturnType<typeof sourceLists> = { sources: [], patches: [], otherSources: [] }, files: Member[] = [];
+    for (const member of sources) {
+      const element = elementAt(side, member.node), purpose = element['software_primaryPurpose'];
+      if (purpose === 'patch') made.patches.push(member);
+      else if (primaryType(element) === 'software_Package') made.sources.push(member);
+      else (purpose === 'source' ? files : made.otherSources).push(member);
+    }
+    made.sources.push(...files);
+    return made;
+  }
 
   const showCard = user((node: number) => {
     page.showInPackages(node);
@@ -450,7 +516,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     if (count < all.length) {
       made.append(action(owner, 'card-members-more', say('cardsMore', { count: all.length - count }), drawing(() => {
         shown[id] += STEP;
-        page.afterDrawing(() => detailsHost.querySelectorAll(`[data-section="${id}"] li`)[count]?.querySelector<HTMLElement>('button')?.focus());
+        page.afterDrawing(() => detailsHost.querySelectorAll(`[data-section="${id}"] > ul > li`)[count]?.querySelector<HTMLElement>('button')?.focus());
       }), 'link'));
     }
     return [made];
@@ -461,7 +527,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
       const isEmpty = facts.cards === 0 && selected === null;
       return detailsHost.replaceChildren(...(isEmpty ? [] : [el(owner, 'p', { dataRole: 'card-none', text: selected === null ? say('cardChoose') : say('cardAbsent', { name: displayName(elementAt(side, selected)) }) })]));
     }
-    const { item, members, ties, reaching } = chosen, isChosen = ({ flaw }: Reaching): boolean => flaw.group === impacts.chosen(), heading = el(owner, 'h2', { text: item.name });
+    const { item, members, ties, reaching } = chosen, lists = sourceLists(members.sources), isChosen = ({ flaw }: Reaching): boolean => flaw.group === impacts.chosen(), heading = el(owner, 'h2', { text: item.name });
     if (item.version !== '') heading.append(' ', el(owner, 'span', { className: 'card-version', text: item.version }));
     detailsHost.replaceChildren(
       heading,
@@ -471,7 +537,12 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
       ...part('vulnerabilities', 'tabVulnerabilities', vulnerabilities(item.card, members), vulnerabilityRow),
       ...part('reaching', 'sectionReaching', [...reaching].sort((a, b) => Number(isChosen(b)) - Number(isChosen(a))), reachingRow(item)),
       ...addJudgment(item),
-      ...SECTIONS.flatMap((section) => part(section, SECTION_LABEL[section], members[section], memberRow(section))),
+      ...part('installed', 'sectionInstalled', members.installed, memberRow('installed')),
+      ...part('build', 'sectionBuild', members.build, memberRow('build')),
+      ...part('sources', 'sectionSourceCode', lists.sources, memberRow('sources')),
+      ...part('patches', 'sectionPatches', lists.patches, memberRow('sources')),
+      ...part('otherSources', 'sectionOtherSources', lists.otherSources, memberRow('sources')),
+      ...part('distribution', 'sectionDistribution', members.distribution, memberRow('distribution')),
     );
   }
 

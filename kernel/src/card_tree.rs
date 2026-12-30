@@ -455,10 +455,7 @@ impl Cards {
                 |&Member {
                      node, is_inferred, ..
                  }| {
-                    let files = match section {
-                        INSTALLED => tabs.file_count(node, &mut seen),
-                        _ => 0,
-                    };
+                    let files = tabs.files(node, &mut seen).len();
                     format!(r#"{{"node":{node},"isInferred":{is_inferred},"files":{files}}}"#)
                 },
             );
@@ -693,6 +690,26 @@ extern "C" fn path_to_card(card: u32) {
 #[unsafe(no_mangle)]
 extern "C" fn card_sections(card: u32) {
     answer(|cards, tabs| cards.sections(tabs, card))
+}
+
+/// The input is the text, trimmed and in lower case.
+#[unsafe(no_mangle)]
+extern "C" fn package_files(node: u32, from: usize, count: usize) {
+    answer_input(|_, tabs, input| {
+        let text = str::from_utf8(input).expect("JS writes UTF-8");
+        let files = tabs.files(node, &mut Seen::new(tabs));
+        let files = files.into_iter().map(|file| (label(tabs, file), file));
+        let mut files =
+            Vec::from_iter(files.filter(|(name, _)| name.to_lowercase().contains(text)));
+        files.sort_unstable();
+        let shown = files
+            .iter()
+            .skip(from)
+            .take(count)
+            .map(|(name, file)| format!(r#"{{"node":{file},"name":{}}}"#, json_string(name)));
+        let shown = shown.collect::<Vec<_>>().join(",");
+        format!(r#"{{"items":[{shown}],"total":{}}}"#, files.len())
+    })
 }
 
 /// With 1 the cards that depend on the card, else those that it depends on.
