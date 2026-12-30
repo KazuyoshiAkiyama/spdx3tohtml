@@ -110,13 +110,18 @@ describe('the link of a git location', () => {
     'git+https://github.com/o/r.git@v1.2/x@y': 'https://github.com/o/r.git',
     'git+https://github.com/o/r.git#example1/content': 'https://github.com/o/r.git',
     'git+https://github.com/o/r': 'https://github.com/o/r',
-    [`git+https://git.example/@team/r.git@${HASH}#sub`]: 'https://git.example/@team/r.git',
-    [`git+http://git.example:8080/r.git#${HASH}`]: 'http://git.example:8080/r.git',
-    [`git+https://github.com.evil.example/o/r@${HASH}`]: 'https://github.com.evil.example/o/r',
+    [`git+https://gitlab.example/o/r.git@${HASH}`]: `https://gitlab.example/o/r/-/commit/${HASH}`,
+    [`git+https://git.kernel.org/pub/scm/fs/r.git@${HASH}`]: `https://git.kernel.org/pub/scm/fs/r.git/commit/?id=${HASH}`,
+    [`git+https://git.yoctoproject.org/r.git@${HASH}`]: `https://git.yoctoproject.org/r/commit/?id=${HASH}`,
+    [`git+https://git.example/@team/r.git@${HASH}#sub`]: `https://git.example/@team/r.git/commit/${HASH}`,
+    [`git+http://git.example:8080/r/#${HASH}`]: `http://git.example:8080/r/commit/${HASH}`,
+    [`git+https://github.com.evil.example/o/r@${HASH}`]: `https://github.com.evil.example/o/r/commit/${HASH}`,
+    'git+https://git.example/r.git@v1.2': 'https://git.example/r.git',
+    'git+https://git.example/r.git#sub': 'https://git.example/r.git',
     'git+https://git.example/?p=r.git@v1': 'https://git.example/?p=r.git',
   };
 
-  it('leads to the commit on a known host, and else to the repository, and keeps the text', () => {
+  it('leads to the commit if the location has its hash, and else to the repository, and keeps the text', () => {
     for (const [location, address] of Object.entries(LINKS)) {
       const page = open('software_downloadLocation', location), [link] = page.links(cellSelector('download'));
       assert.deepEqual([link?.textContent, link?.getAttribute('href')], [location, address]);

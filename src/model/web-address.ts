@@ -2,17 +2,17 @@ export const LINK_PROPERTIES: ReadonlySet<string> = new Set(['software_downloadL
 
 const WEB = /^https?:\/\/(?!\/)[^\s\\\p{Cc}\p{Cf}]+$/iu;
 
-// What stands between the repository and the hash of a commit. GitLab, Gitea and Forgejo take no tag or branch here.
+const GITLAB = '/-/commit/';
+// What stands between the repository, without .git, and the hash of a commit. GitLab, Gitea and Forgejo take no tag or branch here.
 const COMMIT_PATHS: ReadonlyMap<string, string> = new Map([
   ['github.com', '/commit/'],
-  ['gitlab.com', '/-/commit/'],
-  ['gitlab.freedesktop.org', '/-/commit/'],
-  ['gitlab.gnome.org', '/-/commit/'],
-  ['salsa.debian.org', '/-/commit/'],
+  ['salsa.debian.org', GITLAB],
   ['bitbucket.org', '/commits/'],
   ['codeberg.org', '/commit/'],
   ['gitea.com', '/commit/'],
   ['git.sr.ht', '/commit/'],
+  ['git.kernel.org', '.git/commit/?id='],
+  ['git.yoctoproject.org', '/commit/?id='],
   ['android.googlesource.com', '/+/'],
   ['chromium.googlesource.com', '/+/'],
 ]);
@@ -32,7 +32,10 @@ export function webAddress(value: string): string | null {
 
 function repositoryAddress(url: URL): string {
   const path = url.pathname + url.search, at = path.indexOf('@', 2);
-  const repository = url.origin + (at < 0 ? path : path.slice(0, at)), commitPath = COMMIT_PATHS.get(url.host);
+  const repository = url.origin + (at < 0 ? path : path.slice(0, at)), known = url.host.startsWith('gitlab.') ? GITLAB : COMMIT_PATHS.get(url.host);
   const [commit] = at < 0 ? /(?<=^#)[0-9a-f]{40}$/i.exec(url.hash) ?? [] : /^[0-9a-f]{7,64}$/i.exec(path.slice(at + 1)) ?? [];
-  return commitPath === undefined || commit === undefined || url.search !== '' ? repository : repository.replace(/(\.git)?\/?$/, '') + commitPath + commit.toLowerCase();
+  if (commit === undefined || url.search !== '') return repository;
+  // A guess for any other host. Some of them find the repository only with its .git.
+  const [end, commitPath] = known === undefined ? [/\/?$/, '/commit/'] : [/(\.git)?\/?$/, known];
+  return repository.replace(end, '') + commitPath + commit.toLowerCase();
 }
