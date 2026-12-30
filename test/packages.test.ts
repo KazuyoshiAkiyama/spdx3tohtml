@@ -767,3 +767,80 @@ describe('the colors of the vulnerabilities', () => {
     assert.equal(open().find('[data-role="impacts"]').hidden, true);
   });
 });
+
+describe('the package tree after an edit', () => {
+  const needs = (from: string, ...to: string[]): Item => ({ ...joins(from, 'dependsOn', ...to), spdxId: `urn:${from}-needs` });
+  function editable(graph: Item[], ...roots: string[]) {
+    const page = open(documentOf(graph, ...roots), '#page=packages', { mode: 'edit' }), select = (id: string): void => page.past.typed(`#el=urn:${id}`);
+    return {
+      ...page,
+      // The rows with the mark of each, and a * for the chosen one.
+      marks: (): string[] => page.rows().map((one, at) => page.tree()[at]! + one.querySelector('.card-mark')!.textContent + (one.getAttribute('aria-selected') === 'true' ? '*' : '')),
+      show: (): void => page.click('button[data-role="packages-view"]'),
+      undo: (): void => page.click('button[data-role="undo"]'),
+      remove(id: string): void {
+        select(id);
+        page.click('button[data-role="delete-object"]');
+        const yes = page.root.querySelector('dialog[open] [data-role="confirm-yes"]');
+        if (yes) page.fire(yes, 'click');
+      },
+      rename(id: string, name: string): void {
+        select(id);
+        const field = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]');
+        field.value = name;
+        page.fire(field, 'change');
+      },
+    };
+  }
+  const chain = ['r', 'a', 'b', 'u'].map((id) => packaged(id));
+
+  it('opens nothing below a card that a merge put below itself', () => {
+    const page = editable([...['root', 'A', 'B', 'C', 'D'].map((id) => packaged(id)), needs('root', 'A'), needs('A', 'B'), needs('B', 'C'), needs('C', 'D'), { type: 'build_Build', spdxId: 'urn:do', name: 'do' }, joins('do', 'hasOutput', 'A', 'C')], 'root');
+    page.remove('do');
+    page.show();
+    for (const name of ['A', 'B', 'C']) if (page.row(name).getAttribute('aria-expanded') === 'false') page.toggle(name);
+    assert.deepEqual(page.marks().map((line) => line.replace('*', '')), ['root▾', '>A▾', '>>B▾', '>>>C▾', '>>>>D·']);
+    page.undo();
+    const back = page.rows().findIndex((row) => row.querySelector('.card-mark')!.textContent === '↻');
+    assert.ok(back > 0);
+    assert.ok(Number(page.rows()[back + 1]?.getAttribute('aria-level') ?? 0) <= Number(page.rows()[back]!.getAttribute('aria-level')));
+  });
+
+  it('opens a root that became the only one, and leaves one closed that the user closed', () => {
+    const page = editable([...chain.slice(0, 3), needs('r', 'a'), needs('a', 'b')], 'r');
+    page.remove('r');
+    page.show();
+    assert.deepEqual(page.marks(), ['a▾', '>b·']);
+    page.undo();
+    assert.match(page.marks()[0]!, /^r▾/);
+    page.choose('r');
+    page.toggle('r');
+    page.rename('r', 'r2');
+    page.show();
+    assert.deepEqual(page.marks(), ['r2▸*']);
+  });
+
+  it('keeps the place of the chosen card below a card that the user closed', () => {
+    const page = editable([...chain, needs('r', 'a', 'b'), needs('a', 'u'), needs('b', 'u')], 'r');
+    page.toggle('b');
+    page.choose('u');
+    page.toggle('b');
+    page.rename('u', 'u2');
+    page.show();
+    assert.deepEqual(page.marks(), ['r▾', '>a▸', '>b▾', '>>u2·*']);
+  });
+
+  it('keeps the place and the branches of a card that a new name moves far down', () => {
+    const many = Array.from({ length: 150 }, (_, at) => `p${String(at).padStart(3, '0')}`);
+    const page = editable([...['r', 'a', 'b', 'kid', ...many].map((id) => packaged(id)), needs('r', 'a', 'b'), needs('a', 'p005'), needs('b', ...many), needs('p005', 'kid')], 'r');
+    page.toggle('b');
+    page.toggle('p005');
+    page.choose('p005');
+    page.rename('p005', 'zzz');
+    page.show();
+    const near = (): string[] => page.marks().filter((line) => !/p\d+·$/.test(line));
+    assert.deepEqual(near(), ['r▾', '>a▸', '>b▾', '>>zzz▾*', '>>>kid·']);
+    page.undo();
+    assert.deepEqual(near().slice(0, 5), ['r▾', '>a▸', '>b▾', '>>p005▾*', '>>>kid·']);
+  });
+});

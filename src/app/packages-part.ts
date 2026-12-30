@@ -58,25 +58,40 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   const left = new Map<number, { shown: Record<Part, number>; top: number }>();
   let rows = new Map<string, HTMLElement>(), marked: HTMLElement | undefined;
 
+  const listAbove = (path: string): string => path.slice(0, path.lastIndexOf('/')), cardAt = (path: string): number => Number(path.slice(path.lastIndexOf('/') + 1));
+  // Is the card of the place above it too?
+  const isBackAt = (path: string): boolean => `${listAbove(path)}/`.includes(`/${cardAt(path)}/`);
+  // An element of each card that the present version gave.
+  let nodeOfCard = new Map<number, number>();
+
   function ask(path: string, from: number): List {
-    if (path === ROOTS) return topCards(side, from, STEP);
-    if (path === OUTSIDE) return outsideCards(side, from, STEP);
-    if (isSearch(path)) return searchCards(side, path.slice(1), from, STEP);
-    return childrenOf(side, Number(path.slice(path.lastIndexOf('/') + 1)), from, STEP);
+    const list = path === ROOTS ? topCards(side, from, STEP)
+      : path === OUTSIDE ? outsideCards(side, from, STEP)
+      : isSearch(path) ? searchCards(side, path.slice(1), from, STEP)
+      : childrenOf(side, cardAt(path), from, STEP);
+    for (const { card, node } of list.items) nodeOfCard.set(card, node);
+    return list;
   }
   const longer = (path: string, { items }: List): List => {
     const { items: more, total } = ask(path, items.length);
     return { items: [...items, ...more], total };
   };
 
+  // The list of a place as far as a card of it. Undefined if the card is not there.
+  function load(path: string, card: number): { list: List; item: Item } | undefined {
+    for (let list = open.get(path) ?? ask(path, 0); ; list = longer(path, list)) {
+      const item = list.items.find((one) => one.card === card);
+      if (item && open.has(path)) open.set(path, list);
+      if (item) return { list, item };
+      if (list.items.length >= list.total) return undefined;
+    }
+  }
+
   // Opens a place as far as a card of it. Undefined if the card is not there.
   function reach(path: string, card: number): Item | undefined {
-    let list = open.get(path) ?? ask(path, 0);
-    const find = (): Item | undefined => list.items.find((item) => item.card === card);
-    while (!find() && list.items.length < list.total) list = longer(path, list);
-    const found = find();
-    if (found) open.set(path, list);
-    return found;
+    const found = load(path, card);
+    if (found) open.set(path, found.list);
+    return found?.item;
   }
 
   function leave(): void {
@@ -119,25 +134,33 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
 
   // Opens the same places in the present version, and gives what finds one of them again. The elements keep their numbers, and the cards do not.
   function reopen(): (path: string) => string | undefined {
-    const were = [...open].filter(([path]) => !isSearch(path)).sort(([a], [b]) => a.split('/').length - b.split('/').length), nodes = new Map(were.flatMap(([, { items }]) => items.map(({ card, node }) => [card, node] as const)));
-    const moved = new Map([[ROOTS, ROOTS], [OUTSIDE, OUTSIDE]]);
-    const find = (path: string): string | undefined => {
-      const cut = path.lastIndexOf('/'), list = moved.get(path.slice(0, cut)), node = nodes.get(Number(path.slice(cut + 1))), card = node === undefined ? null : cardOf(side, node);
-      return list !== undefined && open.get(list)?.items.some((item) => item.card === card) ? `${list}/${card}` : undefined;
+    const were = [...open].filter(([path]) => !isSearch(path)).sort(([a], [b]) => a.split('/').length - b.split('/').length), before = open.get(ROOTS), nodes = nodeOfCard;
+    const places = new Map<string, string | undefined>([[ROOTS, ROOTS], [OUTSIDE, OUTSIDE]]), cardNow = (card: number): number | null => { const node = nodes.get(card); return node === undefined ? null : cardOf(side, node); };
+    const placeOf = (path: string): string | undefined => {
+      const unknown: string[] = [];
+      let known = path;
+      for (; !places.has(known); known = listAbove(known)) unknown.push(known);
+      let place = places.get(known);
+      for (const old of unknown.reverse()) {
+        const card = cardNow(cardAt(old));
+        place = place !== undefined && card !== null && !isBackAt(place) && load(place, card) ? `${place}/${card}` : undefined;
+        places.set(old, place);
+      }
+      return place;
     };
     open.clear();
-    const roots = ask(ROOTS, 0), [only] = roots.items;
+    nodeOfCard = new Map();
+    const roots = ask(ROOTS, 0), [only] = roots.items, [first] = before?.items ?? [];
     open.set(ROOTS, roots);
-    if (were.length === 0 && roots.total === 1 && only) open.set(`/${only.card}`, ask(`/${only.card}`, 0));
+    if (roots.total === 1 && only && !(before?.total === 1 && first && cardNow(first.card) === only.card)) open.set(`${ROOTS}/${only.card}`, ask(`${ROOTS}/${only.card}`, 0));
     for (const [path, { items }] of were) {
-      const now = moved.get(path) ?? find(path);
-      if (now === undefined) continue;
-      let list = ask(now, 0);
-      while (list.items.length < Math.min(items.length, list.total)) list = longer(now, list);
-      moved.set(path, now);
-      open.set(now, list);
+      const place = placeOf(path);
+      if (place === undefined || isBackAt(place)) continue;
+      let list = open.get(place) ?? ask(place, 0);
+      while (list.items.length < Math.min(items.length, list.total)) list = longer(place, list);
+      open.set(place, list);
     }
-    return find;
+    return placeOf;
   }
 
   // The selected element of the page says which card is chosen.
@@ -224,7 +247,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   const toggled = (path: string) => redrawing(() => { if (!open.delete(path)) open.set(path, ask(path, 0)); });
 
   function cardRow(list: string, item: Item, place: Pick<RowParts, 'level' | 'size' | 'at'>): HTMLElement {
-    const path = `${list}/${item.card}`, isFound = isSearch(list), isBack = !isFound && `${list}/`.includes(`/${item.card}/`);
+    const path = `${list}/${item.card}`, isFound = isSearch(list), isBack = !isFound && isBackAt(path);
     const canOpen = !isFound && !isBack && item.children > 0;
     const box = el(owner, 'span', { className: 'card' }), counts = SECTIONS.filter((section) => item.sections[section] > 0).map((section) => `${say(SECTION_LABEL[section])} ${item.sections[section]}`);
     if (item.isInferred) box.dataset['inferred'] = 'true';
