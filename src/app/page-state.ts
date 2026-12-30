@@ -63,7 +63,7 @@ export type PageState = ReturnType<typeof pageState>;
 export function pageState(side: Kernel, { refused, edited, selectionChanges, selected, popup, showPopup }: StateHooks) {
   let view = START;
   type Step = { view: View; version: number; popup: PopupContent };
-  let past: Step[] = [], future: Step[] = [], isQuiet = false;
+  let past: Step[] = [], future: Step[] = [], isQuiet = false, edits = 0;
   const now = (): Step => ({ view, version: side.facts().version, popup: popup() });
   const record = (before: Step): void => {
     if (isQuiet) return;
@@ -128,17 +128,18 @@ export function pageState(side: Kernel, { refused, edited, selectionChanges, sel
         return null;
       }
       if (hasChanged(result)) {
+        edits += 1;
         record(before);
         show({ selectedRow: null });
         edited();
       }
       return result;
     },
-    // The way back says false after an edit, which stays.
+    // The way back says false after an edit, also one that was undone: the version is the former one again, but the steps to redo are others.
     wayBack(): () => boolean {
-      const saved = now(), steps = [past, future] as const;
+      const saved = now(), steps = [past, future] as const, editsBefore = edits;
       return () => {
-        if (side.facts().version !== saved.version) return false;
+        if (edits !== editsBefore || side.facts().version !== saved.version) return false;
         ({ view } = saved);
         [past, future] = steps;
         showPopup(saved.popup);

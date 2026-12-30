@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { it, type TestContext } from 'node:test';
 import type { GraphBinding } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
+import { graphOf } from '../src/model/document.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { open, SAMPLE } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
@@ -96,4 +97,23 @@ it('the table opens while the graph is drawn, and the drawing is not lost', asyn
   await page.drawn();
   assert.ok(page.shown());
   assert.equal(page.canceled(), 0);
+});
+
+it('Cancel keeps an edit that was undone during the drawing, for a redo', async (t) => {
+  const page = slowPage(t, { mode: 'edit' }), add = '[data-role="palette-type"][data-type="software_Package"]';
+  page.slow(false);
+  await page.drawn();
+  page.click(add);
+  page.click('[data-role="undo"]');
+  await page.drawn();
+  page.slow(true);
+  page.click(add);
+  const added = graphOf(page.mounted.getDocument()).length;
+  page.click('[data-role="undo"]');
+  await page.asked();
+  page.click('[data-role="graph-cancel"]');
+  page.slow(false);
+  page.click('[data-role="redo"]');
+  await page.drawn();
+  assert.equal(graphOf(page.mounted.getDocument()).length, added);
 });
