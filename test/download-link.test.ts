@@ -116,6 +116,8 @@ describe('the link of a git location', () => {
     [`git+https://gerrit.automotivelinux.org/gerrit/src/r.git@${HASH}`]: `https://git.automotivelinux.org/src/r/commit/?id=${HASH}`,
     'git+https://gerrit.automotivelinux.org/gerrit/src/r.git@trout': 'https://git.automotivelinux.org/src/r',
     [`git+https://git.savannah.gnu.org/git/r.git@${HASH}`]: `https://git.savannah.gnu.org/cgit/r.git/commit/?id=${HASH}`,
+    [`git+https://git.kernel.org/pub/scm/fs/r@${HASH}`]: `https://git.kernel.org/pub/scm/fs/r.git/commit/?id=${HASH}`,
+    [`git+http://user@gerrit.automotivelinux.org/gerrit/src/r@${HASH}`]: `https://git.automotivelinux.org/src/r/commit/?id=${HASH}`,
     'git+https://git.kernel.org/pub/scm/fs/r.git@v1.2': 'https://git.kernel.org/pub/scm/fs/r.git',
     [`git+https://git.yoctoproject.org/r.git@${HASH}`]: `https://git.yoctoproject.org/r/commit/?id=${HASH}`,
     [`git+https://git.example/@team/r.git@${HASH}#sub`]: `https://git.example/@team/r.git/commit/${HASH}`,

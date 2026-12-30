@@ -3,10 +3,10 @@ export const LINK_PROPERTIES: ReadonlySet<string> = new Set(['software_downloadL
 const WEB = /^https?:\/\/(?!\/)[^\s\\\p{Cc}\p{Cf}]+$/iu;
 
 const GITLAB = '/-/commit/';
-// These servers have no pages at the clone address, but at another one.
+// The clone address of these servers shows no pages.
 const PAGES: readonly (readonly [clone: RegExp, page: string])[] = [
-  [/^https:\/\/gerrit\.automotivelinux\.org\/gerrit\//i, 'https://git.automotivelinux.org/'],
-  [/^https:\/\/git\.savannah\.gnu\.org\/git\//i, 'https://git.savannah.gnu.org/cgit/'],
+  [/^https?:\/\/(?:[^/@]*@)?gerrit\.automotivelinux\.org\/gerrit\//i, 'https://git.automotivelinux.org/'],
+  [/^https?:\/\/(?:[^/@]*@)?git\.savannah\.gnu\.org\/git\//i, 'https://git.savannah.gnu.org/cgit/'],
 ];
 // What stands between the repository and the hash of a commit. GitLab, Gitea and Forgejo take no tag or branch here.
 const COMMIT_PATHS: ReadonlyMap<string, string> = new Map([
@@ -26,6 +26,8 @@ const COMMIT_PATHS: ReadonlyMap<string, string> = new Map([
   ['go.googlesource.com', '/+/'],
 ]);
 
+const NEEDS_GIT: ReadonlySet<string> = new Set(['git.kernel.org', 'git.savannah.gnu.org']);
+
 // The address to open, or null for a text that is not an absolute http, https,
 // git+http or git+https URL.
 export function webAddress(value: string): string | null {
@@ -41,8 +43,9 @@ export function webAddress(value: string): string | null {
 function repositoryAddress(url: URL): string {
   const path = url.pathname + url.search, at = path.indexOf('@', 2), known = url.host.startsWith('gitlab.') ? GITLAB : COMMIT_PATHS.get(url.host);
   const [commit] = at < 0 ? /(?<=^#)[0-9a-f]{40}$/i.exec(url.hash) ?? [] : /^[0-9a-f]{7,64}$/i.exec(path.slice(at + 1)) ?? [];
-  // These and some hosts that are not listed find the repository only with its .git.
-  const end = known === undefined || ['git.kernel.org', 'git.savannah.gnu.org'].includes(url.host) ? /\/?$/ : /(\.git)?\/?$/;
-  const repository = url.origin + (at < 0 ? path : path.slice(0, at)).replace(end, '');
-  return commit === undefined || url.search !== '' || url.pathname === '/' ? repository : repository + (known ?? '/commit/') + commit.toLowerCase();
+  if (path === '/') return url.origin;
+  // Some hosts that are not listed find the repository only with its .git, so it stays there.
+  const end = known === undefined ? /\/?$/ : /(\.git)?\/?$/;
+  const repository = url.origin + (at < 0 ? path : path.slice(0, at)).replace(end, NEEDS_GIT.has(url.host) ? '.git' : '');
+  return commit === undefined || url.search !== '' ? repository : repository + (known ?? '/commit/') + commit.toLowerCase();
 }
