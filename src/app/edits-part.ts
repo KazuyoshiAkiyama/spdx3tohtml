@@ -71,7 +71,9 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
   const rootDialog = buildRootDialog(document, lang);
   const confirmDialog = buildQuestionDialog(document, lang, { dialog: 'confirm-dialog', text: 'confirm-text', no: 'confirm-cancel', yes: 'confirm-yes' }, deleteQuestion(() => '', () => '', () => {}));
 
+  let lastJudged = { group: '', node: -1 };
   const save = drawing((group: string, node: number, judgment: Judgment) => {
+    lastJudged = { group, node };
     if (state.edit(() => edits.judge(group, node, judgment), () => true) !== null) page.report(null);
   });
 
@@ -215,6 +217,8 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     clips,
     connect,
     judge, judgeChosenVulnerability, judgeInChosenPackage,
+    // The package tree keeps its row shown where the new severity puts it.
+    lastJudged: () => lastJudged,
     // The element from which the graph offers a connection.
     connectSource(): number | null {
       const { selected } = state.view();

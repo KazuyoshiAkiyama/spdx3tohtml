@@ -215,6 +215,15 @@ describe('the judgment of a row in the package tree', () => {
     page.save();
     assert.equal(page.of('card-vulnerability').at(-1), 'CVE-2026-1000 fixed');
   });
+
+  it('shows a new row that comes after the first ones of the list', () => {
+    const many = Array.from({ length: 6 }, (_, at) => [vulnerability(`w${at}`, `CVE-2026-100${at}`), joins(`w${at}`, 'affects', ['lib'], AFFECTED)]).flat(), page = open(documentOf(...many));
+    page.card('lib');
+    page.press('Add judgment: lib');
+    page.choose('choice', 'CVE-2026-0001');
+    page.save();
+    assert.equal(page.of('card-vulnerability').at(-1), 'CVE-2026-0001 under_investigation');
+  });
 });
 
 describe('the details of a vulnerability', () => {

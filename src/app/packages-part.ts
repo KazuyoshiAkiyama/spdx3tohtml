@@ -9,7 +9,7 @@ import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { str, type JsonObject } from '../model/json.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, NONE, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
+import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
 
 const STEP = 100;
 const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
@@ -41,7 +41,7 @@ interface RowParts {
   toggle?: (() => void) | undefined;
 }
 
-export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<EditsPart, 'judge' | 'judgeChosenVulnerability'>) {
+export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<EditsPart, 'judge' | 'judgeChosenVulnerability' | 'lastJudged'>) {
   const { side, edits, state, user, drawing } = page, owner = host.ownerDocument;
   const treeHost = el(owner, 'div', { className: 'cards', dataRole: 'cards' }), detailsHost = el(owner, 'div', { className: 'card-details', dataRole: 'card-details' });
   const impactHost = el(owner, 'div', { className: 'impacts', dataRole: 'impacts' }), treeSide = el(owner, 'div', { className: 'cards-side' });
@@ -54,8 +54,6 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   // The cards of each open place.
   const open = new Map<string, List>();
   let chosen: { path: string; item: Item; members: Record<Section, Member[]>; ties: Record<'needs' | 'neededBy', Tie[]>; reaching: Reaching[]; shown: Record<Part, number> } | null = null;
-  // Its row stays shown where its new severity puts it.
-  let lastJudged = { group: '', node: NONE };
   // How far the details of each element were open and scrolled, for the way back to them and after an edit.
   const left = new Map<number, { shown: Record<Part, number>; top: number }>();
   let rows = new Map<string, HTMLElement>(), marked: HTMLElement | undefined;
@@ -90,7 +88,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     leave();
     const { shown, top } = left.get(item.node) ?? { shown: { ...FIRST_SHOWN }, top: 0 };
     page.afterDrawing(() => { detailsHost.scrollTop = top; });
-    shown.vulnerabilities = Math.max(shown.vulnerabilities, impacts.of(item.card).findIndex(({ group, node }) => group === lastJudged.group && node === lastJudged.node) + 1);
+    shown.vulnerabilities = Math.max(shown.vulnerabilities, impacts.of(item.card).findIndex(({ group, node }) => group === editor.lastJudged().group && node === editor.lastJudged().node) + 1);
     chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, reaching: impacts.onlyFromBelow(item.card), shown };
   }
 
@@ -358,10 +356,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   const canEdit = (): boolean => page.screen().mode.kind !== 'viewOnly';
   function judgeButton(group: string, label: string, node: number, name: string): HTMLElement[] {
     if (!canEdit() || !edits.canJudge(group, node)) return [];
-    const words = say(edits.given().flaws.get(node)?.some((flaw) => flaw.group === group) ? 'judge' : 'addJudgment'), made = action(owner, 'card-judge', words, drawing(() => {
-      lastJudged = { group, node };
-      editor.judge(group, node);
-    }), 'link');
+    const words = say(edits.given().flaws.get(node)?.some((flaw) => flaw.group === group) ? 'judge' : 'addJudgment'), made = action(owner, 'card-judge', words, drawing(() => editor.judge(group, node)), 'link');
     made.dataset['key'] = `${node} ${group}`;
     made.setAttribute('aria-label', `${words}: ${say('judgmentTitle', { vulnerability: label, name })}`);
     return [made];
