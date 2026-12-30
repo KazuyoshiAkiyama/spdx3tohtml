@@ -243,6 +243,8 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     // After an edit there is no way back, because the shown graph is of the former document.
     if (goBack?.()) return;
     canceledQuestion = asked();
+    counts = '';
+    hosts.legendHost.replaceChildren();
     pendingView = binding?.view() ?? null;
     binding?.destroy();
     binding = null;

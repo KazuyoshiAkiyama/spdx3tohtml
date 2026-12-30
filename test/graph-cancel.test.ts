@@ -51,7 +51,7 @@ it('Cancel goes back to the graph before, with its undo, also after several chan
   page.search('firmware');
   await page.asked();
   assert.ok(page.isDrawing());
-  assert.match(page.find('[data-role="graph-drawing"] [role="status"]').textContent ?? '', /Drawing the graph/);
+  assert.match(page.find('[data-role="graph-status"]').textContent ?? '', /Drawing the graph/);
   assert.equal(page.shown(), before);
   page.click('[data-role="graph-cancel"]');
   await page.drawn();
@@ -88,6 +88,7 @@ it('Cancel after an edit keeps the edit', async (t) => {
   page.click('[data-role="graph-cancel"]');
   await page.asked();
   assert.ok(isEdited());
+  assert.deepEqual([page.counts(), page.find('[data-role="legend"]').textContent], ['', '']);
   assert.ok(page.root.querySelector('[data-role="draw-graph"]'));
 });
 

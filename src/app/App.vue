@@ -395,8 +395,9 @@ onMounted(() => {
             <HostElement ref="popupHostRef" class="popup-host" />
             <HostElement ref="legendHostRef" class="legend-host" data-role="legend" />
             <HostElement ref="emptyHostRef" class="empty-host" />
+            <span class="sr-only" role="status" data-role="graph-status">{{ isDrawing ? t('graphDrawing') : '' }}</span>
             <div class="drawing-bar" data-role="graph-drawing" :hidden="!isDrawing">
-              <span role="status">{{ isDrawing ? t('graphDrawing') : '' }}</span>
+              <span aria-hidden="true">{{ t('graphDrawing') }}</span>
               <button type="button" class="action" data-role="graph-cancel" @click="props.commands.cancelGraph()">{{ t('cancel') }}</button>
             </div>
             <HostElement ref="depthHostRef" class="depth-host" />
