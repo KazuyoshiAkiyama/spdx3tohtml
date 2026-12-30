@@ -357,7 +357,7 @@ These are the exit criteria.
 
 The owner added this part on 2026-12-14, and `software_homePage` on 2026-12-30. A `software_downloadLocation` or a `software_homePage` that is an absolute `http` or `https` URL is a link in the table and in the details panel. Any other value, such as `NOASSERTION` or a `git+ssh` location, stays plain text.
 
-Since 2026-12-30, a `git+https` or `git+http` location is a link too. It leads to the page of the commit if it has the hash of one, and otherwise to the repository. `src/model/web-address.ts` lists the hosts whose addresses were checked. For any other host the address is a guess, `/commit/` and the hash.
+Since 2026-12-30, a `git+https` or `git+http` location is a link too. It leads to the page of the commit if it has the hash of one, and otherwise to the repository. `src/model/web-address.ts` lists the hosts whose addresses were checked. A host whose name starts with `gitlab.` gets the address of GitLab. For any other host the address is a guess, `/commit/` and the hash.
 
 The link opens in a new tab, and the target page gets neither a referrer nor access to this page.
 

@@ -112,6 +112,7 @@ describe('the link of a git location', () => {
     'git+https://github.com/o/r': 'https://github.com/o/r',
     [`git+https://gitlab.example/o/r.git@${HASH}`]: `https://gitlab.example/o/r/-/commit/${HASH}`,
     [`git+https://git.kernel.org/pub/scm/fs/r.git@${HASH}`]: `https://git.kernel.org/pub/scm/fs/r.git/commit/?id=${HASH}`,
+    [`git+https://git.kernel.org#${HASH}`]: 'https://git.kernel.org/',
     [`git+https://git.yoctoproject.org/r.git@${HASH}`]: `https://git.yoctoproject.org/r/commit/?id=${HASH}`,
     [`git+https://git.example/@team/r.git@${HASH}#sub`]: `https://git.example/@team/r.git/commit/${HASH}`,
     [`git+http://git.example:8080/r/#${HASH}`]: `http://git.example:8080/r/commit/${HASH}`,

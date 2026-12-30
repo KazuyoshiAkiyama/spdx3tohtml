@@ -34,8 +34,7 @@ function repositoryAddress(url: URL): string {
   const path = url.pathname + url.search, at = path.indexOf('@', 2);
   const repository = url.origin + (at < 0 ? path : path.slice(0, at)), known = url.host.startsWith('gitlab.') ? GITLAB : COMMIT_PATHS.get(url.host);
   const [commit] = at < 0 ? /(?<=^#)[0-9a-f]{40}$/i.exec(url.hash) ?? [] : /^[0-9a-f]{7,64}$/i.exec(path.slice(at + 1)) ?? [];
-  if (commit === undefined || url.search !== '') return repository;
-  // A guess for any other host. Some of them find the repository only with its .git.
-  const [end, commitPath] = known === undefined ? [/\/?$/, '/commit/'] : [/(\.git)?\/?$/, known];
-  return repository.replace(end, '') + commitPath + commit.toLowerCase();
+  if (commit === undefined || url.search !== '' || url.pathname === '/') return repository;
+  // Some hosts find the repository only with its .git.
+  return repository.replace(known === undefined ? /\/?$/ : /(\.git)?\/?$/, '') + (known ?? '/commit/') + commit.toLowerCase();
 }
