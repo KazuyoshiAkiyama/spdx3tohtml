@@ -10,6 +10,7 @@ use crate::state::{weights_of, with, words_of};
 use crate::tabs::{End, Fact, Property, Tabs, join};
 use spdx3_rs::{LinkKey, json_string};
 use std::cell::Cell;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// How many steps the search for the contents of the roots can take more than once.
@@ -692,6 +693,33 @@ extern "C" fn card_sections(card: u32) {
     answer(|cards, tabs| cards.sections(tabs, card))
 }
 
+/// The order of the code points, but a run of digits counts as one number, so that `lib2` comes before `lib10`.
+fn numeric_order(a: &str, b: &str) -> Ordering {
+    let number = |text: &[u8]| text.iter().take_while(|byte| byte.is_ascii_digit()).count();
+    let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
+    loop {
+        let (in_a, in_b) = (number(a), number(b));
+        if in_a > 0 && in_b > 0 {
+            let [left, right] = [&a[..in_a], &b[..in_b]].map(|digits| {
+                let zeros = digits.iter().take_while(|&&digit| digit == b'0').count();
+                &digits[zeros..]
+            });
+            let order = left.len().cmp(&right.len()).then_with(|| left.cmp(right));
+            if order.is_ne() {
+                return order;
+            }
+            (a, b) = (&a[in_a..], &b[in_b..]);
+            continue;
+        }
+        match (a.split_first(), b.split_first()) {
+            (Some((left, rest_a)), Some((right, rest_b))) if left == right => {
+                (a, b) = (rest_a, rest_b);
+            }
+            _ => return a.cmp(b),
+        }
+    }
+}
+
 /// The input is the text, trimmed and in lower case.
 #[unsafe(no_mangle)]
 extern "C" fn package_files(node: u32, from: usize, count: usize) {
@@ -701,7 +729,7 @@ extern "C" fn package_files(node: u32, from: usize, count: usize) {
         let files = files.into_iter().map(|file| (label(tabs, file), file));
         let mut files =
             Vec::from_iter(files.filter(|(name, _)| name.to_lowercase().contains(text)));
-        files.sort_unstable();
+        files.sort_unstable_by(|a, b| numeric_order(&a.0, &b.0).then_with(|| a.cmp(b)));
         let shown = files
             .iter()
             .skip(from)

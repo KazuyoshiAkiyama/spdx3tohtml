@@ -282,6 +282,13 @@ describe('the details of a card', () => {
       assert.match(listAt('app').textContent!, /No file matches the search$/);
     });
 
+    it('have the order of the numbers in their names', () => {
+      const names = ['lib2.so', 'lib10.so', 'lib10.so.1.9', 'lib10.so.1.10', 'lib010a', 'libc', 'x1', 'x01b', 'x99999999999999999999', 'x100000000000000000000'], given = [...names].reverse();
+      const page = open(documentOf([packaged('app'), ...given.map((name, at) => ({ type: 'software_File', spdxId: `urn:f${at}`, name })), joins('app', 'contains', ...given.map((_, at) => `f${at}`))], 'app'), '#page=packages&el=urn%3Aapp');
+      page.click('button[data-role="card-files-toggle"]');
+      assert.deepEqual([...page.root.querySelectorAll('[data-role="card-file"] .card-member-name')].map((file) => file.textContent), names);
+    });
+
     it('open below a source that has some', () => {
       const { toggle, files } = openFiles();
       toggle('src');
