@@ -89,7 +89,7 @@ Hashes and verification codes are exported as they were read. `spdx3tohtml rehas
 
 ## Examples
 
-The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) has a page for each sample below. The workflow [Pages](.github/workflows/pages.yml) writes the pages from `main` and puts them on the branch `gh-pages`.
+The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) has a page for each sample below. The workflow [Pages](.github/workflows/pages.yml) writes the pages from `main` and publishes them.
 
 [examples/licence-review.yaml](examples/licence-review.yaml) is a column configuration for a license review. It keeps the columns that a reviewer reads, in the order of the review. The copyright statement wraps, the identifiers are in monospace, and `software_sourceInfo` is a column, although the default table does not show that property. [One page of the demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/yocto-like-sample.licence-review.en.html) is the Yocto-like sample written with it. Compare it with [the page without it](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/yocto-like-sample.en.html).
 

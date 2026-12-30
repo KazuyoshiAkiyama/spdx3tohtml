@@ -6,16 +6,21 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: gh-pages
+  group: pages
   cancel-in-progress: true
 
 jobs:
   examples:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,4 +40,13 @@ jobs:
           curl --fail --silent --show-error --retry 3 --speed-limit 1000 --speed-time 60 -o "$document" https://download.automotivelinux.org/AGL/release/vimba/22.0.1/qemux86-64/deploy/images/qemux86-64/agl-ivi-demo-flutter-qemux86-64.spdx.json
           node dist/cli.js "$document" -o "$RUNNER_TEMP/adapter-sample.html"
           gzip -9n "$document"
-      - run: bash scripts/publish-examples.sh
+      - name: Put the site together
+        run: |
+          mkdir site
+          cp -R LICENSE examples site/
+          echo '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>spdx3tohtml examples</title><meta http-equiv="refresh" content="0; url=examples/"><a href="examples/">spdx3tohtml examples</a></html>' > site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

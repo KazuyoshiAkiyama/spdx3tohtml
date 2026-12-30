@@ -386,7 +386,7 @@ The process of the page used up to 585 MiB of memory. No real phone was measured
 
 A browser cannot fetch the document from the server of its publisher, because the server sends no `Access-Control-Allow-Origin` header. Therefore a copy lies on GitHub Pages beside the sample page. An adapter author has the same general answer, which is to put the page and the data on one origin.
 
-The document is not committed. The workflow [Pages](../.github/workflows/pages.yml) fetches it from its release address each time it publishes.
+No branch contains the document. The workflow [Pages](../.github/workflows/pages.yml) fetches it from its release address each time it publishes.
 
 Automotive Grade Linux keeps a snapshot of its main branch for about a week, and a release for longer. It later moves a release to its archive, where the address is different. Such an address can answer with an HTML page and without an error. Therefore the workflow converts the document once, and an HTML page or a damaged file stops the publication. Somebody then sets the new address.
 

@@ -89,7 +89,7 @@
     { "match": "scripts/{model-cardinality.*,schema-facts.mjs,gen-yocto-like-sample.mjs,sample-parts.mjs}", "categories": ["model"] },
     { "match": "scripts/gen-yocto-like-large-sample.mjs", "categories": ["model", "docs"] },
     { "match": "scripts/gen-large-fixture.mjs", "categories": ["model", "table"] },
-    { "match": "scripts/{gen-examples.*,gen-yocto-like-sample-old.*,publish-examples.sh}", "categories": ["docs"] },
+    { "match": "scripts/{gen-examples.*,gen-yocto-like-sample-old.*}", "categories": ["docs"] },
     { "match": "scripts/{kernel-*,generate-rust-notices}.mjs", "categories": ["page", "release"] },
     { "match": "scripts/**", "categories": ["release"] },
     { "match": "docs/config-reference.yaml", "categories": ["config", "cli", "docs"] },

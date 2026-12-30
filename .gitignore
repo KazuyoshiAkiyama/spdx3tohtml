@@ -11,6 +11,6 @@ kernel/target/
 coverage/
 *.tsbuildinfo
 fixtures/external/
-# The workflow Pages publishes these on the branch gh-pages.
+# The workflow Pages writes and publishes these.
 examples/*.html
 examples/data/

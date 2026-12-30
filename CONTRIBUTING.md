@@ -40,13 +40,11 @@ The browser commands of this file need the setup of the [verify skill](.claude/s
 
 ## Get the source
 
-Clone only `main`, because the branch `gh-pages` contains the generated example pages, about 70 MB of HTML that no contribution needs.
-
 ```sh
-git clone --single-branch --branch main https://github.com/KazuyoshiAkiyama/spdx3tohtml.git
+git clone https://github.com/KazuyoshiAkiyama/spdx3tohtml.git
 ```
 
-Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replaces it after each push to `main`. Commit `test/golden/examples.sha256` when `node scripts/gen-examples.mjs` changes it.
+The workflow [Pages](.github/workflows/pages.yml) writes the example pages again and publishes them after each push to `main`. No branch contains them. Commit `test/golden/examples.sha256` when `node scripts/gen-examples.mjs` changes it.
 
 **Check.** `test/examples.test.ts` writes `yocto-like-sample.en.html` again and compares its SHA-256 with that file.
 
