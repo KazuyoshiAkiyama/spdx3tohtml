@@ -9,7 +9,7 @@ import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
 
-const PLAIN = ['NOASSERTION', 'NONE', '', 'example.org/a.tgz', '//example.org/a', 'git+https://example.org/a.git@v1', 'ftp://example.org/a', 'javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'java\nscript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'https:example.org', 'https://', 'http:///x', 'https://exa mple.org/a', 'https://example.org/a b', 'https://example.org/‮gpj.exe', 'https://good.example\\@evil.example/', 'see https://example.org/a'];
+const PLAIN = ['NOASSERTION', 'NONE', '', 'example.org/a.tgz', '//example.org/a', 'git+ssh://git@github.com/o/r.git@v1', 'git+git://example.org/a.git@v1', 'git://example.org/a.git', 'git+javascript:alert(1)', 'git+https:///x', 'ftp://example.org/a', 'javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'java\nscript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'https:example.org', 'https://', 'http:///x', 'https://exa mple.org/a', 'https://example.org/a b', 'https://example.org/‮gpj.exe', 'https://good.example\\@evil.example/', 'see https://example.org/a'];
 
 const FIELDS = [
   { id: 'download', field: 'downloadLocation', key: 'software_downloadLocation' },
@@ -88,5 +88,38 @@ for (const { id, field, key } of FIELDS) describe(`the ${field} of a package`, (
     const page = open(key, ADDRESS, { layout }, 'dataset_DatasetPackage');
     page.click(page.root.querySelector('button[data-tab="other"]'));
     assert.equal(page.links('.tabulator-tableholder').length, 1);
+  });
+});
+
+describe('the link of a git location', () => {
+  const HASH = 'fbedea549fe9ca468af44588771ed257c2dbc6f1';
+  const LINKS: Readonly<Record<string, string>> = {
+    [`git+https://github.com/o/r@${HASH}`]: `https://github.com/o/r/commit/${HASH}`,
+    [`git+https://github.com/o/r.git@${HASH}#sub/dir`]: `https://github.com/o/r/commit/${HASH}`,
+    [`git+https://github.com/o/r.git#${HASH}`]: `https://github.com/o/r/commit/${HASH}`,
+    'git+https://github.com/o/r@fbedea5': 'https://github.com/o/r/commit/fbedea5',
+    [`GIT+HTTPS://user:secret@GitHub.com/o/r.git/@${HASH}`]: `https://github.com/o/r/commit/${HASH}`,
+    [`git+https://gitlab.com/g/sub/r.git@${HASH}`]: `https://gitlab.com/g/sub/r/-/commit/${HASH}`,
+    [`git+https://gitlab.freedesktop.org/o/r.git@${HASH}`]: `https://gitlab.freedesktop.org/o/r/-/commit/${HASH}`,
+    [`git+https://bitbucket.org/o/r.git@${HASH}`]: `https://bitbucket.org/o/r/commits/${HASH}`,
+    [`git+https://codeberg.org/o/r.git@${HASH}`]: `https://codeberg.org/o/r/commit/${HASH}`,
+    [`git+https://codeberg.org/o/r.git@${HASH.toUpperCase()}`]: `https://codeberg.org/o/r/commit/${HASH}`,
+    [`git+https://github.com/o/r?x=1@${HASH}`]: 'https://github.com/o/r?x=1',
+    [`git+https://git.sr.ht/~o/r@${HASH}`]: `https://git.sr.ht/~o/r/commit/${HASH}`,
+    [`git+https://chromium.googlesource.com/a/b/r@${HASH}`]: `https://chromium.googlesource.com/a/b/r/+/${HASH}`,
+    'git+https://github.com/o/r.git@v1.2/x@y': 'https://github.com/o/r.git',
+    'git+https://github.com/o/r.git#example1/content': 'https://github.com/o/r.git',
+    'git+https://github.com/o/r': 'https://github.com/o/r',
+    [`git+https://git.example/@team/r.git@${HASH}#sub`]: 'https://git.example/@team/r.git',
+    [`git+http://git.example:8080/r.git#${HASH}`]: 'http://git.example:8080/r.git',
+    [`git+https://github.com.evil.example/o/r@${HASH}`]: 'https://github.com.evil.example/o/r',
+    'git+https://git.example/?p=r.git@v1': 'https://git.example/?p=r.git',
+  };
+
+  it('leads to the commit on a known host, and else to the repository, and keeps the text', () => {
+    for (const [location, address] of Object.entries(LINKS)) {
+      const page = open('software_downloadLocation', location), [link] = page.links(cellSelector('download'));
+      assert.deepEqual([link?.textContent, link?.getAttribute('href')], [location, address]);
+    }
   });
 });
