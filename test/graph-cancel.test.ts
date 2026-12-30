@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it, type TestContext } from 'node:test';
-import type { GraphBinding } from '../src/app/graph-binding.ts';
+import type { GraphAttach, GraphBinding } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { graphOf } from '../src/model/document.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -13,6 +13,7 @@ function slowPage(t: TestContext, more: Partial<Parameters<typeof open>[1]> = {}
   // Each step outlasts `TASK_MS`, so the page ends its task after it.
   let now = 0;
   t.mock.method(performance, 'now', () => (now += 20));
+  let select: Parameters<GraphAttach>[1] | undefined;
   const binding: Partial<GraphBinding> = {
     *draw(elements) {
       while (isSlow && shown !== elements) yield;
@@ -21,11 +22,15 @@ function slowPage(t: TestContext, more: Partial<Parameters<typeof open>[1]> = {}
     cancel() { canceled += 1; },
     destroy() { shown = null; },
   };
-  const page = open(SAMPLE, { page: 'graph', loadValidator, turn, attachGraph: () => fakeGraph(binding), ...more });
+  const page = open(SAMPLE, { page: 'graph', loadValidator, turn, attachGraph: (_host, onSelect) => {
+    select = onSelect;
+    return fakeGraph(binding);
+  }, ...more });
   const wait = async (isDone: () => boolean): Promise<void> => { for (let n = 0; !isDone(); n++) { assert.ok(n < 2000, 'it never ends'); await turn(); } };
   const isDrawing = (): boolean => !page.find('[data-role="graph-drawing"]').hidden;
   return {
     ...page, isDrawing,
+    select: (index: number): void => select!(index, 'node'),
     shown: () => shown, canceled: () => canceled,
     slow: (is: boolean): void => { isSlow = is; },
     drawn: () => wait(() => !isDrawing()),
@@ -133,4 +138,17 @@ it('Cancel takes back a search that the page has not started', async (t) => {
   await new Promise((done) => setTimeout(done, 80));
   await page.drawn();
   assert.deepEqual([field.value, page.isPressed('simplified')], ['', true]);
+});
+
+it('the popup is that of a node selected during the drawing', async (t) => {
+  const page = slowPage(t);
+  page.slow(false);
+  await page.drawn();
+  page.slow(true);
+  page.click('[data-role="graph-full"]');
+  await page.asked();
+  page.select(2);
+  assert.ok(page.isDrawing());
+  assert.match(page.find('[data-role="popup-title"]').textContent ?? '', /firmware/);
+  page.click('[data-role="graph-cancel"]');
 });

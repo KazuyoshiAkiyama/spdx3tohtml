@@ -276,6 +276,11 @@ export function graphPart(hosts: GraphHosts, attach: GraphAttach, page: PageCont
     }
     canceledQuestion = null;
     ask();
+    // The user can select a node of the former graph until the new one is complete.
+    if (isDrawing && isCurrent()) {
+      drawPopup();
+      showLook();
+    }
   }
 
   function closePopup(): void {

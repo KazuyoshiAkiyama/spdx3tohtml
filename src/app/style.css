@@ -637,6 +637,9 @@ header input[type="search"] {
 
 .graph-stage.shown { visibility: visible; }
 
+/* The user cannot see a graph below another one. */
+.graph-stage:has(~ .graph-stage.shown) { pointer-events: none; }
+
 .drawing-bar {
   position: absolute;
   top: 12px;
