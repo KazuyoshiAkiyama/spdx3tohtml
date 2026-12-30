@@ -874,8 +874,6 @@ header input[type="search"] {
   align-items: baseline;
 }
 
-.details-packages .card-member-name { flex: 1 1 8rem; }
-
 .details-licenses .chip {
   border-radius: 12px;
   text-align: left;
@@ -1053,13 +1051,14 @@ header input[type="search"] {
 
 .card-details li {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   align-items: baseline;
   padding: 3px 4px;
   border-bottom: 1px solid var(--line);
 }
 
-.card-member-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.card-member-name { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
 
 .card-member-note { display: block; color: var(--muted); font-size: 0.85em; white-space: pre-line; }
 

@@ -2615,6 +2615,8 @@ async function judgment(page, name, shotPrefix) {
   await waitForRender(page);
   await page.locator('[data-role="card-row"]:has(.card[data-impact]:not([data-impact="reached"]))').first().locator('.card').click();
   await waitForRender(page);
+  const narrow = await page.locator('[data-role="card-vulnerability"] .card-member-name').evaluateAll((names) => Math.min(...names.map((one) => one.getBoundingClientRect().width)));
+  if (narrow < 100) fail(`the name of a vulnerability is ${narrow}px wide`);
   const judge = page.locator('[data-role="card-judge"]').first();
   await judge.click();
   await waitForRender(page);
