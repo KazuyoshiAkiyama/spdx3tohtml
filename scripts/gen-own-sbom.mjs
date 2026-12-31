@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { OWN_SBOM } from './gen-examples.mjs';
 
 // Writes the SBOM of spdx3tohtml itself, and its pages, to examples/. It needs npm ci, npm run build, and trivy, cargo-sbom and bomsmith on the PATH.
@@ -24,15 +24,13 @@ const locked = new Set([
 const output = join('examples', OWN_SBOM.file);
 const dir = mkdtempSync(join(tmpdir(), 'spdx3-own-'));
 try {
-  // Trivy takes the name of the product from the folder, and the licenses from node_modules. It follows no symbolic links.
-  for (const name of ['package.json', 'package-lock.json', 'node_modules']) {
-    cpSync(name, join(dir, 'spdx3tohtml', name), { recursive: true, filter: (from) => statSync(from).isDirectory() || basename(from) === 'package.json' || from === name });
-  }
+  // Trivy names the product after the folder.
+  for (const name of ['package.json', 'package-lock.json']) cpSync(name, join(dir, 'spdx3tohtml', name));
   const parts = [join(dir, 'npm.spdx.json'), join(dir, 'rust.spdx.json')];
   run('trivy', ['fs', 'spdx3tohtml', '--quiet', '--include-dev-deps', '--format', 'spdx-json', '--output', parts[0]], dir);
   writeFileSync(parts[1], run('cargo-sbom', [], 'kernel'));
   const report = join(dir, 'report.json');
-  run('bomsmith', ['merge', context, output, report, '--name', `spdx3tohtml ${version}, commit ${commit}`, '--namespace', `https://kazuyoshiakiyama.github.io/spdx3tohtml/sbom/${commit}/`, ...parts]);
+  run('bomsmith', ['merge', context, output, report, '--name', `spdx3tohtml ${version}, commit ${commit}`, '--namespace', `https://kazuyoshiakiyama.github.io/spdx3tohtml/sbom/${commit}/${Date.now()}/`, ...parts]);
   run('bomsmith', ['validate', 'spdx3', context, output, report]);
 } finally {
   rmSync(dir, { recursive: true, force: true });
