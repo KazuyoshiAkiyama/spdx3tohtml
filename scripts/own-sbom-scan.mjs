@@ -1,5 +1,4 @@
-// Adds the result of a Trivy scan to the merged SBOM. A scan finds a version in an advisory and judges nothing,
-// so each finding is under investigation. A draft of the model never gets here: only the owner approves a judgment.
+// A scan judges nothing: only the owner approves a judgment.
 export function addScan(document, report, database, namespace) {
   const graph = document['@graph'];
   const packages = Map.groupBy(graph.filter((element) => element.software_packageUrl), (element) => element.software_packageUrl);
