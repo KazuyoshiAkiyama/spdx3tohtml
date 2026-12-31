@@ -1,0 +1,231 @@
+name: Dependency update
+
+on:
+  schedule:
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Test the updates, and push nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-update
+  cancel-in-progress: false
+
+jobs:
+  # No code of a new package runs here: npm and cargo only write the lock files.
+  plan:
+    if: github.repository == 'KazuyoshiAkiyama/spdx3tohtml' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      updates: ${{ steps.plan.outputs.updates }}
+      findings: ${{ steps.plan.outputs.findings }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
+        run: rustup toolchain install --no-self-update
+        working-directory: kernel
+      - name: Install Trivy
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum --check
+          tar -xzf trivy.tar.gz -C ~/.cargo/bin trivy
+      - id: plan
+        run: |
+          mkdir -p "$RUNNER_TEMP/plan"
+          node scripts/dependency-update.mjs plan "$RUNNER_TEMP/plan/plan.json"
+          cp --parents package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock "$RUNNER_TEMP/plan"
+          {
+            echo "base=$(git rev-parse HEAD)"
+            jq -r '"updates=\(.updates | length > 0)", "findings=\(.findings | length > 0)"' "$RUNNER_TEMP/plan/plan.json"
+          } >> "$GITHUB_OUTPUT"
+          { echo '```json'; cat "$RUNNER_TEMP/plan/plan.json"; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+          if-no-files-found: error
+
+  # The one job with the key of the Claude API. It can stop the update, and it can write nothing.
+  triage:
+    needs: plan
+    if: needs.plan.outputs.findings == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: triage
+    outputs:
+      proceed: ${{ steps.triage.outputs.proceed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - id: triage
+        run: node scripts/vulnerability-triage.mjs "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/verdict.json"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verdict
+          path: ${{ runner.temp }}/verdict.json
+
+  # The new packages run here for the first time, so this job has no secret and no right to write.
+  test:
+    needs: [plan, triage]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.updates == 'true'
+      && (needs.plan.outputs.findings == 'false' || needs.triage.outputs.proceed == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        suite: [light, heavy, browser]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - name: Take the planned lock files
+        run: |
+          rm "$RUNNER_TEMP/plan/plan.json"
+          cp -R "$RUNNER_TEMP/plan/." .
+      - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
+        run: rustup toolchain install --no-self-update
+        working-directory: kernel
+      - run: npm ci
+      - run: npm run build
+      - name: Write what a build derives from the versions
+        run: |
+          npm run generate-third-party
+          node scripts/gen-examples.mjs
+          node scripts/dependency-update.mjs check
+      - name: The light tests, the licenses, and the tests of the kernel
+        if: matrix.suite == 'light'
+        run: |
+          node scripts/check-licenses.mjs
+          npm test
+          cd kernel && cargo test --locked
+      - name: The heavy tests, with every fetched sample
+        if: matrix.suite == 'heavy'
+        run: |
+          node scripts/fetch-samples.mjs
+          npm run test:heavy
+        env:
+          CORPUS: all
+      - name: Every step of the job browser-smoke of CI
+        if: matrix.suite == 'browser'
+        run: |
+          npm ci --prefix scripts/browser
+          npx --prefix scripts/browser playwright install --with-deps --only-shell chromium
+          node scripts/ci-smoke.mjs
+      - uses: actions/upload-artifact@v7
+        if: matrix.suite == 'light'
+        with:
+          name: derived
+          path: |
+            THIRD-PARTY.md
+            test/golden/examples.sha256
+          if-no-files-found: error
+
+  # It installs no package. The lock files come from the plan, not from the job that ran the new packages.
+  publish:
+    needs: [plan, test]
+    if: ${{ !cancelled() && needs.test.result == 'success' && !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - uses: actions/download-artifact@v8
+        with:
+          name: derived
+          path: ${{ runner.temp }}/derived
+      - name: Take the lock files and the two derived files
+        run: |
+          for file in package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock; do cp "$RUNNER_TEMP/plan/$file" "$file"; done
+          for file in THIRD-PARTY.md test/golden/examples.sha256; do cp "$RUNNER_TEMP/derived/$file" "$file"; done
+      - id: publish
+        run: scripts/publish-update.sh "$BASE"
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+          GH_TOKEN: ${{ github.token }}
+
+  notify:
+    needs: [plan, triage, test, publish]
+    if: always() && needs.plan.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+        continue-on-error: true
+      - name: Write the issue when the owner has something to do
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          node scripts/dependency-issue.mjs "$RUNNER_TEMP/results" > "$RUNNER_TEMP/issue.md"
+          cat "$RUNNER_TEMP/issue.md" >> "$GITHUB_STEP_SUMMARY"
+          [ -s "$RUNNER_TEMP/issue.md" ] || exit 0
+          gh label create dependency-update --color 1D76DB --description "Opened by the workflow Dependency update" --force
+          number=$(gh issue list --label dependency-update --state open --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            gh issue create --title "Dependency update needs you" --body-file "$RUNNER_TEMP/issue.md" --label dependency-update --assignee "$GITHUB_REPOSITORY_OWNER"
+          elif [ "$(gh issue view "$number" --json body --jq .body)" != "$(cat "$RUNNER_TEMP/issue.md")" ]; then
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/issue.md"
+            gh issue comment "$number" --body "The state changed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}

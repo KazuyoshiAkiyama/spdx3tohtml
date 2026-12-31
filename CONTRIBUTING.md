@@ -275,6 +275,28 @@ The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or 
 
 **Check.** `node scripts/check-licenses.mjs` and `npm test` pass.
 
+## Let the workflow update the dependencies
+
+The [dependency update workflow](.github/workflows/dependency-update.yml) runs each day. It scans the lock files with Trivy, updates the packages that `package.json` allows, and runs the light, heavy and browser tests. If all tests pass, it pushes one commit to `main`, and then waits for CI. If CI fails, it pushes a revert commit.
+
+The workflow pushes these updates without a question.
+
+- A patch, and a minor update of a package that only builds or tests the project.
+- A minor update of a shipped package, if it fixes a known vulnerability.
+
+A version waits until it is 3 days old, except when it fixes a known vulnerability. The workflow never changes `package.json`, a source file, or a tag. If `main` moves during the tests, the workflow pushes nothing, and the next run starts from the new `main`.
+
+When a scan finds a vulnerability, Claude Haiku reads the advisory and the uses in the code. It can stop the update, and it can draft a judgment. It cannot add an update or write to the repository. Without an answer from the model, a run that fixes a vulnerability pushes nothing.
+
+The workflow opens one issue with the label `dependency-update` for everything that needs the owner. For example, it names an update that waits, a failed test, or a fix that needs a release. The owner decides about each draft of a judgment.
+
+1. To try the workflow, start **Dependency update** on GitHub. The option **dry-run** is on, and the run then pushes nothing.
+2. To stop the workflow, select **Disable workflow** in its menu on GitHub.
+
+**Settings outside the repository.** The environment `triage` holds the secret `ANTHROPIC_API_KEY`, and only the owner sets it. Without the secret, only a run that fixes no vulnerability can push.
+
+**Check.** `test/dependency-update.test.ts` covers the rules, the push, and the revert.
+
 ## Release
 
 The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tests, packs the command, and then waits for the approval of the owner. After the approval it publishes to npm with provenance and creates the GitHub release. Nobody publishes by hand, and no npm token exists.

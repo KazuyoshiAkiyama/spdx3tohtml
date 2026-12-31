@@ -246,7 +246,7 @@ These items are in scope.
 
 - A workflow that starts from a version tag, publishes to npm, and creates the GitHub release for the same commit.
 - A `CHANGELOG.md` that a person writes, and a script that drafts its entries from the git log.
-- A CI check of the dependencies for known vulnerabilities and for licenses. `.github/workflows/security-audit.yml` already runs `npm audit`. The license check is new and is compared with `THIRD-PARTY.md`.
+- A CI check of the dependencies for known vulnerabilities and for licenses. `.github/workflows/dependency-update.yml` scans the dependencies each day. The license check is new and is compared with `THIRD-PARTY.md`.
 - A dry run of the whole workflow that publishes nothing.
 
 These items are out of scope.

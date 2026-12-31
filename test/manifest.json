@@ -125,6 +125,7 @@
     "test/corpus.heavy.test.ts": { "categories": ["corpus", "page", "cli"] },
     "test/corpus.test.ts": { "categories": ["corpus", "page", "cli"], "reads": ["fixtures/**"] },
     "test/delete-dialog.test.ts": { "categories": ["edit", "page"] },
+    "test/dependency-update.test.ts": { "categories": ["release"], "reads": ["THIRD-PARTY.md", "test/golden/**"] },
     "test/depth.test.ts": { "categories": ["graph", "page"] },
     "test/diff-cli.test.ts": { "categories": ["diff", "cli", "page"] },
     "test/diff-page.test.ts": { "categories": ["diff", "page", "export-and-shell"] },
