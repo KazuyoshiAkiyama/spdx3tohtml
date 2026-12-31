@@ -9,8 +9,24 @@ function section(title, lines) {
   return lines.length === 0 ? [] : [`## ${title}`, '', ...lines.map((line) => `- ${line}`), ''];
 }
 
+// The pull request of Dependabot for a held update. Its title names the packages, and the folder unless that is the root.
+function pullOf({ file, name }, pulls) {
+  const folder = `/${file.split('/').slice(0, -1).join('/')}`;
+  return pulls.find(({ title }) => {
+    const words = title.split(/[ ,]+/);
+    return words.includes(name) && (folder === '/' ? !words.at(-1).startsWith('/') : words.at(-1) === folder);
+  });
+}
+
+export function pullsText({ plan, pulls = [] }) {
+  return (plan?.held ?? []).flatMap((update) => {
+    const pull = pullOf(update, pulls);
+    return pull ? [`- #${pull.number}: ${packageOf(update)}.\n`] : [];
+  }).join('');
+}
+
 // The text of the issue, or an empty text when the owner has nothing to do.
-export function issueText({ plan, verdict = {}, needs }) {
+export function issueText({ plan, verdict = {}, needs, pulls = [] }) {
   const failed = Object.entries(needs).filter(([job, { result }]) => job !== 'watch' && ( result === 'failure' || result === 'cancelled')).map(([job]) => job);
   const judged = (finding) => verdict.findings?.find((entry) => entry.id === finding.id && entry.name === finding.name);
   const lines = [
@@ -22,9 +38,11 @@ export function issueText({ plan, verdict = {}, needs }) {
       const draft = answer?.justification ? ` Draft of a judgment, which nobody has approved: not affected, \`${plain(answer.justification)}\`.` : '';
       return `${plain(finding.id)} (${plain(finding.severity)}) in \`${plain(finding.name)}\` ${plain(finding.version)}, ${finding.shipped ? 'shipped' : 'not shipped'}: ${plain(finding.title)}.${answer ? ` Model: ${plain(answer.reach)}. ${plain(answer.explanation)}` : ''}${draft}`;
     })),
-    ...section('Updates that wait for you', (plan?.held ?? []).map((update) => `${packageOf(update)}, ${update.shipped ? 'shipped' : 'not shipped'}: ${plain(update.reason)}.`)),
+    ...section('Updates that wait for you', (plan?.held ?? []).filter((update) => !update.isNew && !pullOf(update, pulls)).map((update) => `${packageOf(update)}, ${update.shipped ? 'shipped' : 'not shipped'}: ${plain(update.reason)}.`)),
   ];
-  return lines.length === 0 ? '' : ['The workflow **Dependency update** writes this issue, and replaces the text when the state changes.', '', ...lines].join('\n');
+  if (lines.length === 0) return '';
+  const open = pullsText({ plan, pulls });
+  return ['The workflow **Dependency update** writes this issue, and replaces the text when the state changes.', '', ...lines, ...(open ? ['## Pull requests', '', open] : [])].join('\n');
 }
 
 // These two have issues of their own, which only the owner closes, because the next run no longer sees their reason.
@@ -43,6 +61,6 @@ export function redMainText({ needs }) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [kind, folder] = process.argv.slice(2);
   const read = (name) => (existsSync(`${folder}/${name}`) ? JSON.parse(readFileSync(`${folder}/${name}`, 'utf8')) : undefined);
-  const state = { plan: read('plan.json'), verdict: read('verdict.json'), needs: JSON.parse(process.env.NEEDS) };
-  process.stdout.write({ state: issueText, release: releaseText, 'red-main': redMainText }[kind](state));
+  const state = { plan: read('plan.json'), verdict: read('verdict.json'), needs: JSON.parse(process.env.NEEDS), pulls: JSON.parse(process.env.PULLS ?? '[]') };
+  process.stdout.write({ state: issueText, pulls: pullsText, release: releaseText, 'red-main': redMainText }[kind](state));
 }

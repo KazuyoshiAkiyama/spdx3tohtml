@@ -288,7 +288,9 @@ A version waits until it is 3 days old, except when it fixes a known vulnerabili
 
 When a scan finds a vulnerability, Claude Haiku reads the advisory and the uses in the code. It can stop the update, and it can draft a judgment. It cannot add an update or write to the repository. Without an answer from the model, a run that fixes a vulnerability pushes nothing.
 
-The workflow opens one issue with the label `dependency-update` for everything that needs the owner. For example, it names an update that waits, or a failed test. Two cases get an issue of their own, which the owner closes. The label `release-needed` marks a fix that needs a release, and `update-failed` marks an update that failed on `main`. The owner decides about each draft of a judgment.
+Every other update of a direct dependency gets a pull request from [Dependabot](.github/dependabot.yml), for example one that `package.json` does not allow. The pull request changes the range and the lock file, and CI runs on it. The owner merges or closes it. If CI says that a derived file is stale, write that file again on the branch: run `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
+
+The workflow opens one issue with the label `dependency-update` for everything else that needs the owner. For example, it names a failed test, or an update that is 7 days old and has no pull request. It closes the issue when nothing waits, and links the open pull requests. Two cases get an issue of their own, which the owner closes. The label `release-needed` marks a fix that needs a release, and `update-failed` marks an update that failed on `main`. The owner decides about each draft of a judgment.
 
 1. To try the workflow, start **Dependency update** on GitHub. The option **dry-run** is on, and the run then pushes nothing. It still writes the issue.
 2. To check the key of the model, start the workflow with **rehearse**. The run starts from an old `ajv` with a known vulnerability, asks the model, and pushes nothing. The artifact `verdict` holds the answer.

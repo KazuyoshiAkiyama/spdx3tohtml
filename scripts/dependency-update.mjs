@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 export const LOCK_FILES = ['package-lock.json', 'scripts/browser/package-lock.json', 'kernel/Cargo.lock'];
 export const DERIVED_FILES = ['THIRD-PARTY.md', 'test/golden/examples.sha256'];
 const DAYS_BEFORE_USE = 3;
+// Dependabot opens a pull request for a held version before this age.
+const DAYS_BEFORE_NOTICE = 7;
 const TOO_YOUNG = `is younger than ${DAYS_BEFORE_USE} days`;
 const OLDER = 'goes back to an older version';
 
@@ -141,14 +143,17 @@ async function outsideRange(file, shipped, limit) {
   return outside.filter((_, index) => isOld[index]);
 }
 
+const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
 async function plan(output) {
   const shipped = shippedNames(readFileSync('THIRD-PARTY.md', 'utf8'));
-  const limit = new Date(Date.now() - DAYS_BEFORE_USE * 24 * 60 * 60 * 1000).toISOString();
+  const limit = daysAgo(DAYS_BEFORE_USE);
   const findings = scan(shipped);
   const parts = [];
   for (const file of LOCK_FILES) parts.push(await updateFile(file, shipped, limit, parts.at(-1)?.known ?? findings));
   const updates = parts.flatMap((part) => part.updates);
   const held = [...parts.flatMap((part) => part.held), ...await outsideRange('package-lock.json', shipped, limit), ...await outsideRange('scripts/browser/package-lock.json', shipped, limit)];
+  for (const change of held) change.isNew = change.to !== undefined && !(await isOldEnough(change, daysAgo(DAYS_BEFORE_NOTICE)));
   const left = parts.at(-1).known;
   writeFileSync(output, JSON.stringify({ findings: findings.map((finding) => ({ ...finding, isLeft: left.some(isSame(finding)) })), updates, held }, null, 1));
   console.log(`${findings.length} vulnerabilities, ${updates.length} updates, ${held.length} held`);

@@ -1,4 +1,4 @@
-export interface Change { file: string; name: string; from?: string; to?: string; shipped: boolean; fixes: string[]; reason?: string }
+export interface Change { file: string; name: string; from?: string; to?: string; shipped: boolean; fixes: string[]; reason?: string; isNew?: boolean }
 export const LOCK_FILES: string[];
 export const DERIVED_FILES: string[];
 export function kindOf(from: string, to: string): 'major' | 'minor' | 'patch' | 'older';

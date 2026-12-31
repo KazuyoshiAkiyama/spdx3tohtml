@@ -4,7 +4,7 @@ import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } fro
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { load } from 'js-yaml';
-import { issueText, redMainText, releaseText } from '../scripts/dependency-issue.mjs';
+import { issueText, pullsText, redMainText, releaseText } from '../scripts/dependency-issue.mjs';
 import { changesOf, kindOf, notAllowed, shippedNames, whyHeld } from '../scripts/dependency-update.mjs';
 import { mayProceed, requestOf, verdictOf, type Finding, type Plan } from '../scripts/vulnerability-triage.mjs';
 import { repoPath } from './fixture.ts';
@@ -97,6 +97,18 @@ describe('the issue of the dependency update', () => {
     const text = issueText({ plan, verdict, needs: passed });
     for (const part of ['It breaks', 'is a major update', 'CVE-1', 'which nobody has approved: not affected, `vulnerableCodeNotInExecutePath`']) assert.ok(text.includes(part), part);
     assert.ok(issueText({ needs: { plan: { result: 'failure' } } }).includes('The job `plan` failed'));
+  });
+
+  it('leaves a held update to its pull request, and names one that is old and has none', () => {
+    const held = [{ ...FIX, name: '@a/b', to: '2.0.0' }, { ...FIX, file: 'scripts/browser/package-lock.json', name: 'left', to: '2.0.0' }];
+    const plan = planWith({ held });
+    const pulls = [{ number: 7, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0' }, { number: 8, title: 'chore(deps): bump left and right in /scripts/browser' }];
+    assert.equal(issueText({ plan, needs: passed, pulls }), '');
+    assert.match(pullsText({ plan, pulls }), /^- #7: `@?\s?a\/b` .*\n- #8: `left` .*\n$/);
+    const elsewhere = [{ number: 9, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0 in /scripts/browser' }, { number: 10, title: 'chore(deps): bump left from 1.0.0 to 2.0.0' }];
+    assert.equal(pullsText({ plan, pulls: elsewhere }), '', 'a pull request of the other folder');
+    assert.match(issueText({ plan, needs: passed, pulls: pulls.slice(0, 1) }), /## Updates that wait for you\n\n- `left`[^#]*## Pull requests\n\n- #7/);
+    assert.equal(issueText({ plan: planWith({ held: held.map((update) => ({ ...update, isNew: true })) }), needs: passed }), '', 'Dependabot still has time');
   });
 
   it('says in an issue of its own whether an update that failed on main was taken back', () => {

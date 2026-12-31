@@ -238,6 +238,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -267,11 +268,13 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/results"
+          PULLS=$(gh pr list --author app/dependabot --state open --limit 100 --json number,title)
+          export PULLS
           node scripts/dependency-issue.mjs state "$RUNNER_TEMP/results" > "$RUNNER_TEMP/issue.md"
           cat "$RUNNER_TEMP/issue.md" >> "$GITHUB_STEP_SUMMARY"
           number=$(gh issue list --label dependency-update --state open --json number --jq '.[0].number // empty')
           if [ ! -s "$RUNNER_TEMP/issue.md" ]; then
-            [ -z "$number" ] || gh issue close "$number" --comment "Nothing waits for you any more."
+            [ -z "$number" ] || gh issue close "$number" --comment "Nothing waits in this issue any more. $(node scripts/dependency-issue.mjs pulls "$RUNNER_TEMP/results")"
             exit 0
           fi
           gh label create dependency-update --color 1D76DB --description "Opened by the workflow Dependency update" --force

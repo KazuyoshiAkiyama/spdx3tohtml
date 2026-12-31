@@ -8,6 +8,19 @@ updates:
     commit-message:
       prefix: "chore(deps)"
 
+  # An update that the workflow Dependency update may not push gets a pull request here. The workflow
+  # runs each day before this hour, and takes a version one day sooner, so its own updates get none.
+  - package-ecosystem: "npm"
+    directories: ["/", "/scripts/browser"]
+    schedule:
+      interval: "daily"
+      time: "22:00"
+    cooldown:
+      default-days: 4
+    versioning-strategy: "increase"
+    commit-message:
+      prefix: "chore(deps)"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
