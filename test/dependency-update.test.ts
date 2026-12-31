@@ -5,7 +5,7 @@ import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { load } from 'js-yaml';
 import { issueText, pullsText, redMainText, releaseText } from '../scripts/dependency-issue.mjs';
-import { changesOf, kindOf, notAllowed, shippedNames, whyHeld } from '../scripts/dependency-update.mjs';
+import { changesOf, kindOf, notAllowed, shippedNames, whyHeld, withRelease } from '../scripts/dependency-update.mjs';
 import { mayProceed, requestOf, verdictOf, type Finding, type Plan } from '../scripts/vulnerability-triage.mjs';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
@@ -333,7 +333,7 @@ describe('the plan of the dependency update', () => {
     assert.match(plan.read('src/model/version.ts'), /'1\.2\.4'/);
     const lock = JSON.parse(plan.read('package-lock.json'));
     assert.deepEqual([lock.version, lock.packages[''].version], ['1.2.4', '1.2.4']);
-    assert.match(plan.read('CHANGELOG.md'), /^# Changelog\n\n## 1\.2\.4 - \d{4}-\d\d-\d\d\n\n- New\.\n\n### Security\n\n- `left`, .* from 1\.0\.0 to 1\.0\.1\. This fixes CVE-1\.\n\n## 1\.2\.3 /);
+    assert.match(plan.read('CHANGELOG.md'), /^# Changelog\n\n## 1\.2\.4 - \d{4}-\d\d-\d\d\n\n- New\.\n\n### Security\n\n- `left` 1\.0\.0, .* is updated to 1\.0\.1\. This fixes CVE-1\.\n\n## 1\.2\.3 /);
     const none = [
       planOf(both, newest, fixed, '### right 1.0.0\n'),
       planOf(both, newest, [], shipped),
@@ -342,6 +342,13 @@ describe('the plan of the dependency update', () => {
       planOf(both, newest, fixed, shipped, 'v1.2.3', 1),
     ];
     for (const other of none) assert.deepEqual([other.release, JSON.parse(other.read('package.json')).version], [undefined, '1.2.3']);
+  });
+
+  it('puts the fix under Security, also when that heading waits already, and names a removed copy', () => {
+    const entry = (waiting: string, to?: string) => withRelease(`# Changelog\n\n## Unreleased\n\n${waiting}\n`, '1.2.4', '2026-12-31', [{ name: 'left', from: '1.0.0', to, fixes: ['CVE-1'] }]);
+    assert.match(entry('### Security\n\n- Old.', '1.0.1'), /\n\n### Security\n\n- Old\.\n- `left`/);
+    assert.match(entry('### Security\n\n- Old.\n\n### Fixed\n\n- Bug.', '1.0.1'), /- Bug\.\n\n### Security\n\n- `left`/);
+    assert.match(entry('- New.'), /- `left` 1\.0\.0, .* is removed\. This fixes CVE-1\./);
   });
 
   it('holds only the update that brings a vulnerability', () => {

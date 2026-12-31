@@ -55,8 +55,8 @@ export const notAllowed = (files, isRelease = false) => files.filter((file) => !
 export function withRelease(changelog, version, date, updates) {
   const [intro, ...entries] = changelog.split(/^(?=## )/m);
   const waiting = entries[0]?.startsWith('## Unreleased\n') ? entries.shift().slice('## Unreleased\n'.length).trim() : '';
-  const lines = updates.map(({ name, from, to, fixes }) => `- \`${name}\`, which is a part of the package, goes from ${from} to ${to}. This fixes ${fixes.join(', ')}.\n`).join('');
-  const title = waiting.includes('### Security\n') ? '\n' : `${waiting && '\n\n'}### Security\n\n`;
+  const lines = updates.map(({ name, from, to, fixes }) => `- \`${name}\` ${from}, which is a part of the package, ${to === undefined ? 'is removed' : `is updated to ${to}`}. This fixes ${fixes.join(', ')}.\n`).join('');
+  const title = waiting.split(/^### /m).at(-1).startsWith('Security\n') ? '\n' : `${waiting && '\n\n'}### Security\n\n`;
   return [intro, `## ${version} - ${date}\n\n${waiting}${title}${lines}\n`, ...entries].join('');
 }
 
