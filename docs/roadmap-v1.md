@@ -660,7 +660,7 @@ The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that
 
 ## 0.17.0: Judgments and the adapter
 
-**Status.** In preparation. [CHANGELOG.md](../CHANGELOG.md) lists what 0.17.0 contains.
+**Status.** Released on 2026-12-31. [CHANGELOG.md](../CHANGELOG.md) lists what 0.17.0 contains.
 
 0.17.0 delivers these parts:
 
