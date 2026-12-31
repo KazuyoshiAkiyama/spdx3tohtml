@@ -253,9 +253,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/results"
           node scripts/dependency-issue.mjs state "$RUNNER_TEMP/results" > "$RUNNER_TEMP/issue.md"
           cat "$RUNNER_TEMP/issue.md" >> "$GITHUB_STEP_SUMMARY"
-          [ -s "$RUNNER_TEMP/issue.md" ] || exit 0
-          gh label create dependency-update --color 1D76DB --description "Opened by the workflow Dependency update" --force
           number=$(gh issue list --label dependency-update --state open --json number --jq '.[0].number // empty')
+          if [ ! -s "$RUNNER_TEMP/issue.md" ]; then
+            [ -z "$number" ] || gh issue close "$number" --comment "Nothing waits for you any more."
+            exit 0
+          fi
+          gh label create dependency-update --color 1D76DB --description "Opened by the workflow Dependency update" --force
           if [ -z "$number" ]; then
             gh issue create --title "Dependency update needs you" --body-file "$RUNNER_TEMP/issue.md" --label dependency-update --assignee "$GITHUB_REPOSITORY_OWNER"
           elif [ "$(gh issue view "$number" --json body --jq .body)" != "$(cat "$RUNNER_TEMP/issue.md")" ]; then
