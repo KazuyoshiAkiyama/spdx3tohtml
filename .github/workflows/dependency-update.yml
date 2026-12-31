@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       base: ${{ steps.plan.outputs.base }}
+      locks: ${{ steps.plan.outputs.locks }}
       updates: ${{ steps.plan.outputs.updates }}
       findings: ${{ steps.plan.outputs.findings }}
     steps:
@@ -51,6 +52,7 @@ jobs:
           cp --parents package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock "$RUNNER_TEMP/plan"
           {
             echo "base=$(git rev-parse HEAD)"
+            echo "locks=$(cat package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock | sha256sum)"
             jq -r '"updates=\(.updates | length > 0)", "findings=\(.findings | length > 0)"' "$RUNNER_TEMP/plan/plan.json"
           } >> "$GITHUB_OUTPUT"
           { echo '```json'; cat "$RUNNER_TEMP/plan/plan.json"; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -157,7 +159,7 @@ jobs:
             test/golden/examples.sha256
           if-no-files-found: error
 
-  # It installs no package. The lock files come from the plan, not from the job that ran the new packages.
+  # It installs no package.
   publish:
     needs: [plan, test]
     if: ${{ !cancelled() && needs.test.result == 'success' && !inputs.dry-run }}
@@ -188,6 +190,10 @@ jobs:
         run: |
           for file in package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock; do cp "$RUNNER_TEMP/plan/$file" "$file"; done
           for file in THIRD-PARTY.md test/golden/examples.sha256; do cp "$RUNNER_TEMP/derived/$file" "$file"; done
+      - name: Require the lock files of the plan, because the job test could replace its artifact
+        run: test "$(cat package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock | sha256sum)" = "$LOCKS"
+        env:
+          LOCKS: ${{ needs.plan.outputs.locks }}
       - id: publish
         run: scripts/publish-update.sh "$BASE"
         env:

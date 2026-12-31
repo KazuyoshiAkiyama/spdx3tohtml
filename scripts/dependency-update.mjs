@@ -144,6 +144,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.error(`An automated commit must not change ${wrong.join(', ')}`);
       process.exit(1);
     }
+    // This list decides which updates wait for the owner.
+    const [before, after] = [run('git', ['show', 'HEAD:THIRD-PARTY.md']), readFileSync('THIRD-PARTY.md', 'utf8')].map((text) => [...shippedNames(text)].join('\n'));
+    if (before !== after) {
+      console.error('An automated commit must not change which packages THIRD-PARTY.md lists as shipped');
+      process.exit(1);
+    }
     console.log(`changed: ${files.join(', ')}`);
   } else {
     console.error('usage: node scripts/dependency-update.mjs plan OUTPUT.json | check');

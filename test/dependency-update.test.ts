@@ -129,6 +129,7 @@ describe('the push of an update, and the watch over it', () => {
       mkdirSync(join(work, file, '..'), { recursive: true });
       writeFileSync(join(work, file), 'old\n');
     }
+    writeFileSync(join(work, 'THIRD-PARTY.md'), '### vue 1.0.0\n');
     git('add', '--all');
     git('commit', '--quiet', '--message', 'first');
     git('init', '--quiet', '--bare', remote);
@@ -196,7 +197,7 @@ describe('the push of an update, and the watch over it', () => {
     assert.equal(repo.onMain('package-lock.json'), 'newer');
   });
 
-  it('pushes nothing when main moved, or when another file changed', () => {
+  it('pushes nothing when main moved, when another file changed, or when a package is no longer listed as shipped', () => {
     const moved = repository('success');
     moved.git('commit', '--quiet', '--allow-empty', '--message', 'other');
     moved.git('push', '--quiet', 'origin', 'main');
@@ -208,6 +209,11 @@ describe('the push of an update, and the watch over it', () => {
     change(wrong.work, 'README.md');
     assert.equal(wrong.publish().status, 1);
     assert.deepEqual(wrong.messages(), ['first']);
+    const unlisted = repository('success');
+    writeFileSync(join(unlisted.work, 'THIRD-PARTY.md'), '#### vue 1.0.1\n');
+    assert.equal(unlisted.publish().status, 1);
+    writeFileSync(join(unlisted.work, 'THIRD-PARTY.md'), '### vue 1.0.1\n');
+    assert.equal(unlisted.publish().status, 0);
   });
 });
 
