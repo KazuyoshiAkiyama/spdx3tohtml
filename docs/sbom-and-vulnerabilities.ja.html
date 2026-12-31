@@ -57,7 +57,7 @@ svg { display: block; }
 <li><code>triage</code> は、脆弱性が見つかった場合にだけ Claude Haiku へ問い合わせます。</li>
 <li><code>test</code> は、軽量のテスト、重いテスト、ブラウザーのテストを並列に実行します。</li>
 <li><code>publish</code> は、テストがすべて合格した場合に <code>main</code> へ push します。テスト中に <code>main</code> が変更されていた場合は、何も push しません。</li>
-<li><code>watch</code> は、push したコミットの CI を確認し、不合格の場合は変更を取り消すコミットを push します。</li>
+<li><code>watch</code> は、push したコミットの CI を確認し、不合格の場合は変更を取り消すコミットを push します。ただし、後のコミットが同じ行を変更していた場合などは、取り消せずに issue で通知します。取り消した後は、所有者が手動で実行するまで、定期実行は何も push しません。</li>
 <li><code>notify</code> は、所有者の対応が必要な内容を issue に記載します。</li>
 </ol>
 
