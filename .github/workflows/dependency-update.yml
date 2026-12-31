@@ -9,6 +9,10 @@ on:
         description: Test the updates, and push nothing
         type: boolean
         default: true
+      rehearse:
+        description: Start from an old ajv with a known vulnerability, so that the model is asked, and push nothing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +49,11 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
           echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum --check
           tar -xzf trivy.tar.gz -C ~/.cargo/bin trivy
+      - name: Put an old ajv with a known vulnerability into the lock file
+        if: inputs.rehearse
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund ajv@8.17.1
+          git checkout package.json
       - id: plan
         run: |
           mkdir -p "$RUNNER_TEMP/plan"
@@ -162,7 +171,7 @@ jobs:
   # It installs no package.
   publish:
     needs: [plan, test]
-    if: ${{ !cancelled() && needs.test.result == 'success' && !inputs.dry-run }}
+    if: ${{ !cancelled() && needs.test.result == 'success' && !inputs.dry-run && !inputs.rehearse }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

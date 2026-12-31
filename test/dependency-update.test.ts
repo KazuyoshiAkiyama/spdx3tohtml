@@ -242,7 +242,7 @@ describe('the push of an update, and the watch over it', () => {
 
 describe('.github/workflows/dependency-update.yml', () => {
   const text = readFileSync(repoPath('.github/workflows/dependency-update.yml'), 'utf8');
-  const workflow = load(text) as { on: Record<string, unknown>; permissions: object; jobs: Record<string, { permissions?: Record<string, string>; environment?: string; steps: object[] }> };
+  const workflow = load(text) as { on: Record<string, unknown>; permissions: object; jobs: Record<string, { permissions?: Record<string, string>; environment?: string; if?: string; steps: object[] }> };
 
   it('never starts for a pull request, and gives the key to a job that cannot write', () => {
     assert.deepEqual(Object.keys(workflow.on), ['schedule', 'workflow_dispatch']);
@@ -251,6 +251,11 @@ describe('.github/workflows/dependency-update.yml', () => {
     assert.deepEqual(withKey, ['triage']);
     const writers = Object.entries(workflow.jobs).filter(([, job]) => Object.values(job.permissions ?? {}).includes('write')).map(([name]) => name);
     assert.deepEqual(writers, ['publish', 'watch', 'notify']);
+  });
+
+  it('pushes nothing in a dry run and in a rehearsal', () => {
+    assert.match(workflow.jobs.publish?.if ?? '', /&& !inputs\.dry-run && !inputs\.rehearse }}$/);
+    assert.match(workflow.jobs.watch?.if ?? '', /needs\.publish\.outputs\.commit != ''/);
   });
 
   it('installs no package in a job that can write', () => {

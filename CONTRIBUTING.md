@@ -291,7 +291,8 @@ When a scan finds a vulnerability, Claude Haiku reads the advisory and the uses 
 The workflow opens one issue with the label `dependency-update` for everything that needs the owner. For example, it names an update that waits, or a failed test. Two cases get an issue of their own, which the owner closes. The label `release-needed` marks a fix that needs a release, and `update-failed` marks an update that failed on `main`. The owner decides about each draft of a judgment.
 
 1. To try the workflow, start **Dependency update** on GitHub. The option **dry-run** is on, and the run then pushes nothing. It still writes the issue.
-2. To stop the workflow, select **Disable workflow** in its menu on GitHub.
+2. To check the key of the model, start the workflow with **rehearse**. The run starts from an old `ajv` with a known vulnerability, asks the model, and pushes nothing. The artifact `verdict` holds the answer.
+3. To stop the workflow, select **Disable workflow** in its menu on GitHub.
 
 **Settings outside the repository.** The environment `triage` holds the secret `ANTHROPIC_API_KEY`, and only the owner sets it. Without the secret, only a run that fixes no vulnerability can push.
 
