@@ -238,10 +238,20 @@ jobs:
           path: ${{ runner.temp }}/results
           merge-multiple: true
         continue-on-error: true
+      - name: Open an issue for each fix that needs a release
+        run: |
+          node scripts/dependency-issue.mjs release "$RUNNER_TEMP/results" > "$RUNNER_TEMP/release.md"
+          [ -s "$RUNNER_TEMP/release.md" ] || exit 0
+          gh label create release-needed --color D93F0B --description "Opened by the workflow Dependency update" --force
+          gh issue create --title "Release a fix of a vulnerability" --body-file "$RUNNER_TEMP/release.md" --label release-needed --assignee "$GITHUB_REPOSITORY_OWNER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
       - name: Write the issue when the owner has something to do
         run: |
           mkdir -p "$RUNNER_TEMP/results"
-          node scripts/dependency-issue.mjs "$RUNNER_TEMP/results" > "$RUNNER_TEMP/issue.md"
+          node scripts/dependency-issue.mjs state "$RUNNER_TEMP/results" > "$RUNNER_TEMP/issue.md"
           cat "$RUNNER_TEMP/issue.md" >> "$GITHUB_STEP_SUMMARY"
           [ -s "$RUNNER_TEMP/issue.md" ] || exit 0
           gh label create dependency-update --color 1D76DB --description "Opened by the workflow Dependency update" --force

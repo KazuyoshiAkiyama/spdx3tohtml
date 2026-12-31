@@ -4,7 +4,7 @@ import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } fro
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { load } from 'js-yaml';
-import { issueText } from '../scripts/dependency-issue.mjs';
+import { issueText, releaseText } from '../scripts/dependency-issue.mjs';
 import { changesOf, kindOf, notAllowed, shippedNames, whyHeld } from '../scripts/dependency-update.mjs';
 import { mayProceed, requestOf, verdictOf, type Finding, type Plan } from '../scripts/vulnerability-triage.mjs';
 import { repoPath } from './fixture.ts';
@@ -89,15 +89,20 @@ describe('the issue of the dependency update', () => {
     assert.equal(issueText({ plan: planWith({ updates: [PATCH] }), needs: passed }), '');
   });
 
-  it('names a failed job, a stop, a held update, a needed release and a vulnerability that is left', () => {
+  it('names a failed job, a stop, a held update and a vulnerability that is left', () => {
     const plan = planWith({ findings: [{ ...FINDING, isLeft: true }], updates: [FIX], held: [{ ...FIX, to: '2.0.0', reason: 'is a major update' }] });
     const verdict = { proceed: false, reason: 'It breaks', findings: [{ id: 'CVE-1', name: 'left', reach: 'not_reached', explanation: 'Unused.', justification: 'vulnerableCodeNotInExecutePath' }] };
     const text = issueText({ plan, verdict, needs: passed });
-    for (const part of ['It breaks', 'is a major update', 'A release is needed', 'CVE-1', 'which nobody has approved: not affected, `vulnerableCodeNotInExecutePath`']) assert.ok(text.includes(part), part);
+    for (const part of ['It breaks', 'is a major update', 'CVE-1', 'which nobody has approved: not affected, `vulnerableCodeNotInExecutePath`']) assert.ok(text.includes(part), part);
     assert.ok(issueText({ needs: { plan: { result: 'failure' } } }).includes('The job `plan` failed'));
-    assert.ok(!issueText({ plan, needs: { ...passed, watch: { result: 'skipped' } } }).includes('A release is needed'), 'main moved, so nothing was pushed');
     assert.match(issueText({ needs: { watch: { result: 'failure', outputs: { reverted: 'true' } } } }), /took the update back/);
     assert.match(issueText({ needs: { watch: { result: 'failure', outputs: {} } } }), /was not taken back/);
+  });
+
+  it('asks for a release only for a fix of a shipped package that is on main', () => {
+    const plan = planWith({ updates: [FIX, PATCH, { ...FIX, name: 'tool', shipped: false }] });
+    assert.match(releaseText({ plan, needs: passed }), /^- `left` 1\.0\.0 to 1\.1\.0 .*CVE-1.*\n$/);
+    assert.equal(releaseText({ plan, needs: { ...passed, watch: { result: 'skipped' } } }), '');
   });
 
   it('shows the texts of other people without mentions, links or markup', () => {

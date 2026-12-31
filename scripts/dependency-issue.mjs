@@ -13,7 +13,6 @@ function section(title, lines) {
 export function issueText({ plan, verdict = {}, needs }) {
   const failed = Object.entries(needs).filter(([, { result }]) => result === 'failure' || result === 'cancelled').map(([job]) => job);
   const judged = (finding) => verdict.findings?.find((entry) => entry.id === finding.id && entry.name === finding.name);
-  const needsRelease = needs.watch?.outputs?.passed === 'true' ? (plan?.updates ?? []).filter((update) => update.shipped && update.fixes.length > 0) : [];
   const outcome = {
     publish: 'Its log says why. Nothing went to main unless the job `watch` ran.',
     watch: needs.watch?.outputs?.reverted === 'true' ? 'CI did not pass on main, and a revert commit took the update back. The scheduled runs push nothing until you start the workflow by hand with dry-run off.' : 'The update is on main without a passed CI, and it was not taken back. Look at main now.',
@@ -22,7 +21,6 @@ export function issueText({ plan, verdict = {}, needs }) {
     ...section('A job failed', failed.map((job) => `The job \`${job}\` failed. ${outcome[job] ?? 'Nothing went to main.'}`)),
     ...section('The model stopped the update', plan && verdict.proceed === false ? [plain(verdict.reason)] : []),
     ...section('No verdict of the model', verdict.unavailable ? [`${plain(verdict.unavailable)}. A run that fixes a vulnerability pushes nothing until the model answers.`] : []),
-    ...section('A release is needed', needsRelease.map((update) => `${packageOf(update)} fixes ${update.fixes.map(plain).join(', ')} in a shipped package. The fix is on main, and not on npm.`)),
     ...section('Vulnerabilities without an update', (plan?.findings ?? []).filter((finding) => finding.isLeft).map((finding) => {
       const answer = judged(finding);
       const draft = answer?.justification ? ` Draft of a judgment, which nobody has approved: not affected, \`${plain(answer.justification)}\`.` : '';
@@ -33,8 +31,16 @@ export function issueText({ plan, verdict = {}, needs }) {
   return lines.length === 0 ? '' : ['The workflow **Dependency update** writes this issue, and replaces the text when the state changes.', '', ...lines].join('\n');
 }
 
+// Its own issue, because the next run no longer finds the vulnerability.
+export function releaseText({ plan, needs }) {
+  if (needs.watch?.outputs?.passed !== 'true') return '';
+  return plan.updates.filter((update) => update.shipped && update.fixes.length > 0).map((update) => `- ${packageOf(update)} fixes ${update.fixes.map(plain).join(', ')} in a shipped package. The fix is on main, and not on npm. Close this issue after the release.
+`).join('');
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [folder] = process.argv.slice(2);
+  const [kind, folder] = process.argv.slice(2);
   const read = (name) => (existsSync(`${folder}/${name}`) ? JSON.parse(readFileSync(`${folder}/${name}`, 'utf8')) : undefined);
-  process.stdout.write(issueText({ plan: read('plan.json'), verdict: read('verdict.json'), needs: JSON.parse(process.env.NEEDS) }));
+  const state = { plan: read('plan.json'), verdict: read('verdict.json'), needs: JSON.parse(process.env.NEEDS) };
+  process.stdout.write(kind === 'release' ? releaseText(state) : issueText(state));
 }
