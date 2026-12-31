@@ -31,10 +31,10 @@ export const ANDROID = {
   branch: 'aosp-android-latest-release',
   target: 'aosp_cf_x86_64_only_phone-userdebug',
   pages: [
-    { file: 'android-sample.en.html', lang: 'en', text: 'A phone image of Android with about 850 packages and 8,600 files, in about 79,000 objects. The file is about 5 MB. Without a GPU, its Full graph takes a long time to draw. English interface.' },
+    { file: 'android-sample.en.html', lang: 'en', text: 'A phone image of Android. On 2026-12-31 it had 853 packages and 8,588 files in about 79,000 objects, and the page had 5 MB. Without a GPU, its Full graph takes a long time to draw. English interface.' },
     { file: 'android-sample.ja.html', lang: 'ja', text: 'The same document. Japanese interface.' },
   ],
-  note: `The SBOM that Google publishes for the target aosp_cf_x86_64_only_phone-userdebug of the branch aosp-android-latest-release on https://ci.android.com/. The site takes the latest build each time it is built, and the title of the page gives the build number and the day. The original is SPDX 2.3, and bomsmith converted it to SPDX 3. Its data license is CC0-1.0, and each license text in it keeps the rights of its author. The original gives two files the same identifiers as two other files, and the validation reports them. ${DOCS}/sample-sources.md has the details.`,
+  note: `The SBOM that Google publishes for the target aosp_cf_x86_64_only_phone-userdebug of the branch aosp-android-latest-release on https://ci.android.com/. The site takes the latest build each time it is built, and the title of the page gives the build number and the day. The original is SPDX 2.3, and bomsmith converted it to SPDX 3. Its data license is CC0-1.0, and each license text in it keeps the rights of its author. The validation of the page reports what the original itself gets wrong. In build 17174557, two identifiers each name two files. ${DOCS}/sample-sources.md has the details.`,
 };
 
 // scripts/gen-own-sbom.mjs writes these.
