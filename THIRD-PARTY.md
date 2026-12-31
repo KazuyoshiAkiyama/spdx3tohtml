@@ -617,7 +617,7 @@ The source of this package also holds these legal notices:
 
 The command line tool, `dist/cli.js`, bundles these packages. The generated page does not.
 
-### js-yaml 5.6.1
+### js-yaml 5.6.2
 
 License: MIT. The command line tool bundles this package.
 
@@ -648,7 +648,7 @@ THE SOFTWARE.
 The source of this package also holds these legal notices:
 
 ```text
-/*! js-yaml 5.6.1 https://github.com/nodeca/js-yaml @license MIT */
+/*! js-yaml 5.6.2 https://github.com/nodeca/js-yaml @license MIT */
 ```
 
 ## Licenses of the dependencies
