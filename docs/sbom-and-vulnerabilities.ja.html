@@ -44,7 +44,7 @@ svg { display: block; }
 <p>この機能は2026年12月31日に追加しました。スキャンには次の制限があります。</p>
 <ul>
 <li>結果は、サイトを最後に生成した時点のものです。新しい脆弱性は、次の push まで反映されません。</li>
-<li>Rust の標準ライブラリ本体のように、パッケージ URL を持たない部品は照合の対象に含まれません。</li>
+<li>spdx3tohtml 自身と、Rust の標準ライブラリ本体のようにパッケージ URL を持たない部品は、照合の対象に含まれません。</li>
 <li>Trivy のデータベースに登録されていない脆弱性は検出できません。</li>
 </ul>
 
@@ -79,7 +79,7 @@ svg { display: block; }
 </ul>
 
 <h2>bomsmith の仕組み</h2>
-<p>bomsmith は Rust だけで書かれているため、SBOM の入力は1つです。cargo-cyclonedx が作成した CycloneDX の文書に、OSV で見つかった脆弱性を追加し、bomsmith 自身で SPDX 3 に変換します。変換で失われる情報がある場合は、生成に失敗します。</p>
+<p>bomsmith のコマンドは Rust だけで書かれているため、SBOM の入力は1つです。cargo-cyclonedx が作成した CycloneDX の文書に、OSV で見つかった脆弱性を追加し、bomsmith 自身で SPDX 3 に変換します。変換で失われる情報がある場合は、生成に失敗します。</p>
 <figure><div class="scroll"><svg viewBox="0 0 860 240" width="860" height="240" role="img" aria-label="bomsmith の SBOM の生成の流れ"><rect class="box " x="10" y="20" width="190" height="56" rx="6"/><text class="name" x="105" y="43.5" text-anchor="middle">cargo-cyclonedx</text><text class="note" x="105" y="61.5" text-anchor="middle">クレートのリストを作る</text><rect class="box main" x="340" y="20" width="170" height="56" rx="6"/><text class="name" x="425" y="43.5" text-anchor="middle">生成スクリプト</text><text class="note" x="425" y="61.5" text-anchor="middle">使わないクレートを除く</text><rect class="box " x="340" y="160" width="170" height="56" rx="6"/><text class="name" x="425" y="183.5" text-anchor="middle">OSV</text><text class="note" x="425" y="201.5" text-anchor="middle">脆弱性のデータベース</text><rect class="box " x="660" y="20" width="190" height="56" rx="6"/><text class="name" x="755" y="43.5" text-anchor="middle">bomsmith convert</text><text class="note" x="755" y="61.5" text-anchor="middle">CycloneDX から SPDX 3</text><rect class="box " x="660" y="160" width="190" height="56" rx="6"/><text class="name" x="755" y="183.5" text-anchor="middle">GitHub Pages</text><text class="note" x="755" y="201.5" text-anchor="middle">両方の形式を公開</text><path class="line" d="M200 48 L338 48" marker-end="url(#head)"/><text class="note" x="269" y="40" text-anchor="middle">CycloneDX 1.6</text><path class="line" d="M400 76 L400 158" marker-end="url(#head)"/><text class="note" x="392" y="122" text-anchor="end">名前とバージョン</text><path class="line" d="M450 160 L450 78" marker-end="url(#head)"/><text class="note" x="458" y="122" text-anchor="start">既知の脆弱性</text><path class="line" d="M510 48 L658 48" marker-end="url(#head)"/><text class="note" x="584" y="40" text-anchor="middle">脆弱性を含む文書</text><path class="line" d="M755 76 L755 158" marker-end="url(#head)"/><text class="note" x="747" y="122" text-anchor="end">情報の損失がない場合</text></svg></div><figcaption>図6. CycloneDX の文書に脆弱性を追加してから、SPDX 3 に変換する。</figcaption></figure>
 <p>生成した SBOM は、<a href="https://kazuyoshiakiyama.github.io/bomsmith/sbom.html">bomsmith のサイト</a>で公開しています。このサイトは <code>main</code> への push に加えて毎日生成されるため、スキャンの結果も毎日更新されます。</p>
 <p>依存関係の更新は、spdx3tohtml とほぼ同じ構成です。次の表に、2つのプロジェクトの違いを示します。</p>
