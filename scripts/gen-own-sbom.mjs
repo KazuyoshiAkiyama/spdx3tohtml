@@ -4,6 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OWN_SBOM } from './gen-examples.mjs';
+import { addScan } from './own-sbom-scan.mjs';
 
 // Writes the SBOM of spdx3tohtml itself, and its pages, to examples/. It needs npm ci, npm run build, and trivy, cargo-sbom and bomsmith on the PATH.
 const context = process.argv[2];
@@ -61,6 +62,7 @@ function productPart(npm, rust) {
 const namespace = `https://kazuyoshiakiyama.github.io/spdx3tohtml/sbom/${commit}/${Date.now()}/`;
 const output = join('examples', OWN_SBOM.file);
 const dir = mkdtempSync(join(tmpdir(), 'spdx3-own-'));
+let scan;
 try {
   // Trivy names the product after the folder.
   for (const name of ['package.json', 'package-lock.json']) cpSync(name, join(dir, 'spdx3tohtml', name));
@@ -71,6 +73,14 @@ try {
   writeFileSync(product, JSON.stringify(productPart(...parts)));
   const report = join(dir, 'report.json');
   run('bomsmith', ['merge', context, output, report, '--name', `spdx3tohtml ${version}, commit ${commit}`, '--namespace', namespace, product, ...parts]);
+  const locks = ['package-lock.json', 'kernel/Cargo.lock'];
+  for (const file of ['package.json', 'kernel/Cargo.toml', ...locks]) cpSync(file, join(dir, 'locks', file));
+  const found = JSON.parse(run('trivy', ['fs', 'locks', '--quiet', '--scanners', 'vuln', '--include-dev-deps', '--format', 'json'], dir));
+  const unread = locks.filter((file) => !found.Results?.some((result) => result.Target === file));
+  if (unread.length > 0) throw new Error(`Trivy did not read ${unread.join(', ')}`);
+  const document = readJson(output);
+  scan = addScan(document, found, JSON.parse(run('trivy', ['version', '--format', 'json'])).VulnerabilityDB.UpdatedAt, namespace);
+  writeFileSync(output, `${JSON.stringify(document, null, 2)}\n`);
   run('bomsmith', ['validate', 'spdx3', context, output, report]);
 } finally {
   rmSync(dir, { recursive: true, force: true });
@@ -80,5 +90,5 @@ const listed = new Set(JSON.parse(readFileSync(output, 'utf8'))['@graph'].flatMa
 const expected = locked.union(new Set([npmPurl('spdx3tohtml', version), ...shipped.flatMap(({ purl }) => purl ?? [])]));
 const different = [...expected.symmetricDifference(listed)];
 if (different.length > 0) throw new Error(`The SBOM does not list the packages of the lock files and of the notices: ${different.join(', ')}`);
-for (const page of OWN_SBOM.pages) run(process.execPath, ['dist/cli.js', output, '--lang', page.lang, '--title', 'SBOM of spdx3tohtml', '-o', join('examples', page.file)]);
-console.log(`wrote ${output} with ${listed.size} packages, and its pages`);
+for (const page of OWN_SBOM.pages) run(process.execPath, ['dist/cli.js', output, '--lang', page.lang, '--title', `SBOM of spdx3tohtml, known vulnerabilities on ${scan.day}: ${scan.found}`, '-o', join('examples', page.file)]);
+console.log(`wrote ${output} with ${listed.size} packages and ${scan.found} vulnerabilities, and its pages`);

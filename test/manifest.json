@@ -111,6 +111,7 @@
     "test/assert-dom.test.ts": { "categories": ["release"] },
     "test/browser-smoke.test.ts": { "categories": ["page"], "reads": ["scripts/*.mjs"] },
     "test/bundle.test.ts": { "categories": ["release", "page", "cli"], "reads": ["scripts/*", "test/*"] },
+    "test/own-sbom-scan.test.ts": { "categories": ["release"] },
     "test/popup-of-selection.test.ts": { "categories": ["page"] },
     "test/cell-edit.test.ts": { "categories": ["edit", "model", "page"] },
     "test/cli-contract.heavy.test.ts": { "categories": ["cli", "page"] },
