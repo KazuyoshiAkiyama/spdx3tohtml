@@ -268,7 +268,7 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/results"
-          PULLS=$(gh pr list --author app/dependabot --state all --limit 200 --json number,title,state)
+          PULLS=$(gh pr list --author app/dependabot --state all --limit 200 --json number,title,state,body --jq '[.[] | {number, title, state, versions: [.body | scan("(?m)^(?:Bumps|Updates) .*$")]}]')
           export PULLS
           node scripts/dependency-issue.mjs state "$RUNNER_TEMP/results" > "$RUNNER_TEMP/issue.md"
           cat "$RUNNER_TEMP/issue.md" >> "$GITHUB_STEP_SUMMARY"

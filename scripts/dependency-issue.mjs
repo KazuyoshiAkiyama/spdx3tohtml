@@ -12,10 +12,11 @@ function section(title, lines) {
 // The pull request of Dependabot for a held update. Its title names the packages, and the folder unless that is the root.
 // A closed one is the answer of the owner for its version only.
 function pullOf({ file, name, to }, pulls) {
+  const isFor = (versions) => versions.some((line) => line.replace(/\W+$/, '').endsWith(` to ${to}`));
   const folder = `/${file.split('/').slice(0, -1).join('/')}`;
-  return pulls.find(({ title, state }) => {
+  return pulls.find(({ title, state, versions }) => {
     const words = title.split(/[ ,]+/);
-    return words.includes(name) && (state === 'OPEN' || words.includes(to)) && (folder === '/' ? !words.at(-1).startsWith('/') : words.at(-1) === folder);
+    return words.includes(name) && (state === 'OPEN' || isFor(versions)) && (folder === '/' ? !words.at(-1).startsWith('/') : words.at(-1) === folder);
   });
 }
 
