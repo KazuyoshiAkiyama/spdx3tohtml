@@ -28,7 +28,7 @@ export function pullsText({ plan, pulls = [] }) {
 }
 
 // The text of the issue, or an empty text when the owner has nothing to do.
-export function issueText({ plan, verdict = {}, needs, pulls = [] }) {
+export function issueText({ plan, verdict = {}, needs, pulls = [], isOpen = false }) {
   const failed = Object.entries(needs).filter(([job, { result }]) => job !== 'watch' && ( result === 'failure' || result === 'cancelled')).map(([job]) => job);
   const judged = (finding) => verdict.findings?.find((entry) => entry.id === finding.id && entry.name === finding.name);
   const lines = [
@@ -40,7 +40,7 @@ export function issueText({ plan, verdict = {}, needs, pulls = [] }) {
       const draft = answer?.justification ? ` Draft of a judgment, which nobody has approved: not affected, \`${plain(answer.justification)}\`.` : '';
       return `${plain(finding.id)} (${plain(finding.severity)}) in \`${plain(finding.name)}\` ${plain(finding.version)}, ${finding.shipped ? 'shipped' : 'not shipped'}: ${plain(finding.title)}.${answer ? ` Model: ${plain(answer.reach)}. ${plain(answer.explanation)}` : ''}${draft}`;
     })),
-    ...section('Updates that wait for you', (plan?.held ?? []).filter((update) => !update.isNew && !pullOf(update, pulls)).map((update) => `${packageOf(update)}, ${update.shipped ? 'shipped' : 'not shipped'}: ${plain(update.reason)}.`)),
+    ...section('Updates without a pull request yet', (plan?.held ?? []).filter((update) => (isOpen || !update.isNew) && !pullOf(update, pulls)).map((update) => `${packageOf(update)}, ${update.shipped ? 'shipped' : 'not shipped'}: ${plain(update.reason)}.`)),
   ];
   if (lines.length === 0) return '';
   const open = pullsText({ plan, pulls });
@@ -63,6 +63,6 @@ export function redMainText({ needs }) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [kind, folder] = process.argv.slice(2);
   const read = (name) => (existsSync(`${folder}/${name}`) ? JSON.parse(readFileSync(`${folder}/${name}`, 'utf8')) : undefined);
-  const state = { plan: read('plan.json'), verdict: read('verdict.json'), needs: JSON.parse(process.env.NEEDS), pulls: JSON.parse(process.env.PULLS ?? '[]') };
+  const state = { plan: read('plan.json'), verdict: read('verdict.json'), needs: JSON.parse(process.env.NEEDS), pulls: JSON.parse(process.env.PULLS ?? '[]'), isOpen: Boolean(process.env.ISSUE) };
   process.stdout.write({ state: issueText, pulls: pullsText, release: releaseText, 'red-main': redMainText }[kind](state));
 }

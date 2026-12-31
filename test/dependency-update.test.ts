@@ -107,12 +107,13 @@ describe('the issue of the dependency update', () => {
     assert.match(pullsText({ plan, pulls }), /^- #7: `@?\s?a\/b` .*\n- #8: `left` .*\n$/);
     const elsewhere = [{ number: 9, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0 in /scripts/browser', state: 'OPEN', versions: [] }, { number: 10, title: 'chore(deps): bump left from 1.0.0 to 2.0.0', state: 'OPEN', versions: [] }];
     assert.equal(pullsText({ plan, pulls: elsewhere }), '', 'a pull request of the other folder');
-    assert.match(issueText({ plan, needs: passed, pulls: pulls.slice(0, 1) }), /## Updates that wait for you\n\n- `left`[^#]*## Pull requests\n\n- #7/);
+    assert.match(issueText({ plan, needs: passed, pulls: pulls.slice(0, 1) }), /## Updates without a pull request yet\n\n- `left`[^#]*## Pull requests\n\n- #7/);
     const closed = (to: string) => [{ number: 11, title: 'chore(deps): bump @a/b and right', state: 'CLOSED', versions: ['Bumps [@a/b](https://example.com) and [right](https://example.com).', `Updates \`@a/b\` from 1.0.0 to ${to}`] }];
     const one = planWith({ held: held.slice(0, 1) });
     assert.equal(issueText({ plan: one, needs: passed, pulls: closed('2.0.0') }) + pullsText({ plan: one, pulls: closed('2.0.0') }), '', 'the owner closed it');
     assert.notEqual(issueText({ plan: one, needs: passed, pulls: closed('1.9.0') }), '', 'the owner closed an older version');
     assert.equal(issueText({ plan: planWith({ held: held.map((update) => ({ ...update, isNew: true })) }), needs: passed }), '', 'Dependabot still has time');
+    assert.notEqual(issueText({ plan: planWith({ held: [{ ...FIX, to: '2.0.0', isNew: true }] }), needs: passed, isOpen: true }), '', 'an open issue waits for the pull request');
   });
 
   it('says in an issue of its own whether an update that failed on main was taken back', () => {
