@@ -237,18 +237,25 @@ jobs:
         with:
           path: ${{ runner.temp }}/results
           merge-multiple: true
-        continue-on-error: true
-      - name: Open an issue for each fix that needs a release
+        # The notice of a release needs the plan, so a rerun of this job must be able to repeat it.
+        continue-on-error: ${{ needs.watch.outputs.passed != 'true' }}
+      - name: Open an issue for a fix that needs a release, and for an update that failed on main
         run: |
-          node scripts/dependency-issue.mjs release "$RUNNER_TEMP/results" > "$RUNNER_TEMP/release.md"
-          [ -s "$RUNNER_TEMP/release.md" ] || exit 0
-          gh label create release-needed --color D93F0B --description "Opened by the workflow Dependency update" --force
-          gh issue create --title "Release a fix of a vulnerability" --body-file "$RUNNER_TEMP/release.md" --label release-needed --assignee "$GITHUB_REPOSITORY_OWNER"
+          open() {
+            node scripts/dependency-issue.mjs "$1" "$RUNNER_TEMP/results" > "$RUNNER_TEMP/$1.md"
+            [ -s "$RUNNER_TEMP/$1.md" ] || return 0
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$RUNNER_TEMP/$1.md"
+            gh label create "$2" --color D93F0B --description "Opened by the workflow Dependency update" --force
+            gh issue create --title "$3" --body-file "$RUNNER_TEMP/$1.md" --label "$2" --assignee "$GITHUB_REPOSITORY_OWNER"
+          }
+          open red-main update-failed "An update of the dependencies failed on main"
+          open release release-needed "Release a fix of a vulnerability"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NEEDS: ${{ toJSON(needs) }}
       - name: Write the issue when the owner has something to do
+        if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/results"
           node scripts/dependency-issue.mjs state "$RUNNER_TEMP/results" > "$RUNNER_TEMP/issue.md"

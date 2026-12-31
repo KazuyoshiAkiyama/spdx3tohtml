@@ -2,3 +2,4 @@ import type { Plan, Verdict } from './vulnerability-triage.mjs';
 interface State { plan?: Plan; verdict?: Verdict; needs: Record<string, { result: string; outputs?: Record<string, string> }> }
 export function issueText(state: State): string;
 export function releaseText(state: State): string;
+export function redMainText(state: State): string;

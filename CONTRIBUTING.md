@@ -277,7 +277,7 @@ The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or 
 
 ## Let the workflow update the dependencies
 
-The [dependency update workflow](.github/workflows/dependency-update.yml) runs each day. It scans the lock files with Trivy, updates the packages that `package.json` allows, and runs the light, heavy and browser tests. If all tests pass, it pushes one commit to `main`, and then waits for CI. If CI does not pass, it pushes a revert commit. After a revert, the scheduled runs push nothing until a person starts the workflow with **dry-run** off.
+The [dependency update workflow](.github/workflows/dependency-update.yml) runs each day. It scans the lock files with Trivy, updates the packages that `package.json` allows, and runs the light, heavy and browser tests. If all tests pass, it pushes one commit to `main`, and then waits for CI. If CI does not pass, it pushes a revert commit. When a later commit prevents the revert, the update stays on `main`. After a revert, the scheduled runs push nothing until a person starts the workflow with **dry-run** off.
 
 The workflow pushes these updates without a question.
 
@@ -288,9 +288,9 @@ A version waits until it is 3 days old, except when it fixes a known vulnerabili
 
 When a scan finds a vulnerability, Claude Haiku reads the advisory and the uses in the code. It can stop the update, and it can draft a judgment. It cannot add an update or write to the repository. Without an answer from the model, a run that fixes a vulnerability pushes nothing.
 
-The workflow opens one issue with the label `dependency-update` for everything that needs the owner. For example, it names an update that waits, or a failed test. A fix that needs a release gets its own issue with the label `release-needed`, and the owner closes it. The owner decides about each draft of a judgment.
+The workflow opens one issue with the label `dependency-update` for everything that needs the owner. For example, it names an update that waits, or a failed test. Two cases get an issue of their own, which the owner closes. The label `release-needed` marks a fix that needs a release, and `update-failed` marks an update that failed on `main`. The owner decides about each draft of a judgment.
 
-1. To try the workflow, start **Dependency update** on GitHub. The option **dry-run** is on, and the run then pushes nothing.
+1. To try the workflow, start **Dependency update** on GitHub. The option **dry-run** is on, and the run then pushes nothing. It still writes the issue.
 2. To stop the workflow, select **Disable workflow** in its menu on GitHub.
 
 **Settings outside the repository.** The environment `triage` holds the secret `ANTHROPIC_API_KEY`, and only the owner sets it. Without the secret, only a run that fixes no vulnerability can push.

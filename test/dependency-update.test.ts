@@ -4,7 +4,7 @@ import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } fro
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { load } from 'js-yaml';
-import { issueText, releaseText } from '../scripts/dependency-issue.mjs';
+import { issueText, redMainText, releaseText } from '../scripts/dependency-issue.mjs';
 import { changesOf, kindOf, notAllowed, shippedNames, whyHeld } from '../scripts/dependency-update.mjs';
 import { mayProceed, requestOf, verdictOf, type Finding, type Plan } from '../scripts/vulnerability-triage.mjs';
 import { repoPath } from './fixture.ts';
@@ -97,8 +97,12 @@ describe('the issue of the dependency update', () => {
     const text = issueText({ plan, verdict, needs: passed });
     for (const part of ['It breaks', 'is a major update', 'CVE-1', 'which nobody has approved: not affected, `vulnerableCodeNotInExecutePath`']) assert.ok(text.includes(part), part);
     assert.ok(issueText({ needs: { plan: { result: 'failure' } } }).includes('The job `plan` failed'));
-    assert.match(issueText({ needs: { watch: { result: 'failure', outputs: { reverted: 'true' } } } }), /took the update back/);
-    assert.match(issueText({ needs: { watch: { result: 'failure', outputs: {} } } }), /was not taken back/);
+  });
+
+  it('says in an issue of its own whether an update that failed on main was taken back', () => {
+    assert.match(redMainText({ needs: { watch: { result: 'failure', outputs: { reverted: 'true' } } } }), /took the update back/);
+    assert.match(redMainText({ needs: { watch: { result: 'cancelled', outputs: {} } } }), /was not taken back/);
+    for (const needs of [passed, { watch: { result: 'skipped' } }]) assert.equal(redMainText({ needs }), '');
   });
 
   it('asks for a release only for a fix of a shipped package that is on main', () => {

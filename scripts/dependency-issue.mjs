@@ -11,14 +11,10 @@ function section(title, lines) {
 
 // The text of the issue, or an empty text when the owner has nothing to do.
 export function issueText({ plan, verdict = {}, needs }) {
-  const failed = Object.entries(needs).filter(([, { result }]) => result === 'failure' || result === 'cancelled').map(([job]) => job);
+  const failed = Object.entries(needs).filter(([job, { result }]) => job !== 'watch' && ( result === 'failure' || result === 'cancelled')).map(([job]) => job);
   const judged = (finding) => verdict.findings?.find((entry) => entry.id === finding.id && entry.name === finding.name);
-  const outcome = {
-    publish: 'Its log says why. Nothing went to main unless the job `watch` ran.',
-    watch: needs.watch?.outputs?.reverted === 'true' ? 'CI did not pass on main, and a revert commit took the update back. The scheduled runs push nothing until you start the workflow by hand with dry-run off.' : 'The update is on main without a passed CI, and it was not taken back. Look at main now.',
-  };
   const lines = [
-    ...section('A job failed', failed.map((job) => `The job \`${job}\` failed. ${outcome[job] ?? 'Nothing went to main.'}`)),
+    ...section('A job failed', failed.map((job) => `The job \`${job}\` failed. ${job === 'publish' ? 'Its log says why.' : 'Nothing went to main.'}`)),
     ...section('The model stopped the update', plan && verdict.proceed === false ? [plain(verdict.reason)] : []),
     ...section('No verdict of the model', verdict.unavailable ? [`${plain(verdict.unavailable)}. A run that fixes a vulnerability pushes nothing until the model answers.`] : []),
     ...section('Vulnerabilities without an update', (plan?.findings ?? []).filter((finding) => finding.isLeft).map((finding) => {
@@ -31,15 +27,22 @@ export function issueText({ plan, verdict = {}, needs }) {
   return lines.length === 0 ? '' : ['The workflow **Dependency update** writes this issue, and replaces the text when the state changes.', '', ...lines].join('\n');
 }
 
-// Its own issue, because the next run no longer finds the vulnerability.
+// These two have issues of their own, which only the owner closes, because the next run no longer sees their reason.
 export function releaseText({ plan, needs }) {
   if (needs.watch?.outputs?.passed !== 'true') return '';
   return plan.updates.filter((update) => update.shipped && update.fixes.length > 0).map((update) => `- ${packageOf(update)} fixes ${update.fixes.map(plain).join(', ')} in a shipped package. The fix is on main, and not on npm. Close this issue after the release.`).map((line) => `${line}\n`).join('');
+}
+
+export function redMainText({ needs }) {
+  if (!needs.watch || ['success', 'skipped'].includes(needs.watch.result)) return '';
+  return needs.watch.outputs?.reverted === 'true'
+    ? 'CI did not pass on main, and a revert commit took the update back. The scheduled runs push nothing until you start the workflow by hand with dry-run off.\n'
+    : 'The update is on main without a passed CI, and it was not taken back. Look at main now.\n';
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [kind, folder] = process.argv.slice(2);
   const read = (name) => (existsSync(`${folder}/${name}`) ? JSON.parse(readFileSync(`${folder}/${name}`, 'utf8')) : undefined);
   const state = { plan: read('plan.json'), verdict: read('verdict.json'), needs: JSON.parse(process.env.NEEDS) };
-  process.stdout.write(kind === 'release' ? releaseText(state) : issueText(state));
+  process.stdout.write({ state: issueText, release: releaseText, 'red-main': redMainText }[kind](state));
 }
