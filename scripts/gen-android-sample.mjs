@@ -11,17 +11,13 @@ if (context === undefined) {
   process.exit(1);
 }
 
-async function answer(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-  return response;
-}
+const curl = (...args) => execFileSync('curl', ['--fail', '--silent', '--show-error', '--location', '--retry', '3', '--max-time', '120', ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 
 // The server redirects the address of the latest build to the address with its number.
-const latest = await answer(`https://ci.android.com/builds/latest/branches/${ANDROID.branch}/targets/${ANDROID.target}/view/BUILD_INFO`);
-const build = /\/submitted\/(\d+)\//.exec(latest.url)?.[1];
-if (build === undefined) throw new Error(`No build number in ${latest.url}`);
-const text = await (await answer(`https://ci.android.com/builds/submitted/${build}/${ANDROID.target}/latest/raw/sbom/sbom.spdx.json`)).text();
+const latest = curl('--output', '/dev/null', '--write-out', '%{url_effective}', `https://ci.android.com/builds/latest/branches/${ANDROID.branch}/targets/${ANDROID.target}/view/BUILD_INFO`);
+const build = /\/submitted\/(\d+)\//.exec(latest)?.[1];
+if (build === undefined) throw new Error(`No build number in ${latest}`);
+const text = curl(`https://ci.android.com/builds/submitted/${build}/${ANDROID.target}/latest/raw/sbom/sbom.spdx.json`);
 const { spdxVersion, dataLicense } = JSON.parse(text);
 if (spdxVersion !== 'SPDX-2.3' || dataLicense !== 'CC0-1.0') throw new Error(`Build ${build} has ${spdxVersion} under ${dataLicense}, and docs/sample-sources.md states SPDX-2.3 under CC0-1.0`);
 
