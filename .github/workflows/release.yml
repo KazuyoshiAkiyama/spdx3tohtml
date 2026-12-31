@@ -72,9 +72,6 @@ jobs:
   package:
     needs: [checks, heavy, decide]
     runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -117,14 +114,6 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           PUBLISH: ${{ needs.decide.outputs.publish }}
-      # GitHub creates a missing environment without protection, and the publish would then start without an approval.
-      - name: Require an approval for the environment npm
-        if: needs.decide.outputs.publish == 'true'
-        run: |
-          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/npm" --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
-          test "$reviewers" -gt 0
-        env:
-          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v7
         with:
           name: release

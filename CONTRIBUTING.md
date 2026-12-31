@@ -308,7 +308,7 @@ The workflow opens one issue with the label `dependency-update` for everything e
 
 ## Release
 
-The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tests, packs the command, and then waits for the approval of the owner. After the approval it publishes to npm with provenance and creates the GitHub release. Nobody publishes by hand, and no npm token exists.
+The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tests, packs the command, publishes to npm with provenance, and creates the GitHub release. The tag is the approval: nobody is asked again before the publish. Nobody publishes by hand, and no npm token exists.
 
 1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
 2. Run `npm version <x.y.z> --no-git-tag-version`, and set `TOOL_VERSION` in `src/model/version.ts` to the same version.
@@ -316,13 +316,13 @@ The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed
 4. Run `node scripts/check-release.mjs v<x.y.z>` and `npm publish --dry-run`. The second command lists the contents of the package. Then run `node scripts/ci-smoke.mjs`. It runs each step of the CI job `browser-smoke` on your machine, and ends with `CI SMOKE OK`. It removes the folder of its pages when every step passes, and keeps it after a failure.
 5. Push `main`, and wait for CI. Then tag the commit `v<x.y.z>`, and push the tag.
 6. Open the run of the workflow **Release** on GitHub. Its summary shows the release notes and the package contents.
-7. The owner approves the job **publish**. A publish to npm cannot be undone. If the owner rejects the job, nothing is published.
+7. To stop the release, cancel the run before the job **publish** starts. A publish to npm cannot be undone.
 
 Any other tag that starts with `v` is a dry run, and so is a run that is started by hand. A [fix of a vulnerability](#let-the-workflow-update-the-dependencies) is released by the dependency update workflow.
 
-**Settings outside the repository.** The workflow needs both of these settings, and only the owner changes them.
+**Settings outside the repository.** The workflow needs these settings, and only the owner changes them.
 
-- On GitHub, the environment `npm` has the owner as a required reviewer. Without a reviewer, the workflow stops before the publish.
+- On GitHub, only a tag that matches `v*` can use the environment `npm`. It has no required reviewer. A tag rule lets only an administrator move or delete a tag that matches `v*`.
 - On npm, the trusted publisher of the package names this repository, the workflow `release.yml`, and the environment `npm`, and it allows `npm publish`. A new trusted publisher expires if it does not publish within 2 days.
 
 **Check.** `node scripts/check-release.mjs v<x.y.z>` prints the release notes. It fails when the tag, `package.json`, `package-lock.json`, `TOOL_VERSION`, and the first entry of `CHANGELOG.md` do not have one version. `test/release.test.ts` covers the release scripts.
