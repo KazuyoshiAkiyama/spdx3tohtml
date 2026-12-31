@@ -292,7 +292,7 @@ An update that fixes a vulnerability of the npm package also makes a release. Th
 
 After CI passes on `main`, the job **release** tags the commit and starts the [release workflow](#release). `scripts/check-patch-release.mjs` stops the release if the commit changes anything else, or if the version is not the next patch version.
 
-The workflow makes no release if a vulnerability is left in the npm package, or if `package.json` does not have the version of the last tag. The owner then gets an issue with the label `release-needed`.
+The workflow makes no release if a vulnerability is left in the npm package, if `npm audit` finds a severe one in any locked package, or if `package.json` does not have the version of the last tag. The owner then gets an issue with the label `release-needed`.
 
 Every other update of a direct dependency gets a pull request from [Dependabot](.github/dependabot.yml), for example one that `package.json` does not allow. The pull request changes the range and the lock file, and CI runs on it. The owner merges or closes it. If CI says that a derived file is stale, write that file again on the branch: run `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
 

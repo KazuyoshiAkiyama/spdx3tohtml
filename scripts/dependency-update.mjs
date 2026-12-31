@@ -159,6 +159,12 @@ function prepareRelease(updates, left) {
   const fixes = updates.filter((update) => update.shipped && update.fixes.length > 0);
   if (fixes.length === 0 || left.some((finding) => finding.shipped)) return undefined;
   const old = JSON.parse(readFileSync('package.json', 'utf8')).version;
+  try {
+    // The workflow Release stops at the same check, and then main and the tag already have the version.
+    run('npm', ['audit', '--package-lock-only', '--audit-level=high']);
+  } catch {
+    return undefined;
+  }
   // Somebody prepares another release.
   if (run('git', ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*']).trim() !== `v${old}`) return undefined;
   const version = old.replace(/\d+$/, (patch) => Number(patch) + 1);

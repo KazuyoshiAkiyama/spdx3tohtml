@@ -286,7 +286,7 @@ describe('.github/workflows/dependency-update.yml', () => {
 
 describe('the plan of the dependency update', () => {
   type Release = { old?: string; young?: string };
-  function planOf(packages: Record<string, string>, newest: Record<string, Release>, advisories: { id: string; name: string; bad: string[] }[], shipped = '', tag = 'v1.2.3'): Plan & { release?: string; read: (path: string) => string } {
+  function planOf(packages: Record<string, string>, newest: Record<string, Release>, advisories: { id: string; name: string; bad: string[] }[], shipped = '', tag = 'v1.2.3', audit = 0): Plan & { release?: string; read: (path: string) => string } {
     const folder = tempDir('plan-');
     folders.push(folder);
     const write = (path: string, text: string) => {
@@ -302,6 +302,7 @@ describe('the plan of the dependency update', () => {
     };
     stub('cargo', '');
     stub('npm', `const args = process.argv.slice(2);
+      if (args[0] === 'audit') process.exit(${audit});
       if (args[0] === 'view') { const { old, young } = NEWEST[args[1]]; console.log(JSON.stringify({ [young]: '9999-01-01T00:00:00.000Z', [old]: '2000-01-01T00:00:00.000Z' })); process.exit(); }
       const names = args.slice(1).filter((arg) => !arg.startsWith('-')); const lock = JSON.parse(fs.readFileSync('package-lock.json'));
       for (const [path, entry] of Object.entries(lock.packages)) { const name = path.split('/').at(-1); const { old, young } = NEWEST[name] ?? {}; const to = args.some((arg) => arg.startsWith('--before')) ? old : young ?? old; if (to && (names.length === 0 || names.includes(name))) entry.version = to; }
@@ -338,6 +339,7 @@ describe('the plan of the dependency update', () => {
       planOf(both, newest, [], shipped),
       planOf(both, newest, [...fixed, { id: 'CVE-2', name: 'right', bad: ['1.0.0', '1.0.1'] }], shipped),
       planOf(both, newest, fixed, shipped, 'v1.2.2'),
+      planOf(both, newest, fixed, shipped, 'v1.2.3', 1),
     ];
     for (const other of none) assert.deepEqual([other.release, JSON.parse(other.read('package.json')).version], [undefined, '1.2.3']);
   });
