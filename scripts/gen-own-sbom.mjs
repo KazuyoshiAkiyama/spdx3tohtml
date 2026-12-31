@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OWN_SBOM } from './gen-examples.mjs';
@@ -73,11 +73,12 @@ try {
   writeFileSync(product, JSON.stringify(productPart(...parts)));
   const report = join(dir, 'report.json');
   run('bomsmith', ['merge', context, output, report, '--name', `spdx3tohtml ${version}, commit ${commit}`, '--namespace', namespace, product, ...parts]);
-  const locks = ['package-lock.json', 'kernel/Cargo.lock'];
-  for (const file of ['package.json', 'kernel/Cargo.toml', ...locks]) cpSync(file, join(dir, 'locks', file));
+  for (const file of ['package.json', 'package-lock.json', 'kernel/Cargo.toml', 'kernel/Cargo.lock']) cpSync(file, join(dir, 'locks', file));
+  // The crates inside the Rust standard library are in no lock file of the project.
+  const inStd = shipped.filter(({ purl }) => purl && !locked.has(purl)).map(({ name, version: crate }) => `[[package]]\nname = "${name}"\nversion = "${crate}"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n`);
+  mkdirSync(join(dir, 'locks/std'));
+  writeFileSync(join(dir, 'locks/std/Cargo.lock'), `version = 4\n\n${inStd.join('\n')}`);
   const found = JSON.parse(run('trivy', ['fs', 'locks', '--quiet', '--scanners', 'vuln', '--include-dev-deps', '--format', 'json'], dir));
-  const unread = locks.filter((file) => !found.Results?.some((result) => result.Target === file));
-  if (unread.length > 0) throw new Error(`Trivy did not read ${unread.join(', ')}`);
   const document = readJson(output);
   scan = addScan(document, found, JSON.parse(run('trivy', ['version', '--format', 'json'])).VulnerabilityDB.UpdatedAt, namespace);
   writeFileSync(output, `${JSON.stringify(document, null, 2)}\n`);

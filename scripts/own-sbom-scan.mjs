@@ -31,11 +31,13 @@ export function addScan(document, report, database, namespace) {
       security_statusNotes: `Trivy found this version in the advisory. Nobody has judged it yet. ${row.FixedVersion ? `Fixed in ${row.FixedVersion}.` : 'No fixed version is known.'}`,
     };
   }));
-  const files = report.Results.map((result) => result.Target);
-  const count = report.Results.reduce((sum, result) => sum + result.Packages.length, 0);
+  const scannedPurls = new Set(report.Results.flatMap((result) => result.Packages.map((entry) => entry.Identifier.PURL)));
+  const others = [...packages.keys()].filter((purl) => purl !== product.software_packageUrl);
+  const unread = others.filter((purl) => !scannedPurls.has(purl));
+  if (unread.length > 0) throw new Error(`Trivy did not scan ${unread.join(', ')}`);
   const annotation = {
     type: 'Annotation', spdxId: id('result'), creationInfo, annotationType: 'other', subject: product.spdxId,
-    statement: `Vulnerability scan of ${scanned}: Trivy ${report.Trivy.Version}, with its database of ${time(database)}, compared the ${count} packages of ${files.join(' and ')} with known vulnerabilities, and found ${found.length}. The scan does not cover what has no package URL, such as the Rust standard library, and it says nothing of vulnerabilities that became known later.`,
+    statement: `Vulnerability scan of ${scanned}: Trivy ${report.Trivy.Version}, with its database of ${time(database)}, compared the ${others.length} other packages of this document that have a package URL with known vulnerabilities, and found ${found.length}. It does not cover spdx3tohtml itself, or what has no package URL, such as the Rust standard library, and it says nothing of vulnerabilities that became known later.`,
   };
 
   const added = [...vulnerabilities, ...assessments, annotation];
