@@ -77,35 +77,52 @@ function update(file, limit, name) {
   else run('npm', ['update', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund', ...(limit === undefined ? [] : [`--before=${limit}`]), ...names], folder);
 }
 
+const countOf = (findings, finding) => findings.filter(isSame(finding)).length;
+
+// The result of one update, with the reasons why it must wait. The lock file stays as it was.
+async function attempt(file, shipped, known, limit, name, before) {
+  const first = readFileSync(file, 'utf8');
+  update(file, before, name);
+  const text = readFileSync(file, 'utf8');
+  const left = scan(shipped);
+  writeFileSync(file, first);
+  const changes = changesOf(file, first, text).map((change) => ({
+    ...change,
+    shipped: file !== 'scripts/browser/package-lock.json' && shipped.has(change.name),
+    fixes: known.filter((finding) => finding.file === file && finding.name === change.name && finding.version === change.from && !left.some(isSame(finding))).map((finding) => finding.id),
+  }));
+  const reasons = changes.flatMap((change) => whyHeld(change) ?? []);
+  for (const finding of left) if (countOf(left, finding) > countOf(known, finding)) reasons.push(`brings ${finding.id} in ${finding.name} ${finding.version}`);
+  for (const change of changes) if (change.to !== undefined && change.fixes.length === 0 && !(await isOldEnough(change, limit))) reasons.push(TOO_YOUNG);
+  return { text, left, changes, reasons };
+}
+
 async function updateFile(file, shipped, limit, findings) {
   const first = readFileSync(file, 'utf8');
   update(file, limit);
-  const vulnerable = new Set(findings.filter((finding) => finding.file === file).map((finding) => finding.name));
-  const names = new Set([...vulnerable, ...changesOf(file, first, readFileSync(file, 'utf8')).filter(({ from, to }) => from !== undefined && to !== undefined).map((change) => change.name)]);
+  const moved = changesOf(file, first, readFileSync(file, 'utf8')).filter(({ from, to }) => from !== undefined && to !== undefined).map(({ name, from }) => ({ name, version: from }));
   writeFileSync(file, first);
+  // Cargo needs the version when it locks two versions of one crate.
+  const targets = new Map([...findings.filter((finding) => finding.file === file), ...moved].map(({ name, version }) => [file.endsWith('Cargo.lock') ? `${name}@${version}` : name, { name, version }]));
   const updates = [];
   const held = [];
   let known = findings;
   // One package at a time, so that one that must wait does not hold the others.
-  for (const name of names) {
-    const before = readFileSync(file, 'utf8');
-    update(file, vulnerable.has(name) ? undefined : limit, name);
-    const left = scan(shipped);
-    const changes = changesOf(file, before, readFileSync(file, 'utf8')).map((change) => ({
-      ...change,
-      shipped: file !== 'scripts/browser/package-lock.json' && shipped.has(change.name),
-      fixes: known.filter((finding) => finding.file === file && finding.name === change.name && finding.version === change.from && !left.some(isSame(finding))).map((finding) => finding.id),
-    }));
-    const reasons = changes.flatMap((change) => whyHeld(change) ?? []);
-    for (const finding of left) if (!known.some(isSame(finding))) reasons.push(`brings ${finding.id} in ${finding.name} ${finding.version}`);
-    for (const change of changes) if (change.to !== undefined && change.fixes.length === 0 && !(await isOldEnough(change, limit))) reasons.push(TOO_YOUNG);
-    if (reasons.length === 0) {
-      updates.push(...changes);
-      known = left;
-    } else {
-      writeFileSync(file, before);
-      const own = changes.find((change) => change.name === name) ?? { file, name };
-      if (vulnerable.has(name) || !reasons.every((reason) => reason === OLDER || reason === TOO_YOUNG)) held.push({ ...own, reason: [...new Set(reasons)].join(', ') });
+  for (const [target, { name, version }] of targets) {
+    if (![...versionsOf(file, readFileSync(file, 'utf8')).values()].some((entry) => entry.name === name && (entry.version === version || target === name))) continue;
+    const isVulnerable = ({ left }) => left.some((finding) => finding.file === file && finding.name === name);
+    const tried = [await attempt(file, shipped, known, limit, target, limit)];
+    // A young version is worth a try only for a vulnerability that no older version fixes.
+    if (isVulnerable(tried[0])) tried.push(await attempt(file, shipped, known, limit, target));
+    const [best] = tried.filter(({ reasons }) => reasons.length === 0).sort((a, b) => a.left.length - b.left.length);
+    if (best) {
+      writeFileSync(file, best.text);
+      updates.push(...best.changes);
+      known = best.left;
+    }
+    const { changes, reasons } = tried.at(-1);
+    if (!best?.changes.length && (tried.length > 1 ? reasons.length > 0 : reasons.some((reason) => reason !== OLDER && reason !== TOO_YOUNG))) {
+      held.push({ ...(changes.find((change) => change.name === name) ?? { file, name, from: version }), reason: [...new Set(reasons)].join(', ') });
     }
   }
   return { updates, held, known };
