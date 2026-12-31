@@ -90,5 +90,9 @@ const listed = new Set(JSON.parse(readFileSync(output, 'utf8'))['@graph'].flatMa
 const expected = locked.union(new Set([npmPurl('spdx3tohtml', version), ...shipped.flatMap(({ purl }) => purl ?? [])]));
 const different = [...expected.symmetricDifference(listed)];
 if (different.length > 0) throw new Error(`The SBOM does not list the packages of the lock files and of the notices: ${different.join(', ')}`);
-for (const page of OWN_SBOM.pages) run(process.execPath, ['dist/cli.js', output, '--lang', page.lang, '--title', `SBOM of spdx3tohtml, known vulnerabilities on ${scan.day}: ${scan.found}`, '-o', join('examples', page.file)]);
+const titles = {
+  en: `SBOM of spdx3tohtml, known vulnerabilities on ${scan.day}: ${scan.found}`,
+  ja: `spdx3tohtml の SBOM、${scan.day} 時点の既知の脆弱性: ${scan.found} 件`,
+};
+for (const page of OWN_SBOM.pages) run(process.execPath, ['dist/cli.js', output, '--lang', page.lang, '--title', titles[page.lang], '-o', join('examples', page.file)]);
 console.log(`wrote ${output} with ${listed.size} packages and ${scan.found} vulnerabilities, and its pages`);
