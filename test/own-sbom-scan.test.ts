@@ -7,7 +7,7 @@ const merged = () => ({
   '@graph': [
     { type: 'SpdxDocument', spdxId: 'urn:doc', element: ['urn:tool'], profileConformance: ['core'] },
     { type: 'Tool', spdxId: 'urn:tool', name: 'trivy-0.77.0' },
-    { type: 'CreationInfo', '@id': '_:trivy', createdBy: ['urn:agent'], createdUsing: ['urn:tool'] },
+    { type: 'SoftwareAgent', spdxId: 'urn:own-script', name: 'gen-own-sbom.mjs' },
     { type: 'software_Package', spdxId: 'urn:product', name: 'spdx3tohtml', software_packageUrl: 'pkg:npm/spdx3tohtml@1.0.0' },
     { type: 'software_Package', spdxId: 'urn:left', name: 'left', software_packageUrl: 'pkg:npm/left@1.0.0' },
     { type: 'software_Package', spdxId: 'urn:right', name: 'right', software_packageUrl: 'pkg:npm/right@1.0.0' },
@@ -32,6 +32,7 @@ describe('the vulnerability scan in the SBOM of spdx3tohtml', () => {
     assert.deepEqual([of('security_Vulnerability'), of(VEX)], [[], []]);
     const [annotation] = of('Annotation');
     assert.equal(annotation?.subject, 'urn:product');
+    assert.deepEqual(of('CreationInfo').map(({ createdBy, createdUsing }) => [createdBy, createdUsing]), [[['urn:own-script'], ['urn:tool']]]);
     assert.match(String(annotation?.statement), /scan of 2026-12-31T08:12:59Z: Trivy 0\.77\.0, with its database of 2026-12-30T19:15:57Z, compared the 2 other packages .* found 0\./);
   });
 

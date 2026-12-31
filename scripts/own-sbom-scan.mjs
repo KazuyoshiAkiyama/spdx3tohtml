@@ -4,7 +4,7 @@ export function addScan(document, report, database, namespace) {
   const graph = document['@graph'];
   const packages = Map.groupBy(graph.filter((element) => element.software_packageUrl), (element) => element.software_packageUrl);
   const trivy = graph.find((element) => element.type === 'Tool' && element.name.startsWith('trivy-'));
-  const { createdBy } = graph.find((element) => element.type === 'CreationInfo' && element.createdUsing?.includes(trivy.spdxId));
+  const author = graph.find((element) => element.type === 'SoftwareAgent' && element.name === 'gen-own-sbom.mjs');
   const product = graph.find((element) => element.type === 'software_Package' && element.name === 'spdx3tohtml' && element.software_packageUrl);
   const time = (text) => new Date(text).toISOString().replace(/\.\d+/, '');
   const scanned = time(report.CreatedAt);
@@ -41,7 +41,7 @@ export function addScan(document, report, database, namespace) {
   };
 
   const added = [...vulnerabilities, ...assessments, annotation];
-  graph.push({ type: 'CreationInfo', '@id': creationInfo, specVersion: '3.0.1', created: scanned, createdBy, createdUsing: [trivy.spdxId] }, ...added);
+  graph.push({ type: 'CreationInfo', '@id': creationInfo, specVersion: '3.0.1', created: scanned, createdBy: [author.spdxId], createdUsing: [trivy.spdxId] }, ...added);
   const root = graph.find((element) => element.type === 'SpdxDocument');
   root.element.push(...added.map((element) => element.spdxId));
   root.profileConformance.push('security');
