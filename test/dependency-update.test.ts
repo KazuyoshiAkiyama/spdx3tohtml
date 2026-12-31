@@ -49,6 +49,8 @@ describe('the rules of the dependency update', () => {
     assert.deepEqual(changesOf('package-lock.json', npm('1.0.0'), npm('1.0.1')), [{ file: 'package-lock.json', name: '@b/c', from: '1.0.0', to: '1.0.1' }]);
     const cargo = (version: string) => `[[package]]\nname = "own"\nversion = "${version}"\n\n[[package]]\nname = "crate"\nversion = "${version}"\nsource = "registry"\n`;
     assert.deepEqual(changesOf('kernel/Cargo.lock', cargo('0.1.0'), cargo('0.1.1')), [{ file: 'kernel/Cargo.lock', name: 'crate', from: '0.1.0', to: '0.1.1' }]);
+    const two = (version: string) => `${cargo(version)}\n[[package]]\nname = "crate"\nversion = "2.0.0"\nsource = "registry"\n`;
+    assert.deepEqual(changesOf('kernel/Cargo.lock', two('1.0.0'), two('1.0.1')), [{ file: 'kernel/Cargo.lock', name: 'crate', from: '1.0.0', to: '1.0.1' }]);
   });
 
   it('allows only the lock files and what a build derives from them', () => {

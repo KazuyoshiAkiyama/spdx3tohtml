@@ -34,8 +34,9 @@ export function shippedNames(thirdParty) {
   return new Set([...thirdParty.split('\n## Licenses of the dependencies\n')[0].matchAll(/^### (.+) \S+$/gm)].map((match) => match[1]));
 }
 
+// Cargo locks one version of a crate for each compatible range, so the range is a part of the key.
 export function versionsOf(file, text) {
-  if (file.endsWith('Cargo.lock')) return new Map([...text.matchAll(/name = "(.+)"\nversion = "(.+)"\nsource/g)].map(([, name, version]) => [name, { name, version }]));
+  if (file.endsWith('Cargo.lock')) return new Map([...text.matchAll(/name = "(.+)"\nversion = "(.+)"\nsource/g)].map(([, name, version]) => [`${name} ${/^0\.\d+|^\d+/.exec(version)[0]}`, { name, version }]));
   return new Map(Object.entries(JSON.parse(text).packages).filter(([path]) => path !== '').map(([path, { version }]) => [path, { name: path.split('node_modules/').at(-1), version }]));
 }
 
