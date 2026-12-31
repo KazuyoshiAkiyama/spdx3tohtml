@@ -308,7 +308,7 @@ The workflow opens one issue with the label `dependency-update` for everything e
 
 ## Release
 
-The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tests, packs the command, publishes to npm with provenance, and creates the GitHub release. The tag is the approval: nobody is asked again before the publish. Nobody publishes by hand, and no npm token exists.
+The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tests, packs the command, publishes to npm with provenance, and creates the GitHub release. The tag is the approval. Nobody is asked again before the publish. Nobody publishes by hand, and no npm token exists.
 
 1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
 2. Run `npm version <x.y.z> --no-git-tag-version`, and set `TOOL_VERSION` in `src/model/version.ts` to the same version.

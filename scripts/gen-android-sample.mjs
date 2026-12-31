@@ -4,10 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ANDROID } from './gen-examples.mjs';
 
-// Writes the pages of the Android sample to examples/, from the latest build of AOSP. It needs npm run build, and bomsmith on the PATH.
 const context = process.argv[2];
 if (context === undefined) {
-  console.error('usage: node scripts/gen-android-sample.mjs SPDX-CONTEXT.jsonld');
+  console.error('usage: node scripts/gen-android-sample.mjs SPDX-CONTEXT.jsonld, after npm run build, with bomsmith on the PATH');
   process.exit(1);
 }
 
