@@ -1,5 +1,13 @@
 version: 2
 updates:
+  # The workflow Dependency update cannot propose a crate outside the exact version of kernel/Cargo.toml.
+  - package-ecosystem: "cargo"
+    directory: "/kernel"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
