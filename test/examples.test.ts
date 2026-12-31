@@ -98,7 +98,7 @@ describe('examples', () => {
     assert.deepEqual(GROUPS.map((group) => group.title), ['Samples', 'Themes', 'Customization', 'Comparison', 'Adapter']);
     assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]), [...GROUPS, OWN_SBOM].map((group) => group.title));
     const links = [...page.matchAll(/<li><a href="([^"]+)">[^<]+<\/a><span>([^<]+)<\/span><\/li>/g)];
-    assert.deepEqual(links.map((match) => match[1]), [...SAMPLES, ...OWN_SBOM.pages, OWN_SBOM].map((sample) => sample.file));
+    assert.deepEqual(links.map((match) => match[1]), [...SAMPLES, ...OWN_SBOM.pages, OWN_SBOM, OWN_SBOM.guide].map((sample) => sample.file));
     for (const match of links) assert.ok((match[2] ?? '').length > 20, match[1]);
     assert.equal(/<img|<script|<link/.test(page), false);
   });

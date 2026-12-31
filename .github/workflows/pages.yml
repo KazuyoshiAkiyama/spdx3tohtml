@@ -58,7 +58,8 @@ jobs:
       - run: node scripts/gen-own-sbom.mjs "$RUNNER_TEMP/spdx-context.jsonld"
       - name: Put the site together
         run: |
-          mkdir site
+          mkdir -p site/docs
+          cp docs/sbom-and-vulnerabilities.ja.html site/docs/
           cp -R LICENSE examples site/
           echo '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>spdx3tohtml examples</title><meta http-equiv="refresh" content="0; url=examples/"><a href="examples/">spdx3tohtml examples</a></html>' > site/index.html
       - uses: actions/upload-pages-artifact@v5
