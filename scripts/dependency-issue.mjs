@@ -57,7 +57,7 @@ export function redMainText({ needs }) {
   if (!needs.watch || ['success', 'skipped'].includes(needs.watch.result)) return '';
   return needs.watch.outputs?.reverted === 'true'
     ? 'CI did not pass on main, and a revert commit took the update back. The scheduled runs push nothing until you start the workflow by hand with dry-run off.\n'
-    : 'The update is on main without a passed CI, and it was not taken back. Look at main now.\n';
+    : 'The update is on main without a passed CI, and it was not taken back. Look at main now. If package.json has a version without a tag, no later fix makes a release until you tag that version or take it back.\n';
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
