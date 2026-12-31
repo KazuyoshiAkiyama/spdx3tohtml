@@ -105,7 +105,7 @@ describe('examples', () => {
 
   it('offers the SBOM of spdx3tohtml in both languages and as a file, and says what wrote it and what it leaves out', () => {
     assert.deepEqual(OWN_SBOM.pages.map((page) => page.lang), ['en', 'ja']);
-    for (const word of ['Trivy', 'cargo-sbom', 'bomsmith', 'the commit', 'CC0-1.0', 'It leaves out']) assert.ok(OWN_SBOM.note.includes(word), word);
+    for (const word of ['Trivy', 'cargo-sbom', 'bomsmith', 'the commit', 'CC0-1.0', 'leaves out', 'ships']) assert.ok(OWN_SBOM.note.includes(word), word);
   });
 
   it('states the license of the pages on the front page', () => {
