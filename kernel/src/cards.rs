@@ -289,9 +289,7 @@ impl Roles {
         links.recipes.extend(&guesses);
         links.recipes.sort_unstable();
         for &root in roots {
-            if roles.0[root as usize] != Some(Role::Recipe) {
-                roles.set(root, Role::Main);
-            }
+            roles.set(root, Role::Main);
         }
         roles.give_places(tabs, links);
         (roles, guesses)
@@ -396,7 +394,14 @@ fn name_card(members: &[Member], names: &[Cow<str>], ranks: &[u32], roles: &Role
 }
 
 /// The packages with one maker, and what each card has beside them. `Member::name` is a place in the names.
-fn gather<'a>(tabs: &'a Tabs, links: &Links, roles: &Roles) -> (Vec<Member>, Vec<Cow<'a, str>>) {
+///
+/// The `makers` are roots that generate a package. Each is on one card with what it generates.
+fn gather<'a>(
+    tabs: &'a Tabs,
+    links: &Links,
+    roles: &Roles,
+    makers: &BTreeSet<u32>,
+) -> (Vec<Member>, Vec<Cow<'a, str>>) {
     let main = roles.nodes(Role::Main);
     // As a maker, a node has a second place, because a recipe can have a card of its own.
     let end = tabs.node_end() as u32;
@@ -407,20 +412,30 @@ fn gather<'a>(tabs: &'a Tabs, links: &Links, roles: &Roles) -> (Vec<Member>, Vec
             sets.join(package, end + maker);
         }
     }
+    for &maker in makers {
+        sets.join(maker, end + maker);
+    }
     let mut in_sets: Pairs = main.iter().map(|&node| (sets.find(node), node)).collect();
     in_sets.sort_unstable();
     let (mut members, mut names) = (Vec::new(), Vec::new());
     for (card, set) in (0..).zip(in_sets.chunk_by(|a, b| a.0 == b.0)) {
         let mut joined: [Vec<u32>; SECTIONS.len()] = Default::default();
-        for &(_, node) in set {
-            joined[INSTALLED as usize].push(node);
+        let nodes: Vec<u32> = set.iter().map(|&(_, node)| node).collect();
+        for &node in &nodes {
             joined[BUILD as usize].extend(joined_to(&links.recipes, node));
             joined[BUILD as usize].extend(links.builds(node));
             joined[SOURCES as usize].extend(joined_to(&links.packaged, node));
             joined[DISTRIBUTION as usize].extend(joined_to(&links.artifacts, node));
         }
-        let nodes = &joined[INSTALLED as usize];
-        let sources = links.inputs(nodes).into_iter();
+        let build = &joined[BUILD as usize];
+        let is_product = |node: &u32| !makers.contains(node) || !build.contains(node);
+        let mut products: Vec<u32> = nodes.iter().copied().filter(is_product).collect();
+        // In a cycle, all are makers.
+        if products.is_empty() {
+            products.clone_from(&nodes);
+        }
+        joined[INSTALLED as usize] = products;
+        let sources = links.inputs(&nodes).into_iter();
         joined[SOURCES as usize].extend(sources.filter(|&input| !links.is_product(tabs, input)));
         for (section, nodes) in (0..).zip(joined) {
             for node in distinct(nodes.into_iter()) {
@@ -469,10 +484,10 @@ impl Cards {
             .flat_map(|collection| tabs.first_named(collection, Property::RootElement))
             .collect();
         roots.retain(|&root| is_package[root as usize]);
-        roots.sort_unstable();
         let (roles, guesses) = Roles::new(tabs, &mut links, &packages, &roots);
 
-        let (mut members, names) = gather(tabs, &links, &roles);
+        let makers = links.makers(&roots);
+        let (mut members, names) = gather(tabs, &links, &roles, &makers);
         let Some(ranks) = rank(&names) else {
             return Err(names);
         };
@@ -508,10 +523,9 @@ impl Cards {
                 card_of[member.node as usize] = member.card;
             }
         }
-        // A root without a card of its own is on that of a package that comes from it.
         for member in &members {
             let card = &mut card_of[member.node as usize];
-            if *card == NONE && roots.binary_search(&member.node).is_ok() {
+            if *card == NONE && member.section == BUILD && makers.contains(&member.node) {
                 *card = member.card;
             }
         }
@@ -523,7 +537,7 @@ impl Cards {
             let nodes = roles.nodes(role).into_iter();
             nodes.filter(|&node| !is_used[node as usize]).count()
         };
-        let tree = Tree::new(tabs, &links, &roots, &cards, &card_of);
+        let tree = Tree::new(tabs, &links, &roots, makers, &cards, &card_of);
         Ok(Cards {
             down: tree.places_below(&links.holders, &card_of, cards.len()),
             tree,

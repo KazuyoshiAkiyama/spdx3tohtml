@@ -122,9 +122,28 @@ describe('what has no card', () => {
     const only = opened(root('src'), packages('src', 'app', 'lib'), joins('src', 'generates', 'app'), joins('app', 'dependsOn', 'lib'));
     assert.deepEqual([only.roots(), only.below('app'), only.outside()], [['app'], ['lib'], []]);
     const packed = opened(root('src'), packages('src', 'app'), recipe('r'), joins('src', 'generates', 'r'), joins('src', 'packagedBy', 'app'));
-    assert.deepEqual([packed.with('src'), packed.roots()], ['app', ['app']]);
+    assert.deepEqual([packed.with('src'), packed.roots()], ['src', ['src']]);
     const needed = opened(root('src', 'app'), packages('src', 'app'), joins('src', 'generates', 'app'), joins('app', 'dependsOn', 'src'));
-    assert.deepEqual([needed.cards(), needed.roots(), needed.below('app')], [['app', 'src'], ['app'], ['src']]);
+    assert.deepEqual([needed.cards(), needed.roots()], [['app'], ['app']]);
+    const chain = opened(root('a', 'b', 'c'), packages('a', 'b', 'c', 'repo', 'low'), joins('repo', 'generates', 'a'), joins('a', 'generates', 'b'), joins('b', 'generates', 'c'), joins('a', 'contains', 'low'));
+    assert.deepEqual([chain.cards(), chain.parts('c').build, chain.outside(), chain.below('c')], [['c', 'low'], ['a', 'b', 'repo'], [], ['low']]);
+    assert.deepEqual(opened(root('p'), packages('p', 'q'), joins('p', 'generates', 'q'), joins('q', 'generates', 'p')).cards().length, 1);
+  });
+
+  it('and all that a source on the card of its product depends on', () => {
+    const of = (...more: Item[]) => opened(root('src', 'app'), packages('src', 'app', 'x', 'y'), joins('src', 'generates', 'app'), joins('src', 'dependsOn', 'x'), ...more);
+    for (const doc of [of(joins('x', 'generates', 'y')), of(joins('x', 'packagedBy', 'y')), opened(root('src', 'app'), packages('src', 'app'), recipe('x'), joins('src', 'generates', 'app'), joins('src', 'dependsOn', 'x'))]) {
+      assert.deepEqual([doc.below('app'), needsOf(doc.kernel, doc.card('app').card).map(({ name }) => name)], [['x'], ['x']]);
+    }
+  });
+
+  it('wherever a root that is a source stands in the document', () => {
+    for (const ids of [['src', 'p1', 'p2', 'other'], ['p1', 'src', 'other', 'p2'], ['other', 'p2', 'p1', 'src']]) {
+      const doc = opened(root(...ids), build('b'), packages(...ids, 'A', 'B', 'inner'), joins('src', 'generates', 'p1', 'p2'), joins('src', 'packagedBy', 'other'), joins('b', 'hasOutput', 'other'), joins('b', 'hasInput', 'src'),
+        joins('p1', 'contains', 'A'), joins('p2', 'contains', 'B'), joins('A', 'dependsOn', 'B'), joins('src', 'contains', 'inner'));
+      assert.deepEqual([doc.cards(), doc.parts('src').installed, doc.below('src')], [['A', 'B', 'inner', 'other', 'src'], ['p1', 'p2'], ['A', 'inner']]);
+      assert.equal(doc.with('src'), doc.with('p1'));
+    }
   });
 
   it('but the inputs of a Build that gives only a file have one', () => {

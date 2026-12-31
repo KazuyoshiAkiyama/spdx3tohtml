@@ -53,7 +53,7 @@ struct Roots<'a> {
     tabs: &'a Tabs,
     links: &'a Links,
     card_of: &'a [u32],
-    /// A card and a root on it, sorted.
+    /// A card and a root on it, by card, with the makers last.
     in_cards: &'a Pairs,
     /// The roots that generate a package.
     makers: BTreeSet<u32>,
@@ -175,7 +175,14 @@ impl Tree {
     }
 
     /// `roots` are packages.
-    pub fn new(tabs: &Tabs, links: &Links, roots: &[u32], cards: &[Card], card_of: &[u32]) -> Tree {
+    pub fn new(
+        tabs: &Tabs,
+        links: &Links,
+        roots: &[u32],
+        makers: BTreeSet<u32>,
+        cards: &[Card],
+        card_of: &[u32],
+    ) -> Tree {
         // Two cards and a package of the first one that causes the dependency.
         let mut causes = Vec::new();
         for &(from, to) in &links.dependencies {
@@ -207,7 +214,7 @@ impl Tree {
             .iter()
             .map(|&root| (card_of[root as usize], root))
             .collect();
-        in_cards.sort_unstable();
+        in_cards.sort_unstable_by_key(|&(card, root)| (card, makers.contains(&root), root));
         let mut tops_of_roots: Vec<u32> = in_cards.iter().map(|&(card, _)| card).collect();
         tops_of_roots.dedup();
         let roots = Roots {
@@ -215,7 +222,7 @@ impl Tree {
             links,
             card_of,
             in_cards: &in_cards,
-            makers: links.makers(roots),
+            makers,
             children: &children,
         };
         let contents = roots.contents(&is_child).unwrap_or_else(|| roots.steps());
