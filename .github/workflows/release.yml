@@ -39,15 +39,42 @@ jobs:
         env:
           CORPUS: all
 
+  # It installs no package, so no code of a dependency can change the decision.
+  decide:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.mode.outputs.publish }}
+      commit: ${{ steps.mode.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Choose between a publish and a dry run
+        id: mode
+        run: |
+          publish=false
+          if [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] && git merge-base --is-ancestor HEAD origin/main; then
+            # The owner pushes a tag. The workflow Dependency update makes a tag and starts this one, and then the gate decides.
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              publish=true
+            elif [ "$GITHUB_ACTOR" = 'github-actions[bot]' ]; then
+              node scripts/check-patch-release.mjs
+              publish=true
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   package:
-    needs: [checks, heavy]
+    needs: [checks, heavy, decide]
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
-    outputs:
-      publish: ${{ steps.mode.outputs.publish }}
-      commit: ${{ steps.mode.outputs.commit }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,23 +100,10 @@ jobs:
           test "v$("$RUNNER_TEMP/packed/node_modules/.bin/spdx3tohtml" --version)" = "$GITHUB_REF_NAME"
       - name: Dry run of the publish
         run: npm publish ./release/*.tgz --access public ${{ contains(github.ref_name, '-') && '--tag next' || '' }} --dry-run
-      - name: Choose between a publish and a dry run
-        id: mode
+      - name: Show the release
         run: |
-          publish=false
-          if [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] && git merge-base --is-ancestor HEAD origin/main; then
-            # The owner pushes a tag. The workflow Dependency update makes a tag and starts this one, and then the gate decides.
-            if [ "$GITHUB_EVENT_NAME" = push ]; then
-              publish=true
-            elif [ "$GITHUB_ACTOR" = 'github-actions[bot]' ]; then
-              node scripts/check-patch-release.mjs
-              publish=true
-            fi
-          fi
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           {
-            echo "# $GITHUB_REF_NAME (publish: $publish)"
+            echo "# $GITHUB_REF_NAME (publish: $PUBLISH)"
             echo
             echo "## Release notes, which are the changelog entry"
             echo
@@ -101,9 +115,11 @@ jobs:
             tar -tzf release/*.tgz | sort
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          PUBLISH: ${{ needs.decide.outputs.publish }}
       # GitHub creates a missing environment without protection, and the publish would then start without an approval.
       - name: Require an approval for the environment npm
-        if: steps.mode.outputs.publish == 'true'
+        if: needs.decide.outputs.publish == 'true'
         run: |
           reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/npm" --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
           test "$reviewers" -gt 0
@@ -116,8 +132,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: package
-    if: needs.package.outputs.publish == 'true'
+    needs: [decide, package]
+    if: needs.decide.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -137,11 +153,11 @@ jobs:
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$GITHUB_REF_NAME" --jq .sha)" = "$COMMIT"
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ needs.package.outputs.commit }}
+          COMMIT: ${{ needs.decide.outputs.commit }}
       - run: npm publish ./release/*.tgz --access public --provenance
 
   github-release:
-    needs: [package, publish]
+    needs: [decide, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -154,14 +170,14 @@ jobs:
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$GITHUB_REF_NAME" --jq .sha)" = "$COMMIT"
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ needs.package.outputs.commit }}
+          COMMIT: ${{ needs.decide.outputs.commit }}
       - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file release/notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
 
   notify:
-    needs: [checks, heavy, package, publish, github-release]
+    needs: [checks, heavy, decide, package, publish, github-release]
     if: failure() && github.actor == 'github-actions[bot]'
     runs-on: ubuntu-latest
     permissions:

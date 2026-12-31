@@ -129,20 +129,22 @@ describe('scripts/tag-release.sh', () => {
 });
 
 describe('.github/workflows/release.yml', () => {
-  const steps = (load(readFileSync(repoPath('.github/workflows/release.yml'), 'utf8')) as { jobs: { package: { steps: { id?: string; run?: string }[] } } }).jobs.package.steps;
+  const steps = (load(readFileSync(repoPath('.github/workflows/release.yml'), 'utf8')) as { jobs: { decide: { steps: { id?: string; run?: string }[] } } }).jobs.decide.steps;
   const mode = steps.find(({ id }) => id === 'mode')!.run!;
 
   function publishes(event: string, actor: string, ref: string, next = bump('1.2.4')) {
     const { cwd, git } = repository(next);
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    mkdirSync(join(cwd, 'release'));
-    writeFileSync(join(cwd, 'release/notes.md'), '');
     for (const file of ['dependency-update.mjs', 'check-patch-release.mjs']) cpSync(repoPath(`scripts/${file}`), join(cwd, 'scripts', file));
-    const [output, summary] = ['output.txt', 'summary.txt'].map((name) => join(cwd, name)) as [string, string];
+    const output = join(cwd, 'output.txt');
     writeFileSync(output, '');
-    spawnSync('bash', ['-e', '-c', mode], { cwd, env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_ACTOR: actor, GITHUB_REF: ref, GITHUB_REF_NAME: ref.split('/').at(-1), GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary } });
+    spawnSync('bash', ['-e', '-c', mode], { cwd, env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_ACTOR: actor, GITHUB_REF: ref, GITHUB_REF_NAME: ref.split('/').at(-1), GITHUB_OUTPUT: output } });
     return /^publish=true$/m.test(readFileSync(output, 'utf8'));
   }
+
+  it('decides in a job that installs no package', () => {
+    assert.doesNotMatch(JSON.stringify(steps), /npm|npx|cargo/);
+  });
 
   it('publishes a tag that a person pushes, and a tag of the update workflow only through the gate', () => {
     const [bot, tag] = ['github-actions[bot]', 'refs/tags/v1.2.4'];
