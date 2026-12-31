@@ -55,13 +55,19 @@ struct Roots<'a> {
     card_of: &'a [u32],
     /// A card and a root on it, sorted.
     in_cards: &'a Pairs,
+    /// The roots that generate a package.
+    makers: BTreeSet<u32>,
     /// A card and one that it depends on, sorted.
     children: &'a Pairs,
 }
 
 impl Roots<'_> {
+    /// A maker is apart from what it generates, so that a package in the product stays directly below the card if a package of the source leads to it too.
     fn by_card(&self) -> impl Iterator<Item = (u32, Vec<u32>)> {
-        let of_cards = self.in_cards.chunk_by(|a, b| a.0 == b.0);
+        let is_maker = |root: u32| self.makers.contains(&root);
+        let of_cards = self
+            .in_cards
+            .chunk_by(move |a, b| a.0 == b.0 && is_maker(a.1) == is_maker(b.1));
         of_cards.map(|roots| (roots[0].0, roots.iter().map(|&(_, root)| root).collect()))
     }
 
@@ -209,6 +215,7 @@ impl Tree {
             links,
             card_of,
             in_cards: &in_cards,
+            makers: links.makers(roots),
             children: &children,
         };
         let contents = roots.contents(&is_child).unwrap_or_else(|| roots.steps());
@@ -218,6 +225,7 @@ impl Tree {
                 .map(|(card, child)| (card, child, NONE)),
         );
         edges.sort_unstable();
+        edges.dedup();
         children = edges
             .iter()
             .map(|&(card, child, _)| (card, child))
@@ -388,8 +396,8 @@ impl Cards {
         let mut found: BTreeMap<u32, BTreeSet<[String; 2]>> = BTreeMap::new();
         // One relationship can name many packages of the card.
         let mut seen = BTreeSet::new();
-        let installed = self.members_of(card).iter();
-        for member in installed.filter(|member| member.section == INSTALLED) {
+        let members = self.members_of(card).iter();
+        for member in members.filter(|member| self.card_of[member.node as usize] == card) {
             let links = referrers(tabs.node(member.node)).filter(|link| link.key == own_end);
             for node in links.map(|link| link.from) {
                 if !seen.insert(u32::from(node.at())) {

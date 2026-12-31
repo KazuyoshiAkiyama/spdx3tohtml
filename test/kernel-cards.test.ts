@@ -111,6 +111,22 @@ describe('what has no card', () => {
     assert.deepEqual(doc.roots(), ['r', 's']);
   });
 
+  it('but a rootElement that generates a package is on the card of that one', () => {
+    const doc = opened(root('src', 'app'), packages('src', 'app', 'lock', 'vue', 'dev', 'log'), joins('src', 'generates', 'app'), joins('src', 'contains', 'lock'), joins('lock', 'contains', 'vue', 'dev'),
+      joins('app', 'contains', 'vue'), joins('dev', 'dependsOn', 'vue'), joins('src', 'dependsOn', 'log'));
+    assert.deepEqual([doc.roots(), doc.outside(), doc.with('src')], [['app'], [], 'app']);
+    assert.deepEqual(doc.parts('app'), { installed: ['app'], build: ['src'], sources: [], distribution: [] });
+    assert.deepEqual(doc.below('app'), ['dev', 'lock', 'log', 'vue']);
+    assert.deepEqual(needsOf(doc.kernel, doc.card('app').card).map(({ name }) => name), ['log']);
+    assert.deepEqual(wayDown(doc.kernel, doc.card('app').card, doc.card('dev').card).at(-1), 'dev');
+    const only = opened(root('src'), packages('src', 'app', 'lib'), joins('src', 'generates', 'app'), joins('app', 'dependsOn', 'lib'));
+    assert.deepEqual([only.roots(), only.below('app'), only.outside()], [['app'], ['lib'], []]);
+    const packed = opened(root('src'), packages('src', 'app'), recipe('r'), joins('src', 'generates', 'r'), joins('src', 'packagedBy', 'app'));
+    assert.deepEqual([packed.with('src'), packed.roots()], ['app', ['app']]);
+    const needed = opened(root('src', 'app'), packages('src', 'app'), joins('src', 'generates', 'app'), joins('app', 'dependsOn', 'src'));
+    assert.deepEqual([needed.cards(), needed.roots(), needed.below('app')], [['app', 'src'], ['app'], ['src']]);
+  });
+
   it('but the inputs of a Build that gives only a file have one', () => {
     const doc = opened(packages('liba', 'libb'), file('bin'), build('b'), joins('b', 'hasInput', 'liba', 'libb'), joins('b', 'hasOutput', 'bin'));
     assert.deepEqual([doc.cards(), cardFacts(doc.kernel).unusedSources], [['liba', 'libb'], 0]);

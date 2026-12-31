@@ -7,7 +7,7 @@ use crate::packages::nodes_of;
 use crate::state::Seeded;
 use crate::tabs::{Property, Tabs, distinct, seconds};
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 /// The types of the relationships by which a package depends on another one.
 pub const DEPENDENCIES: [&str; 9] = [
@@ -113,6 +113,13 @@ impl Links {
             .iter()
             .flat_map(|&build| seconds(&self.inputs, build));
         inputs.collect()
+    }
+
+    /// Those of the packages that generate a package.
+    pub fn makers(&self, packages: &[u32]) -> BTreeSet<u32> {
+        let makers: BTreeSet<u32> = self.recipes.iter().map(|&(_, recipe)| recipe).collect();
+        let packages = packages.iter().copied();
+        packages.filter(|node| makers.contains(node)).collect()
     }
 
     /// Is an input a product of its own, and not a source?
@@ -282,7 +289,9 @@ impl Roles {
         links.recipes.extend(&guesses);
         links.recipes.sort_unstable();
         for &root in roots {
-            roles.set(root, Role::Main);
+            if roles.0[root as usize] != Some(Role::Recipe) {
+                roles.set(root, Role::Main);
+            }
         }
         roles.give_places(tabs, links);
         (roles, guesses)
@@ -460,6 +469,7 @@ impl Cards {
             .flat_map(|collection| tabs.first_named(collection, Property::RootElement))
             .collect();
         roots.retain(|&root| is_package[root as usize]);
+        roots.sort_unstable();
         let (roles, guesses) = Roles::new(tabs, &mut links, &packages, &roots);
 
         let (mut members, names) = gather(tabs, &links, &roles);
@@ -496,6 +506,13 @@ impl Cards {
             is_used[member.node as usize] = true;
             if member.section == INSTALLED {
                 card_of[member.node as usize] = member.card;
+            }
+        }
+        // A root without a card of its own is on that of a package that comes from it.
+        for member in &members {
+            let card = &mut card_of[member.node as usize];
+            if *card == NONE && roots.binary_search(&member.node).is_ok() {
+                *card = member.card;
             }
         }
         members.sort_unstable_by_key(|member| {
