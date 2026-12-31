@@ -286,6 +286,8 @@ describe('the plan of the dependency update', () => {
   it('takes a young version only when it fixes a vulnerability', () => {
     const newest = { left: { old: '1.0.0', young: '1.0.1' } };
     assert.deepEqual(short(planOf(both, newest, [{ id: 'CVE-1', name: 'left', bad: ['1.0.0'] }])).updates, [['left', '1.0.1', ['CVE-1']]]);
+    const copies = short(planOf({ left: '2.0.0', 'x/node_modules/left': '1.0.0' }, newest, [{ id: 'CVE-1', name: 'left', bad: ['1.0.0'] }]));
+    assert.deepEqual(copies.updates, [], 'the clean copy would take the young version too');
     const unfixed = short(planOf(both, newest, [{ id: 'CVE-1', name: 'left', bad: ['1.0.0', '1.0.1'] }]));
     assert.deepEqual(unfixed, { updates: [], held: [['left', 'is younger than 3 days']], left: ['CVE-1'] });
   });

@@ -94,7 +94,7 @@ async function updateFile(file, shipped, limit, findings) {
     const changes = changesOf(file, before, readFileSync(file, 'utf8')).map((change) => ({
       ...change,
       shipped: file !== 'scripts/browser/package-lock.json' && shipped.has(change.name),
-      fixes: known.filter((finding) => finding.file === file && finding.name === change.name && !left.some(isSame(finding))).map((finding) => finding.id),
+      fixes: known.filter((finding) => finding.file === file && finding.name === change.name && finding.version === change.from && !left.some(isSame(finding))).map((finding) => finding.id),
     }));
     const reasons = changes.flatMap((change) => whyHeld(change) ?? []);
     for (const finding of left) if (!known.some(isSame(finding))) reasons.push(`brings ${finding.id} in ${finding.name} ${finding.version}`);

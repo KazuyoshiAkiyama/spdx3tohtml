@@ -34,8 +34,7 @@ export function issueText({ plan, verdict = {}, needs }) {
 // Its own issue, because the next run no longer finds the vulnerability.
 export function releaseText({ plan, needs }) {
   if (needs.watch?.outputs?.passed !== 'true') return '';
-  return plan.updates.filter((update) => update.shipped && update.fixes.length > 0).map((update) => `- ${packageOf(update)} fixes ${update.fixes.map(plain).join(', ')} in a shipped package. The fix is on main, and not on npm. Close this issue after the release.
-`).join('');
+  return plan.updates.filter((update) => update.shipped && update.fixes.length > 0).map((update) => `- ${packageOf(update)} fixes ${update.fixes.map(plain).join(', ')} in a shipped package. The fix is on main, and not on npm. Close this issue after the release.`).map((line) => `${line}\n`).join('');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
