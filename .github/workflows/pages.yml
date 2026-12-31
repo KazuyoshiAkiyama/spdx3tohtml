@@ -52,6 +52,7 @@ jobs:
           SUMS
           mkdir -p ~/.cargo/bin
           tar -xzf trivy.tar.gz -C ~/.cargo/bin trivy
+          pipx install reuse==6.3.0
           install cargo-sbom ~/.cargo/bin/cargo-sbom
           cd "$GITHUB_WORKSPACE/kernel"
           command -v bomsmith || cargo install --locked bomsmith@0.2.0

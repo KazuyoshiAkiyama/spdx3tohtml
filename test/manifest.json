@@ -171,6 +171,7 @@
     "test/judging.test.ts": { "categories": ["vex", "edit", "model", "page"] },
     "test/judgment-page.test.ts": { "categories": ["vex", "edit", "page", "model", "export-and-shell"] },
     "test/openvex.test.ts": { "categories": ["vex"] },
+    "test/own-sbom-files.test.ts": { "categories": ["release"] },
     "test/own-sbom-scan.test.ts": { "categories": ["release"] },
     "test/packages.test.ts": { "categories": ["page", "export-and-shell", "graph", "table", "edit", "diff"] },
     "test/packed-page.test.ts": { "categories": ["page", "cli"] },
