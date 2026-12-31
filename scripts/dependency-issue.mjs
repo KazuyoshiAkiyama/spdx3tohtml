@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // The texts of advisories and of the model must not call people, open links or make markup.
-const plain = (text) => String(text ?? '').replace(/[`<>@[\]|*_#\\]/g, ' ').replace(/:\/\//g, ' ').replace(/\s+/g, ' ').trim();
+const plain = (text) => String(text ?? '').replace(/[`<>@[\]|*_#\\]/g, ' ').replace(/:\/\/|www\./gi, ' ').replace(/\s+/g, ' ').trim();
 const packageOf = ({ file, name, from, to }) => `\`${plain(name)}\` ${plain(from)}${to === undefined ? '' : ` to ${plain(to)}`} in \`${file}\``;
 
 function section(title, lines) {

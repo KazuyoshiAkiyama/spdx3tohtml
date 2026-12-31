@@ -106,8 +106,8 @@ describe('the issue of the dependency update', () => {
   });
 
   it('shows the texts of other people without mentions, links or markup', () => {
-    const text = issueText({ plan: planWith({ findings: [{ ...FINDING, isLeft: true, title: '@everyone [x](https://evil.example) <img> `a`' }] }), needs: passed });
-    for (const part of ['@everyone', '](', 'https://', '<img', '`a`']) assert.ok(!text.includes(part), part);
+    const text = issueText({ plan: planWith({ findings: [{ ...FINDING, isLeft: true, title: '@everyone [x](https://evil.example) www.evil.example <img> `a`' }] }), needs: passed });
+    for (const part of ['@everyone', '](', 'https://', 'www.', '<img', '`a`']) assert.ok(!text.includes(part), part);
   });
 });
 
