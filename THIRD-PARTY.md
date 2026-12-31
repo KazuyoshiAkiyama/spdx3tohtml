@@ -329,7 +329,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ```
 
-### ajv 8.20.0
+### ajv 8.21.0
 
 License: MIT. This package generated `src/model/validate-spdx.generated.js`, and the generated page bundles that file.
 

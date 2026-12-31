@@ -2,6 +2,12 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
+## Unreleased
+
+### Fixed
+
+- The validation reports a property that SPDX does not define when its name is `toString`, `constructor`, or another method that every JavaScript object has. It missed these names before.
+
 ## 0.17.0 - 2026-12-31
 
 You can edit the judgments about vulnerabilities on the page, and see the files of a package in the package tree. You can cancel the drawing of a large graph. A page can load its document from your server and save it there.

@@ -86,13 +86,13 @@ function copyEvaluatedProps(source) {
   const READ = /= ((?:validate\d+|wrapper\d+\.validate)\.evaluated\.props);/g;
   const unknown = [...source.matchAll(/\.evaluated\b/g)].map(({ index }) => index).filter((at) => !isKnownUse(source, at));
   if (unknown.length > 0) throw new Error(`found ${unknown.length} uses of .evaluated that are neither copied nor known, first at:\n${unknown.slice(0, 3).map((at) => source.slice(at - 60, at + 40)).join('\n')}`);
-  return `${source.replace(READ, '= evaluatedCopy($1);')}function evaluatedCopy(props){return props === undefined || props === true ? props : {...props};}`;
+  return `${source.replace(READ, '= evaluatedCopy($1);')}function evaluatedCopy(props){return props === undefined || props === true ? props : {__proto__: null, ...props};}`;
 }
 
 function isKnownUse(source, at) {
-  const [before, after] = [source.slice(Math.max(0, at - 60), at), source.slice(at, at + 20)];
+  const [before, after] = [source.slice(Math.max(0, at - 60), at), source.slice(at, at + 30)];
   // `items` is a number or true, never a shared object.
-  if (after.startsWith('.evaluated = {') || after.startsWith('.evaluated.items;')) return true;
+  if (/^\.evaluated = (?:Object\.assign\()?\{/.test(after) || after.startsWith('.evaluated.items;')) return true;
   if (after.startsWith('.evaluated.props;')) return /= (?:validate\d+|wrapper\d+\.validate)$/.test(before);
   const alias = /const evaluated\d+ = (validate\d+)$/.exec(before)?.[1];
   return after.startsWith('.evaluated;') && alias !== undefined && source.startsWith(`function ${alias}(`, source.lastIndexOf('function ', at));

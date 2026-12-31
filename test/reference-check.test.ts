@@ -32,6 +32,17 @@ describe('the schema check of the targets of a relationship', () => {
   });
 });
 
+describe('the schema check of the members of an element', () => {
+  it('reports a property that the class does not have, also with the name of a method of every object', () => {
+    const issues = (name: string) => validateDocument(parseDocument(JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [INFO, { type: 'Person', spdxId: 'urn:a', creationInfo: '_:c', name: 'a', [name]: 'x' }],
+    }))).map(({ message }) => message?.replace(name, 'NAME'));
+    assert.ok(issues('other').includes('must NOT have unevaluated properties: NAME'));
+    for (const name of ['toString', 'constructor']) assert.deepEqual(issues(name), issues('other'), name);
+  });
+});
+
 describe('the generated validators', () => {
   it('are the output of the generator', () => {
     for (const [file, render] of [['validate-spdx.generated.js', renderSpdxValidator], ['schema-facts.generated.ts', renderSpdxSchemaFacts], ['validate-openvex.generated.js', renderOpenvexValidator]] as const) {
