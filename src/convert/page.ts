@@ -14,7 +14,7 @@ export const DEFAULT_TITLE = 'spdx3tohtml';
 export const INVALID_LANG = 'Invalid language. Use ja or en.';
 export const unknownTheme = (theme: string): string => `Unknown theme: ${theme}. Use one of: ${THEME_NAMES.join(', ')}`;
 export const INVALID_VIEW = 'Invalid view. Use both, table or graph.';
-export const NOT_AN_ICON = 'The icon is not a png, svg, jpg or ico file';
+const NOT_AN_ICON = 'The icon is not a png, svg, jpg or ico file';
 const VEX_NEEDS_TABLE = '--vex needs a table, and --view graph writes none';
 const DIFF_NEEDS_TABLE = '--diff needs a table, and --view graph writes none';
 
@@ -26,7 +26,7 @@ const ICON_TYPE: Readonly<Record<string, string>> = {
   ico: 'image/x-icon',
 };
 
-export function iconType(name: string): string | null {
+function iconType(name: string): string | null {
   const extension = /\.([A-Za-z0-9]+)$/.exec(name)?.[1]?.toLowerCase() ?? '';
   return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
