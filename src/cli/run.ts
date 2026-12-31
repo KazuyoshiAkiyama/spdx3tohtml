@@ -10,7 +10,7 @@ import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 import { pagePolicy } from '../convert/stream.ts';
 import { inputWarnings, StreamError, type ChunkSource, type Put } from '../convert/input.ts';
-import { iconType, isRefusal, NOT_AN_ICON, OptionError, pageOptions, writePage, type PageOptions } from '../convert/page.ts';
+import { isRefusal, OptionError, pageOptions, writePage, type PageOptions } from '../convert/page.ts';
 import { openOutput, OutputError, type Output } from './output.ts';
 import { StartError, type Assets } from '../assets.ts';
 
@@ -143,8 +143,6 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
 
 async function readOptions(io: CliIo, parsed: Convert, assets: Assets): Promise<PageOptions | number> {
   const { icon, config, diff, adapter, theme, lang, edit, view, licenseTexts } = parsed;
-  // pageOptions checks this too, but the command ends with 1 here and with 2 for what pageOptions refuses.
-  if (icon !== null && iconType(icon) === null) return fail(io, 2, NOT_AN_ICON);
   const text = (path: string, message: string) => (): Promise<string> => readFile(resolveInput(io.cwd, path), 'utf8').catch(() => {
     throw new OptionError(message);
   });
