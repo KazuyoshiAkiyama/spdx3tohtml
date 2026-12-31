@@ -12,6 +12,7 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 
 ### Fixed
 
+- The details of a card in the package tree list a package with the purpose `source` under **Source code**, also if a `generates` relationship joins it to the product. It was under **Build** before.
 - The validation reports a property that SPDX does not define when its name is `toString`, `constructor`, or another method that every JavaScript object has. It missed these names before.
 
 ## 0.17.0 - 2026-12-31

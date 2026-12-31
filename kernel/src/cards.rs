@@ -529,10 +529,17 @@ impl Cards {
                 *card = member.card;
             }
         }
+        for member in &mut members {
+            if member.section == BUILD && has_purpose(tabs, member.node, "source") {
+                member.section = SOURCES;
+            }
+        }
         members.sort_unstable_by_key(|member| {
             let rank = ranks[member.name as usize];
             (member.card, member.section, rank, member.node)
         });
+        // Such a source can be an input of the Build too.
+        members.dedup_by_key(|member| (member.card, member.section, member.node));
         let unused = |role| {
             let nodes = roles.nodes(role).into_iter();
             nodes.filter(|&node| !is_used[node as usize]).count()

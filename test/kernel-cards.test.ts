@@ -52,6 +52,17 @@ describe('what one maker produced is one card', () => {
     assert.deepEqual(doc.parts('r'), { installed: ['a', 'b'], build: ['r'], sources: [], distribution: [] });
   });
 
+  it('a package with the purpose source is a source of what it generates, once and with its files', () => {
+    const product = [packaged('app'), packaged('src', 'source'), file('main.rs'), joins('src', 'generates', 'app'), joins('src', 'contains', 'main.rs')];
+    for (const more of [[], [root('app')], [root('app', 'src')], [joins('src', 'packagedBy', 'app')], [build('b'), joins('b', 'hasOutput', 'app'), joins('b', 'hasInput', 'src')]]) {
+      const doc = opened(product, more), [card] = searchCards(doc.kernel, '', 0, ALL).items;
+      assert.deepEqual([doc.cards(), doc.parts('app')['sources'], doc.parts('app')['build']!.includes('src'), card!.sections.sources], [['app'], ['src'], false, 1]);
+      assert.deepEqual(sectionsOf(doc.kernel, card!.card).sources.map(({ files }) => files), [1]);
+    }
+    const many = opened(packaged('suite', 'source'), installs('b', 'a'), joins('suite', 'generates', 'a', 'b'));
+    assert.deepEqual([many.cards(), many.parts('suite')], [['suite'], { installed: ['a', 'b'], build: [], sources: ['suite'], distribution: [] }]);
+  });
+
   it('the Build of a distribution artifact', () => {
     const doc = opened(packages('app', 'lib'), file('app.bin'), file('lib.a'), build('app:link'), joins('app', 'hasDistributionArtifact', 'app.bin'), joins('lib', 'hasDistributionArtifact', 'lib.a'), joins('app:link', 'hasOutput', 'app.bin', 'lib.a'));
     assert.deepEqual(doc.cards(), ['app']);
