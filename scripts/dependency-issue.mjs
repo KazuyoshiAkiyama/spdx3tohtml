@@ -10,17 +10,18 @@ function section(title, lines) {
 }
 
 // The pull request of Dependabot for a held update. Its title names the packages, and the folder unless that is the root.
-function pullOf({ file, name }, pulls) {
+// A closed one is the answer of the owner for its version only.
+function pullOf({ file, name, to }, pulls) {
   const folder = `/${file.split('/').slice(0, -1).join('/')}`;
-  return pulls.find(({ title }) => {
+  return pulls.find(({ title, state }) => {
     const words = title.split(/[ ,]+/);
-    return words.includes(name) && (folder === '/' ? !words.at(-1).startsWith('/') : words.at(-1) === folder);
+    return words.includes(name) && (state === 'OPEN' || words.includes(to)) && (folder === '/' ? !words.at(-1).startsWith('/') : words.at(-1) === folder);
   });
 }
 
 export function pullsText({ plan, pulls = [] }) {
   return (plan?.held ?? []).flatMap((update) => {
-    const pull = pullOf(update, pulls);
+    const pull = pullOf(update, pulls.filter(({ state }) => state === 'OPEN'));
     return pull ? [`- #${pull.number}: ${packageOf(update)}.\n`] : [];
   }).join('');
 }

@@ -102,12 +102,16 @@ describe('the issue of the dependency update', () => {
   it('leaves a held update to its pull request, and names one that is old and has none', () => {
     const held = [{ ...FIX, name: '@a/b', to: '2.0.0' }, { ...FIX, file: 'scripts/browser/package-lock.json', name: 'left', to: '2.0.0' }];
     const plan = planWith({ held });
-    const pulls = [{ number: 7, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0' }, { number: 8, title: 'chore(deps): bump left and right in /scripts/browser' }];
+    const pulls = [{ number: 7, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0', state: 'OPEN' }, { number: 8, title: 'chore(deps): bump left and right in /scripts/browser', state: 'OPEN' }];
     assert.equal(issueText({ plan, needs: passed, pulls }), '');
     assert.match(pullsText({ plan, pulls }), /^- #7: `@?\s?a\/b` .*\n- #8: `left` .*\n$/);
-    const elsewhere = [{ number: 9, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0 in /scripts/browser' }, { number: 10, title: 'chore(deps): bump left from 1.0.0 to 2.0.0' }];
+    const elsewhere = [{ number: 9, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0 in /scripts/browser', state: 'OPEN' }, { number: 10, title: 'chore(deps): bump left from 1.0.0 to 2.0.0', state: 'OPEN' }];
     assert.equal(pullsText({ plan, pulls: elsewhere }), '', 'a pull request of the other folder');
     assert.match(issueText({ plan, needs: passed, pulls: pulls.slice(0, 1) }), /## Updates that wait for you\n\n- `left`[^#]*## Pull requests\n\n- #7/);
+    const closed = (to: string) => [{ number: 11, title: `chore(deps): bump @a/b from 1.0.0 to ${to}`, state: 'CLOSED' }];
+    const one = planWith({ held: held.slice(0, 1) });
+    assert.equal(issueText({ plan: one, needs: passed, pulls: closed('2.0.0') }) + pullsText({ plan: one, pulls: closed('2.0.0') }), '', 'the owner closed it');
+    assert.notEqual(issueText({ plan: one, needs: passed, pulls: closed('1.9.0') }), '', 'the owner closed an older version');
     assert.equal(issueText({ plan: planWith({ held: held.map((update) => ({ ...update, isNew: true })) }), needs: passed }), '', 'Dependabot still has time');
   });
 
