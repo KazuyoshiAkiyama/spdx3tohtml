@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,14 +14,51 @@ if (context === undefined) {
 
 const run = (command, args, cwd) => execFileSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
 const commit = run('git', ['rev-parse', 'HEAD']).trim();
-const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages;
+const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const { version, license } = readJson('package.json');
+const lock = readJson('package-lock.json').packages;
+const npmPurl = (name, npmVersion) => `pkg:npm/${name.replace('@', '%40')}@${npmVersion}`;
 const crates = [...readFileSync('kernel/Cargo.lock', 'utf8').matchAll(/name = "(.+)"\nversion = "(.+)"\nsource/g)];
 const locked = new Set([
-  ...Object.entries(lock).filter(([path]) => path !== '').map(([path, entry]) => `pkg:npm/${path.replace(/.*node_modules\//, '').replace('@', '%40')}@${entry.version}`),
+  ...Object.entries(lock).filter(([path]) => path !== '').map(([path, entry]) => npmPurl(path.replace(/.*node_modules\//, ''), entry.version)),
   ...crates.map(([, name, crate]) => `pkg:cargo/${name}@${crate}`),
 ]);
 
+const shipped = [...readJson('dist/notices.json').packages, ...readJson('dist/command-notices.json')].map((entry) => ({
+  ...entry,
+  // The Rust standard library and its data have a name with spaces, and no address in a registry.
+  purl: `node_modules/${entry.name}` in lock ? npmPurl(entry.name, entry.version) : entry.name.includes(' ') ? undefined : `pkg:cargo/${entry.name}@${entry.version}`,
+}));
+
+// SPDX 2.3, as the two tools write it: the product, and what the npm package holds. The tools know neither.
+function productPart(npm, rust) {
+  const documents = { npm, rust };
+  const packageOf = (id, name, versionInfo, licenseDeclared, purl) => ({
+    SPDXID: `SPDXRef-${id}`, name, versionInfo, licenseDeclared, downloadLocation: 'NOASSERTION', filesAnalyzed: false,
+    ...(purl && { externalRefs: [{ referenceCategory: 'PACKAGE-MANAGER', referenceType: 'purl', referenceLocator: purl }] }),
+  });
+  const inPart = (part, name) => `DocumentRef-${part}:${readJson(documents[part]).packages.find((entry) => entry.name === name).SPDXID}`;
+  const relate = (relationshipType, relatedSpdxElement) => ({ spdxElementId: 'SPDXRef-product', relationshipType, relatedSpdxElement });
+  return {
+    spdxVersion: 'SPDX-2.3', dataLicense: 'CC0-1.0', SPDXID: 'SPDXRef-DOCUMENT', name: 'spdx3tohtml', documentNamespace: `${namespace}product`,
+    creationInfo: { created: new Date().toISOString().replace(/\.\d+/, ''), creators: ['Tool: gen-own-sbom.mjs'] },
+    externalDocumentRefs: Object.entries(documents).map(([part, file]) => ({
+      externalDocumentId: `DocumentRef-${part}`, spdxDocument: readJson(file).documentNamespace, checksum: { algorithm: 'SHA1', checksumValue: createHash('sha1').update(readFileSync(file)).digest('hex') },
+    })),
+    documentDescribes: ['SPDXRef-product'],
+    packages: [
+      packageOf('product', 'spdx3tohtml', version, license, npmPurl('spdx3tohtml', version)),
+      ...shipped.map((entry, at) => packageOf(`shipped-${at}`, entry.name, entry.version, entry.license.replaceAll('/', ' OR '), entry.purl)),
+    ],
+    relationships: [
+      relate('GENERATED_FROM', inPart('npm', 'spdx3tohtml')),
+      relate('CONTAINS', inPart('rust', 'spdx3tohtml-kernel')),
+      ...shipped.map((_, at) => relate('CONTAINS', `SPDXRef-shipped-${at}`)),
+    ],
+  };
+}
+
+const namespace = `https://kazuyoshiakiyama.github.io/spdx3tohtml/sbom/${commit}/${Date.now()}/`;
 const output = join('examples', OWN_SBOM.file);
 const dir = mkdtempSync(join(tmpdir(), 'spdx3-own-'));
 try {
@@ -29,15 +67,18 @@ try {
   const parts = [join(dir, 'npm.spdx.json'), join(dir, 'rust.spdx.json')];
   run('trivy', ['fs', 'spdx3tohtml', '--quiet', '--include-dev-deps', '--format', 'spdx-json', '--output', parts[0]], dir);
   writeFileSync(parts[1], run('cargo-sbom', [], 'kernel'));
+  const product = join(dir, 'product.spdx.json');
+  writeFileSync(product, JSON.stringify(productPart(...parts)));
   const report = join(dir, 'report.json');
-  run('bomsmith', ['merge', context, output, report, '--name', `spdx3tohtml ${version}, commit ${commit}`, '--namespace', `https://kazuyoshiakiyama.github.io/spdx3tohtml/sbom/${commit}/${Date.now()}/`, ...parts]);
+  run('bomsmith', ['merge', context, output, report, '--name', `spdx3tohtml ${version}, commit ${commit}`, '--namespace', namespace, product, ...parts]);
   run('bomsmith', ['validate', 'spdx3', context, output, report]);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
 
 const listed = new Set(JSON.parse(readFileSync(output, 'utf8'))['@graph'].flatMap((element) => element.software_packageUrl ?? []));
-const different = [...locked].filter((purl) => !listed.has(purl)).concat([...listed].filter((purl) => !locked.has(purl)));
-if (different.length > 0) throw new Error(`The SBOM and the lock files do not list the same packages: ${different.join(', ')}`);
+const expected = locked.union(new Set([npmPurl('spdx3tohtml', version), ...shipped.flatMap(({ purl }) => purl ?? [])]));
+const different = [...expected.symmetricDifference(listed)];
+if (different.length > 0) throw new Error(`The SBOM does not list the packages of the lock files and of the notices: ${different.join(', ')}`);
 for (const page of OWN_SBOM.pages) run(process.execPath, ['dist/cli.js', output, '--lang', page.lang, '--title', 'SBOM of spdx3tohtml', '-o', join('examples', page.file)]);
 console.log(`wrote ${output} with ${listed.size} packages, and its pages`);

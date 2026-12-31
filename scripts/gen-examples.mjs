@@ -34,7 +34,7 @@ export const OWN_SBOM = {
     { file: 'spdx3tohtml-sbom.en.html', lang: 'en', text: 'The document as a page. English interface.' },
     { file: 'spdx3tohtml-sbom.ja.html', lang: 'ja', text: 'The document as a page. Japanese interface.' },
   ],
-  note: 'The npm packages and the Rust crates that spdx3tohtml is built from, at the commit of main that this site shows. The name of the document has the version and the commit. Trivy lists the npm packages, cargo-sbom lists the crates, and bomsmith merges the two lists. Most of the npm packages only build or test spdx3tohtml, and the list does not mark them. It leaves out the Rust standard library, the bundled data, and the tools of scripts/browser. The menu entry Licenses of each page lists what the page contains. The data of the document is under CC0-1.0.',
+  note: 'The npm packages and the Rust crates that spdx3tohtml is built from, at the commit of main that this site shows. The name of the document has the version and the commit. Trivy lists the npm packages, cargo-sbom lists the crates, and bomsmith merges the two lists with the notices of the build. The package spdx3tohtml contains the packages whose code the npm package ships. The other npm packages only build or test it. The document leaves out the bundled data and the tools of scripts/browser. The menu entry Licenses of each page lists what the page contains. The data of the document is under CC0-1.0.',
 };
 
 const DOCUMENTS = [
