@@ -36,6 +36,10 @@ The sample pages of [the adapter](adapter.md) show the SBOM of the image `agl-iv
 
 The workflow [Pages](../.github/workflows/pages.yml) fetches the document each time it publishes, and compresses the copy without another change. Automotive Grade Linux moves an old release to <https://archive.automotivelinux.org/>. The workflow then stops with an error until somebody sets the new address.
 
+The Android sample shows the SBOM that Google publishes on [Android CI](https://ci.android.com/) with each build of the Android Open Source Project. It is the file `sbom/sbom.spdx.json` of the target `aosp_cf_x86_64_only_phone-userdebug` on the branch `aosp-android-latest-release`. The document is SPDX 2.3 and states the data license CC0-1.0. The license texts that it quotes keep the rights of their authors.
+
+[scripts/gen-android-sample.mjs](../scripts/gen-android-sample.mjs) fetches the document of the latest build each time the workflow Pages publishes, because the server does not keep old builds. [bomsmith](https://github.com/KazuyoshiAkiyama/bomsmith) converts it to SPDX 3.0.1. The title of the page gives the build number and the day. The script stops when the document has another data license, or when the conversion loses data that its loss list does not hold. The document is never committed.
+
 Two documents are for measurements, and [scripts/measure-samples.json](../scripts/measure-samples.json) lists them. One is the Syft document of the table. The other is the SBOM of the AGL image `agl-ivi-demo-flutter`, snapshot `2026-12-13-b3952`, with 107,566 objects and no stated license. It is fetched and never committed.
 
 A revision changes only by a decision, because it changes what the tests check. To change one, edit the URL, the SHA-256, and the expected result in the manifest.

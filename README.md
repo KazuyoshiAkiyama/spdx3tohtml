@@ -102,6 +102,8 @@ The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) has a 
 
 The adapter sample, [in English](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/adapter-sample.en.html) and [in Japanese](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/adapter-sample.ja.html), loads a large document from a file beside the page: the SBOM of an image of Automotive Grade Linux 22.0.1, with about 109,000 objects. Neither the document nor the download server states a license for it.
 
+The Android sample, [in English](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/android-sample.en.html) and [in Japanese](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/android-sample.ja.html), shows the SBOM of a phone image from the latest build of the Android Open Source Project, in about 79,000 objects. Google publishes it as SPDX 2.3 under CC0-1.0, and bomsmith converts it to SPDX 3.
+
 The SBOM of spdx3tohtml itself is on the same site, [in English](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/spdx3tohtml-sbom.en.html), [in Japanese](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/spdx3tohtml-sbom.ja.html), and as an [SPDX 3 file](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/spdx3tohtml-sbom.spdx.json). Trivy lists the npm packages, cargo-sbom lists the Rust crates, and bomsmith merges the two lists after each push to `main`. Trivy also looks for known vulnerabilities. The document lists each one that it finds as under investigation, and records the scan when it finds none. The package `spdx3tohtml` contains the packages that the npm package ships.
 
 [docs/sample-sources.md](docs/sample-sources.md) gives the source and the license of the sample data and of the bundled schema.

@@ -25,6 +25,18 @@ export const GROUPS = [
   { id: 'adapter', title: 'Adapter', note: `A page that loads its document from the server that it is on. ${DOCS}/adapter.md describes the option --adapter.` },
 ];
 
+// scripts/gen-android-sample.mjs writes these.
+export const ANDROID = {
+  title: 'Android',
+  branch: 'aosp-android-latest-release',
+  target: 'aosp_cf_x86_64_only_phone-userdebug',
+  pages: [
+    { file: 'android-sample.en.html', lang: 'en', text: 'A phone image of Android with about 850 packages and 8,600 files, in about 79,000 objects. The file is about 5 MB. Without a GPU, its Full graph takes a long time to draw. English interface.' },
+    { file: 'android-sample.ja.html', lang: 'ja', text: 'The same document. Japanese interface.' },
+  ],
+  note: `The SBOM that Google publishes for the target aosp_cf_x86_64_only_phone-userdebug of the branch aosp-android-latest-release on https://ci.android.com/. The site takes the latest build each time it is built, and the title of the page gives the build number and the day. The original is SPDX 2.3, and bomsmith converted it to SPDX 3. Its data license is CC0-1.0, and each license text in it keeps the rights of its author. The original gives two files the same identifiers as two other files, and the validation reports them. ${DOCS}/sample-sources.md has the details.`,
+};
+
 // scripts/gen-own-sbom.mjs writes these.
 export const OWN_SBOM = {
   title: 'SBOM of spdx3tohtml',
@@ -134,7 +146,7 @@ function linked(text) {
 
 export function frontPage() {
   const groups = GROUPS.map((group) => ({ ...group, items: SAMPLES.filter((sample) => sample.group === group.id) }));
-  const sections = [...groups, { ...OWN_SBOM, items: [...OWN_SBOM.pages, OWN_SBOM] }].map((group) => {
+  const sections = [...groups, { ...ANDROID, items: ANDROID.pages }, { ...OWN_SBOM, items: [...OWN_SBOM.pages, OWN_SBOM] }].map((group) => {
     const items = group.items
       .map((sample) => `    <li><a href="${escapeHtmlText(sample.file)}">${escapeHtmlText(sample.file)}</a><span>${escapeHtmlText(sample.text)}</span></li>`);
     return `<section>\n  <h2>${escapeHtmlText(group.title)}</h2>\n  <p>${linked(group.note)}</p>\n  <ul>\n${items.join('\n')}\n  </ul>\n</section>`;
