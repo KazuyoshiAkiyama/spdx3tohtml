@@ -25,6 +25,18 @@ export const GROUPS = [
   { id: 'adapter', title: 'Adapter', note: `A page that loads its document from the server that it is on. ${DOCS}/adapter.md describes the option --adapter.` },
 ];
 
+// scripts/gen-own-sbom.mjs writes these.
+export const OWN_SBOM = {
+  title: 'SBOM of spdx3tohtml',
+  file: 'spdx3tohtml-sbom.spdx.json',
+  text: 'The document in SPDX 3.0.1 JSON-LD, for download.',
+  pages: [
+    { file: 'spdx3tohtml-sbom.en.html', lang: 'en', text: 'The document as a page. English interface.' },
+    { file: 'spdx3tohtml-sbom.ja.html', lang: 'ja', text: 'The document as a page. Japanese interface.' },
+  ],
+  note: 'The npm packages and the Rust crates that spdx3tohtml is built from, at the commit of main that this site shows. The name of the document has the version and the commit. Trivy lists the npm packages, cargo-sbom lists the crates, and bomsmith merges the two lists. Most of the npm packages only build or test spdx3tohtml, and the list does not mark them. It leaves out the Rust standard library, the bundled data, and the tools of scripts/browser. The menu entry Licenses of each page lists what the page contains. The data of the document is under CC0-1.0.',
+};
+
 const DOCUMENTS = [
   { fixture: 'yocto-like-sample', text: 'A synthetic firmware product of about 1,000 objects, with an element of every class that the page creates' },
   { fixture: 'incomplete-sample', text: 'A synthetic document of 22 objects that fails validation, to show how the page reports problems' },
@@ -121,8 +133,9 @@ function linked(text) {
 }
 
 export function frontPage() {
-  const sections = GROUPS.map((group) => {
-    const items = SAMPLES.filter((sample) => sample.group === group.id)
+  const groups = GROUPS.map((group) => ({ ...group, items: SAMPLES.filter((sample) => sample.group === group.id) }));
+  const sections = [...groups, { ...OWN_SBOM, items: [...OWN_SBOM.pages, OWN_SBOM] }].map((group) => {
+    const items = group.items
       .map((sample) => `    <li><a href="${escapeHtmlText(sample.file)}">${escapeHtmlText(sample.file)}</a><span>${escapeHtmlText(sample.text)}</span></li>`);
     return `<section>\n  <h2>${escapeHtmlText(group.title)}</h2>\n  <p>${linked(group.note)}</p>\n  <ul>\n${items.join('\n')}\n  </ul>\n</section>`;
   });

@@ -13,4 +13,5 @@ coverage/
 fixtures/external/
 # The workflow Pages writes and publishes these.
 examples/*.html
+examples/*.spdx.json
 examples/data/

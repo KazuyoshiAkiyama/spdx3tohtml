@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
+import { CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, OWN_SBOM, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
 import { olderEdition } from '../scripts/gen-yocto-like-sample-old.mjs';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
@@ -96,11 +96,16 @@ describe('examples', () => {
   it('links every sample from the front page, by group, with one line for each', () => {
     const page = frontPage();
     assert.deepEqual(GROUPS.map((group) => group.title), ['Samples', 'Themes', 'Customization', 'Comparison', 'Adapter']);
-    assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]), GROUPS.map((group) => group.title));
+    assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]), [...GROUPS, OWN_SBOM].map((group) => group.title));
     const links = [...page.matchAll(/<li><a href="([^"]+)">[^<]+<\/a><span>([^<]+)<\/span><\/li>/g)];
-    assert.deepEqual(links.map((match) => match[1]), SAMPLES.map((sample) => sample.file));
+    assert.deepEqual(links.map((match) => match[1]), [...SAMPLES, ...OWN_SBOM.pages, OWN_SBOM].map((sample) => sample.file));
     for (const match of links) assert.ok((match[2] ?? '').length > 20, match[1]);
     assert.equal(/<img|<script|<link/.test(page), false);
+  });
+
+  it('offers the SBOM of spdx3tohtml in both languages and as a file, and says what wrote it and what it leaves out', () => {
+    assert.deepEqual(OWN_SBOM.pages.map((page) => page.lang), ['en', 'ja']);
+    for (const word of ['Trivy', 'cargo-sbom', 'bomsmith', 'the commit', 'CC0-1.0', 'It leaves out']) assert.ok(OWN_SBOM.note.includes(word), word);
   });
 
   it('states the license of the pages on the front page', () => {
