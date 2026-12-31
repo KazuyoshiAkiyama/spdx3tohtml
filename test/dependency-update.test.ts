@@ -55,6 +55,7 @@ describe('the rules of the dependency update', () => {
 
   it('allows only the lock files and what a build derives from them', () => {
     assert.deepEqual(notAllowed(['package-lock.json', 'THIRD-PARTY.md', 'package.json', 'src/other.ts', '.github/workflows/ci.yml']), ['package.json', 'src/other.ts', '.github/workflows/ci.yml']);
+    assert.deepEqual(notAllowed(['package.json', 'CHANGELOG.md', 'src/other.ts'], true), ['src/other.ts']);
   });
 });
 
@@ -126,6 +127,8 @@ describe('the issue of the dependency update', () => {
     const plan = planWith({ updates: [FIX, PATCH, { ...FIX, name: 'tool', shipped: false }] });
     assert.match(releaseText({ plan, needs: passed }), /^- `left` 1\.0\.0 to 1\.1\.0 .*CVE-1.*\n$/);
     assert.equal(releaseText({ plan, needs: { ...passed, watch: { result: 'skipped' } } }), '');
+    assert.equal(releaseText({ plan, needs: { ...passed, release: { result: 'success' } } }), '', 'the workflow released it');
+    assert.notEqual(releaseText({ plan, needs: { ...passed, release: { result: 'failure' } } }), '');
   });
 
   it('shows the texts of other people without mentions, links or markup', () => {
@@ -267,31 +270,32 @@ describe('.github/workflows/dependency-update.yml', () => {
     const withKey = Object.entries(workflow.jobs).filter(([, job]) => JSON.stringify(job).includes('secrets.')).map(([name]) => name);
     assert.deepEqual(withKey, ['triage']);
     const writers = Object.entries(workflow.jobs).filter(([, job]) => Object.values(job.permissions ?? {}).includes('write')).map(([name]) => name);
-    assert.deepEqual(writers, ['publish', 'watch', 'notify']);
+    assert.deepEqual(writers, ['publish', 'watch', 'release', 'notify']);
   });
 
   it('pushes nothing in a dry run and in a rehearsal', () => {
     assert.match(workflow.jobs.publish?.if ?? '', /&& !inputs\.dry-run && !inputs\.rehearse }}$/);
     assert.match(workflow.jobs.watch?.if ?? '', /needs\.publish\.outputs\.commit != ''/);
+    assert.match(workflow.jobs.release?.if ?? '', /needs\.watch\.outputs\.passed == 'true'/);
   });
 
   it('installs no package in a job that can write', () => {
-    for (const name of ['publish', 'watch', 'notify']) assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /npm (?:ci|install)|npx|cargo/);
+    for (const name of ['publish', 'watch', 'release', 'notify']) assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /npm (?:ci|install)|npx|cargo/);
   });
 });
 
 describe('the plan of the dependency update', () => {
   type Release = { old?: string; young?: string };
-  function planOf(packages: Record<string, string>, newest: Record<string, Release>, advisories: { id: string; name: string; bad: string[] }[]): Plan {
+  function planOf(packages: Record<string, string>, newest: Record<string, Release>, advisories: { id: string; name: string; bad: string[] }[], shipped = '', tag = 'v1.2.3'): Plan & { release?: string; read: (path: string) => string } {
     const folder = tempDir('plan-');
     folders.push(folder);
     const write = (path: string, text: string) => {
       mkdirSync(join(folder, path, '..'), { recursive: true });
       writeFileSync(join(folder, path), text);
     };
-    const lock = (versions: Record<string, string>) => JSON.stringify({ packages: Object.fromEntries(Object.entries(versions).map(([name, version]) => [`node_modules/${name}`, { version }])) });
+    const lock = (versions: Record<string, string>) => JSON.stringify({ version: '1.2.3', packages: Object.fromEntries(Object.entries(versions).map(([name, version]) => [`node_modules/${name}`, { version }]).concat([['', { version: '1.2.3' }]])) });
     cpSync(repoPath('scripts/dependency-update.mjs'), join(folder, 'scripts/dependency-update.mjs'), { recursive: true });
-    for (const [path, text] of Object.entries({ 'THIRD-PARTY.md': '', 'package.json': '{}', 'scripts/browser/package.json': '{}', 'package-lock.json': lock(packages), 'scripts/browser/package-lock.json': lock({}), 'kernel/Cargo.lock': '', 'bin/package.json': '{"type":"commonjs"}' })) write(path, text);
+    for (const [path, text] of Object.entries({ 'THIRD-PARTY.md': shipped, 'package.json': '{ "version": "1.2.3" }', 'src/model/version.ts': "export const TOOL_VERSION = '1.2.3';\n", 'CHANGELOG.md': '# Changelog\n\n## Unreleased\n\n- New.\n\n## 1.2.3 - 2026-12-14\n\n- Old.\n', 'scripts/browser/package.json': '{}', 'package-lock.json': lock(packages), 'scripts/browser/package-lock.json': lock({}), 'kernel/Cargo.lock': '', 'bin/package.json': '{"type":"commonjs"}' })) write(path, text);
     const stub = (name: string, code: string) => {
       write(`bin/${name}`, `#!${process.execPath}\nconst fs = require('fs'); const NEWEST = ${JSON.stringify(newest)}; const ADVISORIES = ${JSON.stringify(advisories)};\n${code}`);
       chmodSync(join(folder, 'bin', name), 0o755);
@@ -304,9 +308,11 @@ describe('the plan of the dependency update', () => {
       fs.writeFileSync('package-lock.json', JSON.stringify(lock));`);
     stub('trivy', `const found = Object.entries(JSON.parse(fs.readFileSync('package-lock.json')).packages).flatMap(([path, { version }]) => ADVISORIES.filter(({ name, bad }) => path.endsWith('/' + name) && bad.includes(version)).map(({ id, name }) => ({ VulnerabilityID: id, PkgName: name, InstalledVersion: version, Severity: 'HIGH' })));
       console.log(JSON.stringify({ Results: [{ Target: 'package-lock.json', Vulnerabilities: found }, { Target: 'scripts/browser/package-lock.json' }, { Target: 'kernel/Cargo.lock' }] }));`);
+    for (const args of [['init', '--quiet'], ['add', '--all'], ['commit', '--quiet', '--message', 'x'], ['tag', tag]]) spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@localhost', '-c', 'commit.gpgSign=false', '-c', 'tag.gpgSign=false', ...args], { cwd: folder });
     const { status, stderr } = spawnSync(process.execPath, ['scripts/dependency-update.mjs', 'plan', 'plan.json'], { cwd: folder, encoding: 'utf8', env: { ...process.env, PATH: `${join(folder, 'bin')}${delimiter}${process.env.PATH}` } });
     assert.equal(status, 0, stderr);
-    return JSON.parse(readFileSync(join(folder, 'plan.json'), 'utf8'));
+    const read = (path: string) => readFileSync(join(folder, path), 'utf8');
+    return { ...JSON.parse(read('plan.json')), read };
   }
   const short = (plan: Plan) => ({ updates: plan.updates.map(({ name, to, fixes }) => [name, to, fixes]), held: plan.held.map(({ name, reason }) => [name, reason]), left: plan.findings.filter((finding) => finding.isLeft).map((finding) => finding.id) });
   const both = { left: '1.0.0', right: '1.0.0' };
@@ -314,6 +320,26 @@ describe('the plan of the dependency update', () => {
   it('takes an update that fixes a part of the vulnerabilities, and says which ones are left', () => {
     const plan = planOf(both, { left: { old: '1.0.1' }, right: { old: '1.0.1' } }, [{ id: 'CVE-1', name: 'left', bad: ['1.0.0'] }, { id: 'CVE-2', name: 'left', bad: ['1.0.0', '1.0.1'] }]);
     assert.deepEqual(short(plan), { updates: [['left', '1.0.1', ['CVE-1']], ['right', '1.0.1', []]], held: [], left: ['CVE-2'] });
+  });
+
+  it('makes the next patch version only for a fix of the npm package that leaves no vulnerability in it', () => {
+    const newest = { left: { old: '1.0.1' }, right: { old: '1.0.1' } };
+    const fixed = [{ id: 'CVE-1', name: 'left', bad: ['1.0.0'] }];
+    const shipped = '### left 1.0.0\n### right 1.0.0\n';
+    const plan = planOf(both, newest, fixed, shipped);
+    assert.equal(plan.release, '1.2.4');
+    assert.match(plan.read('package.json'), /"version": "1\.2\.4"/);
+    assert.match(plan.read('src/model/version.ts'), /'1\.2\.4'/);
+    const lock = JSON.parse(plan.read('package-lock.json'));
+    assert.deepEqual([lock.version, lock.packages[''].version], ['1.2.4', '1.2.4']);
+    assert.match(plan.read('CHANGELOG.md'), /^# Changelog\n\n## 1\.2\.4 - \d{4}-\d\d-\d\d\n\n- New\.\n\n### Security\n\n- `left`, .* from 1\.0\.0 to 1\.0\.1\. This fixes CVE-1\.\n\n## 1\.2\.3 /);
+    const none = [
+      planOf(both, newest, fixed, '### right 1.0.0\n'),
+      planOf(both, newest, [], shipped),
+      planOf(both, newest, [...fixed, { id: 'CVE-2', name: 'right', bad: ['1.0.0', '1.0.1'] }], shipped),
+      planOf(both, newest, fixed, shipped, 'v1.2.2'),
+    ];
+    for (const other of none) assert.deepEqual([other.release, JSON.parse(other.read('package.json')).version], [undefined, '1.2.3']);
   });
 
   it('holds only the update that brings a vulnerability', () => {

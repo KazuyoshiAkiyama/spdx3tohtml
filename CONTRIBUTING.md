@@ -284,21 +284,27 @@ The workflow pushes these updates without a question.
 - A patch, and a minor update of a package that only builds or tests the project.
 - A minor update of a shipped package, if it fixes a known vulnerability.
 
-A version waits until it is 3 days old, except when it fixes a known vulnerability. The workflow never changes `package.json`, a source file, or a tag. If `main` moves during the tests, the workflow pushes nothing, and the next run starts from the new `main`.
+A version waits until it is 3 days old, except when it fixes a known vulnerability. Except for the version of a release, the workflow never changes `package.json` or a source file. If `main` moves during the tests, the workflow pushes nothing, and the next run starts from the new `main`.
 
 When a scan finds a vulnerability, Claude Haiku reads the advisory and the uses in the code. It can stop the update, and it can draft a judgment. It cannot add an update or write to the repository. Without an answer from the model, a run that fixes a vulnerability pushes nothing.
+
+An update that fixes a vulnerability of the npm package also makes a release. The same commit sets the next patch version and writes the changelog entry. The entry takes over everything under **Unreleased**, so a change that waits on `main` goes out with the fix.
+
+After CI passes on `main`, the job **release** tags the commit and starts the [release workflow](#release). `scripts/check-patch-release.mjs` stops the release if the commit changes anything else, or if the version is not the next patch version.
+
+The workflow makes no release if a vulnerability is left in the npm package, or if `package.json` does not have the version of the last tag. The owner then gets an issue with the label `release-needed`.
 
 Every other update of a direct dependency gets a pull request from [Dependabot](.github/dependabot.yml), for example one that `package.json` does not allow. The pull request changes the range and the lock file, and CI runs on it. The owner merges or closes it. If CI says that a derived file is stale, write that file again on the branch: run `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
 
 The workflow opens one issue with the label `dependency-update` for everything else that needs the owner. For example, it names a failed test, or an update that is 7 days old and has no pull request. It closes the issue when nothing waits, and links the open pull requests. Two cases get an issue of their own, which the owner closes. The label `release-needed` marks a fix that needs a release, and `update-failed` marks an update that failed on `main`. The owner decides about each draft of a judgment.
 
 1. To try the workflow, start **Dependency update** on GitHub. The option **dry-run** is on, and the run then pushes nothing. It still writes the issue.
-2. To check the key of the model, start the workflow with **rehearse**. The run starts from an old `ajv` with a known vulnerability, asks the model, and pushes nothing. The artifact `verdict` holds the answer.
+2. To check the key of the model, start the workflow with **rehearse**. The run starts from an old `ajv` with a known vulnerability, asks the model, and pushes nothing. The artifact `verdict` holds the answer. The job **rehearse-release** makes the commit of a release, and checks that the gate stops it after a change to a source file, to a workflow, and to a minor version.
 3. To stop the workflow, select **Disable workflow** in its menu on GitHub.
 
 **Settings outside the repository.** The environment `triage` holds the secret `ANTHROPIC_API_KEY`, and only the owner sets it. Without the secret, only a run that fixes no vulnerability can push.
 
-**Check.** `test/dependency-update.test.ts` covers the rules, the push, and the revert.
+**Check.** `test/dependency-update.test.ts` covers the rules, the push, and the revert. `test/check-patch-release.test.ts` covers the gate, the tag, and the choice to publish.
 
 ## Release
 
@@ -312,7 +318,7 @@ The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed
 6. Open the run of the workflow **Release** on GitHub. Its summary shows the release notes and the package contents.
 7. The owner approves the job **publish**. A publish to npm cannot be undone. If the owner rejects the job, nothing is published.
 
-Any other tag that starts with `v` is a dry run, and so is a run that is started by hand.
+Any other tag that starts with `v` is a dry run, and so is a run that is started by hand. A [fix of a vulnerability](#let-the-workflow-update-the-dependencies) is released by the dependency update workflow.
 
 **Settings outside the repository.** The workflow needs both of these settings, and only the owner changes them.
 

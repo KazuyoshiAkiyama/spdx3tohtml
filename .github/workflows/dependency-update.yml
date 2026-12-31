@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # What the job plan writes: the lock files, and the version and the changelog for a release.
+  PLANNED: package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock package.json src/model/version.ts CHANGELOG.md
+
 concurrency:
   group: dependency-update
   cancel-in-progress: false
@@ -29,12 +33,14 @@ jobs:
     timeout-minutes: 15
     outputs:
       base: ${{ steps.plan.outputs.base }}
-      locks: ${{ steps.plan.outputs.locks }}
+      files: ${{ steps.plan.outputs.files }}
       updates: ${{ steps.plan.outputs.updates }}
       findings: ${{ steps.plan.outputs.findings }}
+      release: ${{ steps.plan.outputs.release }}
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -56,13 +62,14 @@ jobs:
           git checkout package.json
       - id: plan
         run: |
+          read -ra planned <<< "$PLANNED"
           mkdir -p "$RUNNER_TEMP/plan"
           node scripts/dependency-update.mjs plan "$RUNNER_TEMP/plan/plan.json"
-          cp --parents package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock "$RUNNER_TEMP/plan"
+          cp --parents "${planned[@]}" "$RUNNER_TEMP/plan"
           {
             echo "base=$(git rev-parse HEAD)"
-            echo "locks=$(cat package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock | sha256sum)"
-            jq -r '"updates=\(.updates | length > 0)", "findings=\(.findings | length > 0)"' "$RUNNER_TEMP/plan/plan.json"
+            echo "files=$(cat "${planned[@]}" | sha256sum)"
+            jq -r '"updates=\(.updates | length > 0)", "findings=\(.findings | length > 0)", "release=\(.release // "")"' "$RUNNER_TEMP/plan/plan.json"
           } >> "$GITHUB_OUTPUT"
           { echo '```json'; cat "$RUNNER_TEMP/plan/plan.json"; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -126,7 +133,7 @@ jobs:
         with:
           name: plan
           path: ${{ runner.temp }}/plan
-      - name: Take the planned lock files
+      - name: Take the planned files
         run: |
           rm "$RUNNER_TEMP/plan/plan.json"
           cp -R "$RUNNER_TEMP/plan/." .
@@ -139,7 +146,9 @@ jobs:
         run: |
           npm run generate-third-party
           node scripts/gen-examples.mjs
-          node scripts/dependency-update.mjs check
+          node scripts/dependency-update.mjs check ${RELEASE:+release}
+        env:
+          RELEASE: ${{ needs.plan.outputs.release }}
       - name: The light tests, the licenses, and the tests of the kernel
         if: matrix.suite == 'light'
         run: |
@@ -195,18 +204,52 @@ jobs:
         with:
           name: derived
           path: ${{ runner.temp }}/derived
-      - name: Take the lock files and the two derived files
+      - name: Take the planned files and the two derived files
         run: |
-          for file in package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock; do cp "$RUNNER_TEMP/plan/$file" "$file"; done
+          for file in $PLANNED; do cp "$RUNNER_TEMP/plan/$file" "$file"; done
           for file in THIRD-PARTY.md test/golden/examples.sha256; do cp "$RUNNER_TEMP/derived/$file" "$file"; done
-      - name: Require the lock files of the plan, because the job test could replace its artifact
-        run: test "$(cat package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock | sha256sum)" = "$LOCKS"
+      - name: Require the files of the plan, because the job test could replace its artifact
+        run: |
+          read -ra planned <<< "$PLANNED"
+          test "$(cat "${planned[@]}" | sha256sum)" = "$FILES"
         env:
-          LOCKS: ${{ needs.plan.outputs.locks }}
+          FILES: ${{ needs.plan.outputs.files }}
       - id: publish
         run: scripts/publish-update.sh "$BASE"
         env:
           BASE: ${{ needs.plan.outputs.base }}
+          RELEASE: ${{ needs.plan.outputs.release }}
+
+  # The same files and the same scripts as the job publish, with no right to write.
+  rehearse-release:
+    needs: [plan, test]
+    if: ${{ !cancelled() && needs.test.result == 'success' && inputs.rehearse }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/results
+      - name: Commit the old ajv, which main does not have, and take the files as the job publish does
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund ajv@8.17.1
+          git checkout package.json
+          git -c user.name=rehearsal -c user.email=rehearsal@localhost commit --quiet --all --message rehearsal
+          for file in $PLANNED; do cp "$RUNNER_TEMP/results/plan/$file" "$file"; done
+          for file in THIRD-PARTY.md test/golden/examples.sha256; do cp "$RUNNER_TEMP/results/derived/$file" "$file"; done
+      - run: scripts/rehearse-release.sh "$BASE"
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+          RELEASE: ${{ needs.plan.outputs.release }}
 
   # A job of its own, so that it also runs when the job before ends after its push.
   watch:
@@ -231,8 +274,31 @@ jobs:
           COMMIT: ${{ needs.publish.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
 
+  # The workflow Release runs every check again on the tag, and the gate too, before it publishes.
+  release:
+    needs: [plan, publish, watch]
+    if: always() && needs.watch.outputs.passed == 'true' && needs.plan.outputs.release != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.publish.outputs.commit }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: scripts/tag-release.sh "$RELEASE"
+        env:
+          RELEASE: ${{ needs.plan.outputs.release }}
+          GH_TOKEN: ${{ github.token }}
+
   notify:
-    needs: [plan, triage, test, publish, watch]
+    needs: [plan, triage, test, publish, rehearse-release, watch, release]
     if: always() && needs.plan.result != 'skipped'
     runs-on: ubuntu-latest
     permissions:

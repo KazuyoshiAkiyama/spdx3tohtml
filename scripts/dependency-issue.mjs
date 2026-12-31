@@ -32,7 +32,7 @@ export function issueText({ plan, verdict = {}, needs, pulls = [], isOpen = fals
   const failed = Object.entries(needs).filter(([job, { result }]) => job !== 'watch' && ( result === 'failure' || result === 'cancelled')).map(([job]) => job);
   const judged = (finding) => verdict.findings?.find((entry) => entry.id === finding.id && entry.name === finding.name);
   const lines = [
-    ...section('A job failed', failed.map((job) => `The job \`${job}\` failed. ${job === 'publish' ? 'Its log says why.' : 'Nothing went to main.'}`)),
+    ...section('A job failed', failed.map((job) => `The job \`${job}\` failed. ${['publish', 'release'].includes(job) ? 'Its log says why.' : 'Nothing went to main.'}`)),
     ...section('The model stopped the update', plan && verdict.proceed === false ? [plain(verdict.reason)] : []),
     ...section('No verdict of the model', verdict.unavailable ? [`${plain(verdict.unavailable)}. A run that fixes a vulnerability pushes nothing until the model answers.`] : []),
     ...section('Vulnerabilities without an update', (plan?.findings ?? []).filter((finding) => finding.isLeft).map((finding) => {
@@ -49,7 +49,7 @@ export function issueText({ plan, verdict = {}, needs, pulls = [], isOpen = fals
 
 // These two have issues of their own, which only the owner closes, because the next run no longer sees their reason.
 export function releaseText({ plan, needs }) {
-  if (needs.watch?.outputs?.passed !== 'true') return '';
+  if (needs.watch?.outputs?.passed !== 'true' || needs.release?.result === 'success') return '';
   return plan.updates.filter((update) => update.shipped && update.fixes.length > 0).map((update) => `- ${packageOf(update)} fixes ${update.fixes.map(plain).join(', ')} in a shipped package. The fix is on main, and not on npm. Close this issue after the release.`).map((line) => `${line}\n`).join('');
 }
 

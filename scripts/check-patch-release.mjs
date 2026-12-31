@@ -1,33 +1,38 @@
 import { execFileSync } from 'node:child_process';
-import { changesOf, DERIVED_FILES, kindOf, LOCK_FILES, whyHeld } from './dependency-update.mjs';
+import { changesOf, DERIVED_FILES, kindOf, LOCK_FILES, RELEASE_FILES, whyHeld } from './dependency-update.mjs';
 
-// The gate of a release that nobody approves. It compares HEAD with the last release.
-const [base] = process.argv.slice(2);
-if (!/^v\d+\.\d+\.\d+$/.test(base ?? '')) {
-  console.error('usage: node scripts/check-patch-release.mjs v<x.y.z of the last release>');
-  process.exit(2);
-}
-
+// The gate of a release that nobody approves: HEAD must be one commit that only updates locked dependencies and makes the next patch version.
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-const before = (file) => git('show', `${base}:${file}`);
+const before = (file) => git('show', `HEAD^:${file}`);
 const after = (file) => git('show', `HEAD:${file}`);
+const versionOf = (text) => String(JSON.parse(text).version);
 const problems = [];
 
-const old = base.slice(1);
-const version = String(JSON.parse(after('package.json')).version);
+if (git('rev-list', '--parents', '--max-count=1', 'HEAD').trim().split(' ').length !== 2) problems.push('the commit is a merge');
+
+const last = git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', 'HEAD^').trim().slice(1);
+const old = versionOf(before('package.json'));
+const version = versionOf(after('package.json'));
+if (old !== last) problems.push(`package.json had the version ${old} before the update, and the last release is ${last}`);
 if (kindOf(old, version) !== 'patch' || Number(version.split('.')[2]) !== Number(old.split('.')[2]) + 1) problems.push(`${version} is not the next patch version after ${old}`);
 
-const VERSIONED = { 'package.json': `"version": "${old}"`, 'src/model/version.ts': `TOOL_VERSION = '${old}'` };
-for (const [file, text] of Object.entries(VERSIONED)) {
+for (const [file, text] of Object.entries({ 'package.json': `"version": "${old}"`, 'src/model/version.ts': `TOOL_VERSION = '${old}'` })) {
   if (after(file) !== before(file).replace(text, () => text.replace(old, version))) problems.push(`${file} has a change other than the version`);
 }
 
-const [intro, entry = '', ...entries] = after('CHANGELOG.md').split(/^(?=## )/m);
-if (!entry.startsWith(`## ${version} - `) || [intro, ...entries].join('') !== before('CHANGELOG.md')) problems.push(`CHANGELOG.md has a change other than one new entry for ${version}`);
+const entriesOf = (text) => text.split(/^(?=## )/m);
+const [intro, ...released] = entriesOf(before('CHANGELOG.md'));
+const waiting = released[0]?.startsWith('## Unreleased\n') ? released.shift().slice('## Unreleased\n'.length).trim() : '';
+const [newIntro, entry = '', ...rest] = entriesOf(after('CHANGELOG.md'));
+const [heading, ...lines] = entry.split('\n');
+const body = lines.join('\n').trim();
+const isNew = new RegExp(`^## ${version.replaceAll('.', '\\.')} - \\d{4}-\\d{2}-\\d{2}$`).test(heading);
+if (!isNew || !body.startsWith(waiting) || !/^\s*(### Security\n\n)?(- .+(\n|$))+$/.test(body.slice(waiting.length)) || [newIntro, ...rest].join('') !== [intro, ...released].join('')) {
+  problems.push(`CHANGELOG.md has a change other than the entry for ${version}`);
+}
 
-const allowed = [...LOCK_FILES, ...DERIVED_FILES, ...Object.keys(VERSIONED), 'CHANGELOG.md'];
-for (const file of git('diff', '--name-only', '--no-renames', '-z', base, 'HEAD').split('\0').filter(Boolean)) {
-  if (!allowed.includes(file)) problems.push(`${file} changed since ${base}`);
+for (const file of git('diff', '--name-only', '--no-renames', '-z', 'HEAD^', 'HEAD').split('\0').filter(Boolean)) {
+  if (![...LOCK_FILES, ...DERIVED_FILES, ...RELEASE_FILES].includes(file)) problems.push(`${file} changed`);
 }
 
 const changes = LOCK_FILES.flatMap((file) => changesOf(file, before(file), after(file)));
@@ -42,4 +47,4 @@ if (problems.length > 0) {
   console.error(`Nobody approved this release, so it must not go out:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
   process.exit(1);
 }
-console.log(`${version} changes only the locked dependencies since ${base}`);
+console.log(`${version} follows ${old}, and its commit changes only locked dependencies`);

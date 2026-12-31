@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 // The files that an automated commit may change: the lock files, and what a build derives from the versions.
 export const LOCK_FILES = ['package-lock.json', 'scripts/browser/package-lock.json', 'kernel/Cargo.lock'];
 export const DERIVED_FILES = ['THIRD-PARTY.md', 'test/golden/examples.sha256'];
+// An update that makes a release changes the version and the changelog too.
+export const RELEASE_FILES = ['package.json', 'src/model/version.ts', 'CHANGELOG.md'];
 const DAYS_BEFORE_USE = 3;
 // Dependabot opens a pull request for a held version before this age.
 const DAYS_BEFORE_NOTICE = 7;
@@ -47,7 +49,16 @@ export function changesOf(file, before, after) {
   return [...new Set([...old.keys(), ...next.keys()])].map((path) => ({ file, name: (next.get(path) ?? old.get(path)).name, from: old.get(path)?.version, to: next.get(path)?.version })).filter(({ from, to }) => from !== to);
 }
 
-export const notAllowed = (files) => files.filter((file) => ![...LOCK_FILES, ...DERIVED_FILES].includes(file));
+export const notAllowed = (files, isRelease = false) => files.filter((file) => ![...LOCK_FILES, ...DERIVED_FILES, ...(isRelease ? RELEASE_FILES : [])].includes(file));
+
+// The changelog with the entry of the release, which takes over what waits under Unreleased.
+export function withRelease(changelog, version, date, updates) {
+  const [intro, ...entries] = changelog.split(/^(?=## )/m);
+  const waiting = entries[0]?.startsWith('## Unreleased\n') ? entries.shift().slice('## Unreleased\n'.length).trim() : '';
+  const lines = updates.map(({ name, from, to, fixes }) => `- \`${name}\`, which is a part of the package, goes from ${from} to ${to}. This fixes ${fixes.join(', ')}.\n`).join('');
+  const title = waiting.includes('### Security\n') ? '\n' : `${waiting && '\n\n'}### Security\n\n`;
+  return [intro, `## ${version} - ${date}\n\n${waiting}${title}${lines}\n`, ...entries].join('');
+}
 
 const run = (command, args, cwd = '.') => execFileSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
 
@@ -143,6 +154,26 @@ async function outsideRange(file, shipped, limit) {
   return outside.filter((_, index) => isOld[index]);
 }
 
+// Writes the next patch version when the updates fix a vulnerability of the npm package, and leave none in it.
+function prepareRelease(updates, left) {
+  const fixes = updates.filter((update) => update.shipped && update.fixes.length > 0);
+  if (fixes.length === 0 || left.some((finding) => finding.shipped)) return undefined;
+  const old = JSON.parse(readFileSync('package.json', 'utf8')).version;
+  // Somebody prepares another release.
+  if (run('git', ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*']).trim() !== `v${old}`) return undefined;
+  const version = old.replace(/\d+$/, (patch) => Number(patch) + 1);
+  const edit = (file, change) => writeFileSync(file, change(readFileSync(file, 'utf8')));
+  edit('package.json', (text) => text.replace(`"version": "${old}"`, `"version": "${version}"`));
+  edit('src/model/version.ts', (text) => text.replace(`'${old}'`, `'${version}'`));
+  edit('package-lock.json', (text) => {
+    const lock = JSON.parse(text);
+    lock.version = lock.packages[''].version = version;
+    return `${JSON.stringify(lock, null, 2)}\n`;
+  });
+  edit('CHANGELOG.md', (text) => withRelease(text, version, new Date().toISOString().slice(0, 10), fixes));
+  return version;
+}
+
 const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 
 async function plan(output) {
@@ -155,16 +186,17 @@ async function plan(output) {
   const held = [...parts.flatMap((part) => part.held), ...await outsideRange('package-lock.json', shipped, limit), ...await outsideRange('scripts/browser/package-lock.json', shipped, limit)];
   for (const change of held) change.isNew = change.to !== undefined && !(await isOldEnough(change, daysAgo(DAYS_BEFORE_NOTICE)));
   const left = parts.at(-1).known;
-  writeFileSync(output, JSON.stringify({ findings: findings.map((finding) => ({ ...finding, isLeft: left.some(isSame(finding)) })), updates, held }, null, 1));
-  console.log(`${findings.length} vulnerabilities, ${updates.length} updates, ${held.length} held`);
+  const release = prepareRelease(updates, left);
+  writeFileSync(output, JSON.stringify({ release, findings: findings.map((finding) => ({ ...finding, isLeft: left.some(isSame(finding)) })), updates, held }, null, 1));
+  console.log(`${findings.length} vulnerabilities, ${updates.length} updates, ${held.length} held, ${release ? `release ${release}` : 'no release'}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [mode, ...rest] = process.argv.slice(2);
   if (mode === 'plan' && rest.length === 1) await plan(rest[0]);
-  else if (mode === 'check') {
+  else if (mode === 'check' && (rest.length === 0 || rest.join() === 'release')) {
     const files = run('git', ['status', '--porcelain', '--untracked-files=all']).split('\n').filter(Boolean).map((line) => line.slice(3));
-    const wrong = notAllowed(files);
+    const wrong = notAllowed(files, rest.length > 0);
     if (wrong.length > 0) {
       console.error(`An automated commit must not change ${wrong.join(', ')}`);
       process.exit(1);
@@ -177,7 +209,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     console.log(`changed: ${files.join(', ')}`);
   } else {
-    console.error('usage: node scripts/dependency-update.mjs plan OUTPUT.json | check');
+    console.error('usage: node scripts/dependency-update.mjs plan OUTPUT.json | check [release]');
     process.exit(2);
   }
 }

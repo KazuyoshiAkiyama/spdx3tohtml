@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { load } from 'js-yaml';
+import { withRelease } from '../scripts/dependency-update.mjs';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
@@ -23,15 +25,19 @@ const LAST: Files = {
   'THIRD-PARTY.md': 'left 1.0.0\n',
   'src/other.ts': 'one\n',
 };
+// main has gone on since the release.
+const WAITING = '### Added\n\n- New.';
+const UNRELEASED: Files = { 'src/other.ts': 'two\n', 'CHANGELOG.md': `# Changelog\n\n## Unreleased\n\n${WAITING}\n\n${RELEASED}` };
+const UPDATE = { name: 'left', from: '1.0.0', to: '1.0.1', fixes: ['CVE-1'] };
 const bump = (version: string): Files => ({
   'package.json': manifest(version),
   'package-lock.json': npmLock(version, '1.0.1'),
   'src/model/version.ts': `export const TOOL_VERSION = '${version}';\n`,
-  'CHANGELOG.md': `# Changelog\n\n## ${version} - 2026-12-31\n\n- A fix.\n\n${RELEASED}`,
+  'CHANGELOG.md': withRelease(UNRELEASED['CHANGELOG.md']!, version, '2026-12-31', [UPDATE]),
   'THIRD-PARTY.md': 'left 1.0.1\n',
 });
 
-function gate(next: Files, base = 'v1.2.3') {
+function repository(next: Files, waiting = UNRELEASED) {
   const cwd = tempDir('gate-');
   folders.push(cwd);
   const git = (...args: string[]) => assert.equal(spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@localhost', '-c', 'tag.gpgSign=false', '-c', 'commit.gpgSign=false', ...args], { cwd }).status, 0);
@@ -46,15 +52,17 @@ function gate(next: Files, base = 'v1.2.3') {
   git('init', '--quiet');
   commit(LAST);
   git('tag', 'v1.2.3');
+  commit(waiting);
   commit(next);
-  return spawnSync(process.execPath, [repoPath('scripts/check-patch-release.mjs'), base], { cwd, encoding: 'utf8' });
+  return { cwd, git };
 }
+const gate = (next: Files, waiting?: Files) => spawnSync(process.execPath, [repoPath('scripts/check-patch-release.mjs')], { cwd: repository(next, waiting).cwd, encoding: 'utf8' });
 
 describe('scripts/check-patch-release.mjs', () => {
-  it('lets the next patch version with an updated dependency pass', () => {
+  it('lets the next patch version with an updated dependency pass, also when main has unreleased changes', () => {
     const { status, stdout, stderr } = gate(bump('1.2.4'));
     assert.deepEqual([status, stderr], [0, '']);
-    assert.match(stdout, /1\.2\.4 changes only the locked dependencies since v1\.2\.3/);
+    assert.match(stdout, /1\.2\.4 follows 1\.2\.3/);
   });
 
   const STOPS: [label: string, next: Files, message: RegExp][] = [
@@ -63,12 +71,14 @@ describe('scripts/check-patch-release.mjs', () => {
     ['a skipped patch version', bump('1.2.5'), /1\.2\.5 is not the next patch version/],
     ['the same version', { ...bump('1.2.3'), 'CHANGELOG.md': LAST['CHANGELOG.md']! }, /1\.2\.3 is not the next patch version/],
     ['a prerelease', bump('1.2.4-beta.1'), /1\.2\.4-beta\.1 is not the next patch version/],
-    ['a changed source file', { ...bump('1.2.4'), 'src/other.ts': 'two\n' }, /src\/other\.ts changed since v1\.2\.3/],
+    ['a changed source file', { ...bump('1.2.4'), 'src/other.ts': 'three\n' }, /src\/other\.ts changed/],
     ['a new workflow', { ...bump('1.2.4'), '.github/workflows/x.yml': 'x\n' }, /\.github\/workflows\/x\.yml changed/],
     ['another range in package.json', { ...bump('1.2.4'), 'package.json': manifest('1.2.4', '^2.0.0') }, /package\.json has a change other than the version/],
     ['more code in the file of the version', { ...bump('1.2.4'), 'src/model/version.ts': "export const TOOL_VERSION = '1.2.4';\nmore();\n" }, /version\.ts has a change other than the version/],
     ['an older changelog entry that changed', { ...bump('1.2.4'), 'CHANGELOG.md': bump('1.2.4')['CHANGELOG.md']!.replace('A thing', 'Other') }, /CHANGELOG\.md has a change other/],
-    ['unreleased changes in the changelog', { ...bump('1.2.4'), 'CHANGELOG.md': `# Changelog\n\n## Unreleased\n\n- New.\n\n${RELEASED}` }, /CHANGELOG\.md has a change other/],
+    ['an entry that is still named Unreleased', { ...bump('1.2.4'), 'CHANGELOG.md': UNRELEASED['CHANGELOG.md']! }, /CHANGELOG\.md has a change other/],
+    ['an entry without the waiting changes', { ...bump('1.2.4'), 'CHANGELOG.md': withRelease(LAST['CHANGELOG.md']!, '1.2.4', '2026-12-31', [UPDATE]) }, /CHANGELOG\.md has a change other/],
+    ['more text in the entry', { ...bump('1.2.4'), 'CHANGELOG.md': bump('1.2.4')['CHANGELOG.md']!.replace('- `left`', 'Free text.\n\n- `left`') }, /CHANGELOG\.md has a change other/],
     ['a major update of a dependency', { ...bump('1.2.4'), 'package-lock.json': npmLock('1.2.4', '2.0.0') }, /left in package-lock\.json is a major update/],
     ['no updated dependency', { ...bump('1.2.4'), 'package-lock.json': npmLock('1.2.4', '1.0.0') }, /no locked dependency changed/],
   ];
@@ -80,7 +90,60 @@ describe('scripts/check-patch-release.mjs', () => {
     });
   }
 
-  it('refuses a base that is not a release', () => {
-    assert.equal(gate(bump('1.2.4'), 'main').status, 2);
+  it('stops when main already has another version than the last release', () => {
+    assert.match(gate(bump('1.3.1'), { ...UNRELEASED, 'package.json': manifest('1.3.0') }).stderr, /had the version 1\.3\.0 before the update, and the last release is 1\.2\.3/);
+  });
+});
+
+describe('scripts/tag-release.sh', () => {
+  function tagRelease(next: Files, version: string) {
+    const { cwd, git } = repository(next);
+    const [remote, bin, log] = ['remote.git', 'bin', 'gh.txt'].map((name) => join(cwd, name)) as [string, string, string];
+    for (const file of ['dependency-update.mjs', 'check-release.mjs', 'check-patch-release.mjs', 'tag-release.sh']) cpSync(repoPath(`scripts/${file}`), join(cwd, 'scripts', file));
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> '${log}'\n`);
+    chmodSync(join(bin, 'gh'), 0o755);
+    git('init', '--quiet', '--bare', remote);
+    git('remote', 'add', 'origin', remote);
+    const { status } = spawnSync('bash', ['scripts/tag-release.sh', version], { cwd, encoding: 'utf8', env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` } });
+    const tags = spawnSync('git', ['ls-remote', '--tags', 'origin'], { cwd, encoding: 'utf8' }).stdout.trim().split('/').at(-1);
+    return { status, tags, log: existsSync(log) ? readFileSync(log, 'utf8') : '' };
+  }
+
+  it('tags the commit and starts the workflow Release on the tag', () => {
+    assert.deepEqual(tagRelease(bump('1.2.4'), '1.2.4'), { status: 0, tags: 'v1.2.4', log: 'workflow run release.yml --ref v1.2.4\n' });
+  });
+
+  it('makes no tag when the gate stops the release, or for another version', () => {
+    for (const [next, version] of [[{ ...bump('1.2.4'), 'src/other.ts': 'three\n' }, '1.2.4'], [bump('1.3.0'), '1.3.0'], [bump('1.2.4'), '1.2.5']] as const) {
+      assert.deepEqual(tagRelease(next, version), { status: 1, tags: '', log: '' });
+    }
+  });
+});
+
+describe('.github/workflows/release.yml', () => {
+  const steps = (load(readFileSync(repoPath('.github/workflows/release.yml'), 'utf8')) as { jobs: { package: { steps: { id?: string; run?: string }[] } } }).jobs.package.steps;
+  const mode = steps.find(({ id }) => id === 'mode')!.run!;
+
+  function publishes(event: string, actor: string, ref: string, next = bump('1.2.4')) {
+    const { cwd, git } = repository(next);
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    mkdirSync(join(cwd, 'release'));
+    writeFileSync(join(cwd, 'release/notes.md'), '');
+    for (const file of ['dependency-update.mjs', 'check-patch-release.mjs']) cpSync(repoPath(`scripts/${file}`), join(cwd, 'scripts', file));
+    const [output, summary] = ['output.txt', 'summary.txt'].map((name) => join(cwd, name)) as [string, string];
+    writeFileSync(output, '');
+    spawnSync('bash', ['-e', '-c', mode], { cwd, env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_ACTOR: actor, GITHUB_REF: ref, GITHUB_REF_NAME: ref.split('/').at(-1), GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary } });
+    return /^publish=true$/m.test(readFileSync(output, 'utf8'));
+  }
+
+  it('publishes a tag that a person pushes, and a tag of the update workflow only through the gate', () => {
+    const [bot, tag] = ['github-actions[bot]', 'refs/tags/v1.2.4'];
+    assert.equal(publishes('push', 'owner', tag), true);
+    assert.equal(publishes('workflow_dispatch', bot, tag), true);
+    assert.equal(publishes('workflow_dispatch', bot, tag, { ...bump('1.2.4'), 'src/other.ts': 'three\n' }), false, 'the gate stops it');
+    assert.equal(publishes('workflow_dispatch', 'owner', tag), false, 'a dry run');
+    assert.equal(publishes('workflow_dispatch', bot, 'refs/heads/main'), false, 'no tag');
+    assert.equal(publishes('push', 'owner', 'refs/tags/v1.2.4-beta.1'), false, 'a prerelease');
   });
 });
