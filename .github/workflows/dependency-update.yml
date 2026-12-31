@@ -162,12 +162,11 @@ jobs:
     needs: [plan, test]
     if: ${{ !cancelled() && needs.test.result == 'success' && !inputs.dry-run }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 10
     permissions:
       contents: write
-      actions: write
     outputs:
-      published: ${{ steps.publish.outputs.published }}
+      commit: ${{ steps.publish.outputs.commit }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -193,10 +192,32 @@ jobs:
         run: scripts/publish-update.sh "$BASE"
         env:
           BASE: ${{ needs.plan.outputs.base }}
+
+  # A job of its own, so that it also runs when the job before ends after its push.
+  watch:
+    needs: publish
+    if: always() && needs.publish.outputs.commit != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      passed: ${{ steps.watch.outputs.passed }}
+      reverted: ${{ steps.watch.outputs.reverted }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.publish.outputs.commit }}
+          fetch-depth: 0
+      - id: watch
+        run: scripts/watch-update.sh "$COMMIT"
+        env:
+          COMMIT: ${{ needs.publish.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
 
   notify:
-    needs: [plan, triage, test, publish]
+    needs: [plan, triage, test, publish, watch]
     if: always() && needs.plan.result != 'skipped'
     runs-on: ubuntu-latest
     permissions:

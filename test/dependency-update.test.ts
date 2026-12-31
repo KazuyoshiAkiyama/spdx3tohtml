@@ -83,7 +83,7 @@ describe('the verdict of the model', () => {
 });
 
 describe('the issue of the dependency update', () => {
-  const passed = { plan: { result: 'success' }, triage: { result: 'success' }, test: { result: 'success' }, publish: { result: 'success', outputs: { published: 'true' } } };
+  const passed = { plan: { result: 'success' }, triage: { result: 'success' }, test: { result: 'success' }, publish: { result: 'success' }, watch: { result: 'success', outputs: { passed: 'true' } } };
 
   it('is empty when the owner has nothing to do', () => {
     assert.equal(issueText({ plan: planWith({ updates: [PATCH] }), needs: passed }), '');
@@ -95,7 +95,9 @@ describe('the issue of the dependency update', () => {
     const text = issueText({ plan, verdict, needs: passed });
     for (const part of ['It breaks', 'is a major update', 'A release is needed', 'CVE-1', 'which nobody has approved: not affected, `vulnerableCodeNotInExecutePath`']) assert.ok(text.includes(part), part);
     assert.ok(issueText({ needs: { plan: { result: 'failure' } } }).includes('The job `plan` failed'));
-    assert.ok(!issueText({ plan, needs: { ...passed, publish: { result: 'success' } } }).includes('A release is needed'), 'main moved, so nothing was pushed');
+    assert.ok(!issueText({ plan, needs: { ...passed, watch: { result: 'skipped' } } }).includes('A release is needed'), 'main moved, so nothing was pushed');
+    assert.match(issueText({ needs: { watch: { result: 'failure', outputs: { reverted: 'true' } } } }), /took the update back/);
+    assert.match(issueText({ needs: { watch: { result: 'failure', outputs: {} } } }), /was not taken back/);
   });
 
   it('shows the texts of other people without mentions, links or markup', () => {
@@ -104,12 +106,12 @@ describe('the issue of the dependency update', () => {
   });
 });
 
-describe('scripts/publish-update.sh', () => {
-  function repository(conclusion: string) {
+describe('the push of an update, and the watch over it', () => {
+  function repository(conclusion: string, failing = 'nothing') {
     const folder = tempDir('publish-');
     folders.push(folder);
     const [remote, work, bin] = ['remote.git', 'work', 'bin'].map((name) => join(folder, name)) as [string, string, string];
-    const env = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, POLL_SECONDS: '0', POLL_TIMES: '2', GH_LOG: join(folder, 'gh.txt'), GITHUB_OUTPUT: join(folder, 'output.txt'), CONCLUSION: conclusion };
+    const env = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, POLL_SECONDS: '0', POLL_TIMES: '2', GH_LOG: join(folder, 'gh.txt'), GITHUB_OUTPUT: join(folder, 'output.txt'), CONCLUSION: conclusion, FAILING: failing };
     const git = (...args: string[]) => {
       const { status, stdout, stderr } = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.org', ...args], { cwd: work, encoding: 'utf8' });
       assert.equal(status, 0, stderr);
@@ -119,10 +121,10 @@ describe('scripts/publish-update.sh', () => {
     mkdirSync(bin);
     writeFileSync(env.GH_LOG, '');
     writeFileSync(env.GITHUB_OUTPUT, '');
-    writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "$@" >> "$GH_LOG"\nif [ "$1 $2" = "run list" ]; then echo "$CONCLUSION"; fi\n');
+    writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "$@" >> "$GH_LOG"\nif [ "$1 $2" = "run list" ]; then echo "$CONCLUSION"; fi\ncase "$*" in *"$FAILING"*) exit 1;; esac\n');
     chmodSync(join(bin, 'gh'), 0o755);
     git('init', '--quiet', '--initial-branch=main');
-    for (const file of ['scripts/dependency-update.mjs', 'scripts/publish-update.sh']) cpSync(repoPath(file), join(work, file));
+    for (const file of ['scripts/dependency-update.mjs', 'scripts/publish-update.sh', 'scripts/watch-update.sh']) cpSync(repoPath(file), join(work, file));
     for (const file of ['package-lock.json', 'scripts/browser/package-lock.json', 'kernel/Cargo.lock']) {
       mkdirSync(join(work, file, '..'), { recursive: true });
       writeFileSync(join(work, file), 'old\n');
@@ -132,41 +134,73 @@ describe('scripts/publish-update.sh', () => {
     git('init', '--quiet', '--bare', remote);
     git('remote', 'add', 'origin', remote);
     git('push', '--quiet', 'origin', 'main');
-    const base = git('rev-parse', 'HEAD');
-    const publish = (from = base) => spawnSync('bash', ['scripts/publish-update.sh', from], { cwd: work, env, encoding: 'utf8' });
+    const run = (script: string, argument: string, event: string) => spawnSync('bash', [`scripts/${script}`, argument], { cwd: work, env: { ...env, GITHUB_EVENT_NAME: event }, encoding: 'utf8' });
+    const publish = (event = 'schedule') => run('publish-update.sh', git('rev-parse', 'HEAD'), event);
+    const watch = () => run('watch-update.sh', git('rev-parse', 'HEAD'), 'schedule');
     const onMain = (file: string) => git('show', `origin/main:${file}`);
     const messages = () => (git('fetch', '--quiet', 'origin'), git('log', '--format=%s', 'origin/main').split('\n'));
-    return { work, git, base, publish, onMain, messages, log: () => readFileSync(env.GH_LOG, 'utf8'), output: () => readFileSync(env.GITHUB_OUTPUT, 'utf8') };
+    return { work, git, publish, watch, onMain, messages, log: () => readFileSync(env.GH_LOG, 'utf8'), output: () => readFileSync(env.GITHUB_OUTPUT, 'utf8') };
   }
   const change = (work: string, file = 'package-lock.json') => writeFileSync(join(work, file), 'new\n');
 
-  it('pushes the update, starts CI and the site, and reports it when CI passes', () => {
+  it('pushes the update, starts CI and the site, and says that CI passed', () => {
     const repo = repository('success');
     change(repo.work);
     assert.equal(repo.publish().status, 0);
+    assert.equal(repo.output(), `commit=${repo.git('rev-parse', 'origin/main')}\n`);
+    assert.equal(repo.watch().status, 0);
     assert.deepEqual(repo.messages(), ['chore(deps): update the locked dependencies', 'first']);
     for (const workflow of ['ci.yml', 'pages.yml']) assert.ok(repo.log().includes(`workflow run ${workflow} --ref main`));
-    assert.equal(repo.output(), 'published=true\n');
+    assert.match(repo.output(), /passed=true/);
   });
 
-  it('takes the update back with a revert commit when CI fails, and does not push the same update again', () => {
+  it('takes the update back when CI fails or does not start, and not when only the site does not start', () => {
+    for (const [conclusion, failing] of [['failure', undefined], ['', undefined], ['success', 'ci.yml']] as const) {
+      const repo = repository(conclusion, failing);
+      change(repo.work);
+      repo.publish();
+      assert.equal(repo.watch().status, 1);
+      assert.equal(repo.messages()[0], 'Revert "chore(deps): update the locked dependencies"');
+      assert.equal(repo.onMain('package-lock.json'), 'old');
+      assert.match(repo.output(), /reverted=true/);
+    }
+    const noSite = repository('success', 'pages.yml');
+    change(noSite.work);
+    noSite.publish();
+    assert.equal(noSite.watch().status, 0);
+  });
+
+  it('says nothing of a revert when a later commit prevents it', () => {
     const repo = repository('failure');
     change(repo.work);
-    assert.equal(repo.publish().status, 1);
-    assert.equal(repo.messages()[0], 'Revert "chore(deps): update the locked dependencies"');
-    assert.equal(repo.onMain('package-lock.json'), 'old');
-    assert.equal(repo.output(), '');
+    repo.publish();
+    const update = repo.git('rev-parse', 'HEAD');
+    writeFileSync(join(repo.work, 'package-lock.json'), 'other\n');
+    repo.git('commit', '--quiet', '--all', '--message', 'other');
+    repo.git('push', '--quiet', 'origin', 'HEAD:main');
+    repo.git('checkout', '--quiet', update);
+    assert.equal(repo.watch().status, 1);
+    assert.equal(repo.messages()[0], 'other');
+    assert.doesNotMatch(repo.output(), /reverted/);
+  });
+
+  it('pushes nothing after a revert until a person starts the workflow', () => {
+    const repo = repository('failure');
     change(repo.work);
-    const again = repo.publish(repo.git('rev-parse', 'origin/main'));
-    assert.equal(again.status, 1);
-    assert.match(again.stdout, /not pushed again/);
+    repo.publish();
+    repo.watch();
+    writeFileSync(join(repo.work, 'package-lock.json'), 'newer\n');
+    assert.equal(repo.publish().status, 1);
     assert.equal(repo.messages().length, 3);
+    assert.equal(repo.publish('workflow_dispatch').status, 0);
+    assert.equal(repo.onMain('package-lock.json'), 'newer');
   });
 
   it('pushes nothing when main moved, or when another file changed', () => {
     const moved = repository('success');
     moved.git('commit', '--quiet', '--allow-empty', '--message', 'other');
     moved.git('push', '--quiet', 'origin', 'main');
+    moved.git('reset', '--quiet', '--hard', 'HEAD~1');
     change(moved.work);
     assert.equal(moved.publish().status, 0);
     assert.equal(moved.messages()[0], 'other');
@@ -187,11 +221,11 @@ describe('.github/workflows/dependency-update.yml', () => {
     const withKey = Object.entries(workflow.jobs).filter(([, job]) => JSON.stringify(job).includes('secrets.')).map(([name]) => name);
     assert.deepEqual(withKey, ['triage']);
     const writers = Object.entries(workflow.jobs).filter(([, job]) => Object.values(job.permissions ?? {}).includes('write')).map(([name]) => name);
-    assert.deepEqual(writers, ['publish', 'notify']);
+    assert.deepEqual(writers, ['publish', 'watch', 'notify']);
   });
 
   it('installs no package in a job that can write', () => {
-    for (const name of ['publish', 'notify']) assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /npm (?:ci|install)|npx|cargo/);
+    for (const name of ['publish', 'watch', 'notify']) assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /npm (?:ci|install)|npx|cargo/);
   });
 });
 

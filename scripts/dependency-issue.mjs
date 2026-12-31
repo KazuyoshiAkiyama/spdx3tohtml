@@ -13,9 +13,13 @@ function section(title, lines) {
 export function issueText({ plan, verdict = {}, needs }) {
   const failed = Object.entries(needs).filter(([, { result }]) => result === 'failure' || result === 'cancelled').map(([job]) => job);
   const judged = (finding) => verdict.findings?.find((entry) => entry.id === finding.id && entry.name === finding.name);
-  const needsRelease = needs.publish?.outputs?.published === 'true' ? (plan?.updates ?? []).filter((update) => update.shipped && update.fixes.length > 0) : [];
+  const needsRelease = needs.watch?.outputs?.passed === 'true' ? (plan?.updates ?? []).filter((update) => update.shipped && update.fixes.length > 0) : [];
+  const outcome = {
+    publish: 'Its log says why. Nothing went to main unless the job `watch` ran.',
+    watch: needs.watch?.outputs?.reverted === 'true' ? 'CI did not pass on main, and a revert commit took the update back. The scheduled runs push nothing until you start the workflow by hand with dry-run off.' : 'The update is on main without a passed CI, and it was not taken back. Look at main now.',
+  };
   const lines = [
-    ...section('A job failed', failed.map((job) => `The job \`${job}\` failed. ${job === 'publish' ? 'If CI failed on main, the job took the update back with a revert commit. Its log says so.' : 'Nothing went to main.'}`)),
+    ...section('A job failed', failed.map((job) => `The job \`${job}\` failed. ${outcome[job] ?? 'Nothing went to main.'}`)),
     ...section('The model stopped the update', plan && verdict.proceed === false ? [plain(verdict.reason)] : []),
     ...section('No verdict of the model', verdict.unavailable ? [`${plain(verdict.unavailable)}. A run that fixes a vulnerability pushes nothing until the model answers.`] : []),
     ...section('A release is needed', needsRelease.map((update) => `${packageOf(update)} fixes ${update.fixes.map(plain).join(', ')} in a shipped package. The fix is on main, and not on npm.`)),

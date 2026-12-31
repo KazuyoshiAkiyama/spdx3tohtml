@@ -277,7 +277,7 @@ The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or 
 
 ## Let the workflow update the dependencies
 
-The [dependency update workflow](.github/workflows/dependency-update.yml) runs each day. It scans the lock files with Trivy, updates the packages that `package.json` allows, and runs the light, heavy and browser tests. If all tests pass, it pushes one commit to `main`, and then waits for CI. If CI fails, it pushes a revert commit.
+The [dependency update workflow](.github/workflows/dependency-update.yml) runs each day. It scans the lock files with Trivy, updates the packages that `package.json` allows, and runs the light, heavy and browser tests. If all tests pass, it pushes one commit to `main`, and then waits for CI. If CI does not pass, it pushes a revert commit. After a revert, the scheduled runs push nothing until a person starts the workflow with **dry-run** off.
 
 The workflow pushes these updates without a question.
 
