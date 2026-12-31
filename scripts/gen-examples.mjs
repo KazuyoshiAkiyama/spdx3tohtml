@@ -30,7 +30,6 @@ export const OWN_SBOM = {
   title: 'SBOM of spdx3tohtml',
   file: 'spdx3tohtml-sbom.spdx.json',
   text: 'The document in SPDX 3.0.1 JSON-LD, for download.',
-  guide: { file: '../docs/sbom-and-vulnerabilities.ja.html', text: 'How the SBOM is made, and how the project handles vulnerabilities, with diagrams. In Japanese.' },
   pages: [
     { file: 'spdx3tohtml-sbom.en.html', lang: 'en', text: 'The document as a page. English interface.' },
     { file: 'spdx3tohtml-sbom.ja.html', lang: 'ja', text: 'The document as a page. Japanese interface.' },
@@ -135,7 +134,7 @@ function linked(text) {
 
 export function frontPage() {
   const groups = GROUPS.map((group) => ({ ...group, items: SAMPLES.filter((sample) => sample.group === group.id) }));
-  const sections = [...groups, { ...OWN_SBOM, items: [...OWN_SBOM.pages, OWN_SBOM, OWN_SBOM.guide] }].map((group) => {
+  const sections = [...groups, { ...OWN_SBOM, items: [...OWN_SBOM.pages, OWN_SBOM] }].map((group) => {
     const items = group.items
       .map((sample) => `    <li><a href="${escapeHtmlText(sample.file)}">${escapeHtmlText(sample.file)}</a><span>${escapeHtmlText(sample.text)}</span></li>`);
     return `<section>\n  <h2>${escapeHtmlText(group.title)}</h2>\n  <p>${linked(group.note)}</p>\n  <ul>\n${items.join('\n')}\n  </ul>\n</section>`;

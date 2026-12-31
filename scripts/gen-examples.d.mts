@@ -12,7 +12,7 @@ export interface Sample {
 export const LICENCE_REVIEW: string;
 export const GROUPS: { id: string; title: string; note: string }[];
 export const SAMPLES: Sample[];
-export const OWN_SBOM: { title: string; note: string; file: string; text: string; guide: { file: string; text: string }; pages: { file: string; lang: string; text: string }[] };
+export const OWN_SBOM: { title: string; note: string; file: string; text: string; pages: { file: string; lang: string; text: string }[] };
 export const CHECKSUMS: string;
 export const CHECKED: Sample;
 export function checksumLine(file: string, page: Uint8Array): string;
