@@ -18,14 +18,17 @@ start() {
 conclusion=
 start pages.yml || true
 if start ci.yml; then
+  # CI starts on the head of main, and a person can have pushed in the meantime.
+  git fetch --quiet origin main
+  tested=$(git rev-parse origin/main)
   for _ in $(seq "${POLL_TIMES:-120}"); do
     sleep "$poll"
-    conclusion=$(gh run list --workflow ci.yml --commit "$commit" --limit 1 --json conclusion --jq '.[0].conclusion // ""') || conclusion=
+    conclusion=$(gh run list --workflow ci.yml --commit "$tested" --limit 1 --json conclusion --jq '.[0].conclusion // ""') || conclusion=
     [ -z "$conclusion" ] || break
   done
 fi
 if [ "$conclusion" = success ]; then
-  echo "CI passed on $commit"
+  echo "CI passed on $tested"
   echo "passed=true" >> "${GITHUB_OUTPUT:-/dev/null}"
   exit 0
 fi

@@ -128,7 +128,7 @@ describe('the push of an update, and the watch over it', () => {
     mkdirSync(bin);
     writeFileSync(env.GH_LOG, '');
     writeFileSync(env.GITHUB_OUTPUT, '');
-    writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "$@" >> "$GH_LOG"\nif [ "$1 $2" = "run list" ]; then echo "$CONCLUSION"; fi\ncase "$*" in *"$FAILING"*) exit 1;; esac\n');
+    writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "$@" >> "$GH_LOG"\nif [ "$1 $2" = "run list" ]; then if [ "$6" = "$(git rev-parse origin/main)" ]; then echo "$CONCLUSION"; fi; fi\ncase "$*" in *"$FAILING"*) exit 1;; esac\n');
     chmodSync(join(bin, 'gh'), 0o755);
     git('init', '--quiet', '--initial-branch=main');
     for (const file of ['scripts/dependency-update.mjs', 'scripts/publish-update.sh', 'scripts/watch-update.sh']) cpSync(repoPath(file), join(work, file));
@@ -176,6 +176,18 @@ describe('the push of an update, and the watch over it', () => {
     change(noSite.work);
     noSite.publish();
     assert.equal(noSite.watch().status, 0);
+  });
+
+  it('reads the CI of the newer main when a person pushed in the meantime', () => {
+    const repo = repository('success');
+    change(repo.work);
+    repo.publish();
+    const update = repo.git('rev-parse', 'HEAD');
+    repo.git('commit', '--quiet', '--allow-empty', '--message', 'other');
+    repo.git('push', '--quiet', 'origin', 'HEAD:main');
+    repo.git('checkout', '--quiet', update);
+    assert.equal(repo.watch().status, 0);
+    assert.equal(repo.messages()[0], 'other');
   });
 
   it('says nothing of a revert when a later commit prevents it', () => {
