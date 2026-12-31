@@ -178,7 +178,7 @@ jobs:
 
   notify:
     needs: [checks, heavy, decide, package, publish, github-release]
-    if: failure() && github.actor == 'github-actions[bot]'
+    if: (failure() || cancelled()) && github.actor == 'github-actions[bot]'
     runs-on: ubuntu-latest
     permissions:
       issues: write
