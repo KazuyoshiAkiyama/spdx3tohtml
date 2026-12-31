@@ -18,7 +18,6 @@ permissions:
   contents: read
 
 env:
-  # What the job plan writes: the lock files, and the version and the changelog for a release.
   PLANNED: package-lock.json scripts/browser/package-lock.json kernel/Cargo.lock package.json src/model/version.ts CHANGELOG.md
 
 concurrency:
@@ -220,7 +219,6 @@ jobs:
           BASE: ${{ needs.plan.outputs.base }}
           RELEASE: ${{ needs.plan.outputs.release }}
 
-  # The same files and the same scripts as the job publish, with no right to write.
   rehearse-release:
     needs: [plan, test]
     if: ${{ !cancelled() && needs.test.result == 'success' && inputs.rehearse }}
@@ -274,7 +272,6 @@ jobs:
           COMMIT: ${{ needs.publish.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
 
-  # The workflow Release runs every check again on the tag, and the gate too, before it publishes.
   release:
     needs: [plan, publish, watch]
     if: always() && needs.watch.outputs.passed == 'true' && needs.plan.outputs.release != ''

@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 // The files that an automated commit may change: the lock files, and what a build derives from the versions.
 export const LOCK_FILES = ['package-lock.json', 'scripts/browser/package-lock.json', 'kernel/Cargo.lock'];
 export const DERIVED_FILES = ['THIRD-PARTY.md', 'test/golden/examples.sha256'];
-// An update that makes a release changes the version and the changelog too.
 export const RELEASE_FILES = ['package.json', 'src/model/version.ts', 'CHANGELOG.md'];
 const DAYS_BEFORE_USE = 3;
 // Dependabot opens a pull request for a held version before this age.
@@ -51,7 +50,6 @@ export function changesOf(file, before, after) {
 
 export const notAllowed = (files, isRelease = false) => files.filter((file) => ![...LOCK_FILES, ...DERIVED_FILES, ...(isRelease ? RELEASE_FILES : [])].includes(file));
 
-// The changelog with the entry of the release, which takes over what waits under Unreleased.
 export function withRelease(changelog, version, date, updates) {
   const [intro, ...entries] = changelog.split(/^(?=## )/m);
   const waiting = entries[0]?.startsWith('## Unreleased\n') ? entries.shift().slice('## Unreleased\n'.length).trim() : '';
@@ -154,13 +152,12 @@ async function outsideRange(file, shipped, limit) {
   return outside.filter((_, index) => isOld[index]);
 }
 
-// Writes the next patch version when the updates fix a vulnerability of the npm package, and leave none in it.
 function prepareRelease(updates, left) {
   const fixes = updates.filter((update) => update.shipped && update.fixes.length > 0);
   if (fixes.length === 0 || left.some((finding) => finding.shipped)) return undefined;
   const old = JSON.parse(readFileSync('package.json', 'utf8')).version;
   try {
-    // The workflow Release stops at the same check, and then main and the tag already have the version.
+    // The workflow Release runs the same audit, but only after main and the tag have the version.
     run('npm', ['audit', '--package-lock-only', '--audit-level=high']);
   } catch {
     return undefined;

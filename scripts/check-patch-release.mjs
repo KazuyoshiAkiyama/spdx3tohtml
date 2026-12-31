@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { changesOf, DERIVED_FILES, kindOf, LOCK_FILES, RELEASE_FILES, whyHeld } from './dependency-update.mjs';
+import { changesOf, DERIVED_FILES, kindOf, LOCK_FILES, RELEASE_FILES } from './dependency-update.mjs';
 
-// The gate of a release that nobody approves: HEAD must be one commit that only updates locked dependencies and makes the next patch version.
+// The gate of a release that nobody approves.
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 const before = (file) => git('show', `HEAD^:${file}`);
 const after = (file) => git('show', `HEAD:${file}`);
@@ -37,10 +37,8 @@ for (const file of git('diff', '--name-only', '--no-renames', '-z', 'HEAD^', 'HE
 
 const changes = LOCK_FILES.flatMap((file) => changesOf(file, before(file), after(file)));
 if (changes.length === 0) problems.push('no locked dependency changed');
-for (const change of changes) {
-  // The plan of the update already asked for a fix when a shipped package gets a minor update.
-  const reason = whyHeld({ ...change, shipped: true, fixes: ['known'] });
-  if (reason) problems.push(`${change.name} in ${change.file} ${reason}`);
+for (const { file, name, from, to } of changes) {
+  if (from === undefined || (to !== undefined && ['major', 'older'].includes(kindOf(from, to)))) problems.push(`${name} in ${file} goes from ${from ?? 'nothing'} to ${to}`);
 }
 
 for (const file of LOCK_FILES.filter((name) => name.endsWith('.json'))) {

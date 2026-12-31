@@ -79,7 +79,8 @@ describe('scripts/check-patch-release.mjs', () => {
     ['an entry that is still named Unreleased', { ...bump('1.2.4'), 'CHANGELOG.md': UNRELEASED['CHANGELOG.md']! }, /CHANGELOG\.md has a change other/],
     ['an entry without the waiting changes', { ...bump('1.2.4'), 'CHANGELOG.md': withRelease(LAST['CHANGELOG.md']!, '1.2.4', '2026-12-31', [UPDATE]) }, /CHANGELOG\.md has a change other/],
     ['more text in the entry', { ...bump('1.2.4'), 'CHANGELOG.md': bump('1.2.4')['CHANGELOG.md']!.replace('- `left`', 'Free text.\n\n- `left`') }, /CHANGELOG\.md has a change other/],
-    ['a major update of a dependency', { ...bump('1.2.4'), 'package-lock.json': npmLock('1.2.4', '2.0.0') }, /left in package-lock\.json is a major update/],
+    ['a major update of a dependency', { ...bump('1.2.4'), 'package-lock.json': npmLock('1.2.4', '2.0.0') }, /left in package-lock\.json goes from 1\.0\.0 to 2\.0\.0/],
+    ['a new dependency', { ...bump('1.2.4'), 'kernel/Cargo.lock': `${LAST['kernel/Cargo.lock']}\n[[package]]\nname = "more"\nversion = "1.0.0"\nsource = "registry"\n` }, /more in kernel\/Cargo\.lock goes from nothing to 1\.0\.0/],
     ['a package from another server', { ...bump('1.2.4'), 'package-lock.json': npmLock('1.2.4', '1.0.1').replace('"1.0.1"', '"1.0.1","resolved":"https://evil.example/left.tgz"') }, /gets a package from https:\/\/evil\.example/],
     ['no updated dependency', { ...bump('1.2.4'), 'package-lock.json': npmLock('1.2.4', '1.0.0') }, /no locked dependency changed/],
   ];

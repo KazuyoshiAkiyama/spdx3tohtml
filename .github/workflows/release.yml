@@ -58,7 +58,7 @@ jobs:
         run: |
           publish=false
           if [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] && git merge-base --is-ancestor HEAD origin/main; then
-            # The owner pushes a tag. The workflow Dependency update makes a tag and starts this one, and then the gate decides.
+            # Only the workflow Dependency update starts this one as the bot.
             if [ "$GITHUB_EVENT_NAME" = push ]; then
               publish=true
             elif [ "$GITHUB_ACTOR" = 'github-actions[bot]' ]; then
