@@ -4,6 +4,10 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 
 ## Unreleased
 
+### Changed
+
+- **Break:** the command ends with exit code 2 for wrong arguments, as many commands do, and no longer with 1. An unknown option, a missing or a wrong value, and an output path that is the input file are such cases. Wrong input already ended with 2. A script that checks for 1 must check for 2.
+
 ### Fixed
 
 - The validation reports a property that SPDX does not define when its name is `toString`, `constructor`, or another method that every JavaScript object has. It missed these names before.

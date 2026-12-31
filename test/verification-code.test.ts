@@ -94,7 +94,7 @@ describe('spdx3tohtml rehash', () => {
     assert.equal(piped.code, 0);
     assert.equal(piped.out, source.replace(STALE, CODE_AB).replace(STALE, CODE_ABC));
     const over = await call(['rehash', 'in.spdx.json', '-o', 'in.spdx.json']);
-    assert.equal(over.code, 1);
+    assert.equal(over.code, 2);
     assert.match(over.err, /The output path is the input file/);
     assert.equal(await readFile(join(over.cwd, 'in.spdx.json'), 'utf8'), source);
   });
@@ -104,7 +104,7 @@ describe('spdx3tohtml rehash', () => {
     await writeFile(join(cwd, 'in.spdx.json'), source);
     await link(join(cwd, 'in.spdx.json'), join(cwd, 'out.json'));
     const result = await call(['rehash', join(cwd, 'in.spdx.json'), '-o', join(cwd, 'out.json')]);
-    assert.deepEqual([result.code, result.err], [1, 'The output path is the input file\n']);
+    assert.deepEqual([result.code, result.err], [2, 'The output path is the input file\n']);
     assert.equal(await readFile(join(cwd, 'in.spdx.json'), 'utf8'), source);
   });
 
@@ -263,13 +263,13 @@ describe('spdx3tohtml rehash', () => {
   it('reports a missing input, a wrong option, and its own help as the command without a subcommand does', async () => {
     assert.equal((await call(['rehash', 'missing.json'])).code, 2);
     const option = await call(['rehash', '--lang', 'ja', 'in.spdx.json']);
-    assert.equal(option.code, 1);
+    assert.equal(option.code, 2);
     assert.match(option.err, /Unknown option/);
     const help = await call(['rehash', '--help']);
     assert.equal(help.code, 0);
     assert.match(help.out, /^Usage: spdx3tohtml rehash /);
     const tty = await call(['rehash']);
-    assert.equal(tty.code, 1);
+    assert.equal(tty.code, 2);
     assert.match(tty.err, /^Usage: spdx3tohtml rehash /);
     assert.match((await call(['--help'])).out, /rehash/);
   });

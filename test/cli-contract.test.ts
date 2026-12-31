@@ -13,7 +13,7 @@ import { loadAssets } from '../src/assets.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 60_000;
-const EXIT = { arguments: 1, input: 2, writing: 3 } as const;
+const EXIT = { arguments: 2, input: 2, writing: 3 } as const;
 const assets = loadAssets(repoPath('dist'));
 const SOURCE = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'p' }] });
 

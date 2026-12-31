@@ -96,16 +96,16 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     io.stdout.write(RECOMPUTE_HELP);
     return 0;
   }
-  if (parsed.kind === 'error') return fail(io, 1, parsed.message);
+  if (parsed.kind === 'error') return fail(io, 2, parsed.message);
   if (parsed.kind === 'recompute') {
-    if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, RECOMPUTE_HELP);
+    if (parsed.input === null && io.stdinIsTTY) return fail(io, 2, RECOMPUTE_HELP);
     const read = await refusedInput(io, () => rehash(inputSource(io, parsed.input), assets));
     if (typeof read === 'number') return read;
     warn(io, inputWarnings(read.problems, 'the output', ''));
     return recompute(io, parsed.input, parsed.output, read);
   }
   const readsStdin = parsed.input === null && parsed.adapter === null;
-  if (readsStdin && io.stdinIsTTY) return fail(io, 1, HELP);
+  if (readsStdin && io.stdinIsTTY) return fail(io, 2, HELP);
 
   const options = await readOptions(io, parsed, assets);
   if (typeof options === 'number') return options;
@@ -144,7 +144,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
 async function readOptions(io: CliIo, parsed: Convert, assets: Assets): Promise<PageOptions | number> {
   const { icon, config, diff, adapter, theme, lang, edit, view, licenseTexts } = parsed;
   // pageOptions checks this too, but the command ends with 1 here and with 2 for what pageOptions refuses.
-  if (icon !== null && iconType(icon) === null) return fail(io, 1, NOT_AN_ICON);
+  if (icon !== null && iconType(icon) === null) return fail(io, 2, NOT_AN_ICON);
   const text = (path: string, message: string) => (): Promise<string> => readFile(resolveInput(io.cwd, path), 'utf8').catch(() => {
     throw new OptionError(message);
   });
@@ -248,9 +248,9 @@ async function serveUntilStop(signal: AbortSignal | undefined, close: () => Prom
 }
 
 async function outputClash(io: CliIo, destination: string, input: string | null, named: readonly [string, string | null][]): Promise<number | null> {
-  if (input !== null && await sameFile(resolveInput(io.cwd, input), destination)) return fail(io, 1, 'The output path is the input file');
+  if (input !== null && await sameFile(resolveInput(io.cwd, input), destination)) return fail(io, 2, 'The output path is the input file');
   for (const [option, path] of named) {
-    if (path !== null && await sameFile(resolveInput(io.cwd, path), destination)) return fail(io, 1, `The output path is the file that ${option} names`);
+    if (path !== null && await sameFile(resolveInput(io.cwd, path), destination)) return fail(io, 2, `The output path is the file that ${option} names`);
   }
   return null;
 }

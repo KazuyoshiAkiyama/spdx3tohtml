@@ -5,7 +5,7 @@ A user runs `spdx3tohtml <new> --diff <old>` and reads in one HTML file what was
 ## Sub-features
 
 - `diff-option` embeds the older document in the element `#diff-base`, with its base name in `data-name`. The new document can come from standard input. A page written without the option has no such element, no Change column, and no switch.
-- `diff-errors` exits 2 with one line that starts with the name of the older file when it cannot be read or is not SPDX 3, and 2 with `--view graph`. `--diff` without a value and `rehash --diff` exit 1. An output path that is the older file exits 1 and leaves the file as it was.
+- `diff-errors` exits 2 with one line that starts with the name of the older file when it cannot be read or is not SPDX 3, and 2 with `--view graph`. `--diff` without a value and `rehash --diff` exit 2. An output path that is the older file exits 2 and leaves the file as it was.
 - `diff-marks` gives every grid tab a Change column after its first column. An element that is not compared, such as a CreationInfo, has an empty cell.
 - `diff-match-rule` names the rule that matched a row after its state and a colon in `.change-mark`, for example `Changed: spdxId match` or `変更なし: 名前が一致`. The rules are `spdxId match`, `package URL match`, `name match`, `content match`, and `both are the root SBOM`. A row of the Relationships tab has none.
 - `diff-details` shows the first change of a row with the number of the others, and all of them in a popup and in the details panel. Each change is one or two `.diff-line` elements with `data-sign` `+` or `-`: a changed value is a `-` line with the old value and a `+` line with the new one. The background of a line is `--diff-added` or `--diff-removed`, which every theme sets.

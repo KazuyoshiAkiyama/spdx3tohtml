@@ -160,7 +160,7 @@ describe('--theme', () => {
 
   it('refuses an unknown theme with the list of the themes, and writes nothing', async () => {
     const result = await call(['in.spdx.json', '--theme', 'not-a-theme']);
-    assert.equal(result.code, 1);
+    assert.equal(result.code, 2);
     assert.equal(result.err, `Unknown theme: not-a-theme. Use one of: ${THEME_NAMES.join(', ')}\n`);
     assert.equal(result.out, '');
     await assert.rejects(stat(join(result.cwd, 'in.spdx.html')));
@@ -181,7 +181,7 @@ describe('--icon', () => {
 
   it('refuses a file of another type and a file that cannot be read', async () => {
     const gif = await call(['in.spdx.json', '--icon', 'icon.gif']);
-    assert.deepEqual([gif.code, gif.err], [1, 'The icon is not a png, svg, jpg or ico file\n']);
+    assert.deepEqual([gif.code, gif.err], [2, 'The icon is not a png, svg, jpg or ico file\n']);
     const missing = await call(['in.spdx.json', '--icon', 'missing.png']);
     assert.deepEqual([missing.code, missing.err], [2, 'Cannot read the icon\n']);
     await assert.rejects(stat(join(missing.cwd, 'in.spdx.html')));

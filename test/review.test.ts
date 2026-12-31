@@ -397,7 +397,7 @@ describe('input files', () => {
     streams.stderr.on('data', (chunk: Buffer) => {
       message += chunk.toString();
     });
-    assert.equal(await run(['sbom.json', '-o', './sbom.json'], streams, assets), 1);
+    assert.equal(await run(['sbom.json', '-o', './sbom.json'], streams, assets), 2);
     assert.match(message, /input file/);
     assert.equal(await readFile(join(cwd, 'sbom.json'), 'utf8'), source);
   });

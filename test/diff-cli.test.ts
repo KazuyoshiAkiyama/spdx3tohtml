@@ -47,7 +47,7 @@ describe('--diff', () => {
 
   it('does not write over the old file', async () => {
     const { code, err } = await convert(['new.json', '--diff', 'number.json', '-o', 'number.json']);
-    assert.deepEqual([code, err.split('\n').at(-2)], [1, 'The output path is the file that --diff names']);
+    assert.deepEqual([code, err.split('\n').at(-2)], [2, 'The output path is the file that --diff names']);
     assert.match(readFileSync(join(cwd, 'number.json'), 'utf8'), /^\{/);
   });
 

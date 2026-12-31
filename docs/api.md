@@ -55,7 +55,7 @@ The command names an OpenVEX file and the older document by the last part of the
 
 ## Errors
 
-`convert` rejects with an `InputError` when the command would refuse the same input or options. These are the cases where the command exits with code 2, and the cases of a wrong language, theme, view, or icon type, where it exits with code 1. The `message` of the error is the line that the command prints, without the line break. The `name` of the error is `InputError`.
+`convert` rejects with an `InputError` when the command would refuse the same input or options. In these cases the command exits with code 2. The `message` of the error is the line that the command prints, without the line break. The `name` of the error is `InputError`.
 
 Some messages name the option of the command, as in `--vex needs a table, and --view graph writes none`. The option `view: 'graph'` together with `vex` gives this message.
 

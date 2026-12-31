@@ -208,7 +208,7 @@ The adapter can read the address of the page, and the page cannot stop it. The u
 
 ### The Content Security Policy opens one directive
 
-A page without `--adapter` keeps its policy byte for byte. A page with `--adapter` differs in `connect-src` only. The command refuses `--adapter-connect` without `--adapter` with exit code 1, because the option would open the policy of a page that has no adapter.
+A page without `--adapter` keeps its policy byte for byte. A page with `--adapter` differs in `connect-src` only. The command refuses `--adapter-connect` without `--adapter` with exit code 2, because the option would open the policy of a page that has no adapter.
 
 `--adapter-connect <source>` adds one source to `connect-src`, and the option can be repeated. A source is `self` or one origin, such as `https://sbom.example.com`.
 
@@ -218,7 +218,7 @@ The command accepts a source only when the whole argument has one of these forms
 - `https://`, a host name, and an optional port
 - `http://localhost` or `http://127.0.0.1`, and an optional port
 
-A host name is a series of labels that dots join. A label holds only the letters `a` to `z`, digits, and hyphens, and it starts and ends with a letter or a digit. A port is a number from 1 to 65535. Every other argument ends the command with exit code 1. The refused arguments include a wildcard, a path, a query, credentials, and another scheme. Therefore no space, semicolon, comma, quote, or asterisk from the command line can enter the policy.
+A host name is a series of labels that dots join. A label holds only the letters `a` to `z`, digits, and hyphens, and it starts and ends with a letter or a digit. A port is a number from 1 to 65535. Every other argument ends the command with exit code 2. The refused arguments include a wildcard, a path, a query, credentials, and another scheme. Therefore no space, semicolon, comma, quote, or asterisk from the command line can enter the policy.
 
 The command does not rely on a URL parser for this check, because the parser keeps a semicolon, a comma, a quote, and an asterisk in a host name, and it turns `%2A` into an asterisk. For example, `new URL("https://a.com;x").origin` is `https://a.com;x` in Node.js 22.
 

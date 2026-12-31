@@ -366,7 +366,7 @@ describe('the output', () => {
     linkSync(input, hard);
     for (const output of [input, link, hard]) {
       const result = await convert([input, '-o', output]);
-      assert.deepEqual([result.code, result.err], [1, 'The output path is the input file\n']);
+      assert.deepEqual([result.code, result.err], [2, 'The output path is the input file\n']);
     }
     assert.equal(readFileSync(input).equals(readFileSync(INPUT)), true);
     assert.deepEqual(readdirSync(directory).sort(), ['hard.html', 'in.json', 'link.html']);
@@ -382,7 +382,7 @@ describe('the output', () => {
     for (const [option, name] of Object.entries(files)) {
       const path = join(directory, name);
       const result = await convert([INPUT, option, path, '-o', path]);
-      assert.deepEqual([result.code, result.err], [1, `The output path is the file that ${option} names\n`], option);
+      assert.deepEqual([result.code, result.err], [2, `The output path is the file that ${option} names\n`], option);
     }
     assert.deepEqual(readdirSync(directory).map((name) => [name, readFileSync(join(directory, name), 'utf8')]), before);
   });

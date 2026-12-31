@@ -52,7 +52,7 @@ describe('run', () => {
       stderr: tty.stderr,
       cwd: tmpdir(),
       stdinIsTTY: true,
-    }, assets), 1);
+    }, assets), 2);
     assert.match(tty.err(), /Usage/);
 
     const extra = streams();
@@ -62,7 +62,7 @@ describe('run', () => {
       stderr: extra.stderr,
       cwd: tmpdir(),
       stdinIsTTY: false,
-    }, assets), 1);
+    }, assets), 2);
 
     const unknown = streams();
     assert.equal(await run(['--nope'], {
@@ -71,7 +71,7 @@ describe('run', () => {
       stderr: unknown.stderr,
       cwd: tmpdir(),
       stdinIsTTY: false,
-    }, assets), 1);
+    }, assets), 2);
 
     const port = streams();
     assert.equal(await run(['-p', '70000', '--serve'], {
@@ -80,7 +80,7 @@ describe('run', () => {
       stderr: port.stderr,
       cwd: tmpdir(),
       stdinIsTTY: true,
-    }, assets), 1);
+    }, assets), 2);
   });
 
   it('writes HTML beside the working directory and refuses invalid JSON', async () => {
@@ -258,7 +258,7 @@ describe('language', () => {
       stderr: invalid.stderr,
       cwd,
       stdinIsTTY: true,
-    }, assets), 1);
+    }, assets), 2);
     assert.match(invalid.err(), /ja or en/);
   });
 
@@ -443,10 +443,10 @@ describe('--view', () => {
     assert.match(await convert(['--edit', 'off', '--view', 'table']), /<div id="app" data-edit="off" data-view="table"><p role="status">/);
   });
 
-  it('rejects an invalid --view with exit 1 and no page', async () => {
+  it('rejects an invalid --view with exit 2 and no page', async () => {
     const io = streams();
     const code = await run(['--view', 'tree', '-o', '-'], { stdin: [payload], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: false }, assets);
-    assert.equal(code, 1);
+    assert.equal(code, 2);
     assert.equal(io.out(), '');
     assert.match(io.err(), /Invalid view\. Use both, table or graph\./);
   });

@@ -37,9 +37,9 @@ The input is a JSON object, the root, with an array `@graph` of objects. Each ke
 | `-h, --help` | Print usage and exit. | |
 | `-v, --version` | Print the version and exit. | |
 
-An option that takes a value needs the value in the next argument. Without it, the command ends with exit code 1 and an error that names the option, such as `-o needs a value`. To give a value that starts with `-`, join it to the option with `=`, as in `--title=-x`.
+An option that takes a value needs the value in the next argument. Without it, the command ends with exit code 2 and an error that names the option, such as `-o needs a value`. To give a value that starts with `-`, join it to the option with `=`, as in `--title=-x`.
 
-The output path cannot be the input file or a file that `--diff`, `--config`, `--vex`, `--icon`, or `--adapter` names. A symbolic link or a hard link to such a file counts as the file. The command then ends with exit code 1 and writes nothing.
+The output path cannot be the input file or a file that `--diff`, `--config`, `--vex`, `--icon`, or `--adapter` names. A symbolic link or a hard link to such a file counts as the file. The command then ends with exit code 2 and writes nothing.
 
 ## Configure the columns of the tables
 
@@ -261,7 +261,7 @@ The conversion has these limits:
 
 A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no new file, and an old output file stays as it was.
 
-SIGINT (Ctrl+C) or SIGTERM stops a conversion or `rehash`, also while it waits for standard input. The command writes no output, leaves no temporary file, and ends with exit code 130 for SIGINT or 143 for SIGTERM. An old output file stays as it was. After `rehash` has read the input, it stops when it has computed the codes and written the temporary file, so with a large input it can take a few seconds to stop. With `--serve`, a signal before the page is written ends the command in the same way. After the page is written, either signal stops the server, and the command ends with exit code 0.
+SIGINT (Ctrl+C) or SIGTERM stops a conversion or `rehash`, also while it waits for standard input. The command writes no output, leaves no temporary file, and ends with exit code 230 for SIGINT or 143 for SIGTERM. An old output file stays as it was. After `rehash` has read the input, it stops when it has computed the codes and written the temporary file, so with a large input it can take a few seconds to stop. With `--serve`, a signal before the page is written ends the command in the same way. After the page is written, either signal stops the server, and the command ends with exit code 0.
 
 The rename has these effects:
 
@@ -297,7 +297,7 @@ A named pipe or a process substitution as the input file, such as `<(zcat big.js
 spdx3tohtml rehash input.spdx3.json -o output.spdx3.json
 ```
 
-Use `rehash` after an edit in the page changed the files of a package. It computes again every `PackageVerificationCode` that a package has in `verifiedUsing` and writes the document as JSON. It never changes the input file. An output path that is the input file, or a symbolic link or a hard link to it, ends with exit code 1. It keeps the whole document in memory. [Convert a large input](#convert-a-large-input) gives the memory that it needs and its limits.
+Use `rehash` after an edit in the page changed the files of a package. It computes again every `PackageVerificationCode` that a package has in `verifiedUsing` and writes the document as JSON. It never changes the input file. An output path that is the input file, or a symbolic link or a hard link to it, ends with exit code 2. It keeps the whole document in memory. [Convert a large input](#convert-a-large-input) gives the memory that it needs and its limits.
 
 A code covers every file that the package contains, including a file inside a directory of the package. It counts a file that contains files, such as a JAR file, as one file and does not cover the files inside it. It does not cover a file that a nested package contains, including a dataset package, or a file that only another element, such as an `Sbom`, contains. The **Package** column of the Files tab follows a wider rule, so it can show a package for a file that the code does not cover.
 
@@ -320,8 +320,7 @@ A code covers every file that the package contains, including a file inside a di
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. |
-| 1 | The arguments are wrong. |
-| 2 | The input is wrong: it cannot be read, it is not JSON, a key repeats in an object, `@graph` is not an array of objects, or a value is over a limit, such as 64 levels of nesting. The file of `--config` is wrong: it cannot be read or it is not valid. The file of `--adapter` is wrong: it cannot be read, or HTML cannot contain it. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
+| 2 | The arguments are wrong. The input is wrong: it cannot be read, it is not JSON, a key repeats in an object, `@graph` is not an array of objects, or a value is over a limit, such as 64 levels of nesting. The file of `--config` is wrong: it cannot be read or it is not valid. The file of `--adapter` is wrong: it cannot be read, or HTML cannot contain it. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
 | 3 | Writing or serving failed. For example, the output path is a folder or a loop of symbolic links, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full, or WebAssembly cannot start in Node.js. See [Convert a large input](#convert-a-large-input). |
 | 130 | SIGINT stopped the command before it wrote the output. |
 | 134 | Node.js ran out of memory and aborted. |

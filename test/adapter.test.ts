@@ -49,11 +49,11 @@ describe('the options of the adapter', () => {
   it('refuse a source that is not self or an origin', async () => {
     for (const source of ['*', 'https://*.example.com', 'https://a.com/', 'https://a.com/x', 'https://a.com?x', 'https://u:p@a.com', 'http://a.com', 'https://a.com;x', 'https://a.com,b', "https://a.com'", 'https://a.com%2A', 'https://a.com b', 'https://a..com', 'https://-a.com', 'https://a.com:0', 'https://a.com:65536', 'https://A.com', 'https://a.com\n', "'self'", 'ws://a.com', 'https://', '']) {
       const { code, err } = await command(['--adapter', 'a.js', `--adapter-connect=${source}`]);
-      assert.equal(code, 1, source);
+      assert.equal(code, 2, source);
       assert.match(err, /^Invalid value of --adapter-connect: /, source);
     }
     const alone = await command(['in.json', '--adapter-connect', 'self']);
-    assert.deepEqual([alone.code, alone.err], [1, '--adapter-connect needs --adapter\n']);
+    assert.deepEqual([alone.code, alone.err], [2, '--adapter-connect needs --adapter\n']);
   });
 
   it('refuse a file that a script element cannot contain, and run none', async () => {
@@ -83,7 +83,7 @@ describe('the options of the adapter', () => {
   });
 
   it('do not overwrite the adapter file', async () => {
-    assert.deepEqual(await runCli(['in.json', '--adapter', 'a.js', '-o', 'a.js'], assets, { cwd }), { code: 1, out: '', err: 'The output path is the file that --adapter names\n' });
+    assert.deepEqual(await runCli(['in.json', '--adapter', 'a.js', '-o', 'a.js'], assets, { cwd }), { code: 2, out: '', err: 'The output path is the file that --adapter names\n' });
   });
 
   it('give the server the policy of the page', async () => {

@@ -82,23 +82,23 @@ describe('convert', () => {
     });
   }
 
-  const refused: [name: string, input: Buffer, argv: string[], options: Parameters<typeof convert>[2], code: number][] = [
-    ['an unknown theme', SBOM, ['--theme', 'nope'], { theme: 'nope' }, 1],
-    ['a language that is not ja or en', SBOM, ['--lang', 'fr'], { lang: 'fr' as 'en' }, 1],
-    ['a view that is not both, table or graph', SBOM, ['--view', 'all'], { view: 'all' as 'both' }, 1],
-    ['an icon that is not png, svg, jpg or ico', SBOM, ['--icon', 'icon.gif'], { icon: { name: 'icon.gif', bytes: ICON } }, 1],
-    ['a configuration that is not YAML', SBOM, ['--config', 'bad.yaml'], { config: BAD_YAML }, 2],
-    ['OpenVEX with the graph only', SBOM, ['--vex', 'vendor.openvex.json', '--view', 'graph'], { vex: [{ name: 'vendor.openvex.json', text: VENDOR }], view: 'graph' }, 2],
-    ['a file that is not OpenVEX', SBOM, ['--vex', 'bad.yaml'], { vex: [{ name: 'bad.yaml', text: BAD_YAML }] }, 2],
-    ['an older document with the graph only', SBOM, ['--diff', 'before.spdx.json', '--view', 'graph'], { diff: { name: 'before.spdx.json', input: [BEFORE] }, view: 'graph' }, 2],
-    ['an older document that is not JSON', SBOM, ['--diff', 'broken.json'], { diff: { name: 'broken.json', input: ['{"@graph":['] } }, 2],
-    ['an input that is not JSON', Buffer.from('{"@graph":['), [], {}, 2],
-    ['the first error of the command when two options are wrong', SBOM, ['--icon', 'icon.gif', '--config', 'bad.yaml'], { icon: { name: 'icon.gif', bytes: ICON }, config: BAD_YAML }, 1],
+  const refused: [name: string, input: Buffer, argv: string[], options: Parameters<typeof convert>[2]][] = [
+    ['an unknown theme', SBOM, ['--theme', 'nope'], { theme: 'nope' }],
+    ['a language that is not ja or en', SBOM, ['--lang', 'fr'], { lang: 'fr' as 'en' }],
+    ['a view that is not both, table or graph', SBOM, ['--view', 'all'], { view: 'all' as 'both' }],
+    ['an icon that is not png, svg, jpg or ico', SBOM, ['--icon', 'icon.gif'], { icon: { name: 'icon.gif', bytes: ICON } }],
+    ['a configuration that is not YAML', SBOM, ['--config', 'bad.yaml'], { config: BAD_YAML }],
+    ['OpenVEX with the graph only', SBOM, ['--vex', 'vendor.openvex.json', '--view', 'graph'], { vex: [{ name: 'vendor.openvex.json', text: VENDOR }], view: 'graph' }],
+    ['a file that is not OpenVEX', SBOM, ['--vex', 'bad.yaml'], { vex: [{ name: 'bad.yaml', text: BAD_YAML }] }],
+    ['an older document with the graph only', SBOM, ['--diff', 'before.spdx.json', '--view', 'graph'], { diff: { name: 'before.spdx.json', input: [BEFORE] }, view: 'graph' }],
+    ['an older document that is not JSON', SBOM, ['--diff', 'broken.json'], { diff: { name: 'broken.json', input: ['{"@graph":['] } }],
+    ['an input that is not JSON', Buffer.from('{"@graph":['), [], {}],
+    ['the first error of the command when two options are wrong', SBOM, ['--icon', 'icon.gif', '--config', 'bad.yaml'], { icon: { name: 'icon.gif', bytes: ICON }, config: BAD_YAML }],
   ];
-  for (const [name, input, argv, options, code] of refused) {
+  for (const [name, input, argv, options] of refused) {
     it(`refuses with the message of the command: ${name}`, async () => {
       const cli = await command(argv, input);
-      assert.equal(cli.code, code);
+      assert.equal(cli.code, 2);
       assert.equal(await refusal(input, options), cli.err);
     });
   }

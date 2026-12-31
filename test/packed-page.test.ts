@@ -180,7 +180,7 @@ describe('the page', () => {
 
   it('has no option for its format', async () => {
     const { code, out } = await command(['sample.json', '--chunked']);
-    assert.deepEqual([code, out], [1, '']);
+    assert.deepEqual([code, out], [2, '']);
   });
 });
 
