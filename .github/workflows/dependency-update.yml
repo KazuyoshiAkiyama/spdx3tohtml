@@ -274,7 +274,9 @@ jobs:
           ISSUE="$number" node scripts/dependency-issue.mjs state "$RUNNER_TEMP/results" > "$RUNNER_TEMP/issue.md"
           cat "$RUNNER_TEMP/issue.md" >> "$GITHUB_STEP_SUMMARY"
           if [ ! -s "$RUNNER_TEMP/issue.md" ]; then
-            [ -z "$number" ] || gh issue close "$number" --comment "Nothing waits in this issue any more. $(node scripts/dependency-issue.mjs pulls "$RUNNER_TEMP/results")"
+            [ -z "$number" ] || gh issue close "$number" --comment "Nothing waits in this issue any more.
+
+          $(node scripts/dependency-issue.mjs pulls "$RUNNER_TEMP/results")"
             exit 0
           fi
           gh label create dependency-update --color 1D76DB --description "Opened by the workflow Dependency update" --force
