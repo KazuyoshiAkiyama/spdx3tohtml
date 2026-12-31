@@ -9,7 +9,8 @@ updates:
       prefix: "chore(deps)"
 
   # An update that the workflow Dependency update may not push gets a pull request here. The workflow
-  # runs each day before this hour, and takes a version one day sooner, so its own updates get none.
+  # runs each day before this hour, and takes a version one day sooner, so those get none.
+  # A security update has no cooldown, so a fix can get a pull request, which closes after the push.
   - package-ecosystem: "npm"
     directories: ["/", "/scripts/browser"]
     schedule:
