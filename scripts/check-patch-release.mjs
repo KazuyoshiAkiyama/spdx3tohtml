@@ -43,6 +43,12 @@ for (const change of changes) {
   if (reason) problems.push(`${change.name} in ${change.file} ${reason}`);
 }
 
+for (const file of LOCK_FILES.filter((name) => name.endsWith('.json'))) {
+  for (const { resolved } of Object.values(JSON.parse(after(file)).packages)) {
+    if (resolved !== undefined && !resolved.startsWith('https://registry.npmjs.org/')) problems.push(`${file} gets a package from ${resolved}`);
+  }
+}
+
 if (problems.length > 0) {
   console.error(`Nobody approved this release, so it must not go out:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
   process.exit(1);
