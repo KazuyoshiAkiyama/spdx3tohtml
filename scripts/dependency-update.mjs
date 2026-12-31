@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 export const LOCK_FILES = ['package-lock.json', 'scripts/browser/package-lock.json', 'kernel/Cargo.lock'];
 export const DERIVED_FILES = ['THIRD-PARTY.md', 'test/golden/examples.sha256'];
 const DAYS_BEFORE_USE = 3;
+const TOO_YOUNG = `is younger than ${DAYS_BEFORE_USE} days`;
+const OLDER = 'goes back to an older version';
 
 export function kindOf(from, to) {
   const [old, next] = [from, to].map((version) => /^(\d+)\.(\d+)\.(\d+)$/.exec(version)?.slice(1).map(Number));
@@ -22,7 +24,7 @@ export function whyHeld({ from, to, shipped, fixes }) {
   if (from === undefined) return 'adds a package';
   if (to === undefined) return undefined;
   const kind = kindOf(from, to);
-  if (kind === 'older') return 'goes back to an older version';
+  if (kind === 'older') return OLDER;
   if (kind === 'major') return 'is a major update';
   if (kind === 'minor' && shipped && fixes.length === 0) return 'is a minor update of a shipped package, and fixes no vulnerability';
   return undefined;
@@ -57,11 +59,12 @@ function scan(shipped) {
   })));
 }
 
-const isSame = (a) => (b) => a.file === b.file && a.id === b.id && a.name === b.name && a.version === b.version;
+const isSame = (a) => (b) => a.file === b.file && a.id === b.id && a.name === b.name;
 
-async function isOldEnough(name, version, limit) {
-  const response = await fetch(`https://crates.io/api/v1/crates/${name}/${version}`, { headers: { 'user-agent': 'dependency-update' } });
-  if (!response.ok) throw new Error(`crates.io answered ${response.status} for ${name} ${version}`);
+async function isOldEnough({ file, name, to }, limit) {
+  if (!file.endsWith('Cargo.lock')) return JSON.parse(run('npm', ['view', name, 'time', '--json']))[to] <= limit;
+  const response = await fetch(`https://crates.io/api/v1/crates/${name}/${to}`, { headers: { 'user-agent': 'dependency-update' } });
+  if (!response.ok) throw new Error(`crates.io answered ${response.status} for ${name} ${to}`);
   return (await response.json()).version.created_at <= limit;
 }
 
@@ -73,8 +76,7 @@ function update(file, limit, name) {
   else run('npm', ['update', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund', ...(limit === undefined ? [] : [`--before=${limit}`]), ...names], folder);
 }
 
-async function updateFile(file, shipped, findings) {
-  const limit = new Date(Date.now() - DAYS_BEFORE_USE * 24 * 60 * 60 * 1000).toISOString();
+async function updateFile(file, shipped, limit, findings) {
   const first = readFileSync(file, 'utf8');
   update(file, limit);
   const vulnerable = new Set(findings.filter((finding) => finding.file === file).map((finding) => finding.name));
@@ -82,28 +84,30 @@ async function updateFile(file, shipped, findings) {
   writeFileSync(file, first);
   const updates = [];
   const held = [];
+  let known = findings;
   // One package at a time, so that one that must wait does not hold the others.
   for (const name of names) {
     const before = readFileSync(file, 'utf8');
     update(file, vulnerable.has(name) ? undefined : limit, name);
-    const left = vulnerable.has(name) ? scan(shipped) : findings;
+    const left = scan(shipped);
     const changes = changesOf(file, before, readFileSync(file, 'utf8')).map((change) => ({
       ...change,
       shipped: file !== 'scripts/browser/package-lock.json' && shipped.has(change.name),
-      fixes: findings.filter((finding) => finding.file === file && finding.name === change.name && finding.version === change.from && !left.some(isSame(finding))).map((finding) => finding.id),
+      fixes: known.filter((finding) => finding.file === file && finding.name === change.name && !left.some(isSame(finding))).map((finding) => finding.id),
     }));
     const reasons = changes.flatMap((change) => whyHeld(change) ?? []);
-    if (file.endsWith('Cargo.lock') && !vulnerable.has(name)) {
-      for (const change of changes) if (change.to !== undefined && !(await isOldEnough(change.name, change.to, limit))) reasons.push(`is younger than ${DAYS_BEFORE_USE} days`);
-    }
-    if (reasons.length === 0) updates.push(...changes);
-    else {
+    for (const finding of left) if (!known.some(isSame(finding))) reasons.push(`brings ${finding.id} in ${finding.name} ${finding.version}`);
+    for (const change of changes) if (change.to !== undefined && change.fixes.length === 0 && !(await isOldEnough(change, limit))) reasons.push(TOO_YOUNG);
+    if (reasons.length === 0) {
+      updates.push(...changes);
+      known = left;
+    } else {
       writeFileSync(file, before);
       const own = changes.find((change) => change.name === name) ?? { file, name };
-      if (!reasons.every((reason) => reason === 'goes back to an older version')) held.push({ ...own, reason: [...new Set(reasons)].join(', ') });
+      if (vulnerable.has(name) || !reasons.every((reason) => reason === OLDER || reason === TOO_YOUNG)) held.push({ ...own, reason: [...new Set(reasons)].join(', ') });
     }
   }
-  return { updates, held };
+  return { updates, held, known };
 }
 
 // The newest versions that package.json does not allow.
@@ -119,14 +123,13 @@ function outsideRange(file, shipped) {
 
 async function plan(output) {
   const shipped = shippedNames(readFileSync('THIRD-PARTY.md', 'utf8'));
+  const limit = new Date(Date.now() - DAYS_BEFORE_USE * 24 * 60 * 60 * 1000).toISOString();
   const findings = scan(shipped);
   const parts = [];
-  for (const file of LOCK_FILES) parts.push(await updateFile(file, shipped, findings));
+  for (const file of LOCK_FILES) parts.push(await updateFile(file, shipped, limit, parts.at(-1)?.known ?? findings));
   const updates = parts.flatMap((part) => part.updates);
   const held = [...parts.flatMap((part) => part.held), ...LOCK_FILES.filter((file) => file.endsWith('.json')).flatMap((file) => outsideRange(file, shipped))];
-  const left = scan(shipped);
-  const fresh = left.filter((finding) => !findings.some(isSame(finding)));
-  if (fresh.length > 0) throw new Error(`The updates bring new vulnerabilities: ${fresh.map(({ id, name, version }) => `${id} in ${name} ${version}`).join(', ')}`);
+  const left = parts.at(-1).known;
   writeFileSync(output, JSON.stringify({ findings: findings.map((finding) => ({ ...finding, isLeft: left.some(isSame(finding)) })), updates, held }, null, 1));
   console.log(`${findings.length} vulnerabilities, ${updates.length} updates, ${held.length} held`);
 }

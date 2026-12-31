@@ -194,3 +194,52 @@ describe('.github/workflows/dependency-update.yml', () => {
     for (const name of ['publish', 'notify']) assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /npm (?:ci|install)|npx|cargo/);
   });
 });
+
+describe('the plan of the dependency update', () => {
+  type Release = { old?: string; young?: string };
+  function planOf(packages: Record<string, string>, newest: Record<string, Release>, advisories: { id: string; name: string; bad: string[] }[]): Plan {
+    const folder = tempDir('plan-');
+    folders.push(folder);
+    const write = (path: string, text: string) => {
+      mkdirSync(join(folder, path, '..'), { recursive: true });
+      writeFileSync(join(folder, path), text);
+    };
+    const lock = (versions: Record<string, string>) => JSON.stringify({ packages: Object.fromEntries(Object.entries(versions).map(([name, version]) => [`node_modules/${name}`, { version }])) });
+    cpSync(repoPath('scripts/dependency-update.mjs'), join(folder, 'scripts/dependency-update.mjs'), { recursive: true });
+    for (const [path, text] of Object.entries({ 'THIRD-PARTY.md': '', 'package.json': '{}', 'scripts/browser/package.json': '{}', 'package-lock.json': lock(packages), 'scripts/browser/package-lock.json': lock({}), 'kernel/Cargo.lock': '', 'bin/package.json': '{"type":"commonjs"}' })) write(path, text);
+    const stub = (name: string, code: string) => {
+      write(`bin/${name}`, `#!${process.execPath}\nconst fs = require('fs'); const NEWEST = ${JSON.stringify(newest)}; const ADVISORIES = ${JSON.stringify(advisories)};\n${code}`);
+      chmodSync(join(folder, 'bin', name), 0o755);
+    };
+    stub('cargo', '');
+    stub('npm', `const args = process.argv.slice(2);
+      if (args[0] === 'view') { const { old, young } = NEWEST[args[1]]; console.log(JSON.stringify({ [young]: '9999-01-01T00:00:00.000Z', [old]: '2000-01-01T00:00:00.000Z' })); process.exit(); }
+      const names = args.slice(1).filter((arg) => !arg.startsWith('-')); const lock = JSON.parse(fs.readFileSync('package-lock.json'));
+      for (const [path, entry] of Object.entries(lock.packages)) { const name = path.split('/').at(-1); const { old, young } = NEWEST[name] ?? {}; const to = args.some((arg) => arg.startsWith('--before')) ? old : young ?? old; if (to && (names.length === 0 || names.includes(name))) entry.version = to; }
+      fs.writeFileSync('package-lock.json', JSON.stringify(lock));`);
+    stub('trivy', `const found = Object.entries(JSON.parse(fs.readFileSync('package-lock.json')).packages).flatMap(([path, { version }]) => ADVISORIES.filter(({ name, bad }) => path.endsWith('/' + name) && bad.includes(version)).map(({ id, name }) => ({ VulnerabilityID: id, PkgName: name, InstalledVersion: version, Severity: 'HIGH' })));
+      console.log(JSON.stringify({ Results: [{ Target: 'package-lock.json', Vulnerabilities: found }, { Target: 'scripts/browser/package-lock.json' }, { Target: 'kernel/Cargo.lock' }] }));`);
+    const { status, stderr } = spawnSync(process.execPath, ['scripts/dependency-update.mjs', 'plan', 'plan.json'], { cwd: folder, encoding: 'utf8', env: { ...process.env, PATH: `${join(folder, 'bin')}${delimiter}${process.env.PATH}` } });
+    assert.equal(status, 0, stderr);
+    return JSON.parse(readFileSync(join(folder, 'plan.json'), 'utf8'));
+  }
+  const short = (plan: Plan) => ({ updates: plan.updates.map(({ name, to, fixes }) => [name, to, fixes]), held: plan.held.map(({ name, reason }) => [name, reason]), left: plan.findings.filter((finding) => finding.isLeft).map((finding) => finding.id) });
+  const both = { left: '1.0.0', right: '1.0.0' };
+
+  it('takes an update that fixes a part of the vulnerabilities, and says which ones are left', () => {
+    const plan = planOf(both, { left: { old: '1.0.1' }, right: { old: '1.0.1' } }, [{ id: 'CVE-1', name: 'left', bad: ['1.0.0'] }, { id: 'CVE-2', name: 'left', bad: ['1.0.0', '1.0.1'] }]);
+    assert.deepEqual(short(plan), { updates: [['left', '1.0.1', ['CVE-1']], ['right', '1.0.1', []]], held: [], left: ['CVE-2'] });
+  });
+
+  it('holds only the update that brings a vulnerability', () => {
+    const plan = planOf(both, { left: { old: '1.0.1' }, right: { old: '1.0.1' } }, [{ id: 'CVE-1', name: 'left', bad: ['1.0.0'] }, { id: 'CVE-9', name: 'right', bad: ['1.0.1'] }]);
+    assert.deepEqual(short(plan), { updates: [['left', '1.0.1', ['CVE-1']]], held: [['right', 'brings CVE-9 in right 1.0.1']], left: [] });
+  });
+
+  it('takes a young version only when it fixes a vulnerability', () => {
+    const newest = { left: { old: '1.0.0', young: '1.0.1' } };
+    assert.deepEqual(short(planOf(both, newest, [{ id: 'CVE-1', name: 'left', bad: ['1.0.0'] }])).updates, [['left', '1.0.1', ['CVE-1']]]);
+    const unfixed = short(planOf(both, newest, [{ id: 'CVE-1', name: 'left', bad: ['1.0.0', '1.0.1'] }]));
+    assert.deepEqual(unfixed, { updates: [], held: [['left', 'is younger than 3 days']], left: ['CVE-1'] });
+  });
+});
