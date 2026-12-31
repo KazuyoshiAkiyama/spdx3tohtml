@@ -96,8 +96,9 @@ describe('scripts/check-patch-release.mjs', () => {
 });
 
 describe('scripts/tag-release.sh', () => {
-  function tagRelease(next: Files, version: string) {
+  function tagRelease(next: Files, version: string, tagged?: string) {
     const { cwd, git } = repository(next);
+    if (tagged) git('tag', `v${version}`, tagged);
     const [remote, bin, log] = ['remote.git', 'bin', 'gh.txt'].map((name) => join(cwd, name)) as [string, string, string];
     for (const file of ['dependency-update.mjs', 'check-release.mjs', 'check-patch-release.mjs', 'tag-release.sh']) cpSync(repoPath(`scripts/${file}`), join(cwd, 'scripts', file));
     mkdirSync(bin);
@@ -112,6 +113,12 @@ describe('scripts/tag-release.sh', () => {
 
   it('tags the commit and starts the workflow Release on the tag', () => {
     assert.deepEqual(tagRelease(bump('1.2.4'), '1.2.4'), { status: 0, tags: 'v1.2.4', log: 'workflow run release.yml --ref v1.2.4\n' });
+  });
+
+  it('starts the workflow again when an earlier run only made the tag, and never moves a tag', () => {
+    assert.deepEqual(tagRelease(bump('1.2.4'), '1.2.4', 'HEAD'), { status: 0, tags: 'v1.2.4', log: 'workflow run release.yml --ref v1.2.4\n' });
+    const { status, log } = tagRelease(bump('1.2.4'), '1.2.4', 'HEAD~2');
+    assert.deepEqual([status === 0, log], [false, '']);
   });
 
   it('makes no tag when the gate stops the release, or for another version', () => {

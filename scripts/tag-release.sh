@@ -6,7 +6,8 @@ tag=v$1
 
 node scripts/check-release.mjs "$tag"
 node scripts/check-patch-release.mjs
-git tag "$tag"
+# A second run of the job finds the tag of the first one.
+if [ "$(git rev-parse --quiet --verify "refs/tags/$tag^{commit}")" != "$(git rev-parse HEAD)" ]; then git tag "$tag"; fi
 git push origin "refs/tags/$tag"
 # A tag that the token of a workflow pushes starts no workflow.
 for _ in 1 2 3; do
