@@ -523,14 +523,15 @@ impl Cards {
                 card_of[member.node as usize] = member.card;
             }
         }
-        for member in &members {
+        for member in &mut members {
+            if member.section != BUILD {
+                continue;
+            }
             let card = &mut card_of[member.node as usize];
-            if *card == NONE && member.section == BUILD && makers.contains(&member.node) {
+            if *card == NONE && makers.contains(&member.node) {
                 *card = member.card;
             }
-        }
-        for member in &mut members {
-            if member.section == BUILD && has_purpose(tabs, member.node, "source") {
+            if has_purpose(tabs, member.node, "source") {
                 member.section = SOURCES;
             }
         }
@@ -538,7 +539,7 @@ impl Cards {
             let rank = ranks[member.name as usize];
             (member.card, member.section, rank, member.node)
         });
-        // Such a source can be an input of the Build too.
+        // Such a source can be among the sources already.
         members.dedup_by_key(|member| (member.card, member.section, member.node));
         let unused = |role| {
             let nodes = roles.nodes(role).into_iter();
