@@ -261,7 +261,7 @@ The conversion has these limits:
 
 A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no new file, and an old output file stays as it was.
 
-SIGINT (Ctrl+C) or SIGTERM stops a conversion or `rehash`, also while it waits for standard input. The command writes no output, leaves no temporary file, and ends with exit code 230 for SIGINT or 143 for SIGTERM. An old output file stays as it was. After `rehash` has read the input, it stops when it has computed the codes and written the temporary file, so with a large input it can take a few seconds to stop. With `--serve`, a signal before the page is written ends the command in the same way. After the page is written, either signal stops the server, and the command ends with exit code 0.
+SIGINT (Ctrl+C) or SIGTERM stops a conversion or `rehash`, also while it waits for standard input. The command writes no output, leaves no temporary file, and ends with exit code 130 for SIGINT or 143 for SIGTERM. An old output file stays as it was. After `rehash` has read the input, it stops when it has computed the codes and written the temporary file, so with a large input it can take a few seconds to stop. With `--serve`, a signal before the page is written ends the command in the same way. After the page is written, either signal stops the server, and the command ends with exit code 0.
 
 The rename has these effects:
 
