@@ -111,14 +111,16 @@ async function updateFile(file, shipped, limit, findings) {
 }
 
 // The newest versions that package.json does not allow.
-function outsideRange(file, shipped) {
+async function outsideRange(file, shipped, limit) {
   const locked = versionsOf(file, readFileSync(file, 'utf8'));
   const { dependencies = {}, devDependencies = {} } = JSON.parse(readFileSync(join(file, '..', 'package.json'), 'utf8'));
-  return Object.keys({ ...dependencies, ...devDependencies }).flatMap((name) => {
+  const outside = Object.keys({ ...dependencies, ...devDependencies }).flatMap((name) => {
     const from = locked.get(`node_modules/${name}`).version;
     const to = run('npm', ['view', name, 'version']).trim();
     return kindOf(from, to) === 'major' || (from !== to && file.startsWith('scripts/browser/')) ? [{ file, name, from, to, shipped: shipped.has(name), reason: 'is outside the range of package.json' }] : [];
   });
+  const isOld = await Promise.all(outside.map((change) => isOldEnough(change, limit)));
+  return outside.filter((_, index) => isOld[index]);
 }
 
 async function plan(output) {
@@ -128,7 +130,7 @@ async function plan(output) {
   const parts = [];
   for (const file of LOCK_FILES) parts.push(await updateFile(file, shipped, limit, parts.at(-1)?.known ?? findings));
   const updates = parts.flatMap((part) => part.updates);
-  const held = [...parts.flatMap((part) => part.held), ...LOCK_FILES.filter((file) => file.endsWith('.json')).flatMap((file) => outsideRange(file, shipped))];
+  const held = [...parts.flatMap((part) => part.held), ...await outsideRange('package-lock.json', shipped, limit), ...await outsideRange('scripts/browser/package-lock.json', shipped, limit)];
   const left = parts.at(-1).known;
   writeFileSync(output, JSON.stringify({ findings: findings.map((finding) => ({ ...finding, isLeft: left.some(isSame(finding)) })), updates, held }, null, 1));
   console.log(`${findings.length} vulnerabilities, ${updates.length} updates, ${held.length} held`);
