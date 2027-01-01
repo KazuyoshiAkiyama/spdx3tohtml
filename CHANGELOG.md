@@ -8,6 +8,8 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 
 - **Break:** the command ends with exit code 2 for wrong arguments, as many commands do, and no longer with 1. An unknown option, a missing or a wrong value, and an output path that is the input file are such cases. Wrong input already ended with 2. A script that checks for 1 must check for 2.
 
+- The package tree follows the dependencies between files. If a file statically or dynamically links another file, or depends on it in another way, the package of the first file depends on the package of the second. A file belongs to the package that generates it, or else to the packages that contain it, and a package depends on the packages that generate its files. The SBOM of Android, which has such relationships only, is a tree now. The impact of a vulnerability goes only to the packages whose files need the affected one.
+- The package tree shows two packages with a `hasVariant` relationship as one card. In the SBOM of Android, these are a package of its source and the upstream package with the same name.
 - The package tree shows a product and the source that it was generated from as one card, also if both are root elements of the document. The card has the contents and the dependencies of both. A vulnerability of a package that only the source needs, such as a tool for the tests, therefore shows on the card as an impact from dependencies.
 
 ### Fixed

@@ -23,6 +23,8 @@ pub struct Tree {
     pub roots: Vec<u32>,
     /// The card above each one on the shortest way from a root, the card itself for a root, or NONE outside the tree.
     pub above: Vec<u32>,
+    /// Those of `children` that only a root contains.
+    contents: Pairs,
 }
 
 /// Adds what the start leads to, and the start. False if it was there.
@@ -155,17 +157,41 @@ impl Roots<'_> {
 }
 
 impl Tree {
-    pub fn places_below(&self, holders: &Pairs, card_of: &[u32], cards: usize) -> Vec<Vec<u32>> {
+    /// By place, those that it needs or contains.
+    ///
+    /// The places are the cards, the nodes, and the cards again. In its second place a card is reached through one of its files, which does not lead to what its other files need.
+    pub fn places_below(&self, links: &Links, card_of: &[u32]) -> Vec<Vec<u32>> {
+        let cards = self.above.len();
         let place = |node: u32| match card_of[node as usize] {
             NONE => cards as u32 + node,
             card => card,
         };
-        let holders = holders.iter();
+        let holders = links.holders.iter();
         let holders = holders.map(|&(inner, holder)| (place(holder), place(inner)));
-        let mut steps: Pairs = self.children.iter().copied().chain(holders).collect();
+        let whole = links.whole.iter();
+        let whole = whole.map(|&(from, to)| (place(from), place(to)));
+        let contents = self.contents.iter().copied();
+        let mut steps: Pairs = holders.chain(whole).chain(contents).collect();
+        let in_files = links.in_files.iter();
+        steps.extend(in_files.map(|&(from, to)| (place(from), place(to))));
+        if !links.files.is_empty() {
+            let again = (cards + card_of.len()) as u32;
+            let of_cards = steps.iter().filter(|&&(from, _)| from < cards as u32);
+            let twice: Pairs = of_cards.map(|&(from, to)| (again + from, to)).collect();
+            steps.extend(twice);
+            let files = links.files.iter();
+            steps.extend(files.map(|&(package, file)| (place(package), place(file))));
+            for &(file, owner) in &links.owners {
+                let card = card_of[owner as usize];
+                if card != NONE {
+                    steps.push((place(file), again + card));
+                }
+            }
+        }
+        steps.retain(|&(from, to)| from != to);
         steps.sort_unstable();
         steps.dedup();
-        let mut down = vec![Vec::new(); cards + card_of.len()];
+        let mut down = vec![Vec::new(); 2 * cards + card_of.len()];
         for (place, below) in steps {
             down[place as usize].push(below);
         }
@@ -183,7 +209,7 @@ impl Tree {
     ) -> Tree {
         // Two cards and a package of the first one that causes the dependency.
         let mut causes = Vec::new();
-        for &(from, to) in &links.dependencies {
+        for (from, to) in links.dependencies() {
             let [a, b] = [from, to].map(|node| card_of[node as usize]);
             if a != NONE && b != NONE && a != b {
                 causes.push((a, b, from));
@@ -224,11 +250,7 @@ impl Tree {
             children: &children,
         };
         let contents = roots.contents(&is_child).unwrap_or_else(|| roots.steps());
-        edges.extend(
-            contents
-                .into_iter()
-                .map(|(card, child)| (card, child, NONE)),
-        );
+        edges.extend(contents.iter().map(|&(card, child)| (card, child, NONE)));
         edges.sort_unstable();
         edges.dedup();
         children = edges
@@ -259,6 +281,7 @@ impl Tree {
             via: edges.into_iter().map(|(.., via)| via).collect(),
             roots,
             above,
+            contents,
         }
     }
 

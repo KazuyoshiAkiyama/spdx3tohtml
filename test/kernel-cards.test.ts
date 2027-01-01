@@ -424,6 +424,55 @@ describe('the tree', () => {
   });
 });
 
+describe('the files of packages', () => {
+  // The packages a, b and c generate the files a1, b1, b2 and c1. The image contains a1.
+  const makes = (...names: string[]): Item[] => names.flatMap((name) => [file(name), joins(name[0]!, 'generates', name)]);
+  const doc = opened(root('image'), packages('image', 'a', 'b', 'c'), makes('a1', 'b1', 'b2', 'c1'), joins('image', 'contains', 'a1'), joins('a1', 'hasStaticLink', 'b1'), joins('b2', 'hasDynamicLink', 'c1'));
+  const above = (of: ReturnType<typeof opened>, name: string): string[] => cardsNamed(of.kernel, cardsAbove(of.kernel, [of.card(name).card])).map((card) => card.name);
+  const way = (of: ReturnType<typeof opened>, from: string, to: string): string[] => wayDown(of.kernel, of.card(from).card, of.card(to).card);
+
+  it('make the package that generates a file depend on those of the files that it links', () => {
+    assert.deepEqual([doc.roots(), doc.below('image'), doc.below('a'), doc.below('b'), doc.outside()], [['image'], ['a'], ['b'], ['c'], []]);
+    assert.deepEqual(needsOf(doc.kernel, doc.card('image').card).map(({ name, kinds }) => [name, kinds]), [['a', [{ type: 'generates', scope: '' }]]]);
+    assert.deepEqual(neededBy(doc.kernel, doc.card('c').card).map(({ name, kinds }) => [name, kinds]), [['b', [{ type: 'hasDynamicLink', scope: '' }]]]);
+  });
+
+  it('carry the impact of a vulnerability no further than they need each other', () => {
+    assert.deepEqual([above(doc, 'b'), above(doc, 'c')], [['a', 'b', 'image'], ['b', 'c']]);
+    assert.deepEqual([way(doc, 'image', 'b'), way(doc, 'a', 'c')], [['image', 'a1', 'b1', 'b'], []]);
+    const cards = ['a', 'b', 'c'].map((name) => doc.card(name).card);
+    assert.deepEqual(nearestBelow(doc.kernel, doc.card('image').card, cards), cards.slice(0, 2));
+  });
+
+  it('carry it on from a package that another one depends on as a whole', () => {
+    const more = opened(packages('app', 'a', 'b', 'c'), makes('a1', 'b1', 'b2', 'c1'), joins('a1', 'hasStaticLink', 'b1'), joins('b2', 'hasStaticLink', 'c1'), joins('app', 'dependsOn', 'b'));
+    assert.deepEqual([above(more, 'c'), way(more, 'app', 'c')], [['app', 'b', 'c'], ['app', 'b', 'b2', 'c1', 'c']]);
+  });
+
+  it('belong to the packages that contain them if no package generates them', () => {
+    const held = opened(packages('a', 'b', 'c'), file('a1'), file('b1'), file('main.c'), joins('a', 'contains', 'a1'), joins('b', 'contains', 'b1'), joins('c', 'contains', 'main.c'), joins('a1', 'dependsOn', 'b1'), joins('main.c', 'generates', 'b1'));
+    assert.deepEqual([held.roots(), held.below('a'), held.below('b'), above(held, 'c')], [['a'], ['b'], ['c'], ['a', 'b', 'c']]);
+  });
+
+  it('can stand at one end, with a package at the other', () => {
+    const mixed = opened(packages('a', 'b', 'c'), file('b1'), joins('b', 'contains', 'b1'), joins('a', 'hasDynamicLink', 'b1'), joins('b1', 'dependsOn', 'c'));
+    assert.deepEqual([mixed.roots(), mixed.below('a'), mixed.below('b'), way(mixed, 'a', 'c')], [['a'], ['b'], ['c'], ['a', 'b1', 'c']]);
+  });
+
+  it('can join packages in a cycle, and a package with itself changes nothing', () => {
+    const cycle = opened(packages('a', 'b'), makes('a1', 'a2', 'b1'), joins('a1', 'hasStaticLink', 'b1', 'a2'), joins('b1', 'hasStaticLink', 'a2'));
+    assert.deepEqual([cycle.roots(), cycle.below('a'), cycle.below('b'), above(cycle, 'a')], [['a'], ['b'], ['a'], ['a', 'b']]);
+  });
+});
+
+describe('two variants of one package', () => {
+  it('are one card, with what each of them needs and is needed by', () => {
+    const doc = opened(root('app'), packages('app', 'x', 'y'), [packaged('upstream', undefined, { name: 'ring', software_packageVersion: '0.17.2' }), packaged('source', undefined, { name: 'ring' })], joins('upstream', 'hasVariant', 'source'), joins('app', 'dependsOn', 'source'), joins('upstream', 'dependsOn', 'x'), joins('source', 'dependsOn', 'y'));
+    assert.deepEqual([doc.cards(), doc.below('ring'), doc.outside()], [['app', 'ring', 'x', 'y'], ['x', 'y'], []]);
+    assert.deepEqual(doc.parts('ring')['installed'], ['upstream', 'source']);
+  });
+});
+
 describe('the search', () => {
   it('finds a card by its name and by each joined element', () => {
     const doc = opened(recipe('openssl'), installs('libcrypto3', 'libssl3', 'other'), build('b'), packages('tarball'), joins('openssl', 'generates', 'libcrypto3', 'libssl3'), joins('b', 'hasOutput', 'libssl3'), joins('b', 'hasInput', 'tarball'));

@@ -3,12 +3,10 @@
 use crate::argument::words_of;
 use crate::card_tree::{Card, walk};
 use crate::cards::{Cards, INSTALLED, Member, SECTIONS};
-use crate::ids::referrers;
-use crate::links::DEPENDENCIES;
 use crate::packages::Seen;
 use crate::pairs::{NONE, Pairs, joined_to};
 use crate::spelling::Spellings;
-use crate::tabs::{End, Property, Tabs, nodes_of};
+use crate::tabs::{Property, Tabs};
 use spdx3_rs::{LinkKey, json_string};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -94,6 +92,16 @@ impl Cards {
         }
     }
 
+    /// Where the second places of the cards start.
+    fn again(&self) -> u32 {
+        (self.cards.len() + self.card_of.len()) as u32
+    }
+
+    /// The place, or the first one of a card in its second place.
+    fn first_place(&self, place: u32) -> u32 {
+        place.checked_sub(self.again()).unwrap_or(place)
+    }
+
     fn nearest_first_until(&self, start: u32, is_end: &dyn Fn(u32) -> bool) -> Vec<Step> {
         let mut seen = vec![false; self.down.len()];
         seen[start as usize] = true;
@@ -103,7 +111,7 @@ impl Cards {
         };
         let (mut found, mut at) = (vec![first], 0);
         while let Some(&Step { place, .. }) = found.get(at)
-            && !is_end(place)
+            && !is_end(self.first_place(place))
         {
             for &place in &self.down[place as usize] {
                 if !std::mem::replace(&mut seen[place as usize], true) {
@@ -113,6 +121,16 @@ impl Cards {
             at += 1;
         }
         found
+    }
+
+    /// The places that one leads to, the nearest first, without itself. Each card is there once, in its first place.
+    fn places_from(&self, start: u32) -> Vec<u32> {
+        let mut seen = vec![false; self.down.len()];
+        seen[start as usize] = true;
+        let steps = self.nearest_first_until(start, &|_| false).into_iter();
+        let mut places = Vec::from_iter(steps.map(|step| self.first_place(step.place)));
+        places.retain(|&place| !std::mem::replace(&mut seen[place as usize], true));
+        places
     }
 
     pub fn path_to(&self, card: u32) -> Vec<u32> {
@@ -133,43 +151,23 @@ impl Cards {
     pub fn ties(&self, tabs: &Tabs, card: u32, own_end: LinkKey) -> String {
         // The other cards, each with the types and the scopes of the relationships.
         let mut found: BTreeMap<u32, BTreeSet<[String; 2]>> = BTreeMap::new();
-        // One relationship can name many packages of the card.
-        let mut seen = BTreeSet::new();
-        let members = self.members_of(card).iter();
-        for member in members.filter(|member| self.card_of[member.node as usize] == card) {
-            let links = referrers(tabs.node(member.node)).filter(|link| link.key == own_end);
-            for node in links.map(|link| link.from) {
-                if !seen.insert(u32::from(node.at())) {
-                    continue;
-                }
-                let [kind, scope] = [Property::RelationshipType, Property::Scope].map(|property| {
-                    let text = tabs.text(node.object(), property);
-                    text.map_or(String::new(), |text| text.to_string())
-                });
-                if !DEPENDENCIES.contains(&&*kind) {
-                    continue;
-                }
-                let ends = node.relationship().expect("it has ends");
-                let ends: [Vec<End>; 2] = [
-                    ends.from().map(End::from).collect(),
-                    ends.to().map(End::from).collect(),
-                ];
-                let [near, far] = match own_end {
-                    LinkKey::From => [&ends[0], &ends[1]],
-                    _ => [&ends[1], &ends[0]],
-                };
-                let mut near = nodes_of(near.iter().copied());
-                if !near.any(|own| self.card_of[own as usize] == card) {
-                    continue;
-                }
-                for other in nodes_of(far.iter().copied()) {
-                    let other = self.card_of[other as usize];
-                    if other != NONE && other != card {
-                        let ties = found.entry(other).or_default();
-                        ties.insert([kind.clone(), scope.clone()]);
-                    }
-                }
+        let ends = self.needs.iter().map(|&(from, to, relationship)| {
+            let [from, to] = [from, to].map(|node| self.card_of[node as usize]);
+            match own_end {
+                LinkKey::From => (from, to, relationship),
+                _ => (to, from, relationship),
             }
+        });
+        let others = ends.filter(|&(own, other, _)| own == card && other != card && other != NONE);
+        // One relationship can name many packages of the card.
+        let others =
+            BTreeSet::from_iter(others.map(|(_, other, relationship)| (other, relationship)));
+        for (other, relationship) in others {
+            let kinds = [Property::RelationshipType, Property::Scope].map(|property| {
+                let text = tabs.text(tabs.node(relationship).object(), property);
+                text.map_or(String::new(), |text| text.to_string())
+            });
+            found.entry(other).or_default().insert(kinds);
         }
         let ties = found.into_iter().map(|(other, kinds)| {
             let via = match own_end {
@@ -239,8 +237,12 @@ impl Cards {
         }
         let mut above = BTreeSet::new();
         for card in words_of(cards) {
-            walk(card, &mut above, &|place| up[place as usize].clone());
+            for place in [card, self.again() + card] {
+                walk(place, &mut above, &|place| up[place as usize].clone());
+            }
         }
+        let above = above.into_iter().map(|place| self.first_place(place));
+        let mut above = BTreeSet::from_iter(above);
         above.retain(|&place| place < self.cards.len() as u32);
         format!("{:?}", Vec::from_iter(above))
     }
@@ -248,11 +250,7 @@ impl Cards {
     /// Those of `wanted` that the card leads to, the nearest first, without itself.
     pub fn cards_below(&self, card: u32, wanted: &[u8]) -> String {
         let wanted = BTreeSet::from_iter(words_of(wanted));
-        let below = self
-            .nearest_first_until(card, &|_| false)
-            .into_iter()
-            .skip(1);
-        let below = below.map(|step| step.place);
+        let below = self.places_from(card).into_iter();
         let found = Vec::from_iter(below.filter(|place| wanted.contains(place)));
         format!("{found:?}")
     }
@@ -271,11 +269,11 @@ impl Cards {
             for &(group, _) in &flaws[start as usize] {
                 is_own[group] = true;
             }
-            let steps = self.nearest_first_until(start, &|_| false);
-            let below = steps[1..].iter().flat_map(|step| {
-                let flaws = flaws[step.place as usize].iter();
+            let places = self.places_from(start);
+            let below = places.iter().flat_map(|&place| {
+                let flaws = flaws[place as usize].iter();
                 let flaws = flaws.filter(|&&(group, _)| !is_own[group]);
-                flaws.map(|&(group, severity)| (severity, step.place, group))
+                flaws.map(move |&(group, severity)| (severity, place, group))
             });
             let Some((worst, nearest, _)) = below.clone().min_by_key(|flaw| flaw.0) else {
                 return "null".into();
@@ -298,9 +296,12 @@ impl Cards {
     pub fn way_down(&self, tabs: &Tabs, from: u32, to: u32) -> String {
         let found = self.nearest_first_until(from, &|place| place == to);
         let mut way = Vec::new();
-        let mut at = found.iter().position(|step| step.place == to);
+        let mut at = found
+            .iter()
+            .position(|step| self.first_place(step.place) == to);
         while let Some(step) = at {
             let Step { place, before } = found[step];
+            let place = self.first_place(place);
             way.push(match self.cards.get(place as usize) {
                 Some(card) => json_string(&card.name),
                 None => json_string(&tabs.name_of(place - self.cards.len() as u32)),

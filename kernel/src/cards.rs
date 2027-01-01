@@ -2,7 +2,7 @@
 
 use crate::card_tree::{Card, Tree};
 use crate::collate::{Item, Weights, in_ascii, ranks};
-use crate::links::{Links, has_purpose};
+use crate::links::{Links, Need, has_purpose};
 use crate::pairs::{NONE, Pairs, joined_to, seconds};
 use crate::seeded::Seeded;
 use crate::tabs::{Property, Tabs, distinct};
@@ -46,7 +46,8 @@ pub struct Cards {
     pub card_of: Vec<u32>,
     pub tree: Tree,
     pub holders: Pairs,
-    /// By place, those that it needs or contains. The tree has only what the roots contain. A package without a card has a place after the cards, because it can contain one and be in another one.
+    pub needs: Vec<Need>,
+    /// `Tree::places_below`. The tree has only what the roots contain.
     pub down: Vec<Vec<u32>>,
     pub idle_recipes: usize,
     pub unused_sources: usize,
@@ -133,7 +134,8 @@ impl Roles {
             roles.0[package as usize] = Some(role);
         }
         let mut stays = vec![false; tabs.node_end()];
-        for &(package, _) in links.dependencies.iter().chain(&links.holders) {
+        let holders = links.holders.iter().copied();
+        for (package, _) in links.dependencies().chain(holders) {
             stays[package as usize] = true;
         }
         for &(_, input) in &links.inputs {
@@ -200,9 +202,11 @@ impl Roles {
     }
     /// Gives a card to all that a package with a card depends on, also if it is a recipe or a source.
     fn keep_dependencies(&mut self, links: &Links) {
+        let mut needs: Pairs = links.dependencies().collect();
+        needs.dedup();
         let mut open = self.nodes(Role::Main);
         while let Some(package) = open.pop() {
-            for other in seconds(&links.dependencies, package) {
+            for other in seconds(&needs, package) {
                 if self.0[other as usize] != Some(Role::Main) {
                     self.set(other, Role::Main);
                     open.push(other);
@@ -284,6 +288,12 @@ fn gather<'a>(
     }
     for &maker in makers {
         sets.join(maker, end + maker);
+    }
+    let is_main = |node| roles.0[node as usize] == Some(Role::Main);
+    for &(one, other) in &links.variants {
+        if is_main(one) && is_main(other) {
+            sets.join(one, other);
+        }
     }
     let mut in_sets: Pairs = main.iter().map(|&node| (sets.find(node), node)).collect();
     in_sets.sort_unstable();
@@ -417,9 +427,10 @@ impl Cards {
         };
         let tree = Tree::new(tabs, &links, &roots, makers, &cards, &card_of);
         Ok(Cards {
-            down: tree.places_below(&links.holders, &card_of, cards.len()),
+            down: tree.places_below(&links, &card_of),
             tree,
             holders: links.holders,
+            needs: links.needs,
             idle_recipes: unused(Role::Idle),
             unused_sources: unused(Role::Source),
             cards,
