@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [22, 24]
+        node-version: [22, 24, 26]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -186,3 +186,54 @@ jobs:
         with:
           name: measurements
           path: ${{ runner.temp }}/measurements.tsv
+
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
+        run: rustup toolchain install --no-self-update
+        working-directory: kernel
+      - run: npm ci
+      - run: npm run build
+      - name: The package, the input files, and the checksums of the pages
+        run: |
+          mkdir pages
+          npm pack --ignore-scripts --pack-destination pages
+          cp scripts/same-pages.mjs fixtures/yocto-like-sample.spdx.json fixtures/diff/*.spdx.json fixtures/vex/vendor.openvex.json examples/s-bomb-icon.png examples/licence-review.yaml examples/adapter-sample.js pages
+          cd pages
+          node same-pages.mjs ../dist/cli.js | tee expected.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pages
+          path: pages
+          if-no-files-found: error
+
+  same-pages:
+    name: The same pages on ${{ matrix.os }}
+    needs: pack
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: pages
+      - run: npm install --no-audit --no-fund ./spdx3tohtml-*.tgz
+      - run: node same-pages.mjs node_modules/spdx3tohtml/dist/cli.js | tee found.txt
+      - run: diff expected.txt found.txt

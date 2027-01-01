@@ -175,6 +175,7 @@
     "test/own-sbom-scan.test.ts": { "categories": ["release"] },
     "test/packages.test.ts": { "categories": ["page", "export-and-shell", "graph", "table", "edit", "diff"] },
     "test/packed-page.test.ts": { "categories": ["page", "cli"] },
+    "test/promise.test.ts": { "categories": ["cli", "docs", "corpus"], "reads": ["docs/*", "test/**", ".github/workflows/ci.yml"] },
     "test/property-column.test.ts": { "categories": ["table", "page"] },
     "test/question-dialog.test.ts": { "categories": ["edit", "export-and-shell", "page"] },
     "test/reference-check.test.ts": { "categories": ["validate", "model", "vex"] },
