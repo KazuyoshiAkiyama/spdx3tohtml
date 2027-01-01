@@ -172,7 +172,7 @@ impl Roles {
         }
         roles.give_places(tabs, links);
         roles.join_builds(tabs, links, packages);
-        roles.keep_makers(links);
+        roles.keep_makers(tabs, links);
         let inferred = guesses
             .iter()
             .flat_map(|&(package, recipe)| [package, recipe]);
@@ -222,7 +222,8 @@ impl Roles {
             let variants = seconds(&links.variants, package);
             let bases = seconds(&links.bases, package);
             for other in seconds(&needs, package).chain(variants).chain(bases) {
-                if self.0[other as usize] != Some(Role::Main) {
+                // `keep_makers` follows the Builds.
+                if self.0[other as usize].is_some_and(|role| role != Role::Main) {
                     self.set(other, Role::Main);
                     open.push(other);
                 }
@@ -259,8 +260,8 @@ impl Roles {
         }
         links.named.sort_unstable();
     }
-    /// Gives a card to the recipes and Builds without a package that those of the cards need.
-    fn keep_makers(&mut self, links: &Links) {
+    /// Gives a card to the recipes, Builds and sources that are on no card, but that those of the cards need.
+    fn keep_makers(&mut self, tabs: &Tabs, links: &Links) {
         let mut open = Vec::from_iter(self.on_cards(links));
         let mut has_card = vec![false; self.0.len()];
         for &node in &open {
@@ -274,11 +275,14 @@ impl Roles {
         let mut needs: Pairs = links.dependencies().collect();
         needs.dedup();
         while let Some(node) = open.pop() {
+            // `Groups::card_of` leaves out the needs of the others.
+            if self.0[node as usize] != Some(Role::Main) && !is_maker(tabs, node) {
+                continue;
+            }
             for needed in seconds(&needs, node) {
                 let maker = recipe_of.get(&needed).copied().unwrap_or(needed);
-                let role = &mut self.0[maker as usize];
-                if !has_card[maker as usize] && matches!(role, None | Some(Role::Idle)) {
-                    *role = Some(Role::Main);
+                if !has_card[maker as usize] {
+                    self.0[maker as usize] = Some(Role::Main);
                     has_card[maker as usize] = true;
                     open.push(maker);
                     open.extend(links.builds(maker));
@@ -510,22 +514,25 @@ pub fn dependency_counts(tabs: &Tabs) -> Vec<u32> {
     };
     let cards_of = |node: u32| seconds(&needs, node).map(card_or_node);
     // Many packages can share their makers.
-    let mut of_makers: HashMap<Vec<u32>, BTreeSet<u32>, Seeded> = HashMap::default();
+    let mut of_makers: HashMap<(u32, Vec<u32>), BTreeSet<u32>, Seeded> = HashMap::default();
     let mut counts = vec![0; tabs.node_end()];
     for package in tabs.nodes_where(|kind| kind.is("software_Package")) {
         let own = card_or_node(package);
         let mut makers = joined_to(&links.recipes, package);
         makers.extend(links.builds(package));
-        makers.retain(|&maker| card_or_node(maker) == own);
-        let shared = of_makers.entry(makers).or_insert_with_key(|makers| {
-            let cards = makers.iter().flat_map(|&maker| cards_of(maker));
-            cards.filter(|&card| card != own).collect()
-        });
-        let others = BTreeSet::from_iter(cards_of(package));
-        let others = others
-            .iter()
-            .filter(|&card| *card != own && !shared.contains(card));
-        counts[package as usize] = (shared.len() + others.count()) as u32;
+        // A maker without needs of its own has no place in `card_of`, but is on the card.
+        let is_other = |makers: &[u32], card: u32| {
+            card != own && !makers.iter().any(|&maker| card == end + maker)
+        };
+        let needed = BTreeSet::from_iter(cards_of(package).filter(|&card| is_other(&makers, card)));
+        let shared = of_makers
+            .entry((own, makers))
+            .or_insert_with_key(|(_, makers)| {
+                let on_card = makers.iter().filter(|&&maker| card_or_node(maker) == own);
+                let cards = on_card.flat_map(|&maker| cards_of(maker));
+                cards.filter(|&card| is_other(makers, card)).collect()
+            });
+        counts[package as usize] = (shared.len() + needed.difference(shared).count()) as u32;
     }
     counts
 }

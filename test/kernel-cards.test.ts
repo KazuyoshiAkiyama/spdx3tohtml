@@ -592,6 +592,21 @@ describe('what recipes and Builds depend on', () => {
     assert.deepEqual(doc.below('tool'), ['gen']);
   });
 
+  it('can lead a package to Builds that need each other', () => {
+    const doc = opened(packages('app'), build('a:do'), build('b:do'), joins('app', 'dependsOn', 'a:do'), joins('a:do', 'dependsOn', 'b:do'), joins('b:do', 'dependsOn', 'a:do'));
+    assert.deepEqual([doc.below('app'), doc.below('a'), doc.below('b')], [['a'], ['b'], ['a']]);
+  });
+
+  it('gives a card to a source of another Build that a Build needs', () => {
+    const doc = opened(packages('app', 'tool'), build('app:do'), build('other:do'), joins('app:do', 'hasOutput', 'app'), joins('other:do', 'hasInput', 'tool'), joins('app:do', 'hasPrerequisite', 'tool'));
+    assert.deepEqual(doc.below('app'), ['tool']);
+  });
+
+  it('does not count what made the package itself', () => {
+    const doc = opened(packages('app', 'source'), build('app:do'), joins('source', 'generates', 'app'), joins('app:do', 'hasOutput', 'app'), joins('app:do', 'hasPrerequisite', 'source'));
+    assert.deepEqual([doc.below('app'), tableView(doc.kernel, { tab: 'packages' }).texts('dependencyCount')], [[], ['0', '0']]);
+  });
+
   it('joins a Build to the recipe with its name, also if that has a package', () => {
     const doc = opened(installs('app', 'tool-bin'), build('app:do'), build('tool:do'), recipe('tool'), joins('app:do', 'hasOutput', 'app'), joins('tool', 'generates', 'tool-bin'), joins('app:do', 'dependsOn', 'tool:do'));
     assert.deepEqual([doc.cards(), doc.below('app'), doc.parts('tool-bin')['build']], [['app', 'tool-bin'], ['tool-bin'], ['tool', 'tool:do?']]);
