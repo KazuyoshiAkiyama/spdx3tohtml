@@ -2,9 +2,9 @@
 
 [日本語](cards.ja.md)
 
-A card of the package tree stands for the packages that were made together, with the recipe, the Build, and the sources that made them. An SBOM often describes one product as many elements. The card shows them as one thing, and the lines of the tree then show only what one product needs from another.
+A card of the package tree stands for the packages that were made together, with the recipe, the Build, and the sources that made them. An SBOM often describes one product as many elements. The card shows them as one thing, so the lines of the tree show only which product needs which other product.
 
-The relationships of the document and the purposes of its packages decide what is bundled. The exceptions [use names](#joined-by-a-name-or-a-package-url), and the page marks them with a dashed border. In the diagrams, a box with a title is one card, and an arrow has the type of its relationship.
+The relationships of the document and the purposes of its packages decide what is bundled. The exceptions [use a name or a package URL](#joined-by-a-name-or-a-package-url), and the page marks them with a dashed border. In the diagrams, a box with a title is one card, and an arrow has the type of its relationship.
 
 ![The card libaurora-crypto with three installed packages, its recipe, its Build, and its sources](images/card.en.png)
 
@@ -43,11 +43,11 @@ flowchart LR
   end
 ```
 
-The card lists `zlib` and `zlib-dev` under **Installed**, and the recipe and the Build under **Build**. If one package comes from two Builds or two recipes, the packages of both are on one card.
+The card lists `zlib` and `zlib-dev` under **Installed**, and the recipe and the Build under **Build**. If one package comes from two Builds or two recipes, all packages that the two made are on one card.
 
 ### A product and its source
 
-What a Build has as `hasInput` is in **Sources**. A package that is `packagedBy` the product is there too, and so is a package with the purpose `source` that `generates` it. A package without this purpose that `generates` the product is under **Build**. The details group the sources into source code, patches, and other.
+**Sources** lists the inputs that a Build has as `hasInput`. It also lists a package that is `packagedBy` the product, and a package with the purpose `source` that `generates` the product. If a package that `generates` the product does not have the purpose `source`, it is under **Build**. The details group the sources into source code, patches, and other.
 
 ```mermaid
 flowchart LR
@@ -90,10 +90,10 @@ flowchart LR
 
 ### Joined by a name or a package URL
 
-Some documents give a recipe or a Build no relationship to its package. The page then joins them by name, and draws the joined element with a dashed border. Each of these rules joins only a single match.
+Some documents give a recipe or a Build no relationship to its package. The page then joins them by name or package URL, and draws the joined element with a dashed border. Each of these rules applies only if exactly one recipe matches.
 
-- A package that no recipe and no Build of the document made is joined to the only recipe with the same name and version. If there is none, the only recipe with the same package URL is used. A recipe that `generates` a package, or that has a different package URL, does not count.
-- A Build that has or is a dependency, such as `zlib:do_compile`, is joined to the only recipe with the name `zlib`.
+- If the document has no recipe and no Build that made a package, the package is joined to the only recipe with the same name and version. If no recipe has them, the package is joined to the only recipe with the same package URL. A recipe that `generates` another package, or that has a different package URL, does not count.
+- A Build that depends on another element, or that another element depends on, is joined by the part of its name before the colon. For example, `zlib:do_compile` is joined to the only recipe with the name `zlib`.
 
 ```mermaid
 flowchart LR
@@ -139,13 +139,13 @@ flowchart TB
 
 Here `lib` is below `app` in the tree. `contains` does not bundle packages either. What a root element of the document contains, such as the packages of an image, is below the card of the root.
 
-What only the build needs has the note **only for the build**. This is a dependency with the scope `build`, or one without a scope that starts at a recipe or a Build. The scopes `development` and `test` have no note. A recipe or a Build that another one needs, such as `m4-native`, has a card of its own, also without an installed package.
+A dependency that only the build needs has the note **only for the build**. Its scope is `build`, or it has no scope and starts at a recipe or a Build. A dependency with the scope `development` or `test` has no note. If another recipe or Build needs a recipe or a Build, such as `m4-native`, that recipe or Build has a card of its own, even if it has no installed package.
 
 ### Relationships that the tree does not read
 
 The tree does not read the other types, so the two packages stay apart, and no line joins them. Examples are `ancestorOf`, `descendantOf`, `copiedTo`, `expandsTo`, `patchedBy`, `hasSpecification`, `usesTool`, and `other`. The details of a package and the graph show these relationships.
 
-### More than one Build back
+### Inputs of earlier Builds
 
 **Sources** has the inputs of the Builds that made the packages of the card, and not the inputs of the Builds before them. What another Build made is not a source.
 
@@ -161,7 +161,7 @@ flowchart TB
   link -- hasInput --> core
 ```
 
-`app.tar.gz` is a source of `app-core`, and the card `app` lists neither of the two. If `app-core` were a file, it would be on no card.
+`app.tar.gz` is a source of `app-core`, and the card `app` lists neither of the two. If `app-core` were a file, `app-core` would be on no card.
 
 ### The Build of a file in a package
 
@@ -182,7 +182,7 @@ To get the Build and the sources on the card, the producer of the SBOM has to gi
 
 - **A file** is not a card. The details list the files of each package of the card.
 - **A recipe that nothing uses** is not shown, unless it is a root element. Its details say that it is on no card.
-- **An element outside of the document** has no name or version here. The tree does not show a dependency on it.
+- **An element outside of the document** has no card, because the document does not give its name or version. The tree does not show a dependency on it.
 
 ## If a card looks wrong
 

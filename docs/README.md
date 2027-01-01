@@ -25,4 +25,4 @@ The [README](../README.md) shows how to install and run spdx3tohtml. These docum
 - [The decisions](project/decisions.tsv)
 - [The design of the adapter](project/adapter-design.md) and [the exploration for 0.10.0](project/exploration-0100.md)
 
-The other files of this folder only name the new place of a document. The README of version 0.17.0 links to them.
+Each other file in this folder only names the new path of a document, because the README of version 0.17.0 links to the old path.
