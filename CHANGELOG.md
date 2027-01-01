@@ -18,6 +18,7 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 ### Fixed
 
 - The details of a card in the package tree list a package with the purpose `source` under **Sources: source code**, also if a `generates` relationship joins it to the product. It was under **Build** before.
+- In the graph you can connect a package to any element with `usesTool`, such as to a file that is the compiler. The page offered this type only for a `Tool` element before, which SPDX does not demand.
 - The dialog before the deletion of the `SpdxDocument` says how many entries of its import map go with it. These entries say where the elements outside of the document are. The page deleted them without a word before.
 - One version of the command writes the same bytes for a page on Linux, Windows, and macOS. Before, the pages of the three differed in the bytes that name the operating system in the compressed parts.
 - A page opens when the `security_percentile` of an EPSS assessment is an object. With some property names in that object, such as `toString`, the page did not open before.

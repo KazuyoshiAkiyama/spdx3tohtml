@@ -334,6 +334,7 @@ describe('connecting', () => {
     assert.ok(offered('file', 'MIT').types.includes('hasDeclaredLicense'));
     assert.ok(!offered('MIT', 'file').types.includes('hasDeclaredLicense'));
     assert.ok(offered('widget', 'pkg').types.includes('dependsOn'));
+    assert.ok(offered('pkg', 'file').types.includes('usesTool'));
   });
 
   it('creates nothing in View mode or for an illegal pair', () => {

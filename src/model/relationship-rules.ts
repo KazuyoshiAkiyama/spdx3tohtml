@@ -26,7 +26,6 @@ const NARROWED = new Map<string, RelationshipRule>([
   ...rules(['hasAddedFile', 'hasDeletedFile'], 'Element', 'software_File'),
   ...rules(['hasInput', 'hasOutput', 'hasHost'], 'build_Build', 'Element'),
   ...rules(['invokedBy'], 'Element', 'Agent'),
-  ...rules(['usesTool'], 'Element', 'Tool'),
   ...rules(['delegatedTo'], 'Agent', 'Relationship'),
   ...rules(['serializedInArtifact'], 'SpdxDocument', 'Artifact'),
 ]);
