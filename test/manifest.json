@@ -219,7 +219,7 @@
     "test/vex.test.ts": { "categories": ["vex"] },
     "test/view-option.test.ts": { "categories": ["export-and-shell", "page"] },
     "test/view.test.ts": { "categories": ["page"], "reads": ["src/**"] },
-    "test/vulnerabilities.test.ts": { "categories": ["vex", "model", "config"] }
+    "test/vulnerabilities.test.ts": { "categories": ["vex", "model", "config", "page"] }
   },
   "smoke": {
     "Build the command and the page": ["all"],

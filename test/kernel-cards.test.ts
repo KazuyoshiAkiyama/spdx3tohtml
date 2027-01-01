@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cardFacts, cardOf, cardsAbove, cardsNamed, cardsOf, change, childrenOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, nearestBelow, sectionsOf, topCards, wayDown, type Kernel } from '../src/kernel/index.ts';
+import { cardFacts, cardOf, cardsAbove, cardsNamed, cardsOf, change, childrenOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, nearestBelow, sectionsOf, tableView, topCards, wayDown, type Kernel } from '../src/kernel/index.ts';
 import { openText } from '../src/kernel/node.ts';
-import { tableView } from '../src/kernel/view.ts';
 
 type Item = Record<string, unknown> & { spdxId: string };
 const ALL = 1000;
@@ -579,6 +578,11 @@ describe('what recipes and Builds depend on', () => {
     const named = opened(...tools, recipe('m4-native', { software_packageVersion: '1.4' }), recipe('app-recipe'), joins('app-recipe', 'generates', 'app'), scoped('app-recipe', 'build', 'm4-native'));
     assert.deepEqual([named.cards(), named.card('m4-native').version, named.below('m4-native')], [bare.cards(), '1.4', ['gcc-cross']]);
     assert.deepEqual([named.parts('m4-native')['build'], named.parts('m4-native')['sources'], cardFacts(named.kernel).idleRecipes], [['m4-native', 'm4-native:do?'], ['m4.tar'], 0]);
+  });
+
+  it('is on the way to a card only if no other way leads there', () => {
+    const doc = opened(root('app'), installs('app'), packages('mid', 'lib'), build('app:do'), build('lib:do'), build('tool:do'), joins('app:do', 'hasOutput', 'app'), joins('lib:do', 'hasOutput', 'lib'), joins('app', 'dependsOn', 'mid'), joins('mid', 'dependsOn', 'lib'), joins('app:do', 'dependsOn', 'lib:do'), joins('lib:do', 'dependsOn', 'tool:do'));
+    assert.deepEqual([doc.way('lib'), doc.way('tool')], [['app', 'mid', 'lib'], ['app', 'mid', 'lib', 'tool']]);
   });
 
   it('joins no Build to one of two recipes with its name', () => {

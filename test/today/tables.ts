@@ -2,7 +2,7 @@ import { propertyCell, type Cell, type Chip } from '../../src/model/cell.ts';
 import { classAssignment, isKindOf, primaryType } from '../../src/model/classify.ts';
 import { elementId, endpoints, refIds, type SpdxDocument } from '../../src/model/document.ts';
 import { openText } from '../../src/kernel/node.ts';
-import { tableView } from '../../src/kernel/view.ts';
+import { tableView } from '../../src/kernel/index.ts';
 import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from '../../src/model/index.ts';
 import { str, type JsonObject } from '../../src/model/json.ts';
 import { otherOrder } from '../../src/model/tab-rules.ts';

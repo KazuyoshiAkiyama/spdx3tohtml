@@ -23,7 +23,7 @@ pub struct Tree {
     /// For each of `children`: is the dependency only for the build?
     for_build: Vec<bool>,
     pub roots: Vec<u32>,
-    /// The card above each one on the shortest way from a root, the card itself for a root, or NONE outside the tree.
+    /// The card above each one on the shortest way from a root, the card itself for a root, or NONE outside the tree. A way with a dependency only for the build is there if no other one is.
     pub above: Vec<u32>,
     /// Those of `children` that only a root contains.
     contents: Pairs,
@@ -259,15 +259,20 @@ impl Tree {
         for &root in &roots {
             above[root as usize] = root;
         }
-        let (mut queue, mut at) = (roots.clone(), 0);
-        while let Some(&card) = queue.get(at) {
-            for child in joined_to(&children, card) {
-                if above[child as usize] == NONE {
-                    above[child as usize] = card;
-                    queue.push(child);
+        let in_use = edges.iter().filter(|(_, (_, for_build))| !for_build);
+        let in_use = Pairs::from_iter(in_use.map(|(&pair, _)| pair));
+        let mut queue = roots.clone();
+        for children in [&in_use, &children] {
+            let mut at = 0;
+            while let Some(&card) = queue.get(at) {
+                for child in joined_to(children, card) {
+                    if above[child as usize] == NONE {
+                        above[child as usize] = card;
+                        queue.push(child);
+                    }
                 }
+                at += 1;
             }
-            at += 1;
         }
         Tree {
             children,
