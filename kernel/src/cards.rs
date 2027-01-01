@@ -200,14 +200,15 @@ impl Roles {
         }
         self.keep_dependencies(links);
     }
-    /// Gives a card to all that a package with a card depends on, and to its variants, also if it is a recipe or a source.
+    /// Gives a card to all that a package with a card depends on, to its variants, and to what it is a variant of, also if it is a recipe or a source.
     fn keep_dependencies(&mut self, links: &Links) {
         let mut needs: Pairs = links.dependencies().collect();
         needs.dedup();
         let mut open = self.nodes(Role::Main);
         while let Some(package) = open.pop() {
             let variants = seconds(&links.variants, package);
-            for other in seconds(&needs, package).chain(variants) {
+            let bases = seconds(&links.bases, package);
+            for other in seconds(&needs, package).chain(variants).chain(bases) {
                 if self.0[other as usize] != Some(Role::Main) {
                     self.set(other, Role::Main);
                     open.push(other);
@@ -228,13 +229,25 @@ impl Roles {
     }
 }
 
-/// The place in `names` of the name of a card, and the element that stands for it.
-fn name_card(members: &[Member], names: &[Cow<str>], ranks: &[u32], roles: &Roles) -> (u32, u32) {
+/// The place in `names` of the name of a card, and the element that stands for it. That is no variant of another package, unless all are.
+fn name_card(
+    members: &[Member],
+    names: &[Cow<str>],
+    ranks: &[u32],
+    roles: &Roles,
+    bases: &Pairs,
+) -> (u32, u32) {
     let of_section = |section| {
         members
             .iter()
             .filter(move |member| member.section == section)
     };
+    let installed: Vec<&Member> = of_section(INSTALLED).collect();
+    let is_base = |member: &&Member| seconds(bases, member.node).next().is_none();
+    let mut standing: Vec<&Member> = installed.iter().copied().filter(is_base).collect();
+    if standing.is_empty() {
+        standing.clone_from(&installed);
+    }
     let first = |members: &mut dyn Iterator<Item = &Member>| {
         let members = members.map(|member| (ranks[member.name as usize], member.node, member.name));
         members.min().map(|(_, node, name)| (name, node))
@@ -252,10 +265,10 @@ fn name_card(members: &[Member], names: &[Cow<str>], ranks: &[u32], roles: &Role
     let mut makers: Vec<&str> = makers.map(|&name| &*names[name as usize]).collect();
     makers.sort_unstable();
     let is_maker = |member: &&Member| makers.binary_search(&&*names[member.name as usize]).is_ok();
-    if let Some(same) = first(&mut of_section(INSTALLED).filter(is_maker)) {
+    if let Some(same) = first(&mut standing.iter().copied().filter(is_maker)) {
         return same;
     }
-    let shown = first(&mut of_section(INSTALLED)).expect("a card has a package");
+    let shown = first(&mut standing.iter().copied()).expect("a card has a package");
     let from = if of_recipes.is_empty() {
         of_builds
     } else {
@@ -263,7 +276,7 @@ fn name_card(members: &[Member], names: &[Cow<str>], ranks: &[u32], roles: &Role
     };
     let of_maker = from.into_iter().min_by_key(|&name| ranks[name as usize]);
     match of_maker {
-        Some(name) if of_section(INSTALLED).count() > 1 => (name, shown.1),
+        Some(name) if installed.len() > 1 => (name, shown.1),
         _ => shown,
     }
 }
@@ -377,9 +390,11 @@ impl Cards {
         }
         let (mut order, mut shown) = (Vec::new(), Vec::new());
         for of_card in members.chunk_by_mut(|a, b| a.card == b.card) {
-            let (name, node) = name_card(of_card, &names, &ranks, &roles);
+            let (name, node) = name_card(of_card, &names, &ranks, &roles, &links.bases);
             for member in &mut *of_card {
-                member.is_inferred = member.node != node && guessed[member.node as usize];
+                let is_joined =
+                    member.node == node || links.bases.binary_search(&(member.node, node)).is_ok();
+                member.is_inferred = !is_joined && guessed[member.node as usize];
             }
             order.push((ranks[name as usize], node, shown.len() as u32));
             shown.push(name);

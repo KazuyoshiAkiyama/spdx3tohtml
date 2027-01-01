@@ -57,8 +57,10 @@ pub struct Links {
     pub owners: Pairs,
     /// A package and a file of `owners` that it generates or contains.
     pub files: Pairs,
-    /// Two packages of which one is a variant of the other, in both orders.
+    /// A package and a variant of it.
     pub variants: Pairs,
+    /// A variant and the package that it is a variant of.
+    pub bases: Pairs,
     /// A package and one that contains it.
     pub holders: Pairs,
 }
@@ -119,7 +121,7 @@ impl Links {
                 }
                 "hasVariant" => {
                     let others = pairs_of(true).filter(|&(a, b)| package(a) && package(b));
-                    links.variants.extend(others);
+                    links.bases.extend(others);
                     (&mut links.variants, package, package, false)
                 }
                 _ => continue,
@@ -135,6 +137,7 @@ impl Links {
             &mut links.packaged,
             &mut links.whole,
             &mut links.variants,
+            &mut links.bases,
             &mut links.holders,
         ] {
             pairs.sort_unstable();

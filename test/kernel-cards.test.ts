@@ -522,6 +522,28 @@ describe('two variants of one package', () => {
     assert.deepEqual(doc.parts('ring')['installed'], ['upstream', 'source']);
   });
 
+  it('have the name and the version of the one that the other is a variant of, in each order of the document', () => {
+    const both = [packaged('source', undefined, { name: 'a-ring', software_packageVersion: 'build' }), packaged('upstream', undefined, { name: 'ring', software_packageVersion: '0.17.2' })];
+    const more = [packaged('copy', undefined, { name: 'a-copy' }), joins('upstream', 'hasVariant', 'source'), joins('source', 'hasVariant', 'copy')];
+    for (const items of [both, [...both].reverse()]) {
+      const doc = opened(...items, ...more);
+      assert.deepEqual([doc.cards(), doc.card('ring').version], [['ring'], '0.17.2']);
+    }
+    const cycle = opened(packages('a', 'b'), joins('a', 'hasVariant', 'b'), joins('b', 'hasVariant', 'a'));
+    assert.deepEqual(cycle.cards(), ['a']);
+  });
+
+  it('keep the name of the maker of several packages', () => {
+    const doc = opened(recipe('tool'), packages('tool-bin', 'upstream'), joins('tool', 'generates', 'tool-bin'), joins('upstream', 'hasVariant', 'tool-bin'));
+    assert.deepEqual([doc.cards(), doc.with('tool-bin')], [['tool'], 'upstream']);
+  });
+
+  it('are joined by the relationship, also if only a name joins the recipe of one of them', () => {
+    const named = { name: 'ring', software_packageVersion: '1' };
+    const doc = opened(packaged('source', undefined, named), packaged('r', 'specification', named), packages('upstream'), joins('upstream', 'hasVariant', 'source'));
+    assert.deepEqual([doc.parts('ring')['installed'], doc.parts('ring')['build'], doc.with('r')], [['source', 'upstream'], ['r?'], 'upstream']);
+  });
+
   it('also if one of them would have no card', () => {
     const doc = opened(packages('a', 'b', 'bad'), recipe('r'), joins('a', 'hasVariant', 'r'), joins('r', 'hasVariant', 'b'), joins('r', 'dependsOn', 'bad'));
     assert.deepEqual([doc.cards(), doc.below('a')], [['a', 'bad'], ['bad']]);
