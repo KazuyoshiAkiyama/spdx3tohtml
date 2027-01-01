@@ -10,7 +10,7 @@ describe('the scripts that drive a browser', () => {
   const scripts = readdirSync(repoPath('scripts'))
     .filter((name) => name.endsWith('.mjs'))
     .map((name) => join('scripts', name))
-    .filter((path) => readFileSync(repoPath(path), 'utf8').includes('chromium'));
+    .filter((path) => readFileSync(repoPath(path), 'utf8').includes('wait-for-render.mjs') || readFileSync(repoPath(path), 'utf8').includes('chromium'));
 
   it('hold no fixed-time wait', () => {
     assert.ok(scripts.includes(join('scripts', 'browser-smoke.mjs')), 'the search for browser scripts missed scripts/browser-smoke.mjs');

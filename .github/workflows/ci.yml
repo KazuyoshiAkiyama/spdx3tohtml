@@ -126,6 +126,33 @@ jobs:
       - name: A page with an adapter, which loads, cancels and saves, and reaches the listed server alone
         run: node scripts/adapter-smoke.mjs fixtures/small-package.spdx.json
 
+  other-browsers:
+    name: The page in ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            scripts/browser/package-lock.json
+      - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
+        run: rustup toolchain install --no-self-update
+        working-directory: kernel
+      - run: npm ci
+      - run: npm ci --prefix scripts/browser
+      - run: npx --prefix scripts/browser playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run build
+      - name: Table, graph, package tree, edit, and save
+        run: xvfb-run -a node scripts/other-browsers.mjs ${{ matrix.browser }}
+
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 30

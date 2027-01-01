@@ -83,7 +83,7 @@
     { "match": "test/support/**", "categories": ["export-and-shell"] },
     { "match": "scripts/fetch-samples.mjs", "categories": ["corpus"] },
     { "match": "scripts/browser/**", "categories": ["page", "release"] },
-    { "match": "scripts/{browser-smoke,adapter-smoke,wait-for-render,shoot-themes}.mjs", "categories": ["page"] },
+    { "match": "scripts/{browser-smoke,adapter-smoke,other-browsers,wait-for-render,shoot-themes}.mjs", "categories": ["page"] },
     { "match": "scripts/{generate-columns.mjs,columns-source.*}", "categories": ["config"] },
     { "match": "scripts/{generate-validator.mjs,validator-source.*}", "categories": ["validate", "vex", "config"] },
     { "match": "scripts/{model-cardinality.*,schema-facts.mjs,gen-yocto-like-sample.mjs,sample-parts.mjs}", "categories": ["model"] },
