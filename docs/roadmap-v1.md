@@ -542,7 +542,7 @@ These are the risks.
 
 ### Fuzz and fix
 
-**Status.** Done on 2027-01-01, after 0.17.0. 20,000 damaged documents and 250 seeds of random edits found no new defect. [Open question 40](#open-questions) set the amounts. `test/support/fuzz.ts` makes each damaged document from its seed, gives it to the command, and uses it as the page does. `npm test` runs the seeds 1 to 60 and the heavy tests those up to 1,000. This command runs all of them:
+**Status.** Done on 2027-01-01, after 0.17.0. The first 20,000 damaged documents found one defect, the percentile of an EPSS assessment as an object, which is fixed. After the fix, 40,000 damaged documents and 250 seeds of random edits found no defect. [Open question 40](#open-questions) set the amounts. `test/support/fuzz.ts` makes each damaged document from its seed, gives it to the command, and uses it as the page does. `npm test` runs the seeds 1 to 60 and the heavy tests those up to 1,000. This command runs all of them:
 
 ```sh
 FUZZ_SEEDS=1-20000 node scripts/tests.mjs test/fuzz.heavy.test.ts

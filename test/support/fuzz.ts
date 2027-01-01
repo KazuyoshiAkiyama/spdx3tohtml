@@ -12,11 +12,13 @@ import { loadAssets } from '../../src/assets.ts';
 import { fixture, repoPath } from '../fixture.ts';
 import { makeRandom, type Random } from '../random-edits.ts';
 import { runCli } from './cli.ts';
-import { answersOf } from './kernel-answers.ts';
+import type { Extra } from './expected.ts';
+import { answersOf, openKernel } from './kernel-answers.ts';
 
-const SEEDS = ['small-package.spdx.json', 'minimum-elements.spdx.json', 'incomplete-sample.spdx.json', 'zephyr-shape.spdx.json', 'vex/sbom.spdx.json', 'diff/after.spdx.json', 'corpus/synthetic/cycles.json', 'corpus/synthetic/hostile-strings.json', 'corpus/synthetic/duplicate-identifiers.json', 'vex/vendor.openvex.json'].map(fixture);
+const SEEDS = ['small-package.spdx.json', 'minimum-elements.spdx.json', 'incomplete-sample.spdx.json', 'zephyr-shape.spdx.json', 'vex/sbom.spdx.json', 'diff/after.spdx.json', 'corpus/synthetic/cycles.json', 'corpus/synthetic/hostile-strings.json', 'corpus/synthetic/duplicate-identifiers.json'].map(fixture);
+const VEX = ['vex/vendor.openvex.json', 'vex/distributor.openvex.json'].map(fixture);
 
-const KEYS = ['type', '@type', 'spdxId', '@id', '@graph', '@context', 'from', 'to', 'relationshipType', 'creationInfo', 'element', 'rootElement', 'import', 'verifiedUsing', 'externalIdentifier', 'name', 'software_packageUrl', 'software_copyrightText', 'security_assessedElement', '__proto__', 'constructor', 'toString', '', '5', 'statements'];
+const KEYS = ['type', '@type', 'spdxId', '@id', '@graph', '@context', 'from', 'to', 'relationshipType', 'creationInfo', 'element', 'rootElement', 'import', 'verifiedUsing', 'externalIdentifier', 'name', 'software_packageUrl', 'software_copyrightText', 'security_assessedElement', '__proto__', 'constructor', 'toString', '', '5', 'statements', 'vulnerability', 'products', 'subcomponents', 'identifiers', 'status', 'justification', 'timestamp'];
 const VALUES: unknown[] = [null, true, false, 0, -1, 1e308, 9007199254740993, 1.5, '', ' ', '\0', '\ud800', '日本語 😀', '<script>', '</script>', '<!--', '__proto__', 'constructor', 'contains', 'Relationship', 'software_Package', 'SpdxDocument', 'CreationInfo', '_:b0', 'pkg:npm/%', 'pkg:npm/a@1?x=%zz#', 'https://[', '2026-99-99T00:00:00Z', [], {}, [[]], [null], [{}], { type: 'software_Package' }, { '@value': 'x' }, { '@id': '_:b0' }];
 const PIECES = ['{', '}', '[', ']', ',', ':', '"', '\\', '\\u', '\\ud800', '\\u0000', '-', '1e999', 'null', '\ufeff', '\0', '/*', '//', "'", '{"a":1,"a":2}', '['.repeat(70), '{"x":'.repeat(70)];
 
@@ -37,10 +39,10 @@ function put(holder: Holder, key: string, value: unknown): void {
   Object.defineProperty(holder, key, { value, writable: true, enumerable: true, configurable: true });
 }
 
-function changeValues(text: string, random: Random): string {
+function changeValues(text: string, random: Random, most: number): string {
   const root: unknown = JSON.parse(text), all = holders(root);
   const ids = all.flatMap((holder) => elementId(holder as never) ?? []);
-  for (let left = 1 + random.int(6); left > 0; left -= 1) {
+  for (let left = 1 + random.int(most); left > 0; left -= 1) {
     const holder = random.pick(all)!, keys = Object.keys(holder), key = random.pick(keys);
     // A copy, because a value inside itself is no JSON.
     const copied = (): unknown => JSON.parse(JSON.stringify(random.pick(all)));
@@ -63,9 +65,11 @@ function changeText(text: string, random: Random): string {
 }
 
 export function damaged(seed: number): string {
-  const random = makeRandom(seed), text = random.pick(SEEDS)!, kind = random.next();
-  if (kind < 0.7) return changeValues(text, random);
-  return changeText(kind < 0.85 ? text : changeValues(text, random), random);
+  const random = makeRandom(seed), isVex = commandOf(seed).includes('--vex'), text = random.pick(isVex ? VEX : SEEDS)!, kind = random.next();
+  // The schema of OpenVEX refuses most files with several changes.
+  const change = (): string => changeValues(text, random, isVex ? 1 : 6);
+  if (kind < 0.7) return change();
+  return changeText(kind < 0.85 ? text : change(), random);
 }
 
 // Opens the document as the page does, and asks what the tables, the details, the graph, the validation and the export ask. Gives whether it opens.
@@ -107,23 +111,36 @@ export function useDocument(text: string, seed: number): boolean {
   return true;
 }
 
+const GOOD = fixture('vex/sbom.spdx.json');
 const COMMANDS: string[][] = [['damaged.json'], ['rehash', 'damaged.json'], ['good.json', '--diff', 'damaged.json'], ['damaged.json', '--diff', 'good.json'], ['good.json', '--vex', 'damaged.json']];
+
+function commandOf(seed: number): string[] {
+  return COMMANDS[seed % COMMANDS.length]!;
+}
+
+// Opens the page of --diff or --vex, whose second document the command only embeds or checks.
+async function usePair(text: string, extra: Extra): Promise<void> {
+  const answers = await openKernel(text, extra);
+  for (const tab of answers ? GRID_TABS : []) for (const row of answers!.rows(tab).slice(0, 20)) row.cells();
+}
 
 // For each seed, gives a damaged document to the command and to the page. A message names the seed.
 export async function fuzz(from: number, to: number): Promise<{ opened: number; refused: number }> {
   const assets = loadAssets(repoPath('dist')), cwd = tempDir('spdx3-fuzz-'), count = { opened: 0, refused: 0 };
-  writeFileSync(join(cwd, 'good.json'), SEEDS[0]!);
+  writeFileSync(join(cwd, 'good.json'), GOOD);
   try {
     for (let seed = from; seed <= to; seed += 1) {
-      const text = damaged(seed), command = COMMANDS[seed % COMMANDS.length]!;
+      const text = damaged(seed), command = commandOf(seed);
       try {
         writeFileSync(join(cwd, 'damaged.json'), text);
         const opens = useDocument(text, seed), { code, out, err } = await runCli([...command, '-o', '-'], assets, { cwd });
         assert.ok(code === 0 || code === 2, `exit code ${code}: ${err}`);
         if (!command.includes('--vex')) assert.equal(code === 0, opens, `exit code ${code}, and the page ${opens ? 'opens' : 'refuses'} it: ${err}`);
         assert.equal(out === '', code === 2);
+        if (code === 0 && command.includes('--vex')) await usePair(GOOD, { vex: [{ name: 'damaged.json', text }] });
+        if (code === 0 && command.includes('--diff')) await (command[0] === 'good.json' ? usePair(GOOD, { before: text }) : usePair(text, { before: GOOD }));
         assert.match(err, code === 2 ? /^(Warning: [^\n]+\n)*[^\n]+\n$/ : /^([^\n]+\n)*$/);
-        assert.doesNotMatch(err, /^\s+at |RangeError|TypeError|unreachable/m);
+        assert.doesNotMatch(err, /^\s+at |RangeError|TypeError|unreachable|spdx3tohtml stopped/m);
         count[opens ? 'opened' : 'refused'] += 1;
       } catch (error) {
         throw new Error(`seed ${seed}, ${command.join(' ')}: node scripts/tests.mjs test/fuzz.heavy.test.ts with FUZZ_SEEDS=${seed}-${seed}`, { cause: error });
@@ -132,5 +149,6 @@ export async function fuzz(from: number, to: number): Promise<{ opened: number; 
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+  assert.equal(count.opened + count.refused, to - from + 1, 'FUZZ_SEEDS is <first>-<last>');
   return count;
 }
