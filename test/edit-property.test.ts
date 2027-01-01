@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { confirmText } from '../src/app/delete-dialog.ts';
+import { editing, exportPieces, newCreationInfo, readFindings, removalOf } from '../src/kernel/index.ts';
+import { openText, runThrough } from '../src/kernel/node.ts';
 import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
-import { createElement, setProperty } from '../src/model/edit.ts';
+import { setProperty } from '../src/model/edit.ts';
 import { fixture } from './fixture.ts';
 import { EDITS } from './random-edits.ts';
 import { editProperty, FIRST, intendedOf, problems, runCase } from './support/edit-property.ts';
 import { validateDocument } from './support/validation.ts';
-import { deleteImpact } from './today/edit.ts';
 
 editProperty([1, 2], 'test/edit-property.test.ts');
 
@@ -51,13 +53,20 @@ it('edit property control: a value of the wrong type is a validation issue', () 
   assert.ok(problems({ base, intended: base, after, touched: new Set([id]), by: 'edit' }).some((line) => line.startsWith('invalid')));
 });
 
-it('edit property: an element created in a document without a CreationInfo is valid', { todo: 'createElement finds no CreationInfo to name, and the schema requires one' }, () => {
-  assert.deepEqual(validateDocument(createElement(parseDocument(fixture('corpus/synthetic/empty-graph.json')), { type: 'Person', name: 'Ann' })), []);
+it('a saved element that was created in a document without a CreationInfo is valid', () => {
+  const side = openText(fixture('corpus/synthetic/empty-graph.json'));
+  editing(side, runThrough(readFindings(side, []))).add('Person', 'Ann');
+  const { operations } = newCreationInfo(side, { now: new Date('2027-01-01T00:00:00Z'), version: '1' })!;
+  const saved = parseDocument(Buffer.concat([...exportPieces(side, operations)]).toString());
+  assert.ok(graphOf(saved).some((element) => element['name'] === 'Ann'));
+  assert.deepEqual(validateDocument(saved), []);
 });
 
-it('edit property: a delete of the SpdxDocument names the references that its import map covers', { todo: 'the delete dialog counts references to the deleted element only' }, () => {
+it('a delete of the SpdxDocument says that its import map goes', () => {
   const base = parseDocument(fixture('small-package.spdx.json'));
   const mapped = setProperty(base, graphOf(base).findIndex((obj) => obj['type'] === 'software_Package'), 'suppliedBy', 'https://example.org/outside');
   const at = graphOf(mapped).findIndex((obj) => obj['type'] === 'SpdxDocument');
-  assert.ok(deleteImpact(mapped, at).properties > 0);
+  const { impact } = removalOf(openText(JSON.stringify(mapped.root)), at);
+  assert.equal(impact.imports, 1);
+  assert.match(confirmText(impact, 'en'), /import map with 1 entries/);
 });

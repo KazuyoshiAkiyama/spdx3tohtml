@@ -146,7 +146,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
       page.afterDrawing(() => askRootElements(removed.withoutRootElement));
     };
     if (referrers.length > 0) page.afterDrawing(() => cascadeDialog.ask({ name, referrers, consequence: (lang) => consequenceText(impact, lang), total, answer: drawing(remove) }));
-    else if (impact.removed + impact.changed === 0) remove(false);
+    else if (impact.removed + impact.changed + impact.imports === 0) remove(false);
     else page.afterDrawing(() => confirmDialog.ask(deleteQuestion((lang) => text(lang, 'cascadeTitle', { name }), (lang) => confirmText(impact, lang), drawing(() => remove(false)))));
   }
 

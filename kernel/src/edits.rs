@@ -3,7 +3,7 @@
 use crate::argument::{Argument, words_of};
 use crate::ids::{id_of, references};
 use crate::state::with;
-use crate::tabs::{Property, Tabs, distinct};
+use crate::tabs::{Property, Tabs, distinct, items_of};
 use spdx3_rs::{Change, Key, LinkKey, Node, NodeId, Object, Text, Value, json_string};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write;
@@ -30,6 +30,8 @@ struct Cascade<'a> {
     changed: Vec<(u32, u32)>,
     /// The ids that no node has any more.
     gone: BTreeSet<Text<'a>>,
+    /// How many external identifiers the import maps of `removed` explain.
+    imports: usize,
     /// How many references to `gone` the properties of the other nodes have, as `references` of whole.rs gives them, without repeats in a property.
     references_left: usize,
 }
@@ -57,8 +59,8 @@ pub fn change_of(mut operations: Argument) -> Change {
 }
 
 impl Cascade<'_> {
-    /// DeleteImpact of src/model/edit.ts: how many relationships go and change, how many references stay, and how many collections lose a member.
-    fn impact(&self) -> [u32; 4] {
+    /// DeleteImpact of src/model/edit.ts: how many relationships go and change, how many references stay, how many collections lose a member, and how many entries of import maps go.
+    fn impact(&self) -> [u32; 5] {
         // The properties of a node come in a row.
         let (mut relationships, mut collections, mut lost) = (Vec::new(), Vec::new(), 0);
         for &(from, list) in &self.changed {
@@ -76,6 +78,7 @@ impl Cascade<'_> {
             relationships.len(),
             self.references_left - lost,
             collections.len(),
+            self.imports,
         ]
         .map(|count| count as u32)
     }
@@ -206,7 +209,11 @@ impl Tabs {
         holders.retain(|(from, _)| !removed.contains(from));
         changed.retain(|(from, _)| !removed.contains(from));
         changed.sort_unstable();
+        let imports = removed
+            .iter()
+            .map(|&node| items_of(self.node(node).object().get("import")).len());
         Cascade {
+            imports: imports.sum(),
             removed,
             named,
             changed,

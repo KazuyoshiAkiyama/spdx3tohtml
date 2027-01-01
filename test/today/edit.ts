@@ -43,7 +43,7 @@ interface DeleteResult {
 
 export function removeElementCascade(doc: SpdxDocument, index: number, withReferrers = false): DeleteResult {
   const graph = graphOf(doc);
-  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, referrers: 0, withoutRootElement: [] };
+  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0, imports: 0 }, referrers: 0, withoutRootElement: [] };
   const plan = planDelete(doc, index, withReferrers);
   const next: JsonObject[] = [];
   const withoutRootElement: number[] = [];
@@ -66,7 +66,7 @@ function isSharedId(found: { byId: ReadonlyMap<string, readonly number[]> }, id:
 
 function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): DeletePlan {
   const found = documentIndex(doc);
-  const plan: DeletePlan = { drop: new Set([index]), rewrite: new Map(), impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, named: new Map() };
+  const plan: DeletePlan = { drop: new Set([index]), rewrite: new Map(), impact: { removed: 0, changed: 0, properties: 0, listed: 0, imports: 0 }, named: new Map() };
   const cascaded: string[] = [];
   const queue = [index];
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
@@ -128,6 +128,7 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
     });
   }
   plan.impact.listed = trimmed.size;
+  for (const position of plan.drop) { plan.impact.imports += [found.graph[position]?.['import'] ?? []].flat().length; }
   return plan;
 }
 

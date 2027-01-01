@@ -83,6 +83,8 @@ export interface DeleteImpact {
   changed: number;
   properties: number;
   listed: number;
+  // The entries of import maps, which say where elements outside of the document are.
+  imports: number;
 }
 
 interface ElementInput {

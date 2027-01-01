@@ -219,6 +219,7 @@ export function consequenceText(impact: DeleteImpact, lang: Lang): string {
   const parts: string[] = [];
   if (impact.removed + impact.changed > 0) parts.push(text(lang, 'deleteConsequence', { removed: impact.removed, changed: impact.changed }));
   if (impact.listed > 0) parts.push(text(lang, 'listsTrim', { listed: impact.listed }));
+  if (impact.imports > 0) parts.push(text(lang, 'importsGo', { imports: impact.imports }));
   return parts.join(' ');
 }
 

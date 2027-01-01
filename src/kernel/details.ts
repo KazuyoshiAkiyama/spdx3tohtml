@@ -62,8 +62,8 @@ export function popupOf(side: Kernel, node: number): PopupModel {
 
 // `Cascade::impact` of kernel/src/edits.rs.
 export function impactIn(words: Uint32Array): DeleteImpact {
-  const [removed, changed, properties, listed] = words as unknown as [number, number, number, number];
-  return { removed, changed, properties, listed };
+  const [removed, changed, properties, listed, imports] = words as unknown as [number, number, number, number, number];
+  return { removed, changed, properties, listed, imports };
 }
 
 // deleteImpact of src/model/edit.ts.

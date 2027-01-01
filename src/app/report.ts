@@ -30,10 +30,11 @@ export function reportText(report: Report | null, lang: Lang): string {
   if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });
   if (report.kind === 'rooted') return text(lang, 'rooted', { name: report.name, count: report.count });
   const parts = [text(lang, 'deleted', { name: report.name })];
-  const { removed, changed, properties, listed } = report.impact;
+  const { removed, changed, properties, listed, imports } = report.impact;
   if (report.referrers > 0) parts.push(text(lang, 'deletedReferrers', { referrers: report.referrers }));
   if (removed + changed > 0) parts.push(text(lang, 'deletedCascade', { removed, changed }));
   if (listed > 0) parts.push(text(lang, 'listsTrimmed', { listed }));
+  if (imports > 0) parts.push(text(lang, 'importsGone', { imports }));
   if (properties > 0) parts.push(text(lang, 'propertiesRemain', { properties }));
   if (report.withoutRootElement > 0) parts.push(text(lang, 'deletedWithoutRootElement', { withoutRootElement: report.withoutRootElement }));
   return parts.join(' ');
