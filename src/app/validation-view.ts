@@ -1,8 +1,9 @@
 import type { ValidateFunction } from 'ajv';
 import { findingsInChunks, type Findings, type ValidationIssue, type ValidationSource } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
+import type { Hint } from '../model/hints.ts';
 import type { Lang } from '../html/page.ts';
-import { text } from './i18n.ts';
+import { text, type CopyKey } from './i18n.ts';
 import { button, el } from './dom.ts';
 
 type Validation =
@@ -107,7 +108,7 @@ function renderValidation(
   section.setAttribute('aria-busy', String(validation.kind === 'pending'));
   status.className = validation.kind === 'done' ? 'sr-only' : '';
   const said = validation.kind === 'done'
-    ? text(lang, 'validationDone', { schema: validation.issues.length, model: validation.modelIssues.length })
+    ? text(lang, 'validationDone', { schema: validation.issues.length, model: validation.modelIssues.length, hints: validation.hints.length })
     : text(lang, validation.kind === 'pending' ? 'validating' : 'validationFailed');
   if (status.textContent !== said) status.textContent = said;
   if (validation.kind !== 'done') return;
@@ -140,7 +141,14 @@ function renderValidation(
     role: 'model-issue',
     place: issue,
   })));
+  issueList('hints', text(lang, 'hints'), text(lang, 'hintsNone'), validation.hints.map((hint) => ({
+    label: text(lang, HINT_TEXT[hint.kind], { id: hint.id ?? `@graph/${hint.graphIndex}`, cls: hint.cls, type: hint.relationshipType }),
+    role: 'hint',
+    place: hint,
+  })));
 }
+
+const HINT_TEXT: Record<Hint['kind'], CopyKey> = { vex: 'hintVex', license: 'hintLicense', self: 'hintSelf', none: 'hintNone' };
 
 function modelIssueText(lang: Lang, issue: ModelIssue): string {
   const vars = { cls: issue.cls, id: issue.id ?? `@graph/${issue.graphIndex}`, key: issue.key, count: issue.count, min: issue.minCount, max: issue.maxCount ?? '' };

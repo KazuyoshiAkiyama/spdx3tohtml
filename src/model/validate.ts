@@ -2,6 +2,7 @@ import type { ErrorObject, ValidateFunction } from 'ajv';
 import type { JsonObject } from './json.ts';
 import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
 import { modelIssuesOf, type ModelIssue } from './conformance.ts';
+import { hintFinder, type Hint } from './hints.ts';
 
 export interface ValidationIssue {
   instancePath: string;
@@ -14,6 +15,7 @@ export interface ValidationIssue {
 export interface Findings {
   issues: readonly ValidationIssue[];
   modelIssues: readonly ModelIssue[];
+  hints: readonly Hint[];
 }
 
 // The document as the validation reads it. Another root object stands for another state of the document.
@@ -35,6 +37,7 @@ export function* findingsInChunks({ root, members }: ValidationSource, chunk: nu
   const inGraph: ValidationIssue[] = [];
   const atRoot: ValidationIssue[] = [];
   const modelIssues: ModelIssue[] = [];
+  const hints = hintFinder();
   let from = 0;
   for (const part of members(chunk)) {
     const errors = validateSpdx({ ...root, '@graph': part }) ? [] : validateSpdx.errors ?? [];
@@ -48,11 +51,12 @@ export function* findingsInChunks({ root, members }: ValidationSource, chunk: nu
       else if (!specific.has(issue.graphIndex) || !isWrapperError(issue)) inGraph.push(issue);
     }
     for (const issue of modelIssuesOf(part, from)) modelIssues.push(issue);
+    hints.read(part, from);
     from += part.length;
     yield;
   }
   const ofRoot = inGraph.length === 0 ? atRoot : atRoot.filter((issue) => !isWrapperError(issue) && !isRepeatedGraphError(issue));
-  const findings = { issues: unique([...inGraph, ...ofRoot]), modelIssues };
+  const findings = { issues: unique([...inGraph, ...ofRoot]), modelIssues, hints: hints.found() };
   findingsByRoot.set(root, findings);
   return findings;
 }

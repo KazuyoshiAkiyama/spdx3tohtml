@@ -119,7 +119,7 @@ export function answersOf(first: SpdxDocument, extra: Extra = {}): Today {
       expansion: { counts: new Map(Object.entries(expanded).map(([node, count]) => [`n${node}`, count])), pinned: new Set(pinned.map((at) => `n${at}`)) },
     }),
     ancestors: (node, scope) => ancestorsOf(scopeDepth(state().doc, scope, 'simplified'), node),
-    issues: () => ({ issues: validateDocument(state().doc), modelIssues: checkModelConformance(state().doc) }),
+    issues: () => ({ issues: validateDocument(state().doc), modelIssues: checkModelConformance(state().doc), hints: [] }),
     unmatchedProducts() {
       const unmatched = unmatchedProducts(vex);
       for (const obj of graphOf(state().doc)) unmatched.add(obj);

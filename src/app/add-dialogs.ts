@@ -1,5 +1,6 @@
-import { EditError, type AssignmentRequest, type RelationshipEnd } from '../model/edit.ts';
-import { isReadOnlyClass } from '../model/classify.ts';
+import { EditError, type AssignmentRequest, type RelationshipEnd, type RelationshipInput } from '../model/edit.ts';
+import { relationshipRule } from '../model/relationship-rules.ts';
+import { isKindOf, isReadOnlyClass } from '../model/classify.ts';
 import { relationshipTypeValues } from '../model/validate.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
@@ -8,6 +9,8 @@ import { PALETTE_CLASSES } from '../model/catalog.ts';
 import { folded, needleOf } from '../model/query.ts';
 
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
+// The values of LifecycleScopeType.
+const SCOPES = ['design', 'development', 'build', 'test', 'runtime', 'other'];
 
 type DialogFailure = EditError['failure'] | 'cannot-create' | 'cannot-add';
 
@@ -173,7 +176,7 @@ export function buildRelationshipDialog(
   owner: Document,
   lang: () => Lang,
   allow: () => boolean,
-  onCreate: (from: string, to: string[], relationshipType: string) => void,
+  onCreate: (input: RelationshipInput) => void,
 ): { dialog: HTMLDialogElement; open(ends: readonly RelationshipEnd[]): void; apply(): void } {
   const dialog = el(owner, 'dialog', { dataRole: 'relationship-dialog' });
   const heading = el(owner, 'h2');
@@ -191,6 +194,23 @@ export function buildRelationshipDialog(
   to.dataset['role'] = 'relationship-to';
   const relationshipLabel = el(owner, 'label');
   const relationshipType = relationshipTypeSelect(owner, 'relationship-type');
+  const scopeLabel = el(owner, 'label'), scope = el(owner, 'select', { dataRole: 'relationship-scope' }), noScope = el(owner, 'option');
+  scope.append(noScope, ...SCOPES.map((value) => {
+    const option = el(owner, 'option', { text: value });
+    option.value = value;
+    return option;
+  }));
+  const unexpected = el(owner, 'p', { className: 'warn', dataRole: 'relationship-unexpected' });
+  unexpected.setAttribute('role', 'status');
+  let typeOf = new Map<string, string>();
+  const chosenType = (): string => selectedOption(relationshipType)?.value ?? '';
+  const warn = (): void => {
+    const rule = relationshipRule(chosenType()), ends = selectedValues(from), targets = selectedValues(to);
+    const differs = (ids: readonly string[], cls: string): boolean => cls !== 'Element' && ids.some((id) => !isKindOf(typeOf.get(id) ?? '', cls));
+    const isSelf = targets.some((id) => ends.includes(id));
+    unexpected.textContent = isSelf ? text(lang(), 'relationshipSelf')
+      : differs(ends, rule.from) || differs(targets, rule.to) ? text(lang(), 'relationshipUnexpected', { type: chosenType(), ...rule }) : '';
+  };
   const { error, showError, retranslateError } = failureLine(owner, lang);
   const menu = el(owner, 'menu');
   const cancel = button(owner, '', 'action');
@@ -200,14 +220,19 @@ export function buildRelationshipDialog(
   const fill = (): void => {
     fillIdSelect(from, candidates, search.value, lang());
     fillIdSelect(to, candidates, search.value, lang());
+    warn();
   };
   search.addEventListener('input', () => fill());
+  for (const control of [from, to, relationshipType]) control.addEventListener('change', warn);
   cancel.addEventListener('click', () => dialog.close());
   create.addEventListener('click', () => {
     if (!allow()) return;
-    const targets = selectedValues(to);
+    const chosenScope = selectedOption(scope)?.value ?? '';
     try {
-      onCreate(selectedValues(from)[0] ?? '', targets, relationshipType.value);
+      onCreate({
+        from: selectedValues(from)[0] ?? '', to: selectedValues(to), relationshipType: chosenType(),
+        ...(chosenScope !== '' && { type: 'LifecycleScopedRelationship', scope: chosenScope }),
+      });
       showError(null);
       dialog.close();
     } catch (caught) {
@@ -216,18 +241,24 @@ export function buildRelationshipDialog(
   });
   dialog.addEventListener('close', () => showError(null));
   menu.append(cancel, create);
-  for (const [label, control] of [[fromLabel, from], [toLabel, to], [relationshipLabel, relationshipType]] as const) nameBy(label, control);
-  dialog.append(heading, search, fromLabel, from, toLabel, to, relationshipLabel, relationshipType, error, menu);
+  for (const [label, control] of [[fromLabel, from], [toLabel, to], [relationshipLabel, relationshipType], [scopeLabel, scope]] as const) nameBy(label, control);
+  dialog.append(heading, search, fromLabel, from, toLabel, to, relationshipLabel, relationshipType, scopeLabel, scope, unexpected, error, menu);
 
   return {
     dialog,
     open(ends) {
       candidates = idCandidates(ends);
+      typeOf = new Map(ends.map(({ id, type }) => [id, type]));
+      noScope.selected = true;
       fill();
       dialog.showModal();
     },
     apply() {
       heading.textContent = text(lang(), 'openRelationship');
+      scopeLabel.textContent = text(lang(), 'relationshipScope');
+      noScope.textContent = text(lang(), 'relationshipNoScope');
+      noScope.value = '';
+      warn();
       search.placeholder = text(lang(), 'bulkTargetSearch');
       search.setAttribute('aria-label', text(lang(), 'bulkTargetSearch'));
       fromLabel.textContent = text(lang(), 'relationshipFrom');

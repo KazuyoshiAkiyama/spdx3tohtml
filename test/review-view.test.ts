@@ -346,6 +346,31 @@ describe('create relationship dialog', () => {
     const created = graphOf(page.mounted.getDocument()).at(-1);
     assert.deepEqual([created?.['from'], created?.['to'], created?.['relationshipType'], created?.['creationInfo']], ['urn:a', ['urn:b'], 'dependsOn', '_:info']);
   });
+  it('gives the relationship a scope, and says if the ends are unusual for its type', () => {
+    const page = open(documentOf([INFO, { type: 'software_Package', spdxId: 'urn:a', name: 'alpha', creationInfo: '_:info' }, { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT', creationInfo: '_:info' }]));
+    const select = (role: string): HTMLSelectElement => find<HTMLSelectElement>(page.root, `select[data-role="relationship-${role}"]`), said = (): string => find(page.root, '[data-role="relationship-unexpected"]').textContent ?? '';
+    const choose = (role: string, value: string): void => {
+      for (const option of [...select(role).options].filter(({ selected }) => selected)) option.selected = false;
+      pick(select(role), value);
+      select(role).dispatchEvent(event(page.document, 'change'));
+    };
+    click(page, 'button[data-role="open-relationship"]');
+    choose('from', 'urn:mit');
+    choose('to', 'urn:a');
+    assert.equal(said(), '');
+    choose('type', 'hasDeclaredLicense');
+    assert.match(said(), /hasDeclaredLicense usually goes from software_SoftwareArtifact to simplelicensing_AnyLicenseInfo/);
+    choose('from', 'urn:a');
+    assert.match(said(), /from an element to itself/);
+    choose('to', 'urn:mit');
+    assert.equal(said(), '');
+    choose('scope', 'test');
+    click(page, 'button[data-role="create-relationship"]');
+    const created = graphOf(page.mounted.getDocument()).at(-1);
+    assert.deepEqual([created?.['type'], created?.['scope'], created?.['relationshipType']], ['LifecycleScopedRelationship', 'test', 'hasDeclaredLicense']);
+    click(page, 'button[data-role="open-relationship"]');
+    assert.equal(select('scope').options[0]!.selected, true);
+  });
   it('stops at 300 candidates, says how many more match, and keeps a selected one beyond the limit', () => {
     const packages = Array.from({ length: 450 }, (_, n) => ({ type: 'software_Package', spdxId: `urn:p:${n}`, name: `pkg ${n}`, creationInfo: '_:info' }));
     const page = open(documentOf([INFO, ...packages, { type: 'software_File', spdxId: 'urn:last', name: 'zeta', creationInfo: '_:info' }]));

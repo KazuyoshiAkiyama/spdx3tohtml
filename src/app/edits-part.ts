@@ -66,7 +66,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
   }
 
   const elementDialog = buildElementDialog(document, () => classesOf(side).classes.filter((type) => type !== ''), lang, allowEdit, drawing(createTyped));
-  const relationshipDialog = buildRelationshipDialog(document, lang, allowEdit, drawing((from, to, relationshipType) => createInView(() => edits.relate({ from, to, relationshipType }), 'none')));
+  const relationshipDialog = buildRelationshipDialog(document, lang, allowEdit, drawing((input) => createInView(() => edits.relate(input), 'none')));
   const bulkDialog = buildBulkDialog(document, lang, allowEdit, drawing((request) => {
     const result = state.edit(() => edits.assign({ ...request, selected: state.view().picked }), ({ created }) => created > 0);
     if (result) page.report({ kind: 'bulk', ...result });

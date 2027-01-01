@@ -129,6 +129,8 @@ export interface RelationshipInput {
   to: string[];
   relationshipType: string;
   type?: string;
+  // Of a LifecycleScopedRelationship.
+  scope?: string;
 }
 
 export function createRelationship(
@@ -164,6 +166,7 @@ export function relationshipObject(
     const value = required[key];
     if (value !== undefined) obj[key] = value;
   }
+  if (input.scope !== undefined) obj['scope'] = input.scope;
   if (info !== undefined) obj['creationInfo'] = cloneJson(info);
   return obj;
 }
