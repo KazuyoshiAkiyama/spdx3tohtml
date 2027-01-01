@@ -128,7 +128,10 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
     });
   }
   plan.impact.listed = trimmed.size;
-  for (const position of plan.drop) { plan.impact.imports += [found.graph[position]?.['import'] ?? []].flat().length; }
+  for (const position of plan.drop) {
+    const element = found.graph[position];
+    if (element && primaryType(element) === 'SpdxDocument') plan.impact.imports += [element['import']].flat().filter((entry) => typeof entry === 'object' && entry !== null && !Array.isArray(entry)).length;
+  }
   return plan;
 }
 

@@ -211,9 +211,11 @@ impl Tabs {
         changed.sort_unstable();
         let imports = removed
             .iter()
-            .map(|&node| items_of(self.node(node).object().get("import")).len());
+            .filter(|&&node| self.kind(node).is("SpdxDocument"))
+            .flat_map(|&node| items_of(self.node(node).object().get("import")))
+            .filter(|item| matches!(item, Value::Object(_)));
         Cascade {
-            imports: imports.sum(),
+            imports: imports.count(),
             removed,
             named,
             changed,

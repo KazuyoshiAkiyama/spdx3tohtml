@@ -68,5 +68,10 @@ it('a delete of the SpdxDocument says that its import map goes', () => {
   const at = graphOf(mapped).findIndex((obj) => obj['type'] === 'SpdxDocument');
   const { impact } = removalOf(openText(JSON.stringify(mapped.root)), at);
   assert.equal(impact.imports, 1);
-  assert.match(confirmText(impact, 'en'), /import map with 1 entries/);
+  assert.match(confirmText(impact, 'en'), /import map.* Entries: 1\./);
+});
+
+it('a delete counts no import that is not an entry of an import map', () => {
+  const importsOf = (element: object): number => removalOf(openText(JSON.stringify({ '@graph': [{ spdxId: 'urn:a', ...element }] })), 0).impact.imports;
+  assert.deepEqual([{ type: 'SpdxDocument', import: null }, { type: 'SpdxDocument', import: ['_:map'] }, { type: 'software_Package', import: [{ type: 'ExternalMap' }] }, { type: 'SpdxDocument', import: [{ type: 'ExternalMap' }, { type: 'ExternalMap' }] }].map(importsOf), [0, 0, 0, 2]);
 });
