@@ -49,11 +49,11 @@ pub struct Links {
     pub inputs: Pairs,
     /// A package and what it was packaged from.
     pub packaged: Pairs,
-    /// What packages need, also through their files, and what Builds need of other Builds.
+    /// What packages and Builds need, also through files.
     pub needs: Vec<Need>,
     /// A package or a Build and one that it depends on as a whole.
     pub whole: Pairs,
-    /// An element and one that it depends on, if one of them is no package. What generates a file is in `owners`.
+    /// An element and one that it depends on, if one of them is neither a package nor a Build. What generates a file is in `owners`.
     pub in_files: Pairs,
     /// A file that depends on something or is depended on, and its packages, by `Links::owners_of`.
     pub owners: Pairs,
@@ -97,13 +97,15 @@ impl Links {
                     .filter(|&(from, to)| !is_input || dataset(from) && dataset(to));
                 for (from, to) in pairs {
                     let need = (from, to, relationship);
-                    if [package, build].iter().any(|is| is(from) && is(to)) {
+                    if [from, to].iter().all(|&end| package(end) || build(end)) {
                         if !is_generation {
                             links.whole.push((from, to));
                             links.needs.push(need);
                         }
                     } else if is_generation && package(to) {
                         files.generated.push(need);
+                    } else if is_generation && build(to) {
+                        links.in_files.push((from, to));
                     } else {
                         files.links.push(need);
                     }
@@ -150,7 +152,7 @@ impl Links {
             pairs.sort_unstable();
             pairs.dedup();
         }
-        links.add_files(files, is_package);
+        links.add_files(files, is_package, build);
         for pairs in [&mut links.in_files, &mut links.owners, &mut links.files] {
             pairs.sort_unstable();
             pairs.dedup();
@@ -160,7 +162,7 @@ impl Links {
         links
     }
 
-    fn add_files(&mut self, mut files: Files, is_package: &[bool]) {
+    fn add_files(&mut self, mut files: Files, is_package: &[bool], is_build: &dyn Fn(u32) -> bool) {
         files.generated.sort_unstable();
         let makers: Pairs = files
             .generated
@@ -170,7 +172,7 @@ impl Links {
         let is_package = |node: u32| is_package[node as usize];
         let ends = files.links.iter().flat_map(|&(from, to, _)| [from, to]);
         let ends = ends.chain(makers.iter().map(|&(file, _)| file));
-        let wanted = BTreeSet::from_iter(ends.filter(|&end| !is_package(end)));
+        let wanted = BTreeSet::from_iter(ends.filter(|&end| !is_package(end) && !is_build(end)));
         let mut holders = packages_around(&files.holders, &wanted, &is_package);
         for &file in &wanted {
             let around = joined_to(&holders, file);
@@ -185,7 +187,7 @@ impl Links {
             self.files.extend(packages.map(|&package| (package, file)));
         }
         holders.retain(|pair| makers.binary_search(pair).is_err());
-        let owners = |node: u32| match is_package(node) {
+        let owners = |node: u32| match is_package(node) || is_build(node) {
             true => vec![node],
             false => joined_to(&self.owners, node),
         };
@@ -217,11 +219,8 @@ impl Links {
             add(needing, needed, relationship);
         }
         self.needs.extend(needs);
-        self.in_files = files
-            .links
-            .iter()
-            .map(|&(from, to, _)| (from, to))
-            .collect();
+        self.in_files
+            .extend(files.links.iter().map(|&(from, to, _)| (from, to)));
     }
 
     /// The packages that own a file with makers: a package around it that the same maker generates, which shares a card with the maker, or else the maker.

@@ -585,6 +585,13 @@ describe('what recipes and Builds depend on', () => {
     assert.deepEqual([doc.way('lib'), doc.way('tool')], [['app', 'mid', 'lib'], ['app', 'mid', 'lib', 'tool']]);
   });
 
+  it('can be between a Build and a package, a file or a recipe', () => {
+    const doc = opened(root('app'), installs('app'), packages('tool', 'lib'), file('lib/a.h'), build('app:do'), build('gen:do'), recipe('gen'), joins('app:do', 'hasOutput', 'app'), joins('lib', 'contains', 'lib/a.h'),
+      joins('app:do', 'hasPrerequisite', 'tool'), joins('app:do', 'dependsOn', 'lib/a.h'), joins('tool', 'dependsOn', 'gen:do'));
+    assert.deepEqual(doc.below('app').sort(), ['lib', 'tool']);
+    assert.deepEqual(doc.below('tool'), ['gen']);
+  });
+
   it('joins no Build to one of two recipes with its name', () => {
     const doc = opened(image, build('app:do'), build('m4:do'), joins('app:do', 'hasOutput', 'app'), joins('app:do', 'dependsOn', 'm4:do'), recipe('r1', { name: 'm4' }), recipe('r2', { name: 'm4' }));
     assert.deepEqual([doc.with('m4:do'), cardFacts(doc.kernel).idleRecipes], ['m4:do', 2]);
