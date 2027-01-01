@@ -860,6 +860,17 @@ describe('the colors of the vulnerabilities', () => {
     assert.match(page.find('[data-role="card-vulnerability"]').textContent!, /^CVE-1 affectedsrc · Sources/);
   });
 
+  it('of a file are on the cards of the packages that generate it, or else of those that contain it, with the name of the file', () => {
+    const file = (id: string): Item => ({ type: 'software_File', spdxId: `urn:${id}`, name: id });
+    const graph = [packaged('image'), packaged('lib'), packaged('tool'), file('lib.a'), file('tool.bin'), file('loose'), joins('image', 'dependsOn', 'lib', 'tool'), joins('image', 'contains', 'tool.bin'), joins('lib', 'contains', 'lib.a'), joins('tool', 'generates', 'tool.bin'),
+      ...['CVE-1', 'CVE-2', 'CVE-3'].map(flaw), says('Affected', 'CVE-1', 'affects', 'lib.a'), says('Fixed', 'CVE-2', 'fixedIn', 'tool.bin'), says('Affected', 'CVE-3', 'affects', 'loose')];
+    const page = open(documentOf(graph, 'image'));
+    assert.deepEqual(impacts(page), { image: undefined, lib: 'affected', tool: 'fixed' });
+    assert.match(page.find('[data-role="impacts-outside"]').textContent!, /: 1$/);
+    page.choose('lib');
+    assert.match(page.find('[data-role="card-vulnerability"]').textContent!, /^CVE-1 affectedlib\.a/);
+  });
+
   it('count a vulnerability of several packages of a card once', () => {
     const page = open(documentOf([...GRAPH, flaw('CVE-1'), flaw('CVE-2'), says('Affected', 'CVE-1', 'affects', 'ssl'), says('Affected', 'CVE-1', 'affects', 'libssl3'), says('Affected', 'CVE-2', 'affects', 'ssl')], 'image'));
     assert.match(page.row('ssl').textContent!, /affected 2$/);

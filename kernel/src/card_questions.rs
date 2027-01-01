@@ -6,7 +6,7 @@ use crate::cards::{Cards, Member, SECTIONS};
 use crate::packages::Seen;
 use crate::pairs::{NONE, Pairs, joined_to, walk};
 use crate::spelling::Spellings;
-use crate::tabs::{Property, Tabs};
+use crate::tabs::{FILES, Property, Tabs, distinct};
 use spdx3_rs::{LinkKey, json_string};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -212,7 +212,7 @@ impl Cards {
         format!("{{{}}}", sections.collect::<Vec<_>>().join(","))
     }
 
-    /// For each node the cards that it is on.
+    /// For each node the cards that it is on. A file is on those of the packages that generate it, or else of those that contain it.
     pub fn cards_with(&self, tabs: &Tabs, nodes: &[u8]) -> String {
         let own = (0..).zip(self.card_of.iter().copied());
         let own = own.filter(|&(_, card)| card != NONE);
@@ -221,8 +221,16 @@ impl Cards {
         places.sort_unstable();
         places.dedup();
         let found = words_of(nodes).into_iter().map(|node| {
-            let node = tabs.document.node(node.into());
-            node.map_or(Vec::new(), |node| joined_to(&places, tabs.first(node)))
+            let Some(node) = tabs.document.node(node.into()) else {
+                return Vec::new();
+            };
+            let node = tabs.first(node);
+            let on = joined_to(&places, node);
+            if !on.is_empty() || tabs.kind(node).tab != FILES {
+                return on;
+            }
+            let packages = tabs.contents.packages(node).into_iter();
+            distinct(packages.flat_map(|package| joined_to(&places, package)))
         });
         format!("{:?}", Vec::from_iter(found))
     }

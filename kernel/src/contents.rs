@@ -24,6 +24,14 @@ impl Contents {
     pub fn is_owned(&self, file: u32) -> bool {
         self.owners(file).next().is_some()
     }
+    /// The packages that generate a file, or else its other owners.
+    pub fn packages(&self, file: u32) -> Vec<u32> {
+        let made = Vec::from_iter(seconds(&self.makers, file));
+        match made.is_empty() {
+            true => self.owners(file).collect(),
+            false => made,
+        }
+    }
     /// The packages that generate a file, and then those that hold it, or else the collections that hold it.
     pub fn owners(&self, file: u32) -> impl Iterator<Item = u32> {
         let first = self.first_owner[file as usize].checked_sub(1);
