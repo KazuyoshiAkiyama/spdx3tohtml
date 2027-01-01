@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { load } from 'js-yaml';
 import { changesOf, kindOf, notAllowed, shippedNames, whyHeld, withRelease } from '../scripts/dependency-update.mjs';
 import { summaryOf } from '../scripts/update-summary.mjs';
@@ -292,7 +293,19 @@ describe('.github/workflows/dependency-update.yml', () => {
     const before = (name: string): string[] => needs[name]!.flatMap((job) => [job, ...before(job)]);
     assert.deepEqual([...new Set(before('release'))].sort(), ['plan', 'publish', 'rescan', 'test', 'watch']);
     for (const name of ['test', 'rescan', 'publish']) assert.doesNotMatch(workflow.jobs[name]!.if ?? '', /always|cancelled|failure/, 'runs only after success');
-    assert.match(workflow.jobs.triage!.if ?? '', /findings == 'true'\s+&& \(needs\.plan\.outputs\.unfixed == 'true'/);
+    assert.match(JSON.stringify(workflow.jobs.rescan!.steps), /dependency-update\.mjs rescan/);
+  });
+
+  it('asks the model only for a vulnerability that stays or whose update was stopped', () => {
+    const condition = (workflow.jobs.triage!.if ?? '').replace(/needs\.\*\.result/g, 'results').replace(/needs\.(\w+)\.outputs\.(\w+)/g, '(outputs.$2 ?? "")').replace('cancelled()', 'false');
+    const asks = (outputs: Record<string, string>, ...results: string[]) => runInNewContext(condition, { outputs: { findings: 'true', unfixed: 'false', ...outputs }, results, contains: (list: string[], item: string) => list.includes(item) });
+    assert.equal(asks({ commit: 'a' }, 'success'), false, 'all is fixed');
+    assert.equal(asks({ findings: 'false' }, 'failure'), false);
+    assert.equal(asks({ unfixed: 'true' }, 'skipped'), true);
+    assert.equal(asks({}, 'failure', 'skipped'), true);
+    assert.equal(asks({ commit: 'a', reverted: 'true' }, 'failure'), true);
+    assert.equal(asks({ commit: 'a' }, 'failure'), false, 'the fix is on main');
+    assert.match(condition, /^!false &&/, 'also runs after a skipped or failed job');
   });
 
   it('fails with the title of the summary as the name of a job', () => {
