@@ -1,20 +1,22 @@
 //! What the package view asks about the cards, answered in JSON.
 
-use crate::card_tree::Card;
+use crate::argument::words_of;
+use crate::card_tree::{Card, walk};
 use crate::cards::{Cards, INSTALLED, Member, SECTIONS};
 use crate::ids::referrers;
 use crate::links::DEPENDENCIES;
 use crate::packages::Seen;
-use crate::pairs::{NONE, joined_to};
+use crate::pairs::{NONE, Pairs, joined_to};
 use crate::spelling::Spellings;
 use crate::tabs::{End, Property, Tabs, nodes_of};
 use spdx3_rs::{LinkKey, json_string};
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub struct Step {
-    pub place: u32,
+struct Step {
+    place: u32,
     /// The index of the step that led here.
-    pub before: usize,
+    before: usize,
 }
 
 impl Cards {
@@ -92,7 +94,7 @@ impl Cards {
         }
     }
 
-    pub fn nearest_first_until(&self, start: u32, is_end: &dyn Fn(u32) -> bool) -> Vec<Step> {
+    fn nearest_first_until(&self, start: u32, is_end: &dyn Fn(u32) -> bool) -> Vec<Step> {
         let mut seen = vec![false; self.down.len()];
         seen[start as usize] = true;
         let first = Step {
@@ -210,5 +212,153 @@ impl Cards {
             format!(r#""{name}":[{}]"#, members.collect::<Vec<_>>().join(","))
         });
         format!("{{{}}}", sections.collect::<Vec<_>>().join(","))
+    }
+
+    /// For each node the cards that it is on.
+    pub fn cards_with(&self, tabs: &Tabs, nodes: &[u8]) -> String {
+        let own = (0..).zip(self.card_of.iter().copied());
+        let own = own.filter(|&(_, card)| card != NONE);
+        let members = self.members.iter().map(|it| (it.node, it.card));
+        let mut places: Pairs = own.chain(members).collect();
+        places.sort_unstable();
+        places.dedup();
+        let found = words_of(nodes).into_iter().map(|node| {
+            let node = tabs.document.node(node.into());
+            node.map_or(Vec::new(), |node| joined_to(&places, tabs.first(node)))
+        });
+        format!("{:?}", Vec::from_iter(found))
+    }
+
+    /// The cards and all that lead to them.
+    pub fn cards_above(&self, cards: &[u8]) -> String {
+        let mut up = vec![Vec::new(); self.down.len()];
+        for (place, below) in (0..).zip(&self.down) {
+            for &below in below {
+                up[below as usize].push(place);
+            }
+        }
+        let mut above = BTreeSet::new();
+        for card in words_of(cards) {
+            walk(card, &mut above, &|place| up[place as usize].clone());
+        }
+        above.retain(|&place| place < self.cards.len() as u32);
+        format!("{:?}", Vec::from_iter(above))
+    }
+
+    /// Those of `wanted` that the card leads to, the nearest first, without itself.
+    pub fn cards_below(&self, card: u32, wanted: &[u8]) -> String {
+        let wanted = BTreeSet::from_iter(words_of(wanted));
+        let below = self
+            .nearest_first_until(card, &|_| false)
+            .into_iter()
+            .skip(1);
+        let below = below.map(|step| step.place);
+        let found = Vec::from_iter(below.filter(|place| wanted.contains(place)));
+        format!("{found:?}")
+    }
+
+    pub fn impacts_below(&self, count: usize, input: &[u8]) -> String {
+        let words = words_of(input);
+        let (starts, given) = words.split_at(count);
+        let (mut flaws, mut groups) = (vec![Vec::new(); self.down.len()], 0);
+        for &[card, group, severity] in given.as_chunks().0 {
+            let group = group as usize;
+            flaws[card as usize].push((group, severity));
+            groups = groups.max(group + 1);
+        }
+        let found = starts.iter().map(|&start| {
+            let mut is_own = vec![false; groups];
+            for &(group, _) in &flaws[start as usize] {
+                is_own[group] = true;
+            }
+            let steps = self.nearest_first_until(start, &|_| false);
+            let below = steps[1..].iter().flat_map(|step| {
+                let flaws = flaws[step.place as usize].iter();
+                let flaws = flaws.filter(|&&(group, _)| !is_own[group]);
+                flaws.map(|&(group, severity)| (severity, step.place, group))
+            });
+            let Some((worst, nearest, _)) = below.clone().min_by_key(|flaw| flaw.0) else {
+                return "null".into();
+            };
+            let mut is_worst = vec![false; groups];
+            for (_, _, group) in below.clone().filter(|flaw| flaw.0 == worst) {
+                is_worst[group] = true;
+            }
+            let mut from = Vec::from_iter(below.filter(|flaw| is_worst[flaw.2]).map(|flaw| flaw.1));
+            from.dedup();
+            let (count, others) = (is_worst.iter().filter(|&&it| it).count(), from.len() - 1);
+            format!(
+                r#"{{"severity":{worst},"count":{count},"nearest":{nearest},"others":{others}}}"#
+            )
+        });
+        format!("[{}]", found.collect::<Vec<String>>().join(","))
+    }
+
+    /// The names on the shortest way from a card to another.
+    pub fn way_down(&self, tabs: &Tabs, from: u32, to: u32) -> String {
+        let found = self.nearest_first_until(from, &|place| place == to);
+        let mut way = Vec::new();
+        let mut at = found.iter().position(|step| step.place == to);
+        while let Some(step) = at {
+            let Step { place, before } = found[step];
+            way.push(match self.cards.get(place as usize) {
+                Some(card) => json_string(&card.name),
+                None => json_string(&tabs.name_of(place - self.cards.len() as u32)),
+            });
+            at = (step > 0).then_some(before);
+        }
+        way.reverse();
+        format!("[{}]", way.join(","))
+    }
+
+    pub fn cards_named(&self, cards: &[u8]) -> String {
+        let named = words_of(cards).into_iter().map(|card| {
+            let Card { node, name } = &self.cards[card as usize];
+            format!(r#"{{"node":{node},"name":{}}}"#, json_string(name))
+        });
+        format!("[{}]", named.collect::<Vec<_>>().join(","))
+    }
+}
+
+/// The files of a package whose names hold the text, as a page of a list.
+pub fn files_of_package(tabs: &Tabs, node: u32, [from, count]: [usize; 2], text: &[u8]) -> String {
+    let wanted = Spellings::new(str::from_utf8(text).expect("JS writes UTF-8"));
+    let files = tabs.files(node, &mut Seen::new(tabs));
+    let files = files.into_iter().map(|file| (tabs.name_of(file), file));
+    let mut files = Vec::from_iter(files.filter(|(name, _)| wanted.are_in(name)));
+    files.sort_unstable_by(|a, b| numeric_order(&a.0, &b.0).then_with(|| a.cmp(b)));
+    let shown = files
+        .iter()
+        .skip(from)
+        .take(count)
+        .map(|(name, file)| format!(r#"{{"node":{file},"name":{}}}"#, json_string(name)));
+    let shown = shown.collect::<Vec<_>>().join(",");
+    format!(r#"{{"items":[{shown}],"total":{}}}"#, files.len())
+}
+
+/// By code points, but a run of digits is one number: `lib2` comes before `lib10`.
+fn numeric_order(a: &str, b: &str) -> Ordering {
+    let number = |text: &[u8]| text.iter().take_while(|byte| byte.is_ascii_digit()).count();
+    let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
+    loop {
+        let (in_a, in_b) = (number(a), number(b));
+        if in_a > 0 && in_b > 0 {
+            let [left, right] = [&a[..in_a], &b[..in_b]].map(|digits| {
+                let zeros = digits.iter().take_while(|&&digit| digit == b'0').count();
+                &digits[zeros..]
+            });
+            let order = left.len().cmp(&right.len()).then_with(|| left.cmp(right));
+            if order.is_ne() {
+                return order;
+            }
+            (a, b) = (&a[in_a..], &b[in_b..]);
+            continue;
+        }
+        match (a.split_first(), b.split_first()) {
+            (Some((left, rest_a)), Some((right, rest_b))) if left == right => {
+                (a, b) = (rest_a, rest_b);
+            }
+            _ => return a.cmp(b),
+        }
     }
 }
