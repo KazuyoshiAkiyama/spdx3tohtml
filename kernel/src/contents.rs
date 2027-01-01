@@ -4,7 +4,9 @@ use crate::pairs::{Pairs, seconds};
 
 #[derive(Default)]
 pub struct Contents {
-    /// Node -> the first owner of the file + 1, or 0.
+    /// Pairs of a file and a package that generates it, sorted.
+    pub makers: Pairs,
+    /// Node -> the first other owner of the file + 1, or 0.
     pub first_owner: Vec<u32>,
     /// Pairs of a file and a further owner, sorted.
     pub more_owners: Pairs,
@@ -20,13 +22,13 @@ impl Contents {
         }
     }
     pub fn is_owned(&self, file: u32) -> bool {
-        self.first_owner[file as usize] > 0
+        self.owners(file).next().is_some()
     }
-    /// The packages that hold a file, or else the collections that hold it, in ascending order.
+    /// The packages that generate a file, and then those that hold it, or else the collections that hold it.
     pub fn owners(&self, file: u32) -> impl Iterator<Item = u32> {
-        self.first_owner[file as usize]
-            .checked_sub(1)
-            .into_iter()
+        let first = self.first_owner[file as usize].checked_sub(1);
+        seconds(&self.makers, file)
+            .chain(first)
             .chain(seconds(&self.more_owners, file))
     }
 }

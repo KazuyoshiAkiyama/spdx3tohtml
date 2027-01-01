@@ -7,6 +7,7 @@ use crate::pairs::seconds;
 use crate::tabs::nodes_of;
 use crate::tabs::*;
 use spdx3_rs::LinkKey;
+use std::collections::BTreeSet;
 
 /// The nodes that a walk has met. Each walk leaves it empty.
 pub struct Seen(Vec<bool>);
@@ -30,11 +31,16 @@ impl Contents {
             ..Contents::default()
         };
         for package in tabs.nodes_where(|kind| kind.tab == PACKAGES) {
+            let made = BTreeSet::from_iter(tabs.generated_files(package));
             tabs.held(package, &mut seen)
                 .into_iter()
-                .filter(|&member| is_file(member))
+                .filter(|member| is_file(*member) && !made.contains(member))
                 .for_each(|member| contents.add(member, package));
+            contents
+                .makers
+                .extend(made.iter().map(|&file| (file, package)));
         }
+        contents.makers.sort_unstable();
         let mut of_collections = Vec::new();
         for collection in tabs.nodes_where(|kind| {
             kind.is("ElementCollection") && !kind.is("SpdxDocument") && kind.tab != PACKAGES
@@ -61,6 +67,7 @@ impl Contents {
         // Pairs of a snippet and its file, for the snippets so far, which are in ascending order.
         let mut holders = Vec::new();
         let mut of_snippets = Vec::new();
+        let mut of_makers = BTreeSet::new();
         for snippet in tabs
             .nodes_where(|kind| kind.tab == FILES && tabs.has(Property::SnippetFrom))
             .filter(|&snippet| !contents.is_owned(snippet))
@@ -71,6 +78,7 @@ impl Contents {
             let holder = seconds(&holders, file).next().unwrap_or(file);
             holders.push((snippet, holder));
             of_snippets.extend(contents.owners(holder).map(|owner| (snippet, owner)));
+            of_makers.extend(seconds(&contents.makers, holder).map(|maker| (snippet, maker)));
         }
         contents.snippets = of_snippets
             .iter()
@@ -80,8 +88,11 @@ impl Contents {
         contents.snippets.sort_unstable();
         of_snippets
             .into_iter()
+            .filter(|pair| !of_makers.contains(pair))
             .for_each(|(snippet, owner)| contents.add(snippet, owner));
         contents.more_owners.sort_unstable();
+        contents.makers.extend(of_makers);
+        contents.makers.sort_unstable();
         contents
     }
 }
@@ -94,10 +105,20 @@ impl Tabs {
         self
     }
 
-    /// What the node holds, also through others, but not what a package inside it holds, in no order.
+    fn generated_files(&self, package: u32) -> impl Iterator<Item = u32> {
+        nodes_of(self.joined(package, Fact::Generates)).filter(|&node| self.kind(node).tab == FILES)
+    }
+
+    /// What the node holds, also through others, and the files that it generates, but not what a package inside it holds, in no order.
     fn held(&self, holder: u32, seen: &mut Seen) -> Vec<u32> {
         let mut found = Vec::new();
         seen.meets(holder);
+        if self.kind(holder).tab == PACKAGES && self.kind(holder).is_holder {
+            found.extend(
+                self.generated_files(holder)
+                    .filter(|&file| seen.meets(file)),
+            );
+        }
         let mut node = holder;
         let mut next = 0;
         loop {

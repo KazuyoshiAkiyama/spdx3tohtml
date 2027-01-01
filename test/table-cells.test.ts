@@ -115,6 +115,7 @@ describe('the cells of the table rows', () => {
         to('urn:r1', 'urn:outer', 'contains', ['urn:folder', 'urn:inner', 'urn:folder']),
         to('urn:r2', 'urn:folder', 'contains', ['urn:leaf']),
         to('urn:r3', 'urn:inner', 'contains', ['urn:deep']),
+        to('urn:r7', 'urn:outer', 'generates', ['urn:deep', 'urn:inner', 'urn:deep']),
         to('urn:r4', 'urn:outer', 'dependsOn', ['urn:nobody', 'urn:inner', 'urn:inner']),
         to('urn:r5', 'urn:outer', 'hasDeclaredLicense', ['urn:unlisted', 'urn:mit']),
         to('urn:r6', 'urn:nobody', 'hasConcludedLicense', ['urn:mit']),
@@ -125,8 +126,8 @@ describe('the cells of the table rows', () => {
     }));
     const shown = (tab: 'packages' | 'files' | 'licenses', columns: readonly ColumnId[]): string[] =>
       tabRows(doc, tab, null).map((row) => columns.map((column) => cellText(row.cells()[column])).join(' | '));
-    assert.deepEqual(shown('packages', ['name', 'files', 'dependencies', 'declared', 'notice']), ['outer | 4 | urn:nobody, inner | urn:unlisted, MIT | second\nfirst', 'inner | 1 |  |  | ']);
-    assert.deepEqual(shown('files', ['name', 'package']), ['early | ', 'leaf | outer', 'folder | outer', 'deep | inner', 'late | outer', 'last | outer', 'loose | bundle', 'hidden | ']);
+    assert.deepEqual(shown('packages', ['name', 'files', 'dependencies', 'declared', 'notice']), ['outer | 5 | urn:nobody, inner | urn:unlisted, MIT | second\nfirst', 'inner | 1 |  |  | ']);
+    assert.deepEqual(shown('files', ['name', 'package']), ['early | ', 'leaf | outer', 'folder | outer', 'deep | outer, inner', 'late | outer', 'last | outer', 'loose | bundle', 'hidden | ']);
     assert.deepEqual(shown('licenses', ['name', 'usedBy']), ['MIT | 3']);
   });
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cardFacts, cardOf, cardsAbove, cardsNamed, cardsOf, change, childrenOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, nearestBelow, sectionsOf, tableView, topCards, wayDown, type Kernel } from '../src/kernel/index.ts';
+import { cardFacts, cardOf, cardsAbove, cardsNamed, cardsOf, change, childrenOf, filesOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, nearestBelow, sectionsOf, tableView, topCards, wayDown, type Kernel } from '../src/kernel/index.ts';
 import { openText } from '../src/kernel/node.ts';
 
 type Item = Record<string, unknown> & { spdxId: string };
@@ -58,6 +58,16 @@ describe('a way with a step outside the product', () => {
     const { kernel, card } = opened(packages('app', 'lib'), joins('app', 'contains', 'lib'), scoped('app', 'build', 'lib'));
     assert.equal(childrenOf(kernel, card('app').card, 0, ALL).items[0]!.outsideFor, null);
     assert.deepEqual(nearestBelow(kernel, card('app').card, [card('lib').card]), [[card('lib').card], []]);
+  });
+});
+
+describe('the packages of a file', () => {
+  it('are in the tables what they are in the tree: those that generate it, and then those that contain it', () => {
+    const { kernel } = opened(packages('image', 'zlib', 'maker'), file('a'), file('b'), { type: 'software_Snippet', spdxId: 's', name: 's', software_snippetFromFile: 'b' }, joins('image', 'contains', 'a', 'b'), joins('maker', 'generates', 'b'), joins('zlib', 'dependsOn', 'maker'));
+    const shown = (tab: 'files' | 'packages', column: string): string[] => tableView(kernel, { tab }).texts(column);
+    assert.deepEqual(shown('files', 'package'), ['image', 'maker, image', 'maker, image']);
+    assert.deepEqual(shown('packages', 'files'), ['3', '0', '2']);
+    assert.deepEqual(filesOf(kernel, 2, '', 0, ALL).items.map(({ name }) => name), ['b', 's']);
   });
 });
 

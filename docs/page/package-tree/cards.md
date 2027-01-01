@@ -191,7 +191,7 @@ A relationship can lead to an id that no element of the document has. This happe
 
 ### Elements without a card
 
-- **A file** is not a card. The details list the files of each package of the card.
+- **A file** is not a card. The details list the files of each package of the card: those that it contains and those that it generates.
 - **A recipe that nothing uses** is not shown, unless it is a root element. Its details say that it is on no card.
 - **An element outside of the document** has a card only if [something depends on it](#a-dependency-that-is-not-in-the-document).
 

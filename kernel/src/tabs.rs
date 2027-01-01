@@ -83,8 +83,14 @@ pub enum Fact {
     Contains,
     DeclaredLicense,
     ConcludedLicense,
+    Generates,
 }
-const FACTS: [&str; 3] = ["contains", "hasDeclaredLicense", "hasConcludedLicense"];
+const FACTS: [&str; 4] = [
+    "contains",
+    "hasDeclaredLicense",
+    "hasConcludedLicense",
+    "generates",
+];
 
 /// The relationships of one type: what they join.
 #[derive(Default)]
@@ -365,8 +371,10 @@ impl Tabs {
             from.dedup();
             starts.push(to.len() as u32);
         }
-        for &(node, _) in &self.joined[Fact::Contains as usize].from {
-            self.kinds[self.kind_of[node as usize] as usize].is_holder = true;
+        for fact in [Fact::Contains, Fact::Generates] {
+            for &(node, _) in &self.joined[fact as usize].from {
+                self.kinds[self.kind_of[node as usize] as usize].is_holder = true;
+            }
         }
         self.has_values_apart = self
             .kinds

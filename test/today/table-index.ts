@@ -25,8 +25,9 @@ export interface TableIndex {
 }
 
 const DEPENDENCIES = ['dependsOn', 'DEPENDS_ON', 'hasPrerequisite', 'hasStaticLink', 'hasDynamicLink', 'hasOptionalDependency', 'hasProvidedDependency', 'hasOptionalComponent', 'trainedOn', 'hasDataFile', 'usesTool', 'hasInput'] as const;
-const FACT_RELATIONSHIPS = ['contains', 'hasDeclaredLicense', 'hasConcludedLicense', ...DEPENDENCIES] as const;
+const FACT_RELATIONSHIPS = ['contains', 'hasDeclaredLicense', 'hasConcludedLicense', 'generates', ...DEPENDENCIES] as const;
 const CONTAINS = FACT_RELATIONSHIPS.indexOf('contains');
+const GENERATES = FACT_RELATIONSHIPS.indexOf('generates');
 const PACKAGES = TAB_IDS.indexOf('packages');
 const FILES = TAB_IDS.indexOf('files');
 
@@ -111,14 +112,18 @@ function deriveTableIndex(index: DocumentIndex): TableIndex {
   const isPackage = (at: number): boolean => tab[at] === PACKAGES;
   const isFile = (at: number): boolean => tab[at] === FILES;
 
-  const containsPairs: Pairs = { keys: [], items: [] };
-  for (const at of index.relationships) {
-    if (relationship[at] !== CONTAINS) continue;
-    eachEnd(links, at, FROM, (from) => eachEnd(links, at, TO, (to) => {
-      if (from < n && to < n) addPair(containsPairs, from, to);
-    }));
-  }
-  const contains = grouped(n, containsPairs);
+  const joinedBy = (type: number): Relation => {
+    const pairs: Pairs = { keys: [], items: [] };
+    for (const at of index.relationships) {
+      if (relationship[at] !== type) continue;
+      eachEnd(links, at, FROM, (from) => eachEnd(links, at, TO, (to) => {
+        if (from < n && to < n) addPair(pairs, from, to);
+      }));
+    }
+    return grouped(n, pairs);
+  };
+  const contains = joinedBy(CONTAINS), generates = joinedBy(GENERATES);
+  const generatedFiles = (at: number): number[] => (isPackage(at) ? [...new Set(itemsOf(generates, at))].filter(isFile).sort((a, b) => a - b) : []);
 
   const lastWalkTo = new Uint32Array(n + links.unknown.length);
   let walk = 0;
@@ -131,7 +136,7 @@ function deriveTableIndex(index: DocumentIndex): TableIndex {
   const containedOutsideNestedPackages = (holder: number): number[] => {
     walk += 1;
     meets(holder);
-    const found = [...itemsOf(contains, holder)].filter(meets);
+    const found = [...generatedFiles(holder), ...itemsOf(contains, holder)].filter(meets);
     for (const at of found) {
       if (isPackage(at)) continue;
       for (const member of itemsOf(contains, at)) if (meets(member)) found.push(member);
@@ -143,10 +148,17 @@ function deriveTableIndex(index: DocumentIndex): TableIndex {
   const ownerPairs: Pairs = { keys: [], items: [] };
   const inPackage = new Uint8Array(n);
   for (let at = 0; at < n; at++) {
+    for (const file of generatedFiles(at)) {
+      addPair(ownerPairs, file, at);
+      inPackage[file] = 1;
+    }
+  }
+  for (let at = 0; at < n; at++) {
     if (!isPackage(at)) continue;
+    const made = new Set(generatedFiles(at));
     for (const member of containedOutsideNestedPackages(at)) {
       addPair(contentPairs, at, member);
-      if (!isFile(member)) continue;
+      if (!isFile(member) || made.has(member)) continue;
       addPair(ownerPairs, member, at);
       inPackage[member] = 1;
     }
