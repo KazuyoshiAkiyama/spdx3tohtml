@@ -268,6 +268,17 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(JSON.stringify(graph[page.at('urn:r8')]?.['to']), '[{"type":"software_File","spdxId":"urn:b","name":"inline beta"}]');
   });
 
+  it('says that a complete list of targets is incomplete without the object, in the same step of the history', () => {
+    const complete = (spdxId: string, from: string[], to: string[]): Obj => ({ type: 'Relationship', spdxId, from, to, relationshipType: 'dependsOn', completeness: 'complete' });
+    const page = open(sample([complete('urn:short', ['urn:agent'], ['urn:a', 'urn:b']), complete('urn:from', ['urn:agent', 'urn:b'], ['urn:a']), complete('urn:other', ['urn:agent'], ['urn:a'])]));
+    const stated = (): unknown[] => ['urn:short', 'urn:from', 'urn:other'].map((id) => graphOf(parseDocument(page.written()))[page.at(id)]?.['completeness']);
+    page.remove('urn:b');
+    page.click('button[data-role="cascade-keep"]');
+    assert.deepEqual(stated(), ['incomplete', 'complete', 'complete']);
+    page.click('[data-role="undo"]');
+    assert.deepEqual(stated(), ['complete', 'complete', 'complete']);
+  });
+
   it('names every property of an object that names it, and counts no relationship that goes with the set as changed', () => {
     const page = open(sample([
       { type: 'software_Package', spdxId: 'urn:c', name: 'gamma', suppliedBy: 'urn:b', originatedBy: ['urn:b'] },

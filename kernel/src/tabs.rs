@@ -74,6 +74,7 @@ properties! {
     CreationInfo "creationInfo"
     CreatedBy "createdBy"
     CreatedUsing "createdUsing"
+    Completeness "completeness"
 }
 
 /// The relationship types that cells and the contents of packages are made of.

@@ -125,7 +125,8 @@ export function problems({ base, intended, after, touched, by }: Check): string[
       const exportedAgain = by === 'export' && (isDocument || !inBase.has(id));
       const skip = [...LISTS, ...(isDocument ? GROWING : []), ...(exportedAgain ? ['creationInfo'] : [])];
       const rest = (obj: JsonObject): JsonObject => Object.fromEntries(Object.entries(obj).filter(([key]) => !skip.includes(key)));
-      if (old !== current && canonical(rest(old), same) !== canonical(rest(current), norm)) out.push(`changed: ${id}`);
+      const isShortened = by === 'delete' && old['completeness'] === 'complete' && refIds(old['to']).some((to) => lost.has(to)), expected = isShortened ? { ...old, completeness: 'incomplete' } : old;
+      if (old !== current && canonical(rest(expected), same) !== canonical(rest(current), norm)) out.push(`changed: ${id}`);
       for (const key of LISTS) {
         const kept = refIds(old[key]).filter((item) => !lost.has(item));
         const listed = refIds(current[key]).map(norm);

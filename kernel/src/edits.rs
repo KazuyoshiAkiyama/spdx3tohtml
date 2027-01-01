@@ -256,6 +256,15 @@ impl Tabs {
             }
             json.push(']');
             change.set(NodeId::from(from), property.name(), &json);
+            // The list no longer has all that the relationship said is complete.
+            let completeness = Property::Completeness;
+            if property == Property::To
+                && self
+                    .text(object, completeness)
+                    .is_some_and(|it| it == "complete")
+            {
+                change.set(NodeId::from(from), completeness.name(), "\"incomplete\"");
+            }
         }
         for node in removed {
             change.remove(NodeId::from(node));

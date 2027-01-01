@@ -97,6 +97,7 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
         const kept = key === 'from' ? from.value : key === 'to' ? to.value : relationship[key];
         if (kept !== undefined) trimmed[key] = kept;
       }
+      if (to.removed && trimmed['completeness'] === 'complete') trimmed['completeness'] = 'incomplete';
       plan.rewrite.set(position, trimmed);
       if (!rewritten) plan.impact.changed += 1;
     }
