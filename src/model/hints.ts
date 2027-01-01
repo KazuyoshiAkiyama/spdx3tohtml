@@ -32,8 +32,9 @@ export function hintFinder() {
         const { from, to } = endpoints(member), hint = (kind: Hint['kind'], field: Hint['field']): Hint => ({ graphIndex: start + at, id, kind, field, cls, relationshipType });
         if ((VEX_TYPE.get(cls) ?? relationshipType) !== relationshipType) hints.push(hint('vex', 'relationshipType'));
         if (LICENSE_TYPES.includes(relationshipType)) fromLicense.push({ hint: hint('license', 'from'), from });
-        if (to.some((end) => from.includes(end))) hints.push(hint('self', 'to'));
-        if (to.length > 1 && to.some((end) => individualLabel(end) === 'NONE')) hints.push(hint('none', 'to'));
+        const starts = new Set(from), ofNone = to.filter((end) => individualLabel(end) === 'NONE').length;
+        if (to.some((end) => starts.has(end))) hints.push(hint('self', 'to'));
+        if (ofNone > 0 && ofNone < to.length) hints.push(hint('none', 'to'));
       }
     },
     found: (): Hint[] => [...hints, ...fromLicense.flatMap(({ hint, from }) => (from.some((id) => licenses.has(id)) ? [hint] : []))]

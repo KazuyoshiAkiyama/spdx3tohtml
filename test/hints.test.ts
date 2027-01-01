@@ -21,5 +21,6 @@ it('hints at relationships that are valid and say something else than is meant',
     joins('urn:a', 'dependsOn', [NONE, 'urn:b']), joins('urn:a', 'dependsOn', [NONE]), joins('urn:a', 'dependsOn', [NO_ASSERTION, 'urn:b']),
     license,
   ), [[0, 'vex', 'relationshipType'], [2, 'license', 'from'], [5, 'self', 'to'], [7, 'none', 'to']]);
+  assert.deepEqual(hintsOf(joins('urn:a', 'dependsOn', [NONE, NONE])), []);
   assert.deepEqual(hintsOf(joins('urn:a', 'dependsOn', [NONE, 'urn:a'])), [[0, 'self', 'to'], [0, 'none', 'to']]);
 });
