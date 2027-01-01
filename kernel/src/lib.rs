@@ -1,5 +1,5 @@
 //! The kernel: one document in linear memory, with the states that its edits lead to. JS writes an argument into `input(length)`, calls, and reads the answer that `result()` leads to.
-//! A module uses only those below it. At the bottom are helpers such as `ids` and `pairs`, then `tabs` and what reads the document, then what is made of it, and `state`, which holds all of that. The exported functions are at the top: in `exports`, and at the end of the files that only they use. An exported name must not be one of the C library, because `cargo test` links it into a program: `read` would take the place of its own.
+//! A module uses only those below it. At the bottom are helpers such as `ids` and `pairs`, then `tabs` and what reads the document, then what is made of it, and `state`, which holds all of that. The exported functions are at the top: in `exports`, and at the end of the files above `state`. An exported name must not be one of the C library, because `cargo test` links it into a program: `read` would take the place of its own.
 
 mod argument;
 mod card_questions;

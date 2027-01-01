@@ -64,9 +64,21 @@ function onCycles(edges: readonly (readonly [string, string])[]): string[] {
   return [...left].map((name) => `${name} uses ${open(name).join(', ')}`);
 }
 
+// Methods of Rust or spdx3-rs that one module of the kernel has under the same name. Without its name here, such a method shows as a cycle that is none.
+const ALSO_ELSEWHERE = new Set(['load', 'nodes', 'set', 'skip', 'split']);
+
+// The modules that a module names, and those whose methods it calls. A method that several modules define counts for none.
 function kernelEdges(): [string, string][] {
-  const files = readdirSync(repoPath('kernel', 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.rs'));
-  return files.flatMap((file) => Array.from(readFileSync(repoPath('kernel', 'src', file), 'utf8').matchAll(/\bcrate::(\w+)/g), ([, used]): [string, string] => [file, `${used}.rs`]));
+  const sources = readdirSync(repoPath('kernel', 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.rs'))
+    .map((file) => [file, readFileSync(repoPath('kernel', 'src', file), 'utf8').replace(/\/\/.*/g, '').split('#[cfg(test)]')[0]!] as const);
+  const definedIn = new Map<string, Set<string>>();
+  for (const [file, text] of sources) for (const [, name] of text.matchAll(/\bfn (\w+)(?:<[^(]*>)?\(\s*&?(?:'\w+ )?(?:mut )?self\b/g)) definedIn.set(name!, (definedIn.get(name!) ?? new Set()).add(file));
+  return sources.flatMap(([file, text]) => {
+    assert.doesNotMatch(text, /\bsuper::|\bcrate::\{|\bcrate::exports\b/, `${file}: this check reads only paths such as crate::tabs::Tabs`);
+    const named = Array.from(text.matchAll(/\bcrate::(\w+)/g), ([, used]) => `${used}.rs`);
+    const called = Array.from(text.matchAll(/\.(\w+)\(/g), ([, name]) => name!).filter((name) => !ALSO_ELSEWHERE.has(name)).flatMap((name) => { const files = [...definedIn.get(name) ?? []]; return files.length === 1 ? files : []; });
+    return [...new Set([...named, ...called])].filter((used) => used !== file).map((used): [string, string] => [file, used]);
+  });
 }
 
 describe('layers', () => {
