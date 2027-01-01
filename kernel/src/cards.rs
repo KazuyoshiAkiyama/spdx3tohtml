@@ -408,12 +408,22 @@ fn gather<'a>(
     (members, names)
 }
 
-impl Cards {
-    /// Without ranks, the answer is the names that need them.
-    pub fn new<'a>(
-        tabs: &'a Tabs,
-        rank: impl Fn(&[Cow<str>]) -> Option<Vec<u32>>,
-    ) -> Result<Cards, Vec<Cow<'a, str>>> {
+/// The elements of the cards before the cards have an order.
+struct Groups<'a> {
+    links: Links,
+    roles: Roles,
+    /// The packages among the root elements.
+    roots: Vec<u32>,
+    /// Those of them that generate a package.
+    makers: BTreeSet<u32>,
+    /// The pairs that only a name or a purl joins.
+    guesses: Pairs,
+    members: Vec<Member>,
+    names: Vec<Cow<'a, str>>,
+}
+
+impl<'a> Groups<'a> {
+    fn new(tabs: &'a Tabs) -> Groups<'a> {
         // Of nodes with the same id, the first one has all relationships.
         let mut packages: Vec<u32> = tabs
             .nodes_where(|kind| kind.is("software_Package"))
@@ -430,9 +440,82 @@ impl Cards {
             .collect();
         roots.retain(|&root| is_package[root as usize]);
         let (roles, guesses) = Roles::new(tabs, &mut links, &packages, &roots);
-
         let makers = links.makers(&roots);
-        let (mut members, names) = gather(tabs, &links, &roles, &makers);
+        let (members, names) = gather(tabs, &links, &roles, &makers);
+        Groups {
+            links,
+            roles,
+            roots,
+            makers,
+            guesses,
+            members,
+            names,
+        }
+    }
+
+    /// Node -> the card whose dependencies it has, or NONE.
+    fn card_of(&self, tabs: &Tabs) -> Vec<u32> {
+        let mut card_of = vec![NONE; tabs.node_end()];
+        let of_section = |section| self.members.iter().filter(move |it| it.section == section);
+        for member in of_section(INSTALLED) {
+            card_of[member.node as usize] = member.card;
+        }
+        for member in of_section(BUILD) {
+            let card = &mut card_of[member.node as usize];
+            let has_needs = self.makers.contains(&member.node) || is_maker(tabs, member.node);
+            if *card == NONE && has_needs {
+                *card = member.card;
+            }
+        }
+        card_of
+    }
+}
+
+/// On how many other cards each package depends, also through its recipe and its Builds, by node.
+pub fn dependency_counts(tabs: &Tabs) -> Vec<u32> {
+    let groups = Groups::new(tabs);
+    let card_of = groups.card_of(tabs);
+    let links = &groups.links;
+    let mut needs: Pairs = links.dependencies().collect();
+    needs.dedup();
+    let end = tabs.node_end() as u32;
+    // An element without a card counts as one.
+    let card_or_node = |node: u32| match card_of[node as usize] {
+        NONE => end + node,
+        card => card,
+    };
+    let mut counts = vec![0; tabs.node_end()];
+    for package in tabs.nodes_where(|kind| kind.is("software_Package")) {
+        let own = card_or_node(package);
+        let mut needing = joined_to(&links.recipes, package);
+        needing.extend(links.builds(package));
+        needing.retain(|&maker| card_or_node(maker) == own);
+        needing.push(package);
+        let needed = needing.into_iter().flat_map(|node| seconds(&needs, node));
+        let mut cards = BTreeSet::from_iter(needed.map(card_or_node));
+        cards.remove(&own);
+        counts[package as usize] = cards.len() as u32;
+    }
+    counts
+}
+
+impl Cards {
+    /// Without ranks, the answer is the names that need them.
+    pub fn new<'a>(
+        tabs: &'a Tabs,
+        rank: impl Fn(&[Cow<str>]) -> Option<Vec<u32>>,
+    ) -> Result<Cards, Vec<Cow<'a, str>>> {
+        let groups = Groups::new(tabs);
+        let mut card_of = groups.card_of(tabs);
+        let Groups {
+            links,
+            roles,
+            roots,
+            makers,
+            guesses,
+            mut members,
+            names,
+        } = groups;
         let Some(ranks) = rank(&names) else {
             return Err(names);
         };
@@ -461,28 +544,17 @@ impl Cards {
             let name = names[shown[card as usize] as usize].to_string();
             cards.push(Card { node, name });
         }
-        let mut card_of = vec![NONE; tabs.node_end()];
+        for card in card_of.iter_mut().filter(|card| **card != NONE) {
+            *card = place[*card as usize];
+        }
         let mut is_used = vec![false; tabs.node_end()];
         for member in &mut members {
             member.card = place[member.card as usize];
             is_used[member.node as usize] = true;
-            if member.section == INSTALLED {
-                card_of[member.node as usize] = member.card;
-            }
-        }
-        for member in &mut members {
             if member.section == INSTALLED && is_maker(tabs, member.node) {
                 member.section = BUILD;
             }
-            if member.section != BUILD {
-                continue;
-            }
-            let card = &mut card_of[member.node as usize];
-            let has_needs = makers.contains(&member.node) || is_maker(tabs, member.node);
-            if *card == NONE && has_needs {
-                *card = member.card;
-            }
-            if has_purpose(tabs, member.node, "source") {
+            if member.section == BUILD && has_purpose(tabs, member.node, "source") {
                 member.section = SOURCES;
             }
         }

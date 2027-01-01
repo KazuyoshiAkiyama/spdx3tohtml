@@ -1,7 +1,9 @@
 import { propertyCell, type Cell, type Chip } from '../../src/model/cell.ts';
 import { classAssignment, isKindOf, primaryType } from '../../src/model/classify.ts';
 import { elementId, endpoints, refIds, type SpdxDocument } from '../../src/model/document.ts';
-import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type NodeLookup } from '../../src/model/index.ts';
+import { openText } from '../../src/kernel/node.ts';
+import { tableView } from '../../src/kernel/view.ts';
+import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from '../../src/model/index.ts';
 import { str, type JsonObject } from '../../src/model/json.ts';
 import { otherOrder } from '../../src/model/tab-rules.ts';
 import { chipFor, chips, documentSections, LICENSE_RELATIONSHIPS, profileTitle, propertyColumnId, strings, tabProperties, text, wholeText, withoutSource, type Cells, type DocumentSection, type PropertyKeys, type Row } from '../../src/model/tables.ts';
@@ -212,6 +214,17 @@ function packageCells(lookup: NodeLookup, related: Related | null, obj: JsonObje
   };
 }
 
+// Only the kernel has the package tree, whose cards this column counts. test/kernel-cards.test.ts compares the two.
+const countsOf = new WeakMap<NodeLookup, ReadonlyMap<number, number>>();
+function dependencyCount(lookup: NodeLookup, at: number): number {
+  let counts = countsOf.get(lookup);
+  if (!counts) {
+    const view = tableView(openText(JSON.stringify({ '@context': 'c', '@graph': (lookup as DocumentIndex).graph })), { tab: 'packages' }), nodes = view.rows(0, view.count(), 0).rows[0]!;
+    countsOf.set(lookup, counts = new Map(view.texts('dependencyCount').map((count, row) => [nodes[row]!, Number(count)])));
+  }
+  return counts.get(at)!;
+}
+
 function relatedPackageCells(lookup: NodeLookup, { tableIndex, security: { badges, byProduct } }: Related, obj: JsonObject, at: number): Cells {
   const own = [...itemsOf(tableIndex.contents, at)];
   const notices = new Set<string>();
@@ -227,7 +240,7 @@ function relatedPackageCells(lookup: NodeLookup, { tableIndex, security: { badge
     declared: licenseChips(lookup, tableIndex, at, 'hasDeclaredLicense'),
     notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
     files: { kind: 'number', value: own.filter((member) => tabAt(tableIndex, member) === 'files').length },
-    dependencyCount: { kind: 'number', value: depends.length },
+    dependencyCount: { kind: 'number', value: dependencyCount(lookup, at) },
     dependencies: { kind: 'chips', chips: chipsAt(lookup, depends), withoutPackage: false },
     vulnerabilities: {
       kind: 'findings',

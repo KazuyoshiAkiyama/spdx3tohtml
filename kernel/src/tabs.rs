@@ -172,6 +172,8 @@ pub struct Tabs {
     pub contents: Contents,
     /// How many users each license has, by node. Made when it is first asked for.
     users: OnceCell<Vec<u32>>,
+    /// On how many other cards each package depends, by node. Made when it is first asked for.
+    pub dependency_counts: OnceCell<Vec<u32>>,
     /// The place of each class in the tab Other and the title of its profile, which JS gives.
     arranged: OnceCell<Vec<(u32, String)>>,
 }
@@ -255,6 +257,7 @@ impl Tabs {
             has_values_apart: false,
             contents: Contents::default(),
             users: OnceCell::new(),
+            dependency_counts: OnceCell::new(),
             arranged: OnceCell::new(),
         }
     }

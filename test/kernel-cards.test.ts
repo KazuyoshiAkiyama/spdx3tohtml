@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { cardFacts, cardOf, cardsAbove, cardsNamed, cardsOf, change, childrenOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, nearestBelow, sectionsOf, topCards, wayDown, type Kernel } from '../src/kernel/index.ts';
 import { openText } from '../src/kernel/node.ts';
+import { tableView } from '../src/kernel/view.ts';
 
 type Item = Record<string, unknown> & { spdxId: string };
 const ALL = 1000;
@@ -526,6 +527,29 @@ describe('the packages of an AI system', () => {
 
   it('do not depend on the input of a package that is no dataset', () => {
     assert.deepEqual(opened(packages('a'), dataset('d'), joins('a', 'hasInput', 'd')).below('a'), []);
+  });
+});
+
+describe('the column with the number of dependencies', () => {
+  const counted = ({ kernel }: Pick<ReturnType<typeof opened>, 'kernel'>): Record<string, number> => {
+    const table = tableView(kernel, { tab: 'packages' }), names = table.texts('name');
+    return Object.fromEntries(table.texts('dependencyCount').map((count, row) => [names[row]!, Number(count)]));
+  };
+
+  it('counts the cards below each package, through its files and the relationships of its maker too', () => {
+    const doc = opened(packages('a', 'b', 'c', 'd'), installs('ssl', 'crypto'), recipe('openssl'), recipe('ra'), recipe('tool'), file('a1'), file('b1'), build('ra:do'), build('tool:do'), joins('openssl', 'generates', 'ssl', 'crypto'), joins('ra', 'generates', 'a'), joins('ra:do', 'hasOutput', 'a'),
+      joins('a', 'generates', 'a1'), joins('b', 'generates', 'b1'), joins('a1', 'hasStaticLink', 'b1'), joins('a', 'dependsOn', 'ssl', 'crypto', 'c'), joins('ra', 'dependsOn', 'tool'), joins('ra:do', 'dependsOn', 'tool:do'), joins('ssl', 'dependsOn', 'crypto'), joins('d', 'dependsOn', 'urn:elsewhere'));
+    const counts = counted(doc);
+    assert.deepEqual(doc.below('a'), ['b', 'c', 'openssl', 'tool']);
+    for (const name of ['a', 'b', 'c', 'd']) assert.equal(counts[name], doc.below(name).length, name);
+    assert.deepEqual([counts['ssl'], counts['ra'], counts['tool']], [0, 1, 0]);
+  });
+
+  it('follows an edit', () => {
+    const doc = opened(packages('a', 'b'), joins('a', 'dependsOn', 'b'));
+    assert.deepEqual(counted(doc), { a: 1, b: 0 });
+    removeNode(doc.kernel, 2);
+    assert.deepEqual(counted(doc), { a: 0, b: 0 });
   });
 });
 

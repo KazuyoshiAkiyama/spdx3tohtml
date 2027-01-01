@@ -118,8 +118,10 @@ tables:
       # The number of files that the package contains, found through contains
       # relationships. Derived by the page; it has no SPDX property.
       files: {width: 120}
-      # The number of packages that the package depends on, found through
-      # dependsOn relationships. Derived by the page; it has no SPDX property.
+      # The number of other cards of the package tree that the package depends
+      # on, also through its files, its recipe, and its build. Packages that
+      # one recipe or build made are one card. Derived by the page; it has no
+      # SPDX property.
       dependencyCount: {width: 164}
       # The packages that the package depends on, as links. Derived by the
       # page; it has no SPDX property.

@@ -14,7 +14,7 @@ const COLUMN_DESCRIPTION = {
   download: 'Where the package was downloaded from.',
   hashes: 'The hashes of the element: the first one shortened and a count, with the full list in a popup.',
   files: 'The number of files that the package contains, found through contains relationships.',
-  dependencyCount: 'The number of packages that the package depends on, found through dependsOn relationships.',
+  dependencyCount: 'The number of other cards of the package tree that the package depends on, also through its files, its recipe, and its build. Packages that one recipe or build made are one card.',
   dependencies: 'The packages that the package depends on, as links.',
   vulnerabilities: 'The vulnerabilities of the package, each with its name and the status of its last claim, the most severe status first. Each one is a link to its row of the Vulnerabilities tab. The first line gives the total and the number without a status.',
   purpose: 'What the package or file is for, such as library or source.',

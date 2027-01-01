@@ -1,5 +1,6 @@
 //! What the cell of a row is, with the rules of cellsFor, relationshipRows and vulnerabilityRows in test/today/tables.ts.
 
+use crate::cards::dependency_counts;
 use crate::cells::{
     ADDITION_TEXT, Between, Cell, Cells, DIRECTORY, FILE, LICENSE_TEXT, SNIPPET, first_line,
 };
@@ -134,7 +135,12 @@ impl Cells {
                 });
             }
             Reads::FileCount => return Cell::Number(tabs.files(row, seen).len() as u32),
-            Reads::DependencyCount => return Cell::Number(tabs.dependencies(row).len() as u32),
+            Reads::DependencyCount => {
+                let counts = tabs
+                    .dependency_counts
+                    .get_or_init(|| dependency_counts(tabs));
+                return Cell::Number(counts[row as usize]);
+            }
             Reads::Given | Reads::Product | Reads::Change => {
                 unreachable!("these cells need no object")
             }

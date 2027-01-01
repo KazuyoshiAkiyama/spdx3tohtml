@@ -29,7 +29,7 @@ packages 48 {"index":48,"marked":false}
   cpe {"kind":"text","text":""}
   declared {"chips":[{"id":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd19","index":35,"label":"NOASSERTION"}],"kind":"chips","withoutPackage":false}
   dependencies {"chips":[],"kind":"chips","withoutPackage":false}
-  dependencyCount {"kind":"number","value":0}
+  dependencyCount {"kind":"number","value":1}
   download {"kind":"text","source":{"index":48,"key":"software_downloadLocation"},"text":"NOASSERTION"}
   files {"kind":"number","value":0}
   hashes {"first":"","kind":"overflow","source":{"index":48,"key":"verifiedUsing"},"values":[]}
@@ -52,7 +52,7 @@ packages 49 {"index":49,"marked":false}
   cpe {"kind":"text","text":""}
   declared {"chips":[{"id":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd19","index":35,"label":"NOASSERTION"}],"kind":"chips","withoutPackage":false}
   dependencies {"chips":[],"kind":"chips","withoutPackage":false}
-  dependencyCount {"kind":"number","value":0}
+  dependencyCount {"kind":"number","value":1}
   download {"kind":"text","source":{"index":49,"key":"software_downloadLocation"},"text":"NOASSERTION"}
   files {"kind":"number","value":0}
   hashes {"first":"","kind":"overflow","source":{"index":49,"key":"verifiedUsing"},"values":[]}
@@ -75,7 +75,7 @@ packages 50 {"index":50,"marked":false}
   cpe {"kind":"text","text":""}
   declared {"chips":[{"id":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd19","index":35,"label":"NOASSERTION"}],"kind":"chips","withoutPackage":false}
   dependencies {"chips":[],"kind":"chips","withoutPackage":false}
-  dependencyCount {"kind":"number","value":0}
+  dependencyCount {"kind":"number","value":1}
   download {"kind":"text","source":{"index":50,"key":"software_downloadLocation"},"text":"NOASSERTION"}
   files {"kind":"number","value":0}
   hashes {"first":"","kind":"overflow","source":{"index":50,"key":"verifiedUsing"},"values":[]}
@@ -98,7 +98,7 @@ packages 51 {"index":51,"marked":false}
   cpe {"kind":"text","text":""}
   declared {"chips":[{"id":"http://spdx.org/documents/examplemaven-0.0.1/enriched-specv3/SPDXRef-gnrtd19","index":35,"label":"NOASSERTION"}],"kind":"chips","withoutPackage":false}
   dependencies {"chips":[],"kind":"chips","withoutPackage":false}
-  dependencyCount {"kind":"number","value":0}
+  dependencyCount {"kind":"number","value":1}
   download {"kind":"text","source":{"index":51,"key":"software_downloadLocation"},"text":"NOASSERTION"}
   files {"kind":"number","value":0}
   hashes {"first":"","kind":"overflow","source":{"index":51,"key":"verifiedUsing"},"values":[]}
