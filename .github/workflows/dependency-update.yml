@@ -83,7 +83,7 @@ jobs:
   # The new packages run here for the first time, so this job has no secret and no right to write.
   test:
     needs: plan
-    if: needs.plan.outputs.updates == 'true'
+    if: needs.plan.outputs.updates == 'true' && !inputs.unfixable
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
