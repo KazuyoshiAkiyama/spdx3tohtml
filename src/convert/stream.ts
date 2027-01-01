@@ -79,10 +79,17 @@ export async function read(source: ChunkSource, instance: WebAssembly.Instance):
   return { reading, problems: report! };
 }
 
+// The header of gzip names the operating system in its byte 9, and a page has the same bytes on all of them: 3, which is Unix.
+const withUnix = (gzip: Buffer): Buffer => { gzip[9] = 3; return gzip; };
+
 async function* packed(reading: Reading): AsyncGenerator<string> {
   const base64 = new StringDecoder('base64');
+  let isStart = true;
   // An error reaches the loop, so the callback has nothing to do.
-  for await (const bytes of pipeline(paced(reading.image()), createGzip({ level: 7, chunkSize: 1 << 18 }), () => {})) yield base64.write(bytes);
+  for await (const bytes of pipeline(paced(reading.image()), createGzip({ level: 7, chunkSize: 1 << 18 }), () => {})) {
+    yield base64.write(isStart ? withUnix(bytes) : bytes);
+    isStart = false;
+  }
   yield base64.end();
 }
 
@@ -98,7 +105,7 @@ export async function readBase(name: string, source: ChunkSource, assets: Stream
 
 export async function streamPage({ source, page, diff, assets, licenseTexts, vex, put }: PageStream): Promise<{ problems: InputProblems | null; unmatched: UnmatchedProduct[] }> {
   const kernel = assets.kernel(), older = diff === undefined ? '' : dataStart(IMAGE_ID.base, ` data-name="${escapeHtmlText(diff.name)}"`) + diff.packed + DATA_END;
-  const every = licenseTexts && page.adapter ? { allLicenseTexts: gzipSync(JSON.stringify(assets.licenseTexts())).toString('base64') } : null;
+  const every = licenseTexts && page.adapter ? { allLicenseTexts: withUnix(gzipSync(JSON.stringify(assets.licenseTexts()))).toString('base64') } : null;
   if (source === null) {
     await put(pageStart(page, kernel.packed));
     await put(older + pageTail({ ...page, ...every }));
