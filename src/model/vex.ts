@@ -113,7 +113,7 @@ const ASSESSMENTS: Readonly<Record<string, (obj: JsonObject) => string>> = {
   security_CvssV2VulnAssessmentRelationship: (obj) => said('CVSS v2', obj['security_score'], obj['security_severity']),
   security_CvssV3VulnAssessmentRelationship: (obj) => said('CVSS v3', obj['security_score'], obj['security_severity']),
   security_CvssV4VulnAssessmentRelationship: (obj) => said('CVSS v4', obj['security_score'], obj['security_severity']),
-  security_EpssVulnAssessmentRelationship: (obj) => said('EPSS', obj['security_probability'], obj['security_percentile'] === undefined ? undefined : `percentile ${String(obj['security_percentile'])}`),
+  security_EpssVulnAssessmentRelationship: (obj) => said('EPSS', obj['security_probability'], ...(said(obj['security_percentile']) ? ['percentile', obj['security_percentile']] : [])),
   security_SsvcVulnAssessmentRelationship: (obj) => said('SSVC', obj['security_decisionType']),
   security_ExploitCatalogVulnAssessmentRelationship: (obj) => said('Exploit catalog', obj['security_catalogType'], obj['security_exploited'] === undefined ? undefined : obj['security_exploited'] ? 'exploited' : 'not exploited'),
 };

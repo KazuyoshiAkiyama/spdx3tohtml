@@ -78,6 +78,13 @@ describe('the findings of the VEX fixtures', () => {
     ]);
   });
 
+  it('leave out an EPSS percentile that is no number, also an object that JavaScript cannot convert to text', () => {
+    for (const wrong of ['{"toString":1}', 'null', '[]']) {
+      const changed = parseDocument(fixture('vex/sbom.spdx.json').replace('"security_percentile": 0.87', `"security_percentile": ${wrong}`));
+      assert.ok(vexFindings(changed, []).findings.some(({ assessments }) => assessments.includes('EPSS 0.04')), wrong);
+    }
+  });
+
   it('let the later file win, so that the other order of the files gives the other status', () => {
     const swapped = table([...distributor, ...vendor]);
     assert.ok(swapped.includes('CVE-2026-1001 | alpha | not_affected distributor.openvex.json, affected vendor.openvex.json'));
