@@ -200,13 +200,14 @@ impl Roles {
         }
         self.keep_dependencies(links);
     }
-    /// Gives a card to all that a package with a card depends on, also if it is a recipe or a source.
+    /// Gives a card to all that a package with a card depends on, and to its variants, also if it is a recipe or a source.
     fn keep_dependencies(&mut self, links: &Links) {
         let mut needs: Pairs = links.dependencies().collect();
         needs.dedup();
         let mut open = self.nodes(Role::Main);
         while let Some(package) = open.pop() {
-            for other in seconds(&needs, package) {
+            let variants = seconds(&links.variants, package);
+            for other in seconds(&needs, package).chain(variants) {
                 if self.0[other as usize] != Some(Role::Main) {
                     self.set(other, Role::Main);
                     open.push(other);
@@ -285,15 +286,12 @@ fn gather<'a>(
         for maker in recipes.into_iter().chain(links.builds(package)) {
             sets.join(package, end + maker);
         }
+        for variant in seconds(&links.variants, package) {
+            sets.join(package, variant);
+        }
     }
     for &maker in makers {
         sets.join(maker, end + maker);
-    }
-    let is_main = |node| roles.0[node as usize] == Some(Role::Main);
-    for &(one, other) in &links.variants {
-        if is_main(one) && is_main(other) {
-            sets.join(one, other);
-        }
     }
     let mut in_sets: Pairs = main.iter().map(|&node| (sets.find(node), node)).collect();
     in_sets.sort_unstable();

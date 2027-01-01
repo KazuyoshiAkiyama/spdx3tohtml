@@ -1,7 +1,7 @@
 //! The tree of the cards of packages.
 
 use crate::links::Links;
-use crate::pairs::{NONE, Pairs, joined_to};
+use crate::pairs::{NONE, Pairs, joined_to, walk};
 use crate::tabs::{Fact, Tabs, nodes_of};
 use std::cell::Cell;
 use std::collections::BTreeSet;
@@ -25,16 +25,6 @@ pub struct Tree {
     pub above: Vec<u32>,
     /// Those of `children` that only a root contains.
     contents: Pairs,
-}
-
-/// Adds what the start leads to, and the start. False if it was there.
-pub fn walk(start: u32, seen: &mut BTreeSet<u32>, next: &dyn Fn(u32) -> Vec<u32>) -> bool {
-    let is_new = seen.insert(start);
-    let mut open = Vec::from_iter(is_new.then_some(start));
-    while let Some(node) = open.pop() {
-        open.extend(next(node).into_iter().filter(|&other| seen.insert(other)));
-    }
-    is_new
 }
 
 /// Those that no other one leads to, and the first one of each cycle that no other one leads to. The cards are in their order.
@@ -159,39 +149,42 @@ impl Roots<'_> {
 impl Tree {
     /// By place, those that it needs or contains.
     ///
-    /// The places are the cards, the nodes, and the cards again. In its second place a card is reached through one of its files, which does not lead to what its other files need.
+    /// The places are the cards and the nodes, and then all of them again. In its second place a package is reached through one of its files, which does not lead to what its other files need.
     pub fn places_below(&self, links: &Links, card_of: &[u32]) -> Vec<Vec<u32>> {
         let cards = self.above.len();
+        let again = (cards + card_of.len()) as u32;
+        let has_card = |node: u32| card_of[node as usize] != NONE;
         let place = |node: u32| match card_of[node as usize] {
             NONE => cards as u32 + node,
             card => card,
         };
+        let steps_of = |pairs: &Pairs| {
+            let pairs = pairs.iter();
+            Pairs::from_iter(pairs.map(|&(from, to)| (place(from), place(to))))
+        };
         let holders = links.holders.iter();
-        let holders = holders.map(|&(inner, holder)| (place(holder), place(inner)));
-        let whole = links.whole.iter();
-        let whole = whole.map(|&(from, to)| (place(from), place(to)));
-        let contents = self.contents.iter().copied();
-        let mut steps: Pairs = holders.chain(whole).chain(contents).collect();
-        let in_files = links.in_files.iter();
-        steps.extend(in_files.map(|&(from, to)| (place(from), place(to))));
+        let mut steps: Pairs = holders
+            .map(|&(inner, holder)| (place(holder), place(inner)))
+            .collect();
+        let whole = links.whole.iter().copied();
+        steps.extend(steps_of(
+            &whole
+                .filter(|&(from, to)| has_card(from) && has_card(to))
+                .collect(),
+        ));
+        steps.extend(&self.contents);
+        steps.extend(steps_of(&links.in_files));
         if !links.files.is_empty() {
-            let again = (cards + card_of.len()) as u32;
-            let of_cards = steps.iter().filter(|&&(from, _)| from < cards as u32);
-            let twice: Pairs = of_cards.map(|&(from, to)| (again + from, to)).collect();
-            steps.extend(twice);
-            let files = links.files.iter();
-            steps.extend(files.map(|&(package, file)| (place(package), place(file))));
-            for &(file, owner) in &links.owners {
-                let card = card_of[owner as usize];
-                if card != NONE {
-                    steps.push((place(file), again + card));
-                }
-            }
+            let twice = steps.iter().map(|&(from, to)| (again + from, to));
+            steps.extend(Pairs::from_iter(twice));
+            steps.extend(steps_of(&links.files));
+            let owners = steps_of(&links.owners).into_iter();
+            steps.extend(owners.map(|(file, owner)| (file, again + owner)));
         }
         steps.retain(|&(from, to)| from != to);
         steps.sort_unstable();
         steps.dedup();
-        let mut down = vec![Vec::new(); 2 * cards + card_of.len()];
+        let mut down = vec![Vec::new(); 2 * again as usize];
         for (place, below) in steps {
             down[place as usize].push(below);
         }

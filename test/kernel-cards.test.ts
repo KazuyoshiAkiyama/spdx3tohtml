@@ -459,6 +459,41 @@ describe('the files of packages', () => {
     assert.deepEqual([mixed.roots(), mixed.below('a'), mixed.below('b'), way(mixed, 'a', 'c')], [['a'], ['b'], ['c'], ['a', 'b1', 'c']]);
   });
 
+  it('belong to a package also through the files that contain them, and as its distribution artifact', () => {
+    const nested = opened(packages('app', 'lib'), file('dir'), file('exe'), file('lib.a'), joins('app', 'contains', 'dir'), joins('dir', 'contains', 'exe'), joins('lib', 'hasDistributionArtifact', 'lib.a'), joins('exe', 'hasStaticLink', 'lib.a'));
+    assert.deepEqual([nested.below('app'), above(nested, 'lib')], [['lib'], ['app', 'lib']]);
+  });
+
+  it('leave a product and its source on one card, which needs what the files link', () => {
+    for (const purpose of ['source', 'specification']) {
+      const made = opened(packaged('bin'), packaged('src', purpose), makes('so').slice(0, 1), file('l1'), packages('lib'), joins('src', 'generates', 'bin', 'so'), joins('bin', 'contains', 'so'), joins('lib', 'generates', 'l1'), joins('so', 'hasStaticLink', 'l1'));
+      assert.deepEqual([made.cards(), made.below('bin'), above(made, 'lib')], [['bin', 'lib'], ['lib'], ['bin', 'lib']]);
+    }
+  });
+
+  it('lead on from a package without a card to what it contains', () => {
+    const hidden = opened(packages('a', 'bad'), recipe('r'), makes('a1'), file('x'), file('r1'), joins('a1', 'hasStaticLink', 'x'), joins('x', 'hasStaticLink', 'r1'), joins('r', 'contains', 'r1', 'bad'));
+    assert.deepEqual(above(hidden, 'bad'), ['a', 'bad']);
+  });
+
+  it('can depend on the whole of the package that generates them', () => {
+    const whole = opened(packages('image', 'm', 'z'), makes('m1', 'm2', 'z1'), joins('image', 'contains', 'm1'), joins('m2', 'hasStaticLink', 'z1'), joins('m1', 'dependsOn', 'm'));
+    assert.deepEqual(above(whole, 'z'), ['image', 'm', 'z']);
+    const two = opened(packages('m', 'n'), file('f'), joins('m', 'generates', 'f'), joins('n', 'generates', 'f'), joins('f', 'dependsOn', 'n'));
+    assert.deepEqual(two.below('m'), ['n']);
+  });
+
+  it('stay fast if thousands of packages share them', () => {
+    const many = (name: string): string[] => Array.from({ length: 6000 }, (_, at) => `${name}${at}`);
+    const shared = [packages('b'), file('f'), file('g'), packages(...many('p'), ...many('q'))], links = many('l');
+    for (const more of [[...many('p').map((id) => joins(id, 'contains', 'f')), ...many('q').map((id) => joins(id, 'contains', 'g')), joins('f', 'hasStaticLink', 'g')],
+      [joins('b', 'generates', 'f'), ...many('p').map((id) => joins(id, 'contains', 'f')), links.map(file), joins('b', 'generates', ...links), ...links.map((id) => joins(id, 'hasStaticLink', 'f'))]]) {
+      const kernel = openText(JSON.stringify({ '@context': 'c', '@graph': [shared, more].flat(3) })), start = performance.now();
+      assert.ok(topCards(kernel, 0, 1).total > 0);
+      assert.ok(performance.now() - start < 3000, `${performance.now() - start} ms`);
+    }
+  });
+
   it('can join packages in a cycle, and a package with itself changes nothing', () => {
     const cycle = opened(packages('a', 'b'), makes('a1', 'a2', 'b1'), joins('a1', 'hasStaticLink', 'b1', 'a2'), joins('b1', 'hasStaticLink', 'a2'));
     assert.deepEqual([cycle.roots(), cycle.below('a'), cycle.below('b'), above(cycle, 'a')], [['a'], ['b'], ['a'], ['a', 'b']]);
@@ -470,6 +505,11 @@ describe('two variants of one package', () => {
     const doc = opened(root('app'), packages('app', 'x', 'y'), [packaged('upstream', undefined, { name: 'ring', software_packageVersion: '0.17.2' }), packaged('source', undefined, { name: 'ring' })], joins('upstream', 'hasVariant', 'source'), joins('app', 'dependsOn', 'source'), joins('upstream', 'dependsOn', 'x'), joins('source', 'dependsOn', 'y'));
     assert.deepEqual([doc.cards(), doc.below('ring'), doc.outside()], [['app', 'ring', 'x', 'y'], ['x', 'y'], []]);
     assert.deepEqual(doc.parts('ring')['installed'], ['upstream', 'source']);
+  });
+
+  it('also if one of them would have no card', () => {
+    const doc = opened(packages('a', 'b', 'bad'), recipe('r'), joins('a', 'hasVariant', 'r'), joins('r', 'hasVariant', 'b'), joins('r', 'dependsOn', 'bad'));
+    assert.deepEqual([doc.cards(), doc.below('a')], [['a', 'bad'], ['bad']]);
   });
 });
 

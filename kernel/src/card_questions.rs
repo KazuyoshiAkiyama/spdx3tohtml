@@ -1,10 +1,10 @@
 //! What the package view asks about the cards, answered in JSON.
 
 use crate::argument::words_of;
-use crate::card_tree::{Card, walk};
+use crate::card_tree::Card;
 use crate::cards::{Cards, INSTALLED, Member, SECTIONS};
 use crate::packages::Seen;
-use crate::pairs::{NONE, Pairs, joined_to};
+use crate::pairs::{NONE, Pairs, joined_to, walk};
 use crate::spelling::Spellings;
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{LinkKey, json_string};
@@ -92,12 +92,12 @@ impl Cards {
         }
     }
 
-    /// Where the second places of the cards start.
+    /// Where the second places start.
     fn again(&self) -> u32 {
         (self.cards.len() + self.card_of.len()) as u32
     }
 
-    /// The place, or the first one of a card in its second place.
+    /// The place, or the first one instead of a second one.
     fn first_place(&self, place: u32) -> u32 {
         place.checked_sub(self.again()).unwrap_or(place)
     }
