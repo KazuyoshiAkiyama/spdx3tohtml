@@ -89,6 +89,10 @@ export interface TableSpec {
 
 export type TableLayout = Readonly<Record<GridTab, TableSpec>>;
 
+export function columnCheck(layout: TableLayout): (tab: GridTab, id: string) => id is ColumnId {
+  return (tab, id): id is ColumnId => layout[tab].columns.some((column) => column.id === id);
+}
+
 export const COLUMN_PROPERTY: Readonly<Partial<Record<KnownColumnId, string>>> = {
   name: 'name',
   id: 'spdxId',

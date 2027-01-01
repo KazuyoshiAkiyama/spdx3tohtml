@@ -1,5 +1,5 @@
 import type { Lang } from '../html/page.ts';
-import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, isPropertyColumn, offersDelete, offersValues, propertyKeyOf, visibleColumns, type Column, type ColumnLevel, type ColumnFilter, type ColumnId, type KnownColumnId, type DocumentSection, type DocumentSectionId, type Row, type TableLayout } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, columnCheck, wholeText, COLUMN_LEVELS, DEFAULT_COLUMN_WIDTH, filterActive, offersDelete, offersValues, visibleColumns, type Column, type ColumnFilter, type ColumnId, type DocumentSection, type DocumentSectionId, type Row, type TableLayout } from '../model/tables.ts';
 import { PROTECTED } from '../model/cell-edit.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Cell, CellSource } from '../model/cell.ts';
@@ -7,7 +7,7 @@ import type { ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor, refusalText } from './cell-editor.ts';
 import { pastedValue } from '../model/cell-edit.ts';
-import { arrowKeyStops, focusIsFree, focusIsLost, tabStopsOf } from './focus.ts';
+import { arrowKeyStops, focusIsFree } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, diffLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
@@ -17,83 +17,9 @@ import { folded, needleOf } from '../model/query.ts';
 import { action, el } from './dom.ts';
 import { tablePager } from './table-pager.ts';
 import type { TabCounts, TablePageHandlers, TablePageModel } from './table-model.ts';
+import { columnHint, columnTitle, LEVEL_LABEL, TAB_LABEL } from './table-labels.ts';
+import { floatingBoxes, inView } from './floating.ts';
 import { tableStatus } from './table-status.ts';
-
-export const TAB_LABEL = {
-  packages: 'tabPackages',
-  vulnerabilities: 'tabVulnerabilities',
-  files: 'tabFiles',
-  licenses: 'tabLicenses',
-  relationships: 'tabRelationships',
-  document: 'tabDocument',
-  other: 'tabOther',
-} as const satisfies Record<TabId, CopyKey>;
-
-const COLUMN_LABEL = {
-  name: 'columnName',
-  version: 'columnVersion',
-  supplier: 'columnSupplier',
-  originator: 'columnOriginator',
-  declared: 'columnDeclared',
-  concluded: 'columnConcluded',
-  purl: 'columnPurl',
-  cpe: 'columnCpe',
-  notice: 'columnNotice',
-  download: 'columnDownload',
-  hashes: 'columnHashes',
-  files: 'columnFiles',
-  dependencyCount: 'columnDependencyCount',
-  dependencies: 'columnDependencies',
-  vulnerabilities: 'tabVulnerabilities',
-  purpose: 'columnPurpose',
-  id: 'columnId',
-  kind: 'columnKind',
-  package: 'columnPackage',
-  fromFile: 'columnFromFile',
-  contentType: 'columnContentType',
-  copyright: 'columnCopyright',
-  text: 'columnText',
-  usedBy: 'columnUsedBy',
-  from: 'relationshipFrom',
-  relationshipType: 'columnRelationshipType',
-  to: 'relationshipTo',
-  scope: 'columnScope',
-  class: 'columnClass',
-  comment: 'columnComment',
-  type: 'columnType',
-  profile: 'columnProfile',
-  summary: 'columnSummary',
-  homePage: 'columnHomePage',
-  vex: 'columnVex',
-  vulnerability: 'columnVulnerability',
-  status: 'columnStatus',
-  conflict: 'columnConflict',
-  product: 'columnProduct',
-  justification: 'columnJustification',
-  details: 'columnDetails',
-  assessments: 'columnAssessments',
-  source: 'columnSource',
-  change: 'columnChange',
-} as const satisfies Record<KnownColumnId | 'change', CopyKey>;
-
-const LEVEL_LABEL = {
-  required: 'levelRequired',
-  recommended: 'levelRecommended',
-  optional: 'levelOptional',
-} as const satisfies Record<ColumnLevel, CopyKey>;
-
-export const columnLabel = (lang: Lang, column: KnownColumnId): string => text(lang, COLUMN_LABEL[column]);
-
-export function columnTitle(lang: Lang, column: ColumnId): string {
-  if (isPropertyColumn(column)) return propertyKeyOf(column);
-  return (column === 'change' ? undefined : COLUMN_PROPERTY[column]) ?? text(lang, COLUMN_LABEL[column]);
-}
-
-function columnHint(lang: Lang, column: Column): string {
-  const label = isPropertyColumn(column.id) ? propertyKeyOf(column.id) : text(lang, COLUMN_LABEL[column.id]);
-  const head = column.level === undefined ? label : `${label} · ${text(lang, LEVEL_LABEL[column.level])}`;
-  return column.help === undefined ? head : `${head}\n${column.help}`;
-}
 
 const SECTION_LABEL = {
   document: 'tabDocument',
@@ -112,10 +38,6 @@ const FILTER_WIDTH = 288;
 const FACET_LIMIT = 300;
 const DOUBLE_CLICK = 600;
 
-function inView(at: number, room: number, size: number): number {
-  return Math.max(4, room > 0 ? Math.min(at, room - size) : at);
-}
-
 export interface TablePage {
   update(model: TablePageModel): void;
   showRow(row: { at: number; key: string }, focus: boolean): void;
@@ -125,7 +47,7 @@ export interface TablePage {
   dismiss(): boolean;
 }
 
-export function panelView(owner: Document, lang: Lang, sections: readonly DocumentSection[], at: number | null, select: (index: number) => void): HTMLElement {
+function panelView(owner: Document, lang: Lang, sections: readonly DocumentSection[], at: number | null, select: (index: number) => void): HTMLElement {
   const panel = el(owner, 'div', { className: 'document-tab', dataRole: 'document-tab' });
   for (const section of sections) {
     const part = el(owner, 'section');
@@ -197,10 +119,6 @@ function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) => void)
   };
 }
 
-export function columnCheck(layout: TableLayout): (tab: GridTab, id: string) => id is ColumnId {
-  return (tab, id): id is ColumnId => layout[tab].columns.some((column) => column.id === id);
-}
-
 function resetsPage(before: TablePageModel | null, next: TablePageModel): boolean {
   return before === null || before.tab !== next.tab || before.filters !== next.filters || before.search !== next.search || before.sort !== next.sort
     || (before.scope !== next.scope && before.scopeAt !== next.scopeAt) || before.graphFilter.query !== next.graphFilter.query || before.graphFilter.type !== next.graphFilter.type;
@@ -224,91 +142,11 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
   const status = tableStatus(owner, pager, handlers, { hiddenOf, pick: openPicker });
   const body = tabPanel(owner);
   const tabs = tabBar(owner, body, handlers.tab);
-  const floating = el(owner, 'div', { className: 'table-floating' });
+  const { element: floating, viewSize, dismiss, close, focusedInGrid, placeMenu, float } = floatingBoxes(owner, body, status.element);
   page.append(tabs.element, status.element, body, floating);
   host.append(page);
 
   let carried = 0;
-  let closeFloating: (() => void) | null = null;
-  let opener: (() => HTMLElement | null) | null = null;
-
-  function viewSize(): { width: number; height: number } {
-    const view = owner.defaultView;
-    return { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 };
-  }
-
-  function dismiss(): boolean {
-    if (!closeFloating) return false;
-    closeFloating();
-    return true;
-  }
-
-  function close(): void {
-    const back = opener;
-    dismiss();
-    back?.()?.focus({ preventScroll: true });
-  }
-
-  // A long press opens a menu and leaves the focus where it was, such as in the search field.
-  function focusedInGrid(): Element | null {
-    return body.contains(owner.activeElement) ? owner.activeElement : null;
-  }
-
-  function placeMenu(menu: HTMLElement, at: GridPoint): void {
-    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
-      const { width, height } = viewSize();
-      menu.style.left = `${inView(at.x, width, 232)}px`;
-      menu.style.top = `${inView(at.y, height, 24 + 38 * menu.children.length)}px`;
-    }
-    // The menu can be under the pointer, and a second right click would open the menu of the browser over it.
-    menu.addEventListener('contextmenu', (event) => event.preventDefault());
-  }
-
-  function float(box: HTMLElement, from: Element | null): void {
-    dismiss();
-    const role = from instanceof HTMLElement ? from.dataset['role'] : undefined;
-    const find = (): HTMLElement | null => {
-      if (from instanceof HTMLElement && from.isConnected) return from;
-      return role === undefined ? null : status.element.querySelector<HTMLElement>(`[data-role="${role}"]`);
-    };
-    const outside = (event: Event): void => {
-      if (event.target instanceof Node && box.contains(event.target)) return;
-      dismiss();
-      // The press moves the focus after this event, unless it hits nothing that takes the focus.
-      const done = new AbortController();
-      const { signal } = done;
-      owner.addEventListener('pointerup', () => {
-        done.abort();
-        if (focusIsLost(owner)) find()?.focus({ preventScroll: true });
-      }, { capture: true, signal });
-      // A swipe ends so, and it opens or closes nothing else.
-      owner.addEventListener('pointercancel', () => done.abort(), { capture: true, signal });
-    };
-    if (box.getAttribute('role') === 'menu') arrowKeyStops(box, '[role="menuitem"]', 'column');
-    box.addEventListener('keydown', (event) => {
-      if (event.key === 'Tab') {
-        const stops = tabStopsOf(box).filter((stop) => stop.tabIndex === 0);
-        const edge = event.shiftKey ? stops[0] : stops.at(-1);
-        if (event.target !== edge) return;
-        event.preventDefault();
-        (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
-        return;
-      }
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      close();
-    });
-    opener = find;
-    floating.append(box);
-    owner.addEventListener('pointerdown', outside, true);
-    closeFloating = () => {
-      closeFloating = null;
-      opener = null;
-      owner.removeEventListener('pointerdown', outside, true);
-      box.remove();
-    };
-  }
-
   async function pasteCell(source: CellSource): Promise<void> {
     if (!model) return;
     const editor = model.editor(source);

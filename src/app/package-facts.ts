@@ -2,7 +2,7 @@
 import { drawFullCell, webLink } from './cells.ts';
 import { action, el } from './dom.ts';
 import { text } from './i18n.ts';
-import { columnLabel } from './table-page.ts';
+import { columnLabel } from './table-labels.ts';
 import type { Lang } from '../html/page.ts';
 import type { Cell } from '../model/cell.ts';
 import { str, type JsonObject } from '../model/json.ts';

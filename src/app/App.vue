@@ -12,7 +12,7 @@ import { SHAPE_OUTLINE } from './shapes.ts';
 import { editNoticeShown, panelShown, type Screen } from './screen.ts';
 import type { Views } from '../html/page.ts';
 import { familyColor } from './theme.ts';
-import { TAB_LABEL } from './table-page.ts';
+import { TAB_LABEL } from './table-labels.ts';
 import type { GraphHosts, ShellCommands, ShellHandle, ShellValues, TableHosts } from './shell.ts';
 
 const props = defineProps<{
