@@ -127,7 +127,7 @@ To get one card, the producer of the SBOM has to add a relationship, such as `ha
 A dependency joins two cards with a line of the tree and never makes them one card. The types are `dependsOn`, `hasStaticLink`, `hasDynamicLink`, `hasPrerequisite`, `hasOptionalDependency`, `hasProvidedDependency`, `hasOptionalComponent`, `hasRequirement`, `hasDataFile`, `trainedOn`, and `hasInput` between two datasets. A link between two files counts for the packages that own the files.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph one["Card: app"]
     app["app"] -- contains --> bin[/"app.bin"/]
   end
@@ -150,7 +150,7 @@ The tree does not read the other types, so the two packages stay apart, and no l
 **Sources** has the inputs of the Builds that made the packages of the card, and not the inputs of the Builds before them. What another Build made is not a source.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph one["Card: app"]
     link(["Build link"]) -- hasOutput --> app["app"]
   end

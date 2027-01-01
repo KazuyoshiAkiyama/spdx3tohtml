@@ -127,7 +127,7 @@ flowchart LR
 依存は2枚のカードをツリーの線で接続するが、1枚には統合しない。依存として扱う種類は、`dependsOn`、`hasStaticLink`、`hasDynamicLink`、`hasPrerequisite`、`hasOptionalDependency`、`hasProvidedDependency`、`hasOptionalComponent`、`hasRequirement`、`hasDataFile`、`trainedOn` と、2つのデータセットの間の `hasInput` である。ファイル間のリンクは、そのファイルを持つパッケージ間の依存として数える。
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph one["カード: app"]
     app["app"] -- contains --> bin[/"app.bin"/]
   end
@@ -150,7 +150,7 @@ flowchart LR
 「ソース」に表示されるのは、カードのパッケージを作成した Build の入力だけである。さらに前の Build の入力は表示されない。また、別の Build が作成したものはソースとして扱わない。
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph one["カード: app"]
     link(["Build link"]) -- hasOutput --> app["app"]
   end
