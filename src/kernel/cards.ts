@@ -5,8 +5,8 @@ import { needle, ranksOf, textsAt, weights } from './view.ts';
 export type Section = 'installed' | 'build' | 'sources' | 'distribution';
 // The packages that one maker produced, or something that they depend on and that is not in the document. `card` is a number that only this version of the document has, and `node` is the element that stands for the card, or null if it is not in the document. Its name is its id then. `purpose` is its primaryPurpose, or '', and `sections` has the number of members of each one.
 export interface Card { card: number; node: number | null; name: string; version: string; purpose: string; sections: Record<Section, number>; children: number; isInferred: boolean }
-// `via` is the split package that alone causes the dependency, and `outsideFor` is what the card needs it for if that is not in the product.
 export type OutsideScope = 'build' | 'development' | 'test' | 'design';
+// `via` is the split package that alone causes the dependency, and `outsideFor` is what the card needs it for if that is not in the product.
 export interface Child extends Card { via: string | null; outsideFor: OutsideScope | null }
 // `inside` is the package that contains the card.
 export interface OutsideCard extends Card { inside: string | null }
@@ -49,11 +49,11 @@ export const cardOf = (kernel: Kernel, node: number): number | null => ask(kerne
 export const cardsOf = (kernel: Kernel, nodes: readonly number[]): number[][] => ask(kernel, 'cards_with', [], nodes);
 // The first one is for the ways in the product, and the second one for what only a way outside it gives, through a dependency with an `OutsideScope`.
 export type Ways<T> = [T, T];
-// The cards from which the tree leads to one of these. Those in the product are with these.
+// The cards from which the tree leads to one of these. The first list includes these cards.
 export const cardsAbove = (kernel: Kernel, cards: readonly number[]): Ways<number[]> => ask(kernel, 'cards_above', [], cards);
 export const nearestBelow = (kernel: Kernel, card: number, wanted: readonly number[]): Ways<number[]> => ask(kernel, 'cards_below', [card], wanted);
 export interface RankedFlaw { card: number; group: number; severity: number }
-// The worst of what cards below have, without what the card has itself. Outside the product it is without what is as severe in the product: how many groups have this severity, the nearest card with one of them, and how many other cards have one of these groups.
+// The worst of what cards below have: how many groups have this severity, the nearest card with one of them, and how many other cards have one of these groups. What the card has itself does not count, and outside the product neither does what is as severe in the product.
 export interface ImpactBelow { severity: number; count: number; nearest: number; others: number }
 export const impactsOnlyFromBelow = (kernel: Kernel, cards: readonly number[], flaws: readonly RankedFlaw[]): Ways<ImpactBelow | null>[] => ask(kernel, 'impacts_below', [cards.length], [...cards, ...flaws.flatMap(({ card, group, severity }) => [card, group, severity])]);
 // The names on the shortest way from a card to one that it leads to, with both.
