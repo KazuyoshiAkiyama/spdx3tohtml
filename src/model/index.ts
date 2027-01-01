@@ -1,7 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, isRelationship, type SpdxDocument } from './document.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
-import { buildLinks, type NamedLinks } from './links.ts';
+import { buildLinks, type Linked, type NamedLinks } from './links.ts';
 
 export interface NodeLookup {
   at(position: number): JsonObject | undefined;
@@ -13,8 +13,7 @@ export function firstNode(lookup: NodeLookup, id: string): JsonObject | undefine
   return position === undefined ? undefined : lookup.at(position);
 }
 
-export interface DocumentIndex extends NodeLookup {
-  readonly links: NamedLinks;
+export interface DocumentIndex extends NodeLookup, Linked {
   graph: JsonObject[];
   byId: ReadonlyMap<string, readonly number[]>;
   relationships: readonly number[];

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
@@ -55,7 +55,31 @@ function processUsers(): string[] {
       .map((file) => `${file} names process: only the command reads the process global`));
 }
 
+// The modules that lead back to themselves, each with those that it uses.
+function onCycles(edges: readonly (readonly [string, string])[]): string[] {
+  const left = new Set(edges.flat());
+  const open = (name: string): string[] => edges.flatMap(([from, to]) => (from === name && left.has(to) ? [to] : []));
+  const isDone = (name: string): boolean => open(name).length === 0;
+  for (let done = [...left].filter(isDone); done.length > 0; done = [...left].filter(isDone)) done.forEach((name) => left.delete(name));
+  return [...left].map((name) => `${name} uses ${open(name).join(', ')}`);
+}
+
+function kernelEdges(): [string, string][] {
+  const files = readdirSync(repoPath('kernel', 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.rs'));
+  return files.flatMap((file) => Array.from(readFileSync(repoPath('kernel', 'src', file), 'utf8').matchAll(/\bcrate::(\w+)/g), ([, used]): [string, string] => [file, `${used}.rs`]));
+}
+
 describe('layers', () => {
+  it('has no cycle among the modules of src, types included', () => {
+    assert.deepEqual(onCycles(imports(['src']).flatMap(([from, , to]) => (to === null ? [] : [[from, to] as const]))), []);
+  });
+
+  it('has no cycle among the modules of the kernel', () => {
+    const edges = kernelEdges();
+    assert.ok(edges.length > 100);
+    assert.deepEqual(onCycles(edges), []);
+  });
+
   it('lets each layer import only what its row allows', () => {
     assert.deepEqual(breaches(), []);
   });

@@ -7,7 +7,7 @@ import { action, el } from './dom.ts';
 import { text } from './i18n.ts';
 import { iconButton } from './icons.ts';
 import { pageCount, type TablePager } from './table-pager.ts';
-import type { TablePageHandlers, TablePageModel } from './table-page.ts';
+import type { TablePageHandlers, TablePageModel } from './table-model.ts';
 
 const CHANGE_ROLE = { added: 'show-added', removed: 'show-removed', changed: 'show-changed' } as const satisfies Record<MarkedChange, string>;
 

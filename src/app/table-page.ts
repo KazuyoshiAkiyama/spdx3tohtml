@@ -1,10 +1,9 @@
 import type { Lang } from '../html/page.ts';
-import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, isPropertyColumn, offersDelete, offersValues, propertyKeyOf, visibleColumns, type Column, type ColumnLevel, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type KnownColumnId, type DocumentSection, type DocumentSectionId, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, isPropertyColumn, offersDelete, offersValues, propertyKeyOf, visibleColumns, type Column, type ColumnLevel, type ColumnFilter, type ColumnId, type KnownColumnId, type DocumentSection, type DocumentSectionId, type Row, type TableLayout } from '../model/tables.ts';
 import { PROTECTED } from '../model/cell-edit.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Cell, CellSource } from '../model/cell.ts';
-import type { ChangeKind, MarkedChange } from '../model/diff.ts';
+import type { ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor, refusalText } from './cell-editor.ts';
 import { pastedValue } from '../model/cell-edit.ts';
@@ -12,11 +11,12 @@ import { arrowKeyStops, focusIsFree, focusIsLost, tabStopsOf } from './focus.ts'
 import { CHANGE_LABEL, drawCell, drawFullCell, diffLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
-import type { Grid, GridColumn, GridMount, GridPoint, SelectHow } from './table.ts';
-import { clipOf, type Clip } from '../model/tsv.ts';
-import { folded, needleOf, type Filter } from '../model/query.ts';
+import type { Grid, GridColumn, GridMount, GridPoint } from './table.ts';
+import { clipOf } from '../model/tsv.ts';
+import { folded, needleOf } from '../model/query.ts';
 import { action, el } from './dom.ts';
-import { tablePager, type PagedRows } from './table-pager.ts';
+import { tablePager } from './table-pager.ts';
+import type { TabCounts, TablePageHandlers, TablePageModel } from './table-model.ts';
 import { tableStatus } from './table-status.ts';
 
 export const TAB_LABEL = {
@@ -114,61 +114,6 @@ const DOUBLE_CLICK = 600;
 
 function inView(at: number, room: number, size: number): number {
   return Math.max(4, room > 0 ? Math.min(at, room - size) : at);
-}
-
-export type TabCounts = Readonly<Record<Exclude<TabId, 'vulnerabilities'>, number> & { vulnerabilities: number | null }>;
-
-export interface TablePageModel {
-  isShown: boolean;
-  lang: Lang;
-  tab: TabId;
-  counts: TabCounts;
-  rows: PagedRows;
-  total: number;
-  filters: ColumnFilters;
-  search: string;
-  facets(column: ColumnId): readonly Facet[];
-  editor(source: CellSource): CellEditor;
-  sort: TableSort | null;
-  selected: number | null;
-  selectedRowKey: string | null;
-  scope: string | null;
-  // The scope as a place in the document, which a new name leaves as it is.
-  scopeAt: number | null;
-  graphFilter: Filter;
-  panel: readonly DocumentSection[];
-  document: number | null;
-  diff: { oldName: string; counts: Readonly<Record<MarkedChange, number>> } | null;
-}
-
-export interface TablePageHandlers {
-  tab(id: TabId): void;
-  select(index: number, how?: SelectHow): void;
-  selectRow(row: Row, how?: SelectHow): void;
-  finding(key: string, within: number | null): void;
-  editing(): boolean;
-  // Without a direction, each press turns the order around.
-  sort(column: ColumnId, direction?: 'asc' | 'desc'): void;
-  filter(column: ColumnId, filter: ColumnFilter | null): void;
-  clearFilters(): void;
-  search(query: string): void;
-  searchNow(query: string): void;
-  packageGraph?(index: number): void;
-  scope(index: number): void;
-  clearScope(): void;
-  showInGraph?(index: number): void;
-  showInPackages?(index: number): void;
-  canEdit(): boolean;
-  edit(source: CellSource, value: CellValue): boolean;
-  copy(value: string, done: string): Promise<boolean>;
-  copyClip(clip: Clip, done: string): Promise<boolean>;
-  notify(message: string): void;
-  paste(): Promise<string | null>;
-  inspect(source: CellSource): void;
-  add(tab: GridTab): void;
-  rowCountOfElement(index: number): number;
-  clearColumn(title: string, sources: readonly CellSource[]): void;
-  remove(index: number): void;
 }
 
 export interface TablePage {

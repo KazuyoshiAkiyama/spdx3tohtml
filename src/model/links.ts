@@ -1,5 +1,4 @@
 import { elementId, endpoints, isRelationship } from './document.ts';
-import type { DocumentIndex } from './index.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 
@@ -34,6 +33,11 @@ export interface Links extends Edges {
 export interface NamedLinks extends Links {
   readonly unknown: readonly string[];
   readonly unknownAt: ReadonlyMap<string, number>;
+}
+
+export interface Linked {
+  readonly links: NamedLinks;
+  first(id: string): number | undefined;
 }
 
 export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<string, readonly number[]>): NamedLinks {
@@ -104,12 +108,12 @@ function withIncoming({ start, target, code }: Edges, targets: number): Links {
 }
 
 // The last target, which no edge enters, stands for an id that nothing names.
-export function targetOf({ first, links }: Pick<DocumentIndex, 'first' | 'links'>, id: string): number {
+export function targetOf({ first, links }: Linked, id: string): number {
   return first(id) ?? links.unknownAt.get(id) ?? links.incomingStart.length - 2;
 }
 
 // incoming is in document order, so the edges of a relationship that names id several times are next to each other.
-export function relationshipsOf(source: Pick<DocumentIndex, 'first' | 'links'>, id: string): number[] {
+export function relationshipsOf(source: Linked, id: string): number[] {
   const { links } = source;
   const target = targetOf(source, id);
   const found: number[] = [];
