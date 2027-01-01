@@ -770,6 +770,21 @@ describe('the colors of the vulnerabilities', () => {
     assert.equal(globalThis.document.activeElement!.getAttribute('aria-label'), 'Show range: CVE-8');
   });
 
+  it('say apart what comes only from the build or tests, and not again what is as severe in the product', () => {
+    const scoped = (scope: string, to: string): Item => ({ ...joins('appA', 'dependsOn', to), type: 'LifecycleScopedRelationship', scope });
+    const page = open(documentOf([...['appA', 'libB', 'bison', 'junit'].map((id) => packaged(id)), joins('appA', 'dependsOn', 'libB'), scoped('build', 'bison'), scoped('test', 'junit'), ...['CVE-1', 'CVE-2', 'CVE-3'].map(flaw),
+      says('Affected', 'CVE-1', 'affects', 'libB'), says('Affected', 'CVE-1', 'affects', 'bison'), says('Affected', 'CVE-2', 'affects', 'bison'), says('UnderInvestigation', 'CVE-3', 'underInvestigationFor', 'libB'), says('Affected', 'CVE-3', 'affects', 'junit')], 'appA'));
+    const chips = (): (string | null)[] => [...page.row('appA').querySelectorAll('.impact')].map((chip) => chip.textContent);
+    assert.deepEqual(chips(), ['from dependencies: affected 1, libB', 'from the build or tests: affected 2, bison and 1 more']);
+    page.choose('appA');
+    assert.deepEqual([...page.root.querySelectorAll('[data-role="card-reaching"] .card-member-name')].map((line) => line.textContent), ['CVE-1 affectedappA → libB', 'CVE-2 affectedonly through the build or tests\nappA → bison',
+      'CVE-3 affectedonly through the build or tests\nappA → junit', 'CVE-3 under investigationappA → libB']);
+    pick(page, 'CVE-2');
+    assert.deepEqual([chips(), impacts(page)['appA'], legend(page)], [['in the range of the build or tests: from bison'], 'outside', ['affected', 'in the range', 'Cards in the range: 1', 'in the range of the build or tests', 'Cards in the range: 1']]);
+    pick(page, 'CVE-1');
+    assert.deepEqual([chips(), impacts(page)['appA']], [['in the range: from libB'], 'reached']);
+  });
+
   it('name the nearest card with the most severe impact, whichever vulnerability it has', () => {
     const page = open(documentOf([...['appA', 'libB', 'libC', 'libD'].map((id) => packaged(id)), joins('appA', 'dependsOn', 'libB', 'libC'), joins('libC', 'dependsOn', 'libD'), flaw('CVE-1'), flaw('CVE-2'),
       says('UnderInvestigation', 'CVE-1', 'underInvestigationFor', 'libB'), says('Affected', 'CVE-1', 'affects', 'libD'), says('Affected', 'CVE-2', 'affects', 'libC')], 'appA'));

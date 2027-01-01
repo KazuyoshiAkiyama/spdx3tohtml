@@ -149,10 +149,10 @@ impl Roots<'_> {
 }
 
 impl Tree {
-    /// By place, those that it needs or contains.
+    /// By place, those that it needs or contains: first those in the product, and then those outside it.
     ///
     /// The places are the cards and the nodes, and then all of them again. In its second place a package is reached through one of its files, which does not lead to what its other files need.
-    pub fn places_below(&self, links: &Links, card_of: &[u32]) -> Vec<Vec<u32>> {
+    pub fn places_below(&self, tabs: &Tabs, links: &Links, card_of: &[u32]) -> [Vec<Vec<u32>>; 2] {
         let cards = self.above.len();
         let again = (cards + card_of.len()) as u32;
         let has_card = |node: u32| card_of[node as usize] != NONE;
@@ -160,37 +160,36 @@ impl Tree {
             NONE => cards as u32 + node,
             card => card,
         };
-        let steps_of = |pairs: &Pairs| {
-            let pairs = pairs.iter();
-            Pairs::from_iter(pairs.map(|&(from, to)| (place(from), place(to))))
-        };
+        let places = |&(from, to): &(u32, u32)| (place(from), place(to));
+        let whole = links.whole.iter();
+        let whole = whole.filter(|&&(from, to, _)| has_card(from) && has_card(to));
+        let mut steps = [Pairs::new(), Pairs::new()];
+        for need in whole.chain(&links.in_files) {
+            let is_outside = outside_scope(tabs, need).is_some();
+            steps[usize::from(is_outside)].push(places(&(need.0, need.1)));
+        }
         let holders = links.holders.iter();
-        let mut steps: Pairs = holders
-            .map(|&(inner, holder)| (place(holder), place(inner)))
-            .collect();
-        let whole = links.whole.iter().copied();
-        steps.extend(steps_of(
-            &whole
-                .filter(|&(from, to)| has_card(from) && has_card(to))
-                .collect(),
-        ));
-        steps.extend(&self.contents);
-        steps.extend(steps_of(&links.in_files));
+        steps[0].extend(holders.map(|&(inner, holder)| (place(holder), place(inner))));
+        steps[0].extend(&self.contents);
         if !links.files.is_empty() {
-            let twice = steps.iter().map(|&(from, to)| (again + from, to));
-            steps.extend(Pairs::from_iter(twice));
-            steps.extend(steps_of(&links.files));
-            let owners = steps_of(&links.owners).into_iter();
-            steps.extend(owners.map(|(file, owner)| (file, again + owner)));
+            for steps in &mut steps {
+                let twice = Pairs::from_iter(steps.iter().map(|&(from, to)| (again + from, to)));
+                steps.extend(twice);
+            }
+            steps[0].extend(links.files.iter().map(places));
+            let owners = links.owners.iter().map(places);
+            steps[0].extend(owners.map(|(file, owner)| (file, again + owner)));
         }
-        steps.retain(|&(from, to)| from != to);
-        steps.sort_unstable();
-        steps.dedup();
-        let mut down = vec![Vec::new(); 2 * again as usize];
-        for (place, below) in steps {
-            down[place as usize].push(below);
-        }
-        down
+        steps.map(|mut steps| {
+            steps.retain(|&(from, to)| from != to);
+            steps.sort_unstable();
+            steps.dedup();
+            let mut down = vec![Vec::new(); 2 * again as usize];
+            for (place, below) in steps {
+                down[place as usize].push(below);
+            }
+            down
+        })
     }
 
     /// `roots` are packages.

@@ -102,35 +102,44 @@ impl Cards {
         place.checked_sub(self.again()).unwrap_or(place)
     }
 
-    fn nearest_first_until(&self, start: u32, is_end: &dyn Fn(u32) -> bool) -> Vec<Step> {
-        let mut seen = vec![false; self.down.len()];
+    /// The ways to all places that one leads to. Those in the product come first, and then those that need a step outside it, each with the nearest first. The second answer is the number of the first ones.
+    fn nearest_first(&self, start: u32) -> (Vec<Step>, usize) {
+        let [in_product, outside] = &self.down;
+        let mut seen = vec![false; in_product.len()];
         seen[start as usize] = true;
-        let first = Step {
+        let mut found = vec![Step {
             place: start,
             before: 0,
-        };
-        let (mut found, mut at) = (vec![first], 0);
-        while let Some(&Step { place, .. }) = found.get(at)
-            && !is_end(self.first_place(place))
-        {
-            for &place in &self.down[place as usize] {
-                if !std::mem::replace(&mut seen[place as usize], true) {
-                    found.push(Step { place, before: at });
+        }];
+        let mut follow = |downs: &[&Vec<Vec<u32>>]| {
+            let mut at = 0;
+            while let Some(&Step { place, .. }) = found.get(at) {
+                for &place in downs.iter().flat_map(|down| &down[place as usize]) {
+                    if !std::mem::replace(&mut seen[place as usize], true) {
+                        found.push(Step { place, before: at });
+                    }
                 }
+                at += 1;
             }
-            at += 1;
-        }
-        found
+            at
+        };
+        let count = follow(&[in_product]);
+        follow(&[in_product, outside]);
+        (found, count)
     }
 
-    /// The places that one leads to, the nearest first, without itself. Each card is there once, in its first place.
-    fn places_from(&self, start: u32) -> Vec<u32> {
-        let mut seen = vec![false; self.down.len()];
+    /// The places that one leads to in the product and those outside it, the nearest first, without itself. Each card is there once, in its first place.
+    fn places_from(&self, start: u32) -> [Vec<u32>; 2] {
+        let mut seen = vec![false; self.card_of.len() + self.cards.len()];
         seen[start as usize] = true;
-        let steps = self.nearest_first_until(start, &|_| false).into_iter();
-        let mut places = Vec::from_iter(steps.map(|step| self.first_place(step.place)));
-        places.retain(|&place| !std::mem::replace(&mut seen[place as usize], true));
-        places
+        let (steps, count) = self.nearest_first(start);
+        let (in_product, outside) = steps.split_at(count);
+        [in_product, outside].map(|steps| {
+            let places = steps.iter().map(|step| self.first_place(step.place));
+            let places =
+                places.filter(|&place| !std::mem::replace(&mut seen[place as usize], true));
+            places.collect()
+        })
     }
 
     pub fn path_to(&self, card: u32) -> Vec<u32> {
@@ -228,74 +237,74 @@ impl Cards {
         format!("{:?}", Vec::from_iter(found))
     }
 
-    /// The cards and all that lead to them.
+    /// The cards and all that lead to them in the product, and those that lead to them only outside it.
     pub fn cards_above(&self, cards: &[u8]) -> String {
-        let mut up = vec![Vec::new(); self.down.len()];
-        for (place, below) in (0..).zip(&self.down) {
-            for &below in below {
-                up[below as usize].push(place);
+        let mut up = vec![Vec::new(); self.down[0].len()];
+        let cards = words_of(cards);
+        let mut add = |down: &[Vec<u32>]| {
+            for (place, below) in (0..).zip(down) {
+                for &below in below {
+                    up[below as usize].push(place);
+                }
             }
-        }
-        let mut above = BTreeSet::new();
-        for card in words_of(cards) {
-            for place in [card, self.again() + card] {
-                walk(place, &mut above, &|place| up[place as usize].clone());
+            let mut above = BTreeSet::new();
+            for &card in &cards {
+                for place in [card, self.again() + card] {
+                    walk(place, &mut above, &|place| up[place as usize].clone());
+                }
             }
-        }
-        let above = above.into_iter().map(|place| self.first_place(place));
-        let mut above = BTreeSet::from_iter(above);
-        above.retain(|&place| place < self.cards.len() as u32);
-        format!("{:?}", Vec::from_iter(above))
+            let above = above.into_iter().map(|place| self.first_place(place));
+            BTreeSet::from_iter(above.filter(|&place| place < self.cards.len() as u32))
+        };
+        let [in_product, all] = [&self.down[0], &self.down[1]].map(|down| add(down));
+        let outside = Vec::from_iter(all.difference(&in_product));
+        format!("[{:?},{outside:?}]", Vec::from_iter(&in_product))
     }
 
-    /// Those of `wanted` that the card leads to, the nearest first, without itself.
+    /// Those of `wanted` that the card leads to, in the product and outside it, the nearest first, without itself.
     pub fn cards_below(&self, card: u32, wanted: &[u8]) -> String {
         let wanted = BTreeSet::from_iter(words_of(wanted));
-        let below = self.places_from(card).into_iter();
-        let found = Vec::from_iter(below.filter(|place| wanted.contains(place)));
+        let found = self.places_from(card).map(|mut places| {
+            places.retain(|place| wanted.contains(place));
+            places
+        });
         format!("{found:?}")
     }
 
     pub fn impacts_below(&self, count: usize, input: &[u8]) -> String {
         let words = words_of(input);
         let (starts, given) = words.split_at(count);
-        let (mut flaws, mut groups) = (vec![Vec::new(); self.down.len()], 0);
+        let (mut flaws, mut groups) = (vec![Vec::new(); self.down[0].len()], 0);
         for &[card, group, severity] in given.as_chunks().0 {
             let group = group as usize;
             flaws[card as usize].push((group, severity));
             groups = groups.max(group + 1);
         }
         let found = starts.iter().map(|&start| {
-            let mut is_own = vec![false; groups];
+            // What the card has itself, or the product as severely, is not said again.
+            let mut known = vec![u32::MAX; groups];
             for &(group, _) in &flaws[start as usize] {
-                is_own[group] = true;
+                known[group] = 0;
             }
-            let places = self.places_from(start);
-            let below = places.iter().flat_map(|&place| {
-                let flaws = flaws[place as usize].iter();
-                let flaws = flaws.filter(|&&(group, _)| !is_own[group]);
-                flaws.map(move |&(group, severity)| (severity, place, group))
+            let of_part = self.places_from(start).map(|places| {
+                let below = places.iter().flat_map(|&place| {
+                    let flaws = flaws[place as usize].iter();
+                    flaws.map(move |&(group, severity)| (severity, place, group))
+                });
+                let below = Vec::from_iter(below.filter(|flaw| flaw.0 < known[flaw.2]));
+                for &(severity, _, group) in &below {
+                    known[group] = known[group].min(severity);
+                }
+                worst_of(&below, groups)
             });
-            let Some((worst, nearest, _)) = below.clone().min_by_key(|flaw| flaw.0) else {
-                return "null".into();
-            };
-            let mut is_worst = vec![false; groups];
-            for (_, _, group) in below.clone().filter(|flaw| flaw.0 == worst) {
-                is_worst[group] = true;
-            }
-            let mut from = Vec::from_iter(below.filter(|flaw| is_worst[flaw.2]).map(|flaw| flaw.1));
-            from.dedup();
-            let (count, others) = (is_worst.iter().filter(|&&it| it).count(), from.len() - 1);
-            format!(
-                r#"{{"severity":{worst},"count":{count},"nearest":{nearest},"others":{others}}}"#
-            )
+            format!("[{}]", of_part.join(","))
         });
         format!("[{}]", found.collect::<Vec<String>>().join(","))
     }
 
     /// The names on the shortest way from a card to another.
     pub fn way_down(&self, tabs: &Tabs, from: u32, to: u32) -> String {
-        let found = self.nearest_first_until(from, &|place| place == to);
+        let (found, _) = self.nearest_first(from);
         let mut way = Vec::new();
         let mut at = found
             .iter()
@@ -320,6 +329,22 @@ impl Cards {
         });
         format!("[{}]", named.collect::<Vec<_>>().join(","))
     }
+}
+
+/// The JSON of an `ImpactBelow`, or null. `flaws` have a severity, a place and a group, those of the nearest place first.
+fn worst_of(flaws: &[(u32, u32, usize)], groups: usize) -> String {
+    let Some(&(worst, nearest, _)) = flaws.iter().min_by_key(|flaw| flaw.0) else {
+        return "null".into();
+    };
+    let mut is_worst = vec![false; groups];
+    for &(_, _, group) in flaws.iter().filter(|flaw| flaw.0 == worst) {
+        is_worst[group] = true;
+    }
+    let from = flaws.iter().filter(|flaw| is_worst[flaw.2]);
+    let mut from = Vec::from_iter(from.map(|flaw| flaw.1));
+    from.dedup();
+    let (count, others) = (is_worst.iter().filter(|&&it| it).count(), from.len() - 1);
+    format!(r#"{{"severity":{worst},"count":{count},"nearest":{nearest},"others":{others}}}"#)
 }
 
 /// The files of a package whose names hold the text, as a page of a list.

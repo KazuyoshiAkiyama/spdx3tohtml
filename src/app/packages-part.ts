@@ -206,7 +206,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     impacts.choose(group);
     if (chosen) keepReachingShown(chosen, key);
     // The first of the sources can stand below another one in the tree.
-    if (openSources().length > 0) page.afterDrawing(() => treeHost.querySelector('.card[data-impact]:not([data-impact="reached"])')?.closest('[data-role="card-row"]')?.scrollIntoView({ block: 'start' }));
+    if (openSources().length > 0) page.afterDrawing(() => treeHost.querySelector('.card[data-impact]:not([data-impact="reached"], [data-impact="outside"])')?.closest('[data-role="card-row"]')?.scrollIntoView({ block: 'start' }));
     detailsKey = '';
     if (key !== undefined) page.afterDrawing(() => detailsHost.querySelector<HTMLElement>(`[data-role="card-vulnerability-range"][data-key="${key}"]`)?.focus());
   })();
@@ -483,12 +483,12 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     return [made];
   }
 
-  const reachingRow = ({ card, node, name }: Item) => ({ flaw: { group, label, impact, key }, nearestWorst, others }: Reaching): HTMLElement => {
+  const reachingRow = ({ card, node, name }: Item) => ({ isOutside, flaw: { group, label, impact, key }, nearestWorst, others }: Reaching): HTMLElement => {
     const made = el(owner, 'li', { dataRole: 'card-reaching' }), what = el(owner, 'span', { className: 'card-member-name', text: `${label} ` }), way = wayDown(side, card, nearestWorst);
     const badge = el(owner, 'span', { className: 'impact', text: say(IMPACT_LABEL[impact]) }), go = action(owner, 'card-reaching-card', say('tieCard'), () => showCard(impacts.nodeOfSpreading(nearestWorst)), 'link');
     badge.dataset['impact'] = impact;
     go.setAttribute('aria-label', `${say('tieCard')}: ${way.at(-1)}`);
-    what.append(badge, el(owner, 'span', { className: 'card-member-note', text: [way.join(' → '), ...(others.length > 0 ? [say('impactOthers', { count: others.length })] : [])].join('\n') }));
+    what.append(badge, el(owner, 'span', { className: 'card-member-note', text: [...(isOutside ? [say('reachingOutside')] : []), way.join(' → '), ...(others.length > 0 ? [say('impactOthers', { count: others.length })] : [])].join('\n') }));
     made.append(what, ...judgeButton(group, label, node, name), rangeButton(group, label, key), go);
     return made;
   };

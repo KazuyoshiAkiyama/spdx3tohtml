@@ -1019,6 +1019,8 @@ header input[type="search"] {
 
 [data-impact="reached"] { --impact: var(--warn-bg); }
 
+[data-impact="outside"] { --impact: var(--panel); }
+
 .impact {
   padding: 0 6px;
   border: 1px solid var(--line);
@@ -1034,6 +1036,8 @@ header input[type="search"] {
 .card[data-impact], .card-row[aria-selected="true"] .card[data-impact] { background: var(--impact); }
 
 .impact[data-impact="reached"], .card[data-impact="reached"] { border-color: var(--danger); }
+
+.impact[data-impact="outside"], .card[data-impact="outside"] { border: 1px dashed var(--danger); }
 
 .card[data-impact] > span { color: var(--ink); }
 

@@ -4,19 +4,19 @@ import { text, type CopyKey } from './i18n.ts';
 import type { PageContext } from './page-context.ts';
 import { impactOf, IMPACTS, mostSevere, spreads, type Impact } from '../model/impact.ts';
 import { groupLabel } from '../model/vex.ts';
-import { cardsAbove, cardsNamed, cardsOf, impactsOnlyFromBelow, nearestBelow, type Flaw, type ImpactBelow, type RankedFlaw } from '../kernel/index.ts';
+import { cardsAbove, cardsNamed, cardsOf, impactsOnlyFromBelow, nearestBelow, type Flaw, type ImpactBelow, type RankedFlaw, type Ways } from '../kernel/index.ts';
 
-// `reached` is a card that needs or contains a package with the chosen vulnerability, at any depth.
-type Mark = Impact | 'reached';
+// `reached` is a card that needs or contains a package with the chosen vulnerability, at any depth, and `outside` one that does so only outside the product.
+type Mark = Impact | 'reached' | 'outside';
 export const IMPACT_LABEL: Record<Mark, CopyKey> = {
   affected: 'impactAffected', investigated: 'impactInvestigated', unassessed: 'impactUnassessed', fixed: 'impactFixed',
-  unexplained: 'impactUnexplained', mitigated: 'impactMitigated', unreachable: 'impactUnreachable', absent: 'impactAbsent', reached: 'impactReached',
+  unexplained: 'impactUnexplained', mitigated: 'impactMitigated', unreachable: 'impactUnreachable', absent: 'impactAbsent', reached: 'impactReached', outside: 'impactOutsideReached',
 };
 
 // A vulnerability of the element `node`.
 export interface CardFlaw extends Flaw { node: number; impact: Impact }
 
-export interface Reaching { flaw: CardFlaw; nearestWorst: number; others: number[] }
+export interface Reaching { isOutside: boolean; flaw: CardFlaw; nearestWorst: number; others: number[] }
 
 const ONE_SEVERITY = 0;
 const severity = ({ impact }: { impact: Impact }): number => IMPACTS.indexOf(impact);
@@ -46,13 +46,13 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   // The impacts of each vulnerability by card, under its `group`.
   let byGroup = new Map<string, Map<number, Impact[]>>();
   // `wanted` stays while an edit has removed the vulnerability, for an Undo.
-  let wanted = '', chosen = '', reached = new Set<number>();
+  let wanted = '', chosen = '', reached: Ways<Set<number>> = [new Set(), new Set()];
   // The options of the field, which are many in a large document, and their language. Another version makes them anew.
   let options = new Map<string, HTMLOptionElement>(), optionsLang = '';
   let present = new Set<Impact>(), all = new Map<number, CardFlaw[]>();
 
   let spreading = new Map<number, CardFlaw[]>(), named = new Map<number, { node: number; name: string }>();
-  let impactOfBelow = new Map<number, ImpactBelow | null>(), flawsAsked: RankedFlaw[] = [];
+  let impactOfBelow = new Map<number, Ways<ImpactBelow | null>>(), flawsAsked: RankedFlaw[] = [];
 
   function look(cards: readonly number[]): void {
     const missing = [...new Set(cards)].filter((card) => !impactOfBelow.has(card));
@@ -61,18 +61,25 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   }
 
   function onlyFromBelow(card: number): Reaching[] {
-    const own = new Set(spreading.get(card)?.map(({ group }) => group)), found = new Map<string, Reaching>();
-    for (const from of nearestBelow(side, card, [...spreading.keys()])) {
-      for (const flaw of spreading.get(from)!) {
-        const known = found.get(flaw.group);
-        if (known && severity(flaw) < severity(known.flaw)) {
-          known.others.unshift(known.nearestWorst);
-          Object.assign(known, { flaw, nearestWorst: from });
-        } else if (known) known.others.push(from);
-        else if (!own.has(flaw.group)) found.set(flaw.group, { flaw, nearestWorst: from, others: [] });
+    // What the card has itself, or the product as severely, is not said again.
+    const said = new Map(spreading.get(card)?.map(({ group }) => [group, 0]));
+    const rows = nearestBelow(side, card, [...spreading.keys()]).flatMap((cards, way) => {
+      const found = new Map<string, Reaching>();
+      for (const from of cards) {
+        for (const flaw of spreading.get(from)!) {
+          const known = found.get(flaw.group);
+          if (severity(flaw) >= (said.get(flaw.group) ?? Infinity)) continue;
+          if (known && severity(flaw) < severity(known.flaw)) {
+            known.others.unshift(known.nearestWorst);
+            Object.assign(known, { flaw, nearestWorst: from });
+          } else if (known) known.others.push(from);
+          else found.set(flaw.group, { isOutside: way === 1, flaw, nearestWorst: from, others: [] });
+        }
       }
-    }
-    return [...found.values()].sort((a, b) => severity(a.flaw) - severity(b.flaw));
+      for (const [group, { flaw }] of found) said.set(group, severity(flaw));
+      return [...found.values()];
+    });
+    return rows.sort((a, b) => severity(a.flaw) - severity(b.flaw));
   }
 
   const nameOf = (card: number): string => named.get(card)!.name;
@@ -110,7 +117,8 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
   function choose(group: string): void {
     wanted = group;
     chosen = byGroup.has(group) ? group : '';
-    reached = new Set(chosen === '' ? [] : cardsAbove(side, sources().flatMap(({ card, isSpreading }) => (isSpreading ? [card] : []))));
+    const [inProduct, outside] = cardsAbove(side, chosen === '' ? [] : sources().flatMap(({ card, isSpreading }) => (isSpreading ? [card] : [])));
+    reached = [new Set(inProduct), new Set(outside)];
     impactOfBelow = new Map();
     const groups = new Map([...byGroup.keys()].map((one, at) => [one, at]));
     flawsAsked = [...spreading].flatMap(([card, flaws]) => flaws.flatMap((flaw) => (chosen === '' || flaw.group === chosen ? [{ card, group: groups.get(flaw.group)!, severity: chosen === '' ? severity(flaw) : ONE_SEVERITY }] : [])));
@@ -152,20 +160,25 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
     },
     mark(card: number, box: HTMLElement): void {
       const flaws = (all.get(card) ?? []).filter(({ group }) => chosen === '' || group === chosen), worst = mostSevere(flaws.map(({ impact }) => impact));
-      const isReached = reached.has(card) && (worst === undefined || !spreads(worst));
-      const mark = isReached ? 'reached' : worst;
+      const way = worst !== undefined && spreads(worst) ? -1 : reached.findIndex((cards) => cards.has(card));
+      const mark = (['reached', 'outside'] as const)[way] ?? worst, below = impactOfBelow.get(card) ?? [];
       if (mark !== undefined) box.dataset['impact'] = mark;
-      if (isReached) box.append(chip('reached', say('impactReachedFrom', { from: origin(impactOfBelow.get(card)!) })));
+      if (way !== -1) box.append(chip(mark!, say('impactReachedFrom', { range: say(IMPACT_LABEL[mark!]), from: origin(below[way]!) })));
       if (worst !== undefined) box.append(chip(worst, chosen === '' ? `${say(IMPACT_LABEL[worst])} ${new Set(flaws.flatMap(({ impact, group }) => (impact === worst ? [group] : []))).size}` : undefined));
-      const under = impactOfBelow.get(card);
-      if (under && chosen === '') box.append(el(owner, 'span', { className: 'impact impact-below', text: say('impactBelow', { impact: say(IMPACT_LABEL[IMPACTS[under.severity]!]), count: under.count, from: origin(under) }) }));
+      if (chosen !== '') return;
+      for (const [way, under] of below.entries()) {
+        if (under) box.append(el(owner, 'span', { className: 'impact impact-below', text: say(way === 0 ? 'impactBelow' : 'impactBelowOutside', { impact: say(IMPACT_LABEL[IMPACTS[under.severity]!]), count: under.count, from: origin(under) }) }));
+      }
     },
     draw(): void {
       if (optionsLang !== page.lang()) drawOptions();
       const option = options.get(chosen)!;
       if (!option.selected) option.selected = true;
       const shown = chosen === '' ? present : new Set([...byGroup.get(chosen)!.values()].flat());
-      legend.replaceChildren(...IMPACTS.filter((impact) => shown.has(impact)).map((impact) => chip(impact)), ...(reached.size === 0 ? [] : [chip('reached'), el(owner, 'span', { text: say('impactRange', { count: reached.size }) })]));
+      legend.replaceChildren(...IMPACTS.filter((impact) => shown.has(impact)).map((impact) => chip(impact)), ...(['reached', 'outside'] as const).flatMap((mark, way) => {
+        const { size } = reached[way]!;
+        return size === 0 ? [] : [chip(mark), el(owner, 'span', { text: say('impactRange', { count: size }) })];
+      }));
     },
   };
 }

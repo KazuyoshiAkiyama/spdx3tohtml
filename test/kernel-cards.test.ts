@@ -428,7 +428,7 @@ describe('the files of packages', () => {
   // The packages a, b and c generate the files a1, b1, b2 and c1. The image contains a1.
   const makes = (...names: string[]): Item[] => names.flatMap((name) => [file(name), joins(name[0]!, 'generates', name)]);
   const doc = opened(root('image'), packages('image', 'a', 'b', 'c'), makes('a1', 'b1', 'b2', 'c1'), joins('image', 'contains', 'a1'), joins('a1', 'hasStaticLink', 'b1'), joins('b2', 'hasDynamicLink', 'c1'));
-  const above = (of: ReturnType<typeof opened>, name: string): string[] => cardsNamed(of.kernel, cardsAbove(of.kernel, [of.card(name).card])).map((card) => card.name);
+  const above = (of: ReturnType<typeof opened>, name: string): string[] => cardsNamed(of.kernel, cardsAbove(of.kernel, [of.card(name).card])[0]).map((card) => card.name);
   const way = (of: ReturnType<typeof opened>, from: string, to: string): string[] => wayDown(of.kernel, of.card(from).card, of.card(to).card);
 
   it('make the package that generates a file depend on those of the files that it links', () => {
@@ -441,7 +441,7 @@ describe('the files of packages', () => {
     assert.deepEqual([above(doc, 'b'), above(doc, 'c')], [['a', 'b', 'image'], ['b', 'c']]);
     assert.deepEqual([way(doc, 'image', 'b'), way(doc, 'a', 'c')], [['image', 'a1', 'b1', 'b'], []]);
     const cards = ['a', 'b', 'c'].map((name) => doc.card(name).card);
-    assert.deepEqual(nearestBelow(doc.kernel, doc.card('image').card, cards), cards.slice(0, 2));
+    assert.deepEqual(nearestBelow(doc.kernel, doc.card('image').card, cards)[0], cards.slice(0, 2));
   });
 
   it('carry it on from a package that another one depends on as a whole', () => {
@@ -521,7 +521,7 @@ describe('the packages of an AI system', () => {
   it('depend on the datasets that a model was trained on, those that a dataset was made from, and the model that an application loads', () => {
     const doc = opened(root('app'), packages('app'), model, dataset('train'), dataset('raw'), dataset('test'), file('main.py'), joins('app', 'contains', 'main.py'), joins('main.py', 'hasDataFile', 'model'), joins('model', 'trainedOn', 'train'), joins('model', 'testedOn', 'test'), joins('train', 'hasInput', 'raw'));
     assert.deepEqual([doc.roots(), doc.below('app'), doc.below('model'), doc.below('train'), doc.outside()], [['app'], ['model'], ['train'], ['raw'], ['test']]);
-    assert.deepEqual(cardsNamed(doc.kernel, cardsAbove(doc.kernel, [doc.card('raw').card])).map(({ name }) => name), ['app', 'model', 'raw', 'train']);
+    assert.deepEqual(cardsNamed(doc.kernel, cardsAbove(doc.kernel, [doc.card('raw').card])[0]).map(({ name }) => name), ['app', 'model', 'raw', 'train']);
   });
 
   it('are needed by what has them as data files, unlike a log or another package', () => {
@@ -608,6 +608,15 @@ describe('what recipes and Builds depend on', () => {
     assert.deepEqual(doc.below('tool'), ['gen']);
   });
 
+  it('keeps the ways in the product apart from those outside it, also a shorter one', () => {
+    const doc = opened(packages('app', 'mid', 'zlib', 'junit', 'hamcrest'), file('app.bin'), file('tool.bin'), packages('tool'), scoped('app', 'test', 'junit', 'zlib'), joins('app', 'dependsOn', 'mid'), joins('mid', 'dependsOn', 'zlib'), joins('junit', 'dependsOn', 'hamcrest', 'zlib'),
+      joins('app', 'contains', 'app.bin'), joins('tool', 'contains', 'tool.bin'), scoped('app.bin', 'build', 'tool.bin'));
+    const at = (name: string): number => doc.card(name).card, names = (cards: readonly number[]): string[] => cardsNamed(doc.kernel, cards).map(({ name }) => name);
+    assert.deepEqual(nearestBelow(doc.kernel, at('app'), ['mid', 'zlib', 'junit', 'hamcrest', 'tool'].map(at)).map(names).map((found) => found.sort()), [['mid', 'zlib'], ['hamcrest', 'junit', 'tool']]);
+    assert.deepEqual([wayDown(doc.kernel, at('app'), at('zlib')), wayDown(doc.kernel, at('app'), at('hamcrest'))], [['app', 'mid', 'zlib'], ['app', 'junit', 'hamcrest']]);
+    assert.deepEqual([cardsAbove(doc.kernel, [at('zlib')]).map(names), cardsAbove(doc.kernel, [at('hamcrest')]).map(names)], [[['app', 'junit', 'mid', 'zlib'], []], [['hamcrest', 'junit'], ['app']]]);
+  });
+
   it('can lead a package to Builds that need each other', () => {
     const doc = opened(packages('app'), build('a:do'), build('b:do'), joins('app', 'dependsOn', 'a:do'), joins('a:do', 'dependsOn', 'b:do'), joins('b:do', 'dependsOn', 'a:do'));
     assert.deepEqual([doc.below('app'), doc.below('a'), doc.below('b')], [['a'], ['b'], ['a']]);
@@ -644,7 +653,7 @@ describe('what recipes and Builds depend on', () => {
   it('comes after the other dependencies, and carries the impact of a vulnerability', () => {
     const doc = opened(root('app'), installs('app'), packages('zlib'), build('app:do'), build('bison:do'), joins('app:do', 'hasOutput', 'app'), joins('app', 'dependsOn', 'zlib'), scoped('app:do', 'build', 'bison:do'));
     assert.deepEqual([doc.below('app'), needsOf(doc.kernel, doc.card('app').card).map(({ name, kinds }) => [name, kinds[0]!.scope])], [['zlib', 'bison'], [['zlib', ''], ['bison', 'build']]]);
-    assert.deepEqual(cardsNamed(doc.kernel, cardsAbove(doc.kernel, [doc.card('bison').card])).map(({ name }) => name), ['app', 'bison']);
+    assert.deepEqual(cardsAbove(doc.kernel, [doc.card('bison').card]).map((cards) => cardsNamed(doc.kernel, cards).map(({ name }) => name)), [['bison'], ['app']]);
   });
 });
 
@@ -754,14 +763,14 @@ describe('questions about many cards', () => {
   });
 
   it('all cards that lead to some, through a cycle and from a root to its contents', () => {
-    const above = (...names: string[]): string[] => cardsAbove(kernel, names.map((name) => card(name).card)).map(nameOf).sort();
+    const above = (...names: string[]): string[] => cardsAbove(kernel, names.map((name) => card(name).card))[0].map(nameOf).sort();
     assert.deepEqual(above('a'), ['a', 'low', 'mid', 'top']);
     assert.deepEqual(above('in', 'side'), ['in', 'side', 'top']);
     assert.deepEqual(above(), []);
   });
 
   it('which of some cards each one leads to, the nearest first, and the way there', () => {
-    const at = (name: string): number => card(name).card, below = (...names: string[]) => names.map((name) => nearestBelow(kernel, at(name), ['a', 'in', 'mid'].map(at)).map(nameOf));
+    const at = (name: string): number => card(name).card, below = (...names: string[]) => names.map((name) => nearestBelow(kernel, at(name), ['a', 'in', 'mid'].map(at))[0].map(nameOf));
     assert.deepEqual(below('top', 'low', 'mid', 'side'), [['in', 'mid', 'a'], ['a', 'mid'], ['a'], []]);
     assert.deepEqual(wayDown(kernel, at('top'), at('a')), ['top', 'mid', 'low', 'a']);
     assert.deepEqual([wayDown(kernel, at('top'), at('top')), wayDown(kernel, at('side'), at('a'))], [['top'], []]);
@@ -772,13 +781,13 @@ describe('questions about many cards', () => {
     const nested = opened(root('image'), packages('image', 'top', 'bundle', 'inner', 'made'), joins('image', 'dependsOn', 'top', 'made'), joins('top', 'contains', 'bundle'), joins('bundle', 'contains', 'inner'), joins('bundle', 'generates', 'made'));
     assert.equal(nested.cards().includes('bundle'), false);
     assert.deepEqual(wayDown(nested.kernel, nested.card('image').card, nested.card('inner').card), ['image', 'top', 'bundle', 'inner']);
-    assert.deepEqual(cardsAbove(nested.kernel, [nested.card('inner').card]), ['image', 'top', 'inner'].map((name) => nested.card(name).card).sort((a, b) => a - b));
+    assert.deepEqual(cardsAbove(nested.kernel, [nested.card('inner').card])[0], ['image', 'top', 'inner'].map((name) => nested.card(name).card).sort((a, b) => a - b));
   });
 
   it('also the cards that contain one and are no root', () => {
     for (const type of ['dependsOn', 'contains']) {
       const nested = opened(root('image'), packages('image', 'bundle', 'inner'), joins('image', type, 'bundle'), joins('bundle', 'contains', 'inner'));
-      assert.equal(cardsAbove(nested.kernel, [nested.card('inner').card]).length, 3, type);
+      assert.equal(cardsAbove(nested.kernel, [nested.card('inner').card])[0].length, 3, type);
     }
   });
 });

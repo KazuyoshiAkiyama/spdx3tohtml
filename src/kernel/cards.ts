@@ -47,13 +47,15 @@ export const searchCards = (kernel: Kernel, query: string, from: number, count: 
 export const cardOf = (kernel: Kernel, node: number): number | null => ask(kernel, 'card_with', [node]);
 // All cards that each of some elements is on. A source or a recipe can be on several.
 export const cardsOf = (kernel: Kernel, nodes: readonly number[]): number[][] => ask(kernel, 'cards_with', [], nodes);
-// The cards from which the tree leads to one of these, with these.
-export const cardsAbove = (kernel: Kernel, cards: readonly number[]): number[] => ask(kernel, 'cards_above', [], cards);
-export const nearestBelow = (kernel: Kernel, card: number, wanted: readonly number[]): number[] => ask(kernel, 'cards_below', [card], wanted);
+// The first one is for the ways in the product, and the second one for what only a way outside it gives, through a dependency with an `OutsideScope`.
+export type Ways<T> = [T, T];
+// The cards from which the tree leads to one of these. Those in the product are with these.
+export const cardsAbove = (kernel: Kernel, cards: readonly number[]): Ways<number[]> => ask(kernel, 'cards_above', [], cards);
+export const nearestBelow = (kernel: Kernel, card: number, wanted: readonly number[]): Ways<number[]> => ask(kernel, 'cards_below', [card], wanted);
 export interface RankedFlaw { card: number; group: number; severity: number }
-// The worst of what cards below have: how many groups have this severity, the nearest card with one of them, and how many other cards have one of these groups.
+// The worst of what cards below have, without what the card has itself. Outside the product it is without what is as severe in the product: how many groups have this severity, the nearest card with one of them, and how many other cards have one of these groups.
 export interface ImpactBelow { severity: number; count: number; nearest: number; others: number }
-export const impactsOnlyFromBelow = (kernel: Kernel, cards: readonly number[], flaws: readonly RankedFlaw[]): (ImpactBelow | null)[] => ask(kernel, 'impacts_below', [cards.length], [...cards, ...flaws.flatMap(({ card, group, severity }) => [card, group, severity])]);
+export const impactsOnlyFromBelow = (kernel: Kernel, cards: readonly number[], flaws: readonly RankedFlaw[]): Ways<ImpactBelow | null>[] => ask(kernel, 'impacts_below', [cards.length], [...cards, ...flaws.flatMap(({ card, group, severity }) => [card, group, severity])]);
 // The names on the shortest way from a card to one that it leads to, with both.
 export const wayDown = (kernel: Kernel, from: number, to: number): string[] => ask(kernel, 'way_down', [from, to]);
 export const cardsNamed = (kernel: Kernel, cards: readonly number[]): { node: number; name: string }[] => ask(kernel, 'cards_named', [], cards);

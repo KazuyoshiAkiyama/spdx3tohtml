@@ -53,10 +53,10 @@ pub struct Links {
     pub packaged: Pairs,
     /// What packages and Builds need, also through files.
     pub needs: Vec<Need>,
-    /// A package or a Build and one that it depends on as a whole.
-    pub whole: Pairs,
-    /// An element and one that it depends on, if one of them is neither a package nor a Build. A package that generates a file is in `owners`.
-    pub in_files: Pairs,
+    /// The needs of packages and Builds as a whole.
+    pub whole: Vec<Need>,
+    /// The needs in which an end is neither a package nor a Build. A package that generates a file is in `owners`.
+    pub in_files: Vec<Need>,
     /// A file that depends on something or is depended on, and its packages, by `Links::owners_of`.
     pub owners: Pairs,
     /// A package and a file of `owners` that it generates or contains.
@@ -108,13 +108,13 @@ impl Links {
                     let need = (from, to, relationship);
                     if [from, to].iter().all(|&end| package(end) || build(end)) {
                         if !is_generation {
-                            links.whole.push((from, to));
+                            links.whole.push(need);
                             links.needs.push(need);
                         }
                     } else if is_generation && package(to) {
                         files.generated.push(need);
                     } else if is_generation && build(to) {
-                        links.in_files.push((from, to));
+                        links.in_files.push(need);
                     } else {
                         files.links.push(need);
                     }
@@ -153,7 +153,6 @@ impl Links {
             &mut links.artifacts,
             &mut links.inputs,
             &mut links.packaged,
-            &mut links.whole,
             &mut links.variants,
             &mut links.bases,
             &mut links.holders,
@@ -162,7 +161,7 @@ impl Links {
             pairs.dedup();
         }
         links.add_files(files, is_package, build);
-        for pairs in [&mut links.in_files, &mut links.owners, &mut links.files] {
+        for pairs in [&mut links.owners, &mut links.files] {
             pairs.sort_unstable();
             pairs.dedup();
         }
@@ -228,8 +227,7 @@ impl Links {
             add(needing, needed, relationship);
         }
         self.needs.extend(needs);
-        self.in_files
-            .extend(files.links.iter().map(|&(from, to, _)| (from, to)));
+        self.in_files.extend(files.links);
     }
 
     /// The packages that own a file with makers: a package around it that the same maker generates, which shares a card with the maker, or else the maker.

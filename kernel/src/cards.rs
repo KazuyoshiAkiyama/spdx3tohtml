@@ -48,7 +48,7 @@ pub struct Cards {
     pub holders: Pairs,
     pub needs: Vec<Need>,
     /// `Tree::places_below`. The tree has only what the roots contain.
-    pub down: Vec<Vec<u32>>,
+    pub down: [Vec<Vec<u32>>; 2],
     pub idle_recipes: usize,
     pub unused_sources: usize,
 }
@@ -602,7 +602,7 @@ impl Cards {
         };
         let tree = Tree::new(tabs, &links, &roots, makers, &cards, &card_of);
         Ok(Cards {
-            down: tree.places_below(&links, &card_of),
+            down: tree.places_below(tabs, &links, &card_of),
             tree,
             holders: links.holders,
             needs: links.needs,
