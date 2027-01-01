@@ -331,7 +331,7 @@ describe('a judgment in the exported files', () => {
   it('counts when the same OpenVEX file is given again, until a newer one says something else', async () => {
     const { saved } = await judged('fixed');
     assert.deepEqual(shownAgain(saved, VEX), ['CVE-2026-0003 fixed']);
-    assert.deepEqual(shownAgain(saved, stated('util', '2027-01-01T00:00:00Z')), ['CVE-2026-0003 affected']);
+    assert.deepEqual(shownAgain(saved, stated('util', '9999-01-01T00:00:00Z')), ['CVE-2026-0003 affected']);
   });
 
   it('leaves the statement in force over an assessment that this tool did not edit, also a later one', () => {
