@@ -6,7 +6,7 @@ import { after, describe, it } from 'node:test';
 import { load } from 'js-yaml';
 import { changesOf, kindOf, notAllowed, shippedNames, whyHeld, withRelease } from '../scripts/dependency-update.mjs';
 import { summaryOf } from '../scripts/update-summary.mjs';
-import { mayProceed, requestOf, verdictOf, type Finding, type Plan } from '../scripts/vulnerability-triage.mjs';
+import { requestOf, verdictOf, type Finding, type Plan } from '../scripts/vulnerability-triage.mjs';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
@@ -60,22 +60,14 @@ describe('the rules of the dependency update', () => {
 });
 
 describe('the verdict of the model', () => {
-  const answer = { proceed: true, reason: 'fine', findings: [] };
+  const answer = { findings: [] };
   const reply = (part: object) => ({ stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(answer) }], ...part });
 
   it('is read from a complete answer only', () => {
     assert.deepEqual(verdictOf(200, reply({})), answer);
-    for (const [status, body] of [[400, { error: { type: 'billing_error' } }], [429, undefined], [0, undefined], [200, reply({ stop_reason: 'refusal' })], [200, reply({ stop_reason: 'max_tokens' })], [200, reply({ content: [{ type: 'text', text: '{"proceed":' }] })], [200, reply({ content: [{ type: 'text', text: '{"proceed":"yes"}' }] })]] as const) {
+    for (const [status, body] of [[400, { error: { type: 'billing_error' } }], [429, undefined], [0, undefined], [200, reply({ stop_reason: 'refusal' })], [200, reply({ stop_reason: 'max_tokens' })], [200, reply({ content: [{ type: 'text', text: '{"findings":' }] })], [200, reply({ content: [{ type: 'text', text: '{"findings":"none"}' }] })]] as const) {
       assert.ok(verdictOf(status, body).unavailable, JSON.stringify(body));
     }
-  });
-
-  it('stops the update, and without one only the updates that fix no vulnerability go on', () => {
-    const fixing = planWith({ findings: [FINDING], updates: [FIX, PATCH] });
-    assert.equal(mayProceed(fixing, answer), true);
-    assert.equal(mayProceed(fixing, { ...answer, proceed: false }), false);
-    assert.equal(mayProceed(fixing, { unavailable: 'no credit' }), false);
-    assert.equal(mayProceed(planWith({ findings: [FINDING], updates: [PATCH] }), { unavailable: 'no credit' }), true);
   });
 
   it('asks Haiku with the advisory, the chosen updates and the uses, and says when it cuts a text', () => {
@@ -93,12 +85,20 @@ describe('the summary of the dependency update', () => {
     assert.equal(summaryText({ plan: planWith({ updates: [PATCH] }), needs: passed }), '');
   });
 
-  it('names a failed job, a stop, a held update and a vulnerability that is left', () => {
+  it('names a failed job, a held update and a vulnerability that is left', () => {
     const plan = planWith({ findings: [{ ...FINDING, isLeft: true }], updates: [FIX], held: [{ ...FIX, to: '2.0.0', reason: 'is a major update' }] });
-    const verdict = { proceed: false, reason: 'It breaks', findings: [{ id: 'CVE-1', name: 'left', reach: 'not_reached', explanation: 'Unused.', justification: 'vulnerableCodeNotInExecutePath' }] };
+    const verdict = { findings: [{ id: 'CVE-1', name: 'left', reach: 'not_reached', explanation: 'Unused.', justification: 'vulnerableCodeNotInExecutePath' }] };
     const text = summaryText({ plan, verdict, needs: passed });
-    for (const part of ['It breaks', 'is a major update', 'CVE-1', 'which nobody has approved: not affected, `vulnerableCodeNotInExecutePath`']) assert.ok(text.includes(part), part);
+    for (const part of ['is a major update', 'CVE-1', 'which nobody has approved: not affected, `vulnerableCodeNotInExecutePath`']) assert.ok(text.includes(part), part);
     assert.ok(summaryText({ needs: { plan: { result: 'failure' } } }).includes('The job `plan` failed'));
+  });
+
+  it('names a vulnerability whose update was stopped, and none that the update fixed', () => {
+    const state = { plan: planWith({ findings: [FINDING], updates: [FIX] }), verdict: { unavailable: 'the API answered 401' } };
+    const released = { ...passed, release: { result: 'success' } };
+    assert.equal(summaryOf({ plan: state.plan, needs: released }).title, '');
+    const stops: Parameters<typeof summaryOf>[0]['needs'][] = [{ test: { result: 'failure' } }, { rescan: { result: 'failure' } }, { publish: { result: 'failure' } }, { watch: { result: 'failure', outputs: { reverted: 'true' } } }];
+    for (const stop of stops) assert.match(summaryText({ ...state, needs: { ...released, ...stop } }), /No update waits for the model[^]*## Vulnerabilities whose update was stopped\n\n- CVE-1/);
   });
 
   it('links the pull request of a held update, and names one that is old and has none', () => {
@@ -136,8 +136,8 @@ describe('the summary of the dependency update', () => {
 
   it('names each kind of problem in the title, and no text of other people', () => {
     const plan = planWith({ findings: [{ ...FINDING, isLeft: true }], updates: [FIX] });
-    const { title, text } = summaryOf({ plan, verdict: { proceed: false, reason: 'It breaks', findings: [] }, needs: { ...passed, test: { result: 'failure' } } });
-    assert.equal(title, 'Action needed: Failed job: test; The model stopped the update; Vulnerabilities without an update; A fix needs a release');
+    const { title, text } = summaryOf({ plan, verdict: { unavailable: 'no credit' }, needs: { ...passed, test: { result: 'failure' } } });
+    assert.equal(title, 'Action needed: Failed job: test; No draft of the model; Vulnerabilities without an update; A fix needs a release');
     assert.ok(text.startsWith(`# ${title}\n`));
   });
 
@@ -287,6 +287,14 @@ describe('.github/workflows/dependency-update.yml', () => {
     assert.deepEqual(writers, ['publish', 'watch', 'release']);
   });
 
+  it('pushes an update after its tests and a second scan, and never waits for the model', () => {
+    const needs = Object.fromEntries(Object.entries(workflow.jobs).map(([name, job]) => [name, [(job as { needs?: string | string[] }).needs ?? []].flat()]));
+    const before = (name: string): string[] => needs[name]!.flatMap((job) => [job, ...before(job)]);
+    assert.deepEqual([...new Set(before('release'))].sort(), ['plan', 'publish', 'rescan', 'test', 'watch']);
+    for (const name of ['test', 'rescan', 'publish']) assert.doesNotMatch(workflow.jobs[name]!.if ?? '', /always|cancelled|failure/, 'runs only after success');
+    assert.match(workflow.jobs.triage!.if ?? '', /findings == 'true'\s+&& \(needs\.plan\.outputs\.unfixed == 'true'/);
+  });
+
   it('fails with the title of the summary as the name of a job', () => {
     const { name, if: condition, steps } = workflow.jobs.notify as unknown as { name: string; if: string; steps: { run: string }[] };
     assert.match(name, /^\$\{\{ needs\.summary\.outputs\.title \|\| /);
@@ -295,7 +303,7 @@ describe('.github/workflows/dependency-update.yml', () => {
   });
 
   it('pushes nothing in a dry run and in a rehearsal', () => {
-    assert.match(workflow.jobs.publish?.if ?? '', /&& !inputs\.dry-run && !inputs\.rehearse }}$/);
+    assert.match(workflow.jobs.publish?.if ?? '', /^\$\{\{ !inputs\.dry-run && !inputs\.rehearse }}$/);
     assert.match(workflow.jobs.watch?.if ?? '', /needs\.publish\.outputs\.commit != ''/);
     assert.match(workflow.jobs.release?.if ?? '', /needs\.watch\.outputs\.passed == 'true'/);
   });
@@ -307,7 +315,7 @@ describe('.github/workflows/dependency-update.yml', () => {
 
 describe('the plan of the dependency update', () => {
   type Release = { old?: string; young?: string };
-  function planOf(packages: Record<string, string>, newest: Record<string, Release>, advisories: { id: string; name: string; bad: string[] }[], shipped = '', tag = 'v1.2.3', audit = 0): Plan & { release?: string; read: (path: string) => string } {
+  function planOf(packages: Record<string, string>, newest: Record<string, Release>, advisories: { id: string; name: string; bad: string[] }[], shipped = '', tag = 'v1.2.3', audit = 0): Plan & { release?: string; read: (path: string) => string; rescan: (versions?: Record<string, string>) => number | null } {
     const folder = tempDir('plan-');
     folders.push(folder);
     const write = (path: string, text: string) => {
@@ -331,10 +339,15 @@ describe('the plan of the dependency update', () => {
     stub('trivy', `const found = Object.entries(JSON.parse(fs.readFileSync('package-lock.json')).packages).flatMap(([path, { version }]) => ADVISORIES.filter(({ name, bad }) => path.endsWith('/' + name) && bad.includes(version)).map(({ id, name }) => ({ VulnerabilityID: id, PkgName: name, InstalledVersion: version, Severity: 'HIGH' })));
       console.log(JSON.stringify({ Results: [{ Target: 'package-lock.json', Vulnerabilities: found }, { Target: 'scripts/browser/package-lock.json' }, { Target: 'kernel/Cargo.lock' }] }));`);
     for (const args of [['init', '--quiet'], ['add', '--all'], ['commit', '--quiet', '--message', 'x'], ['tag', tag]]) spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@localhost', '-c', 'commit.gpgSign=false', '-c', 'tag.gpgSign=false', ...args], { cwd: folder });
-    const { status, stderr } = spawnSync(process.execPath, ['scripts/dependency-update.mjs', 'plan', 'plan.json'], { cwd: folder, encoding: 'utf8', env: { ...process.env, PATH: `${join(folder, 'bin')}${delimiter}${process.env.PATH}` } });
+    const script = (mode: string) => spawnSync(process.execPath, ['scripts/dependency-update.mjs', mode, 'plan.json'], { cwd: folder, encoding: 'utf8', env: { ...process.env, PATH: `${join(folder, 'bin')}${delimiter}${process.env.PATH}` } });
+    const { status, stderr } = script('plan');
     assert.equal(status, 0, stderr);
     const read = (path: string) => readFileSync(join(folder, path), 'utf8');
-    return { ...JSON.parse(read('plan.json')), read };
+    const rescan = (versions?: Record<string, string>) => {
+      if (versions) write('package-lock.json', lock(versions));
+      return script('rescan').status;
+    };
+    return { ...JSON.parse(read('plan.json')), read, rescan };
   }
   const short = (plan: Plan) => ({ updates: plan.updates.map(({ name, to, fixes }) => [name, to, fixes]), held: plan.held.map(({ name, reason }) => [name, reason]), left: plan.findings.filter((finding) => finding.isLeft).map((finding) => finding.id) });
   const both = { left: '1.0.0', right: '1.0.0' };
@@ -342,6 +355,8 @@ describe('the plan of the dependency update', () => {
   it('takes an update that fixes a part of the vulnerabilities, and says which ones are left', () => {
     const plan = planOf(both, { left: { old: '1.0.1' }, right: { old: '1.0.1' } }, [{ id: 'CVE-1', name: 'left', bad: ['1.0.0'] }, { id: 'CVE-2', name: 'left', bad: ['1.0.0', '1.0.1'] }]);
     assert.deepEqual(short(plan), { updates: [['left', '1.0.1', ['CVE-1']], ['right', '1.0.1', []]], held: [], left: ['CVE-2'] });
+    assert.equal(plan.rescan(), 0);
+    assert.equal(plan.rescan(both), 1, 'the files do not have the fix');
   });
 
   it('makes the next patch version only for a fix of the npm package that leaves no vulnerability in it', () => {

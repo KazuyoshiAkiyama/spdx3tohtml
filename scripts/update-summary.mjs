@@ -24,21 +24,24 @@ export function summaryOf({ plan, verdict = {}, needs, pulls = [] }) {
   const isRed = watch && !['success', 'skipped'].includes(watch.result);
   const needsRelease = watch?.outputs?.passed === 'true' && release?.result !== 'success';
   const failed = Object.entries(needs).filter(([job, { result }]) => job !== 'watch' && (result === 'failure' || result === 'cancelled')).map(([job]) => job);
+  const isStopped = ['test', 'rescan', 'publish'].some((job) => failed.includes(job)) || watch?.outputs?.reverted === 'true';
   const judged = (finding) => verdict.findings?.find((entry) => entry.id === finding.id && entry.name === finding.name);
+  const findings = plan?.findings ?? [];
+  const describe = (finding) => {
+    const answer = judged(finding);
+    const draft = answer?.justification ? ` Draft of a judgment, which nobody has approved: not affected, \`${plain(answer.justification)}\`.` : '';
+    return `${plain(finding.id)} (${plain(finding.severity)}) in \`${plain(finding.name)}\` ${plain(finding.version)}, ${finding.shipped ? 'shipped' : 'not shipped'}: ${plain(finding.title)}.${answer ? ` Model: ${plain(answer.reach)}. ${plain(answer.explanation)}` : ''}${draft}`;
+  };
   const held = plan?.held ?? [];
   const open = pulls.filter(({ state }) => state === 'OPEN');
   const waiting = [
     ['An update failed on main', !isRed ? [] : [watch.outputs?.reverted === 'true'
       ? 'CI did not pass on main, and a revert commit took the update back. The scheduled runs push nothing until you start the workflow by hand with dry-run off.'
       : 'The update is on main without a passed CI, and it was not taken back. Look at main now. If package.json has a version without a tag, no later fix makes a release until you tag that version or take it back.']],
-    [`Failed job: ${failed.join(' and ')}`, failed.map((job) => `The job \`${job}\` failed. ${['publish', 'release'].includes(job) ? 'Its log says why.' : 'Nothing went to main.'}`)],
-    ['The model stopped the update', plan && verdict.proceed === false ? [plain(verdict.reason)] : []],
-    ['No verdict of the model', verdict.unavailable ? [`${plain(verdict.unavailable)}. A run that fixes a vulnerability pushes nothing until the model answers.`] : []],
-    ['Vulnerabilities without an update', (plan?.findings ?? []).filter((finding) => finding.isLeft).map((finding) => {
-      const answer = judged(finding);
-      const draft = answer?.justification ? ` Draft of a judgment, which nobody has approved: not affected, \`${plain(answer.justification)}\`.` : '';
-      return `${plain(finding.id)} (${plain(finding.severity)}) in \`${plain(finding.name)}\` ${plain(finding.version)}, ${finding.shipped ? 'shipped' : 'not shipped'}: ${plain(finding.title)}.${answer ? ` Model: ${plain(answer.reach)}. ${plain(answer.explanation)}` : ''}${draft}`;
-    })],
+    [`Failed job: ${failed.join(' and ')}`, failed.map((job) => `The job \`${job}\` failed. ${['publish', 'release', 'triage'].includes(job) ? 'Its log says why.' : 'Nothing went to main.'}`)],
+    ['No draft of the model', verdict.unavailable ? [`${plain(verdict.unavailable)}. Only the drafts for the vulnerabilities below are missing. No update waits for the model.`] : []],
+    ['Vulnerabilities without an update', findings.filter((finding) => finding.isLeft).map(describe)],
+    ['Vulnerabilities whose update was stopped', isStopped ? findings.filter((finding) => !finding.isLeft).map(describe) : []],
     ['A fix needs a release', !needsRelease ? [] : (plan?.updates ?? []).filter((update) => update.shipped && update.fixes.length > 0)
       .map((update) => `${packageOf(update)} fixes ${update.fixes.map(plain).join(', ')} in a shipped package. The fix is on main, and the workflow did not release it.`)],
     ['Updates without a pull request yet', held.filter((update) => !update.isNew && !pullOf(update, pulls)).map((update) => `${packageOf(update)}, ${update.shipped ? 'shipped' : 'not shipped'}: ${plain(update.reason)}.`)],

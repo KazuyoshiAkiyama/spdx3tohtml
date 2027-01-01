@@ -11,7 +11,11 @@ on:
         type: boolean
         default: true
       rehearse:
-        description: Start from an old ajv with a known vulnerability, so that the model is asked, and push nothing
+        description: Start from an old ajv with a known vulnerability that an update fixes, and push nothing
+        type: boolean
+        default: false
+      unfixable:
+        description: With rehearse, allow no other ajv, so that the model is asked
         type: boolean
         default: false
 
@@ -36,6 +40,7 @@ jobs:
       files: ${{ steps.plan.outputs.files }}
       updates: ${{ steps.plan.outputs.updates }}
       findings: ${{ steps.plan.outputs.findings }}
+      unfixed: ${{ steps.plan.outputs.unfixed }}
       release: ${{ steps.plan.outputs.release }}
     steps:
       - uses: actions/checkout@v7
@@ -49,17 +54,14 @@ jobs:
       - name: Install the Rust toolchain that kernel/rust-toolchain.toml names
         run: rustup toolchain install --no-self-update
         working-directory: kernel
-      - name: Install Trivy
-        run: |
-          cd "$RUNNER_TEMP"
-          curl --fail --silent --show-error --location --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
-          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum --check
-          tar -xzf trivy.tar.gz -C ~/.cargo/bin trivy
+      - run: scripts/install-trivy.sh
       - name: Put an old ajv with a known vulnerability into the lock file
         if: inputs.rehearse
         run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund ajv@8.17.1
-          git checkout package.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact ajv@8.17.1
+          [ "$UNFIXABLE" = true ] || git checkout package.json
+        env:
+          UNFIXABLE: ${{ inputs.unfixable }}
       - id: plan
         run: |
           read -ra planned <<< "$PLANNED"
@@ -69,7 +71,7 @@ jobs:
           {
             echo "base=$(git rev-parse HEAD)"
             echo "files=$(cat "${planned[@]}" | sha256sum)"
-            jq -r '"updates=\(.updates | length > 0)", "findings=\(.findings | length > 0)", "release=\(.release // "")"' "$RUNNER_TEMP/plan/plan.json"
+            jq -r '"updates=\(.updates | length > 0)", "findings=\(.findings | length > 0)", "unfixed=\(.findings | any(.isLeft))", "release=\(.release // "")"' "$RUNNER_TEMP/plan/plan.json"
           } >> "$GITHUB_OUTPUT"
           { echo '```json'; cat "$RUNNER_TEMP/plan/plan.json"; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -78,43 +80,10 @@ jobs:
           path: ${{ runner.temp }}/plan
           if-no-files-found: error
 
-  # The one job with the key of the Claude API. It can stop the update, and it can write nothing.
-  triage:
-    needs: plan
-    if: needs.plan.outputs.findings == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: triage
-    outputs:
-      proceed: ${{ steps.triage.outputs.proceed }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.plan.outputs.base }}
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - uses: actions/download-artifact@v8
-        with:
-          name: plan
-          path: ${{ runner.temp }}/plan
-      - id: triage
-        run: node scripts/vulnerability-triage.mjs "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/verdict.json"
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: verdict
-          path: ${{ runner.temp }}/verdict.json
-
   # The new packages run here for the first time, so this job has no secret and no right to write.
   test:
-    needs: [plan, triage]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.updates == 'true'
-      && (needs.plan.outputs.findings == 'false' || needs.triage.outputs.proceed == 'true')
+    needs: plan
+    if: needs.plan.outputs.updates == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -177,10 +146,34 @@ jobs:
             test/golden/examples.sha256
           if-no-files-found: error
 
+  # The scan of the plan read each lock file while it changed. This one reads the files that main gets.
+  rescan:
+    needs: plan
+    if: needs.plan.outputs.updates == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: scripts/install-trivy.sh
+      - run: |
+          for file in $PLANNED; do cp "$RUNNER_TEMP/plan/$file" "$file"; done
+          node scripts/dependency-update.mjs rescan "$RUNNER_TEMP/plan/plan.json"
+
   # It installs no package.
   publish:
-    needs: [plan, test]
-    if: ${{ !cancelled() && needs.test.result == 'success' && !inputs.dry-run && !inputs.rehearse }}
+    needs: [plan, test, rescan]
+    if: ${{ !inputs.dry-run && !inputs.rehearse }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -221,8 +214,8 @@ jobs:
           RELEASE: ${{ needs.plan.outputs.release }}
 
   rehearse-release:
-    needs: [plan, test]
-    if: ${{ !cancelled() && needs.test.result == 'success' && inputs.rehearse }}
+    needs: [plan, test, rescan]
+    if: inputs.rehearse && !inputs.unfixable
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -295,8 +288,38 @@ jobs:
           RELEASE: ${{ needs.plan.outputs.release }}
           GH_TOKEN: ${{ github.token }}
 
+  # The one job with the key of the Claude API. It drafts for the owner, no job that updates waits for it, and it can write nothing.
+  triage:
+    needs: [plan, test, rescan, publish, watch]
+    if: >-
+      !cancelled() && needs.plan.outputs.findings == 'true'
+      && (needs.plan.outputs.unfixed == 'true' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: triage
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: node scripts/vulnerability-triage.mjs "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/verdict.json"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verdict
+          path: ${{ runner.temp }}/verdict.json
+
   summary:
-    needs: [plan, triage, test, publish, rehearse-release, watch, release]
+    needs: [plan, test, rescan, publish, rehearse-release, watch, release, triage]
     if: always() && needs.plan.result != 'skipped'
     runs-on: ubuntu-latest
     outputs:

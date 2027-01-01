@@ -194,9 +194,22 @@ async function plan(output) {
   console.log(`${findings.length} vulnerabilities, ${updates.length} updates, ${held.length} held, ${release ? `release ${release}` : 'no release'}`);
 }
 
+// Stops an update that does not fix what its plan says.
+function rescan(input) {
+  const fixed = JSON.parse(readFileSync(input, 'utf8')).findings.filter((finding) => !finding.isLeft);
+  const found = scan(new Set());
+  const still = fixed.filter((finding) => found.some(isSame(finding)));
+  if (still.length > 0) {
+    console.error(`The update does not fix ${still.map(({ id, name, file }) => `${id} in ${name} of ${file}`).join(', ')}`);
+    process.exit(1);
+  }
+  console.log(`${fixed.length} vulnerabilities are gone`);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [mode, ...rest] = process.argv.slice(2);
   if (mode === 'plan' && rest.length === 1) await plan(rest[0]);
+  else if (mode === 'rescan' && rest.length === 1) rescan(rest[0]);
   else if (mode === 'check' && (rest.length === 0 || rest.join() === 'release')) {
     const files = run('git', ['status', '--porcelain', '--untracked-files=all']).split('\n').filter(Boolean).map((line) => line.slice(3));
     const wrong = notAllowed(files, rest.length > 0);
@@ -212,7 +225,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     console.log(`changed: ${files.join(', ')}`);
   } else {
-    console.error('usage: node scripts/dependency-update.mjs plan OUTPUT.json | check [release]');
+    console.error('usage: node scripts/dependency-update.mjs plan OUTPUT.json | rescan PLAN.json | check [release]');
     process.exit(2);
   }
 }

@@ -39,19 +39,17 @@ jobs:
         with:
           path: ~/.cargo/bin/bomsmith
           key: bomsmith-0.2.0-${{ runner.os }}
-      - name: Install the tools that write the SBOM of spdx3tohtml
+      - run: scripts/install-trivy.sh
+      - name: Install the other tools that write the SBOM of spdx3tohtml
         run: |
           cd "$RUNNER_TEMP"
-          curl --fail --silent --show-error --location --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
           curl --fail --silent --show-error --location --retry 3 -o cargo-sbom https://github.com/psastras/sbom-rs/releases/download/cargo-sbom-v0.10.0/cargo-sbom-x86_64-unknown-linux-gnu
           curl --fail --silent --show-error --retry 3 -O https://raw.githubusercontent.com/KazuyoshiAkiyama/bomsmith/v0.2.0/spec-sources/spdx-context.jsonld
           sha256sum --check <<'SUMS'
-          c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz
           860a50d3e009c72fefc12506869cc11ea34d240c65da65cda2c491ed2aaa34f3  cargo-sbom
           c72b0928f094c83e5c127784edb1ebca2af74a104fcacc007c332b23cbc788bd  spdx-context.jsonld
           SUMS
           mkdir -p ~/.cargo/bin
-          tar -xzf trivy.tar.gz -C ~/.cargo/bin trivy
           pipx install reuse==6.3.0
           install cargo-sbom ~/.cargo/bin/cargo-sbom
           cd "$GITHUB_WORKSPACE/kernel"

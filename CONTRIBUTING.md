@@ -277,7 +277,9 @@ The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or 
 
 ## Let the workflow update the dependencies
 
-The [dependency update workflow](.github/workflows/dependency-update.yml) runs each day. It scans the lock files with Trivy, updates the packages that `package.json` allows, and runs the light, heavy and browser tests. If all tests pass, it pushes one commit to `main`, and then waits for CI. If CI does not pass, it pushes a revert commit. When a later commit prevents the revert, the update stays on `main`. After a revert, the scheduled runs push nothing until a person starts the workflow with **dry-run** off.
+The [dependency update workflow](.github/workflows/dependency-update.yml) runs each day. It scans the lock files with Trivy, updates the packages that `package.json` allows, and runs the light, heavy and browser tests. A second scan checks that the vulnerabilities are gone from the updated lock files.
+
+If all tests and the scan pass, the workflow pushes one commit to `main`, and then waits for CI. If CI does not pass, it pushes a revert commit. When a later commit prevents the revert, the update stays on `main`. After a revert, the scheduled runs push nothing until a person starts the workflow with **dry-run** off.
 
 The workflow pushes these updates without a question.
 
@@ -286,7 +288,7 @@ The workflow pushes these updates without a question.
 
 A version waits until it is 3 days old, except when it fixes a known vulnerability. Except for the version of a release, the workflow never changes `package.json` or a source file. If `main` moves during the tests, the workflow pushes nothing, and the next run starts from the new `main`.
 
-When a scan finds a vulnerability, Claude Haiku reads the advisory and the uses in the code. It can stop the update, and it can draft a judgment. It cannot add an update or write to the repository. Without an answer from the model, a run that fixes a vulnerability pushes nothing.
+No update waits for a model. Only when a vulnerability stays, because no allowed version fixes it or because its update was stopped, Claude Haiku reads the advisory and the uses in the code. It then drafts a judgment for the owner. It cannot change or stop an update, and it cannot write to the repository. If the model does not answer, only the draft is missing.
 
 An update that fixes a vulnerability of the npm package also makes a release. The same commit sets the next patch version and writes the changelog entry. The entry takes over everything under **Unreleased**, so a change that waits on `main` goes out with the fix.
 
@@ -301,10 +303,11 @@ No workflow opens an issue. When something waits for the owner, the run fails, a
 A failed job, an update that failed on `main`, or an update that is 7 days old and has no pull request also counts. A vulnerability without an update, or an update without a pull request, fails the scheduled run each day until it is settled. A failed release and an update that failed on `main` fail only the run in which they happen. The owner decides about each draft of a judgment.
 
 1. To try the workflow, start **Dependency update** on GitHub. The option **dry-run** is on, and the run then pushes nothing. It still writes the summary.
-2. To check the key of the model, start the workflow with **rehearse**. The run starts from an old `ajv` with a known vulnerability, asks the model, and pushes nothing. The artifact `verdict` holds the answer. The job **rehearse-release** makes the commit of a release, and checks that the gate stops it after a change to a source file, to a workflow, and to a minor version.
-3. To stop the workflow, select **Disable workflow** in its menu on GitHub.
+2. To try a fix, start the workflow with **rehearse**. The run starts from an old `ajv` with a known vulnerability, updates it without the model, and pushes nothing. The job **rehearse-release** makes the commit of a release, and checks that the gate stops it after a change to a source file, to a workflow, and to a minor version.
+3. To check the key of the model, start the workflow with **rehearse** and **unfixable**. No other `ajv` is then allowed, so the run asks the model, and ends as failed because a vulnerability stays. The artifact `verdict` holds the answer.
+4. To stop the workflow, select **Disable workflow** in its menu on GitHub.
 
-**Settings outside the repository.** The environment `triage` holds the secret `ANTHROPIC_API_KEY`, and only the owner sets it. Without the secret, only a run that fixes no vulnerability can push.
+**Settings outside the repository.** The environment `triage` holds the secret `ANTHROPIC_API_KEY`, and only the owner sets it. Without the secret, the updates and the releases go on, and the summary has no drafts.
 
 **Check.** `test/dependency-update.test.ts` covers the rules, the push, and the revert. `test/check-patch-release.test.ts` covers the gate, the tag, and the choice to publish.
 
