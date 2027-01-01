@@ -193,6 +193,12 @@ impl Texts<'_> {
     }
 }
 
+pub fn weights_of(input: &[u8]) -> Weights {
+    input
+        .try_into()
+        .expect("a weight for each character of the table")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

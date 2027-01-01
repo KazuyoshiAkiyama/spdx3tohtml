@@ -1,6 +1,7 @@
 //! The files of a package, for `rehash`.
 
-use crate::state::{Seeded, with};
+use crate::seeded::Seeded;
+use crate::state::with;
 use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{LinkKey, Node, NodeId, Target};
 use std::collections::HashSet;

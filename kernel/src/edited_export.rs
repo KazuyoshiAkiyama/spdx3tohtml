@@ -1,8 +1,8 @@
 //! What the export of an edited document needs of it, with the rules of test/today/edited-export.ts. src/kernel/export.ts makes the operations.
 
+use crate::ids::references;
 use crate::state::{Renames, State, Version, ids_in, with};
 use crate::tabs::{Property, Tabs};
-use crate::whole::references;
 use spdx3_rs::{Node, NodeId, json_string};
 use std::collections::BTreeSet;
 

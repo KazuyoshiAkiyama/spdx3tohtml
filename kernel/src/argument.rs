@@ -20,3 +20,8 @@ impl<'a> Argument<'a> {
         self.0.is_empty()
     }
 }
+
+pub fn words_of(bytes: &[u8]) -> Vec<u32> {
+    let (words, _) = bytes.as_chunks();
+    words.iter().map(|&word| u32::from_le_bytes(word)).collect()
+}

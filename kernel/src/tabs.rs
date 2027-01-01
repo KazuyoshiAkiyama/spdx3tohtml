@@ -1,10 +1,10 @@
 //! One state of the document: which nodes are in which tab, how relationships join them, and which packages hold which files. Nodes are numbers of `NodeId`, which ascend in the order of the document.
 
 use crate::argument::Argument;
-use crate::packages::Contents;
-use crate::scope::nodes_with;
-use crate::state::{Seeded, with};
-use crate::whole::references;
+use crate::contents::Contents;
+use crate::ids::{id_of, nodes_with, references};
+use crate::pairs::seconds;
+use crate::seeded::Seeded;
 use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Target, Text, TextId, Value};
 use std::borrow::Cow;
@@ -337,8 +337,8 @@ impl Tabs {
         true
     }
 
-    /// Reads what is left, and makes what needs all nodes.
-    pub fn finished(mut self) -> Tabs {
+    /// Reads what is left. `Tabs::finished` calls it.
+    pub fn read_all(&mut self) {
         while self.read() {}
         for Joined { from, starts, to } in &mut self.joined {
             from.sort_unstable();
@@ -352,8 +352,32 @@ impl Tabs {
             .kinds
             .iter()
             .any(|kind| !kind.is_element && kind.class != "CreationInfo");
-        self.contents = Contents::new(&self);
-        self
+    }
+
+    /// The ends of the names of the classes and then of the types in lists, the number of nodes of each kind, and the names.
+    pub fn classes(&self) -> ([Vec<u32>; 2], String) {
+        let mut counts = vec![0; self.kinds.len()];
+        self.kind_of
+            .iter()
+            .filter(|&&kind| kind != REMOVED)
+            .for_each(|&kind| counts[kind as usize] += 1);
+        let classes = self.kinds.iter().map(|kind| Cow::from(&kind.class));
+        let listed = self
+            .listed
+            .iter()
+            .filter_map(|&text| self.document.text(text).map(Text::to_str));
+        let mut names = String::new();
+        let ends = join(&mut names, classes.chain(listed));
+        ([ends, counts], names)
+    }
+    /// Takes the order and the title of each class. Only the first call counts.
+    pub fn arrange(&self, argument: &mut Argument) {
+        self.arranged.get_or_init(|| {
+            let classes = self.kinds.iter();
+            classes
+                .map(|_| (argument.word(), argument.text().into()))
+                .collect()
+        });
     }
 
     pub fn node(&self, node: u32) -> Node<'_> {
@@ -423,6 +447,22 @@ impl Tabs {
         items_of(self.value(object, property))
     }
 
+    /// refIds of src/model/document.ts: the ids that a property names.
+    pub fn ids(&self, node: u32, property: Property) -> Vec<Text<'_>> {
+        let items = self.items(self.node(node).object(), property);
+        items.filter_map(id_of).collect()
+    }
+    /// The first node with each id that a property names, but not what an object inside the node names.
+    pub fn first_named(&self, node: u32, property: Property) -> impl Iterator<Item = u32> {
+        let ids = self.ids(node, property).into_iter();
+        ids.filter_map(|id| id.nodes().next().map(|node| node.at().into()))
+    }
+    /// The nodes that a property names, with repeats.
+    pub fn named(&self, node: u32, property: Property) -> Vec<u32> {
+        let ids = self.ids(node, property);
+        ids.into_iter().flat_map(nodes_with).collect()
+    }
+
     /// What the values of a property for references name, in their order, also in objects inside the node.
     pub fn references_of(&self, node: Node, key: Option<Key>) -> Vec<End> {
         match key {
@@ -455,7 +495,7 @@ impl Tabs {
         self.users()[license as usize]
     }
 
-    fn users(&self) -> &[u32] {
+    pub fn users(&self) -> &[u32] {
         self.users.get_or_init(|| self.count_users())
     }
 
@@ -548,58 +588,4 @@ pub fn join(all: &mut String, texts: impl Iterator<Item = impl AsRef<str>>) -> V
         end as u32
     });
     ends.collect()
-}
-
-/// The second numbers of the pairs with a first one. The pairs are sorted.
-pub fn seconds(pairs: &[(u32, u32)], first: u32) -> impl Iterator<Item = u32> + Clone {
-    let start = pairs.partition_point(|&(other, _)| other < first);
-    pairs[start..]
-        .iter()
-        .take_while(move |&&(other, _)| other == first)
-        .map(|&(_, second)| second)
-}
-
-/// The answer is the ends of the names of the classes and then of the types in lists, the number of nodes of each kind, and the names. A class comes twice if some of its nodes are relationships.
-#[unsafe(no_mangle)]
-extern "C" fn classes(is_older: u32) {
-    with(|state| {
-        let tabs = state.side(is_older);
-        let mut counts = vec![0; tabs.kinds.len()];
-        tabs.kind_of
-            .iter()
-            .filter(|&&kind| kind != REMOVED)
-            .for_each(|&kind| counts[kind as usize] += 1);
-        let classes = tabs.kinds.iter().map(|kind| Cow::from(&kind.class));
-        let listed = tabs
-            .listed
-            .iter()
-            .filter_map(|&text| tabs.document.text(text).map(Text::to_str));
-        let mut names = String::new();
-        let ends = join(&mut names, classes.chain(listed));
-        state.answer([ends, counts], names);
-    })
-}
-
-/// Makes what the column `usedBy` needs.
-#[unsafe(no_mangle)]
-extern "C" fn prepare_users(is_older: u32) {
-    with(|state| {
-        state.side(is_older).users();
-    })
-}
-
-/// The input is the order and the title of each class of `classes`. They depend only on the class, so only the first call counts.
-#[unsafe(no_mangle)]
-extern "C" fn set_classes(is_older: u32) {
-    with(|state| {
-        let input = std::mem::take(&mut state.input);
-        let mut argument = Argument(&input);
-        let tabs = state.side(is_older);
-        tabs.arranged.get_or_init(|| {
-            let classes = tabs.kinds.iter();
-            classes
-                .map(|_| (argument.word(), argument.text().into()))
-                .collect()
-        });
-    })
 }

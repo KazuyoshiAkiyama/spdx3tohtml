@@ -1,5 +1,7 @@
 //! What a package contains and which packages a file belongs to, with the rules of test/today/table-index.ts.
 
+use crate::contents::Contents;
+use crate::pairs::seconds;
 use crate::tabs::*;
 
 /// The nodes that a walk has met. Each walk leaves it empty.
@@ -14,34 +16,7 @@ impl Seen {
     }
 }
 
-#[derive(Default)]
-pub struct Contents {
-    /// Node -> the first owner of the file + 1, or 0.
-    first_owner: Vec<u32>,
-    /// Pairs of a file and a further owner, sorted.
-    more_owners: Vec<(u32, u32)>,
-    /// Snippets in the contents of the packages of their files, as pairs of package and snippet, sorted.
-    snippets: Vec<(u32, u32)>,
-}
-
 impl Contents {
-    fn add(&mut self, file: u32, owner: u32) {
-        match &mut self.first_owner[file as usize] {
-            first @ 0 => *first = owner + 1,
-            _ => self.more_owners.push((file, owner)),
-        }
-    }
-    fn is_owned(&self, file: u32) -> bool {
-        self.first_owner[file as usize] > 0
-    }
-    /// The packages that hold a file, or else the collections that hold it, in ascending order.
-    pub fn owners(&self, file: u32) -> impl Iterator<Item = u32> {
-        self.first_owner[file as usize]
-            .checked_sub(1)
-            .into_iter()
-            .chain(seconds(&self.more_owners, file))
-    }
-
     /// Walks down from the packages and the collections, because a walk up from each file takes quadratic time when files contain files.
     pub fn new(tabs: &Tabs) -> Contents {
         let is_file = |node: u32| tabs.kind(node).tab == FILES;
@@ -115,6 +90,13 @@ pub fn nodes_of(ends: impl IntoIterator<Item = End>) -> impl Iterator<Item = u32
 }
 
 impl Tabs {
+    /// Reads what is left, and makes what needs all nodes.
+    pub fn finished(mut self) -> Tabs {
+        self.read_all();
+        self.contents = Contents::new(&self);
+        self
+    }
+
     /// What the node holds, also through others, but not what a package inside it holds, in no order.
     fn held(&self, holder: u32, seen: &mut Seen) -> Vec<u32> {
         let mut found = Vec::new();

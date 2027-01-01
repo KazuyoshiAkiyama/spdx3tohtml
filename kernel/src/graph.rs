@@ -48,26 +48,6 @@ pub struct Graph {
     pub outsides: Rc<Vec<Outside>>,
 }
 
-/// individualLabel of src/model/presentation.ts.
-pub fn individual(id: &str) -> Option<&'static str> {
-    let rest = id
-        .strip_prefix("https://spdx.org/rdf/")
-        .or_else(|| id.strip_prefix("http://spdx.org/rdf/"))?;
-    let parts: Vec<&str> = rest.split('/').collect();
-    let [version, "terms", profile, name] = parts[..] else {
-        return None;
-    };
-    let label = match name {
-        "NoneElement" | "NoneLicense" => "NONE",
-        "NoAssertionElement" | "NoAssertionLicense" => "NOASSERTION",
-        _ => return None,
-    };
-    let is_profile = !version.is_empty()
-        && !profile.is_empty()
-        && profile.bytes().all(|byte| byte.is_ascii_alphabetic());
-    is_profile.then_some(label)
-}
-
 impl Graph {
     /// `keys` are the elements. The nodes without one follow, in the order of the edges.
     pub fn new(

@@ -1,4 +1,4 @@
-// The questions about the rows of a tab, which kernel/src/view.rs answers.
+// The questions about the rows of a tab, which kernel/src/exports/view.rs answers.
 import { PROFILE_TITLE } from '../model/catalog.ts';
 import { propertyCell, type Cell } from '../model/cell.ts';
 import { classAssignment } from '../model/classify.ts';

@@ -1,7 +1,7 @@
 //! How far each node is from the document, and which nodes a depth leaves, with the rules of depthOf in src/model/depth.ts and limitDepth in test/today/depth.ts.
 
 use crate::graph::{Graph, NONE, Point};
-use crate::state::Seeded;
+use crate::seeded::Seeded;
 use std::collections::{HashMap, HashSet};
 use std::mem::replace;
 

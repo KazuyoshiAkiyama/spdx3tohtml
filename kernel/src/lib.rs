@@ -1,12 +1,15 @@
 //! The kernel: one document in linear memory, with the states that its edits lead to. JS writes an argument into `input(length)`, calls, and reads the answer that `result()` leads to.
-//! Each file has the functions that it exports at its end. An exported name must not be one of the C library, because `cargo test` links it into a program: `read` would take the place of its own.
+//! A module uses only those below it. At the bottom are helpers such as `ids` and `pairs`, then `tabs` and what reads the document, then what is made of it, and `state`, which holds all of that. The exported functions are at the top: in `exports`, and at the end of the files that only they use. An exported name must not be one of the C library, because `cargo test` links it into a program: `read` would take the place of its own.
 
 mod argument;
+mod card_questions;
 mod card_tree;
 mod cards;
+mod cell_making;
 mod cells;
 mod collate;
 mod columns;
+mod contents;
 mod depth;
 mod details;
 mod difference;
@@ -14,16 +17,21 @@ mod document;
 mod drawing;
 mod edited_export;
 mod edits;
+mod exports;
 mod graph;
+mod ids;
 mod labels;
+mod links;
 mod matching;
 mod neighbors;
 mod older;
 mod packages;
+mod pairs;
 mod purl;
 mod questions;
 mod scope;
 mod security;
+mod seeded;
 mod spelling;
 mod state;
 mod tabs;

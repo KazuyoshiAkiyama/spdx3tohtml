@@ -1,12 +1,11 @@
 //! The graph of all elements in its two styles, and what a filter leaves of it, with the rules of test/today/presentation.ts and query.ts.
 //! In the simplified style, relationships are edges. In the full one each relationship is a node and each reference an edge.
 
-use crate::graph::{Edge, Graph, NONE, Outside, individual};
+use crate::graph::{Edge, Graph, NONE, Outside};
+use crate::ids::{individual, nodes_with, references};
 use crate::labels::{CREATION_INFO, Labels, Names, ROOT_ELEMENT, SUBJECT};
-use crate::scope::{id_of, nodes_with};
-use crate::state::Seeded;
+use crate::seeded::Seeded;
 use crate::tabs::{Property, Tabs, distinct};
-use spdx3_rs::schema::is_reference;
 use spdx3_rs::{Object, Text, TextId, Value};
 use std::collections::HashSet;
 use std::mem::{replace, take};
@@ -14,34 +13,6 @@ use std::rc::Rc;
 
 /// The elements that one step reads.
 const STEP: usize = 1 << 15;
-
-/// propertyRefs of src/model/links.ts: the ids that properties name, also in objects inside the object. The library refuses more than 64 levels.
-/// `Node::links` has more: what stands in an object at an end of a relationship, or in a property that is no reference.
-pub fn references<'a>(object: Object<'a>, visit: &mut dyn FnMut(&'a str, Text<'a>)) {
-    for (key, value) in object.iter() {
-        if matches!(value, Value::Text(_) | Value::Object(_) | Value::Array(_))
-            && is_reference(key)
-            && !matches!(key, "from" | "to")
-        {
-            references_in(value, key, visit);
-        }
-    }
-}
-
-fn references_in<'a>(value: Value<'a>, key: &'a str, visit: &mut dyn FnMut(&'a str, Text<'a>)) {
-    if let Value::Array(items) = value {
-        items
-            .iter()
-            .for_each(|item| references_in(item, key, visit));
-        return;
-    }
-    if let Some(id) = id_of(value) {
-        visit(key, id);
-    }
-    if let Value::Object(object) = value {
-        references(object, visit);
-    }
-}
 
 /// countInline of src/model/index.ts: the objects inside an object that have a `spdxId` or are a CreationInfo.
 fn inline_objects(object: Object) -> u32 {

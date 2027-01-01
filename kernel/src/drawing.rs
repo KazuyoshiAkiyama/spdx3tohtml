@@ -2,18 +2,16 @@
 
 use crate::argument::Argument;
 use crate::depth::{Depth, Limit, Limited};
-use crate::graph::{Graph, NONE, OUTSIDE_ORDER, Outside, individual};
+use crate::graph::{Graph, NONE, OUTSIDE_ORDER, Outside};
+use crate::ids::individual;
 use crate::labels::Labels;
-use crate::neighbors::neighbors_of;
 use crate::spelling::Spellings;
-use crate::state::{Made, State, with};
 use crate::tabs::{Property, Tabs};
 use crate::whole::Whole;
 use spdx3_rs::Text;
-use std::mem::take;
 
 #[derive(Default, PartialEq)]
-struct Filter {
+pub struct Filter {
     /// Trimmed and in lower case.
     query: String,
     class: String,
@@ -25,7 +23,7 @@ impl Filter {
     }
 
     /// objectMatches of src/model/query.ts, by node.
-    fn matches(&self, tabs: &Tabs) -> Vec<bool> {
+    pub fn matches(&self, tabs: &Tabs) -> Vec<bool> {
         let mut found = vec![false; tabs.node_end()];
         for spelling in Spellings::new(&self.query).0 {
             tabs.document
@@ -41,8 +39,8 @@ impl Filter {
 
 /// The graph of a style, of all elements and in the scope of the last question, if it has one.
 #[derive(Default)]
-struct Style {
-    whole: Whole,
+pub struct Style {
+    pub whole: Whole,
     scoped: Option<Graph>,
 }
 
@@ -50,21 +48,21 @@ struct Style {
 #[derive(Default)]
 pub struct Graphs {
     /// `Made::number` of the document that all of this is of.
-    made: u32,
-    labels: Labels,
-    simplified: Style,
+    pub made: u32,
+    pub labels: Labels,
+    pub simplified: Style,
     full: Style,
     is_full: bool,
     scope: Option<u32>,
     /// The depths of the simplified graph in the scope.
     depth: Option<Depth>,
-    filter: Filter,
+    pub filter: Filter,
     /// What the filter leaves in the scope.
     filtered: Option<Graph>,
     /// What `Graphs::limited` reads.
     limit: Vec<u8>,
     /// That of the full graph.
-    no_depth: Depth,
+    pub no_depth: Depth,
 }
 
 impl Style {
@@ -86,7 +84,7 @@ impl Style {
         true
     }
 
-    fn graph(&self) -> &Graph {
+    pub fn graph(&self) -> &Graph {
         let graph = self.scoped.as_ref().or(self.whole.graph.as_ref());
         graph.expect("`make` made it")
     }
@@ -108,7 +106,7 @@ fn name_of(tabs: &Tabs, outsides: &[Outside], key: u32) -> String {
 }
 
 /// The key of the node with a name. None if it is not there.
-fn key_of(tabs: &Tabs, outsides: &[Outside], name: &str) -> Option<u32> {
+pub fn key_of(tabs: &Tabs, outsides: &[Outside], name: &str) -> Option<u32> {
     let number = name.get(1..)?.split('-').next()?.parse().ok()?;
     // They have the order of their relationships.
     let start = outsides.partition_point(|outside| outside.relationship < number);
@@ -131,8 +129,15 @@ impl Tabs {
 }
 
 impl Graphs {
+    /// Nothing is made yet. `made` is `Made::number`.
+    pub fn of(made: u32) -> Graphs {
+        Graphs {
+            made,
+            ..Graphs::default()
+        }
+    }
     /// Keeps what holds for the new question too.
-    fn ask(&mut self, question: &[u8]) {
+    pub fn ask(&mut self, question: &[u8]) {
         let mut read = Argument(question);
         let scope = Some(read.word()).filter(|&node| node != NONE);
         let is_full = read.word() == 1;
@@ -151,7 +156,7 @@ impl Graphs {
     }
 
     /// Makes a part of what the answers need. False if nothing was left.
-    fn make(&mut self, tabs: &Tabs) -> bool {
+    pub fn make(&mut self, tabs: &Tabs) -> bool {
         let (labels, scope) = (&mut self.labels, self.scope);
         if self.simplified.make(tabs, labels, false, scope) {
             return true;
@@ -184,17 +189,17 @@ impl Graphs {
         true
     }
 
-    fn style(&self) -> &Style {
+    pub fn style(&self) -> &Style {
         if self.is_full {
             &self.full
         } else {
             &self.simplified
         }
     }
-    fn depth(&self) -> &Depth {
+    pub fn depth(&self) -> &Depth {
         self.depth.as_ref().expect("`make` made it")
     }
-    fn outsides(&self) -> &[Outside] {
+    pub fn outsides(&self) -> &[Outside] {
         &self.simplified.graph().outsides
     }
 
@@ -230,7 +235,7 @@ impl Graphs {
     }
 
     /// The graph of the question, its depths, and what is drawn of it. The full one has no depths.
-    fn drawn(&self, tabs: &Tabs) -> (&Graph, &Depth, Limited) {
+    pub fn drawn(&self, tabs: &Tabs) -> (&Graph, &Depth, Limited) {
         let graph = self.filtered.as_ref();
         let graph = graph.unwrap_or_else(|| self.style().graph());
         let depth = if self.is_full {
@@ -242,7 +247,7 @@ impl Graphs {
     }
 
     /// The nodes to pin to show an element: itself, or the ends of the relationship, and all above, as far as it is not drawn.
-    fn pins(&self, tabs: &Tabs, node: u32) -> Vec<u32> {
+    pub fn pins(&self, tabs: &Tabs, node: u32) -> Vec<u32> {
         if tabs.document.node(node.into()).is_none() {
             return Vec::new();
         }
@@ -267,7 +272,7 @@ impl Graphs {
     }
 
     /// The answer to a question about nodes: their names, each with a line end.
-    fn names(&self, tabs: &Tabs, keys: impl IntoIterator<Item = u32>) -> String {
+    pub fn names(&self, tabs: &Tabs, keys: impl IntoIterator<Item = u32>) -> String {
         let names = keys.into_iter();
         names
             .map(|key| name_of(tabs, self.outsides(), key) + "\n")
@@ -276,7 +281,7 @@ impl Graphs {
 }
 
 /// The nodes and edges that are drawn, as lists that `drawnGraph` of src/kernel/graph.ts reads, and their texts.
-fn batch(
+pub fn batch(
     tabs: &Tabs,
     labels: &Labels,
     graph: &Graph,
@@ -357,120 +362,4 @@ fn batch(
         links.extend([place_of[of[0].0 as usize], of[0].1, of.len() as u32]);
     }
     (vec![nodes, edges, ends, counts, links], texts)
-}
-
-impl State {
-    /// The document that is shown, and what was made for its graph.
-    fn graph_parts(&mut self) -> (&Tabs, &mut Graphs) {
-        let made = self.versions[self.now].made.as_ref();
-        let Made { number, tabs, .. } = made.expect("`show` made it");
-        if self.graphs.made != *number {
-            self.graphs = Graphs {
-                made: *number,
-                ..Graphs::default()
-            };
-        }
-        (tabs, &mut self.graphs)
-    }
-}
-
-/// Makes a part of what the answers to a question need. 1 if more can be left. `graph`, `matches`, `draws`, `pins`, `ancestors` and `inline_objects` are about the last question, after this gave 0.
-/// The input is that of `questionOf` in src/kernel/graph.ts.
-#[unsafe(no_mangle)]
-extern "C" fn make_graph() -> u32 {
-    with(|state| {
-        let question = take(&mut state.input);
-        let (tabs, graphs) = state.graph_parts();
-        graphs.ask(&question);
-        graphs.make(tabs).into()
-    })
-}
-
-/// The answer is that of `batch`, with the numbers of nodes in the scope by depth and by class.
-#[unsafe(no_mangle)]
-extern "C" fn graph() {
-    with(|state| {
-        let (tabs, graphs) = state.graph_parts();
-        let (graph, depth, limited) = graphs.drawn(tabs);
-        let (mut lists, texts) = batch(tabs, &graphs.labels, graph, depth, limited);
-        lists.extend([
-            graphs.depth().levels.clone(),
-            graphs.style().graph().totals(),
-        ]);
-        state.answer(lists, texts);
-    })
-}
-
-/// The answer is that of `batch` for an element and what is next to it, with the numbers of nodes that are left out at the two sides. It needs no question.
-#[unsafe(no_mangle)]
-extern "C" fn neighbors(center: u32) {
-    with(|state| {
-        let (tabs, graphs) = state.graph_parts();
-        let (graph, sides, left_out) = neighbors_of(tabs, &mut graphs.labels, center);
-        let limited = Limited {
-            states: sides,
-            ..Limited::default()
-        };
-        let (mut lists, texts) = batch(tabs, &graphs.labels, &graph, &graphs.no_depth, limited);
-        lists.push(left_out.into());
-        state.answer(lists, texts);
-    })
-}
-
-/// The number of objects in the document that are written inside other objects, which no graph draws.
-#[unsafe(no_mangle)]
-extern "C" fn inline_objects() -> u32 {
-    with(|state| state.graph_parts().1.simplified.whole.inline_objects)
-}
-
-/// The answer is the elements of the graph that match the query and the type, drawn or not.
-#[unsafe(no_mangle)]
-extern "C" fn matches() {
-    with(|state| {
-        let (tabs, graphs) = state.graph_parts();
-        let is_match = graphs.filter.matches(tabs);
-        let mut found: Vec<u32> = graphs.style().graph().elements(tabs).collect();
-        found.retain(|&node| is_match[node as usize]);
-        state.answer([found], []);
-    })
-}
-
-/// 1 if the element is drawn, as a node or as an edge.
-#[unsafe(no_mangle)]
-extern "C" fn draws(node: u32) -> u32 {
-    with(|state| {
-        let (tabs, graphs) = state.graph_parts();
-        let (graph, _, limited) = graphs.drawn(tabs);
-        let is_drawn = tabs.document.node(node.into()).is_some()
-            && (limited.is_drawn(node)
-                || graph.edges.iter().any(|edge| {
-                    edge.relationship == node
-                        && limited.is_drawn(edge.from)
-                        && limited.is_drawn(edge.to)
-                }));
-        is_drawn.into()
-    })
-}
-
-/// The answer is the names of `Graphs::pins`.
-#[unsafe(no_mangle)]
-extern "C" fn pins(node: u32) {
-    with(|state| {
-        let (tabs, graphs) = state.graph_parts();
-        let names = graphs.names(tabs, graphs.pins(tabs, node));
-        state.answer([], names);
-    })
-}
-
-/// The input is the name of a node. The answer is the names of those above it, the nearest one first.
-#[unsafe(no_mangle)]
-extern "C" fn ancestors() {
-    with(|state| {
-        let input = take(&mut state.input);
-        let (tabs, graphs) = state.graph_parts();
-        let key = key_of(tabs, graphs.outsides(), Argument(&input).text());
-        let above = key.map_or(Vec::new(), |key| graphs.depth().ancestors(key));
-        let names = graphs.names(tabs, above);
-        state.answer([], names);
-    })
 }

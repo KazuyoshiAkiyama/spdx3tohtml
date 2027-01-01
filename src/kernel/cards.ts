@@ -1,4 +1,4 @@
-// The questions of the package view about the cards of packages, which kernel/src/card_tree.rs answers.
+// The questions of the package view about the cards of packages, which kernel/src/exports/cards.rs answers.
 import { wordsAsBytes, type Kernel } from './kernel.ts';
 import { needle, ranksOf, textsAt, weights } from './view.ts';
 

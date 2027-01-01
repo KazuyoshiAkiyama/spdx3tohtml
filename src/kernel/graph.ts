@@ -1,4 +1,4 @@
-// The questions about the graph, which kernel/src/drawing.rs answers.
+// The questions about the graph, which kernel/src/exports/drawing.rs answers.
 import { primaryType, typeFamily } from '../model/classify.ts';
 import { depthFactor, NO_EXPANSION, type CollapsedLink, type Expansion } from '../model/depth.ts';
 import type { Json } from '../model/json.ts';

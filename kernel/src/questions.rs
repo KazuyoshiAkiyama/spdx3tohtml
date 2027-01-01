@@ -1,8 +1,8 @@
 //! What the page asks about an edit before it is made, beside what a removal takes.
 
-use crate::argument::Argument;
-use crate::scope::referrers;
-use crate::state::{with, words_of};
+use crate::argument::{Argument, words_of};
+use crate::ids::referrers;
+use crate::state::with;
 use crate::tabs::{Property, REMOVED, Tabs, distinct};
 use spdx3_rs::{LinkKey, Text, TextId, Value, json_string};
 use std::collections::BTreeSet;

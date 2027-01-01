@@ -1,6 +1,6 @@
 //! The strings that many nodes and edges of a graph share, by their places.
 
-use crate::state::Seeded;
+use crate::seeded::Seeded;
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{Node, Text, TextId, Value, json_string};
 use std::collections::HashMap;

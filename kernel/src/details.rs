@@ -1,8 +1,8 @@
 //! What the details panel shows of an element beside its own properties.
 
+use crate::ids::{nodes_with, referrers};
 use crate::labels::Names;
 use crate::packages::nodes_of;
-use crate::scope::{nodes_with, referrers};
 use crate::state::with;
 use crate::tabs::{End, Property, Tabs, items_of, join};
 use spdx3_rs::{LinkKey, TextId, json_string};

@@ -4,10 +4,9 @@ use crate::argument::Argument;
 use crate::cells::{Batch, Cell, Cells, Given, Needle, TextKind, string};
 use crate::collate::{Item, Weights, in_ascii, ranks};
 use crate::columns::{NO_NODE, Reads, Row, TABS, rows_of};
-use crate::difference::Change;
-use crate::older::Older;
+use crate::difference::{Change, Changes, Difference};
 use crate::packages::Seen;
-use crate::state::{Made, Seeded, weights_of, with, words_of};
+use crate::seeded::Seeded;
 use crate::tabs::*;
 use spdx3_rs::{Document, Object};
 use std::borrow::Cow;
@@ -62,6 +61,89 @@ pub struct View {
     waiting: Vec<(u32, u32)>,
 }
 
+pub struct Older {
+    pub tabs: Rc<Tabs>,
+    /// Its own cells. It has rows for the whole document.
+    pub view: View,
+    pub difference: Rc<Difference>,
+    /// How many rows are gone, by tab.
+    pub counts: [u32; TAB_COUNT],
+}
+
+impl Changes {
+    /// Of rows in the order of `rows_of`.
+    fn of_rows(&self, tab: u8, rows: &[Row]) -> Vec<Option<Change>> {
+        let mut known = self.rows.iter().peekable();
+        let change_of = |row: &Row| match tab {
+            RELATIONSHIPS => {
+                let place = (row.node, row.at);
+                while known
+                    .next_if(|known| (known.node, known.at) < place)
+                    .is_some()
+                {}
+                let found = known.peek().filter(|known| (known.node, known.at) == place);
+                found.map(|known| known.change)
+            }
+            VULNERABILITIES => self.findings.get(row.at[0] as usize).copied().flatten(),
+            _ => self.elements.get(row.node as usize).copied().flatten(),
+        };
+        rows.iter().map(change_of).collect()
+    }
+}
+
+impl Older {
+    pub fn new(difference: Rc<Difference>, given: Rc<Given>, properties: &Properties) -> Older {
+        let tabs = difference.matching.old.source.tabs.clone();
+        let Changes {
+            elements,
+            rows,
+            findings,
+        } = &difference.before;
+        let mut counts = [0; TAB_COUNT];
+        for (node, _) in (0..).zip(elements).filter(|(_, change)| change.is_some()) {
+            counts[tabs.kind(node).tab as usize] += 1;
+        }
+        counts[RELATIONSHIPS as usize] = rows.len() as u32;
+        counts[VULNERABILITIES as usize] = findings.iter().flatten().count() as u32;
+        let mut view = View::new(&tabs.document, given, properties);
+        view.add_column(Reads::Change);
+        Older {
+            view,
+            tabs,
+            counts,
+            difference,
+        }
+    }
+
+    /// Adds the rows that are gone, each with its place in the tab of the older document. Gives the changes of all rows.
+    pub fn add_rows(&mut self, tab: u8, rows: &mut Vec<Row>) -> Vec<Option<Change>> {
+        let Difference { before, after, .. } = &*self.difference;
+        let mut changes = after.of_rows(tab, rows);
+        let there = self.view.rows_in(&self.tabs, tab);
+        for (at, gone) in (0..).zip(before.of_rows(tab, there)) {
+            if gone.is_some() {
+                rows.push(Row {
+                    node: NO_NODE,
+                    at: [at, 0],
+                });
+                changes.push(gone);
+            }
+        }
+        changes
+    }
+
+    /// Whether each of the rows of `add_rows` is in the scope of a node of the shown document. None is if the older document does not have the node.
+    pub fn in_scope(&mut self, tab: u8, scope: u32, gone: &[Row]) -> Vec<bool> {
+        let partners = &self.difference.matching.partners;
+        let Some(scope) = partners.iter().position(|&partner| partner == Some(scope)) else {
+            return vec![false; gone.len()];
+        };
+        let within = self.view.in_scope(&self.tabs, tab, scope as u32);
+        let is_in = |row: &Row| within.binary_search(&row.at[0]).is_ok();
+        gone.iter().map(is_in).collect()
+    }
+}
+
 impl Row {
     fn object(self, tabs: &Tabs) -> Option<Object<'_>> {
         (self.node != NO_NODE).then(|| tabs.node(self.node).object())
@@ -112,7 +194,7 @@ impl View {
     pub fn sheet(&mut self, tabs: &Tabs, tab: u8) -> &mut Sheet {
         let columns = &self.columns[tab as usize];
         self.sheets[tab as usize].get_or_insert_with(|| {
-            let mut rows = rows_of(tabs, tab, &self.cells.given);
+            let mut rows = rows_of(tabs, tab, &self.cells.given.findings);
             let own = rows.len();
             let older = self.older.as_mut();
             let changes = older.map(|older| older.add_rows(tab, &mut rows));
@@ -834,149 +916,4 @@ impl View {
             batch.texts,
         )
     }
-}
-
-/// The input is the question of `View::ask`. Gives the number of rows.
-#[unsafe(no_mangle)]
-extern "C" fn view() -> u32 {
-    with(|state| {
-        let question = std::mem::take(&mut state.input);
-        let Made { tabs, view, .. } = state.made();
-        view.ask(tabs, question)
-    })
-}
-
-/// The answer is that of `View::find_row`, with 1 among the rows of the older document, whose numbers these are.
-#[unsafe(no_mangle)]
-extern "C" fn find_row(node: u32, first: u32, second: u32, is_older: u32) -> u32 {
-    with(|state| {
-        let view = &state.made().view;
-        let (row, count) = view.find_row([node, first, second], is_older == 1);
-        state.answer([row], []);
-        count
-    })
-}
-
-/// The number of rows of a tab in a scope, as `View::in_scope`.
-#[unsafe(no_mangle)]
-extern "C" fn count(tab: u8, scope: u32) -> u32 {
-    with(|state| {
-        let Made { tabs, view, .. } = state.made();
-        view.in_scope(tabs, tab, scope).len() as u32
-    })
-}
-
-/// The input is, for each property with a column, its tab, its name and 1 if it holds references. What was made of the version that is shown goes.
-#[unsafe(no_mangle)]
-extern "C" fn set_properties() {
-    with(|state| {
-        let input = std::mem::take(&mut state.input);
-        let (mut argument, mut properties) = (Argument(&input), <[Vec<_>; TAB_COUNT]>::default());
-        while !argument.is_empty() {
-            let tab = argument.word() as usize;
-            properties[tab].push((argument.text().to_string(), argument.word() == 1));
-        }
-        state.properties = Rc::new(properties);
-        let is_compared = state.made().view.older.is_some();
-        state.renew_view(is_compared);
-    })
-}
-
-/// The answer is that of `View::read_property`.
-#[unsafe(no_mangle)]
-extern "C" fn read_property(tab: u8, column: usize, is_older: u32) {
-    with(|state| {
-        let (tabs, view) = state.viewed(is_older);
-        let (rows, json) = view.read_property(tabs, tab, column);
-        state.answer([rows], json);
-    })
-}
-
-/// The input is row, kind and text of each value of `read_property`.
-#[unsafe(no_mangle)]
-extern "C" fn set_property(tab: u8, column: usize, is_older: u32) {
-    with(|state| {
-        let input = std::mem::take(&mut state.input);
-        let (_, view) = state.viewed(is_older);
-        view.set_property(tab, column, Argument(&input));
-    })
-}
-
-#[unsafe(no_mangle)]
-extern "C" fn rows(from: usize, count: usize, drawn: usize) {
-    with(|state| {
-        let Made { tabs, view, .. } = state.made();
-        let (lists, texts) = view.rows(tabs, from, count, drawn);
-        state.answer(lists, texts);
-    })
-}
-
-/// The answer is that of `View::texts`.
-#[unsafe(no_mangle)]
-extern "C" fn texts(column: usize, from: usize, count: usize) {
-    with(|state| {
-        let Made { tabs, view, .. } = state.made();
-        let (lists, texts) = view.texts(tabs, column, from, count);
-        state.answer(lists, texts);
-    })
-}
-
-/// The input is the weights of the characters. The answer is the ends of the texts that JS has to rank, and the texts.
-#[unsafe(no_mangle)]
-extern "C" fn rank(tab: u8, column: usize) {
-    with(|state| {
-        let weights = weights_of(&state.input);
-        let Made { tabs, view, .. } = state.made();
-        let mut texts = String::new();
-        let lists = view.rank(tabs, tab, column, &weights, &mut texts);
-        state.answer(lists, texts);
-    })
-}
-
-/// The input is the rank of each text of `rank`.
-#[unsafe(no_mangle)]
-extern "C" fn set_ranks(tab: u8, column: usize) {
-    with(|state| {
-        let ranks = words_of(&state.input);
-        state.made().view.set_ranks(tab, column, &ranks);
-    })
-}
-
-/// The input is the weights of the characters. The answer is that of `View::facets`.
-#[unsafe(no_mangle)]
-extern "C" fn facets(column: usize) -> u32 {
-    with(|state| {
-        let weights = weights_of(&state.input);
-        let Made { tabs, view, .. } = state.made();
-        let (lists, texts, is_ranked) = view.facets(tabs, column, &weights);
-        state.answer(lists, texts);
-        is_ranked as u32
-    })
-}
-
-/// The input is the number of findings, the two nodes of each, and then tab, column, node or finding, shown text, counted text and kind of each text, ascending by the first three. They take the place of the ones before. With 1 they are of the older document, before `show_changes`.
-#[unsafe(no_mangle)]
-extern "C" fn give(is_older: u32) {
-    with(|state| {
-        let mut given = Given::default();
-        let mut argument = Argument(&state.input);
-        given.findings = (0..argument.word())
-            .map(|_| [argument.word(), argument.word()])
-            .collect();
-        while !argument.is_empty() {
-            given.add(
-                [argument.word(), argument.word(), argument.word()],
-                argument.text(),
-                argument.text(),
-                argument.word().into(),
-            );
-        }
-        if is_older == 1 {
-            state.given_older = Rc::new(given);
-            return;
-        }
-        let now = state.now;
-        state.versions[now].given = Rc::new(given);
-        state.renew_view(false);
-    })
 }

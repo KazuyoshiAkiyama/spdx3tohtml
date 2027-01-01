@@ -1,9 +1,9 @@
 //! Cells and their texts. Search, order, filters and drawing read a cell in the same way.
 
 use crate::columns::{Reads, Row, SUMMARY};
-use crate::graph::individual;
+use crate::ids::individual;
+use crate::seeded::Seeded;
 use crate::spelling::Spellings;
-use crate::state::Seeded;
 use crate::tabs::{End, Tabs};
 use spdx3_rs::{Hits, Object, Text, TextId};
 use std::borrow::Cow;

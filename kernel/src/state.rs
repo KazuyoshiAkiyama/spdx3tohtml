@@ -2,22 +2,17 @@
 
 use crate::cards::Cards;
 use crate::cells::Given;
-use crate::collate::Weights;
 use crate::columns::Reads;
 use crate::difference::{Comparing, Difference};
 use crate::drawing::Graphs;
-use crate::older::Older;
 use crate::tabs::{Tabs, VULNERABILITIES};
-use crate::view::{Properties, View};
+use crate::view::{Older, Properties, View};
 use spdx3_rs::{
     Change, Document, FinishSteps, ImagePieces, ImageReader, JsonPieces, Key, NodeId, Reader, Undo,
-    set_hash_seed,
 };
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::hash::{BuildHasher, DefaultHasher, Hasher};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The states that can be taken back, as HISTORY_LIMIT of src/app/page-state.ts.
 const HISTORY: usize = 100;
@@ -108,35 +103,9 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::default();
 }
 
-static SEED: AtomicU64 = AtomicU64::new(0);
-
-/// The hashes of each table of the kernel, because WebAssembly gives those of the standard library no random number.
-#[derive(Clone, Default)]
-pub struct Seeded;
-
-impl BuildHasher for Seeded {
-    type Hasher = DefaultHasher;
-    fn build_hasher(&self) -> DefaultHasher {
-        let mut hasher = DefaultHasher::new();
-        hasher.write_u64(SEED.load(Ordering::Relaxed));
-        hasher
-    }
-}
-
 /// Each exported function works in here, and none calls another one.
 pub fn with<T>(work: impl FnOnce(&mut State) -> T) -> T {
     STATE.with_borrow_mut(work)
-}
-
-pub fn words_of(bytes: &[u8]) -> Vec<u32> {
-    let (words, _) = bytes.as_chunks();
-    words.iter().map(|&word| u32::from_le_bytes(word)).collect()
-}
-
-pub fn weights_of(input: &[u8]) -> Weights {
-    input
-        .try_into()
-        .expect("a weight for each character of the table")
 }
 
 impl State {
@@ -267,13 +236,45 @@ impl State {
             .as_mut()
             .expect("`show` made it")
     }
-}
 
-/// The random number of all hashes, before a document is opened or read.
-#[unsafe(no_mangle)]
-extern "C" fn seed(seed: u64) {
-    set_hash_seed(seed);
-    SEED.store(seed, Ordering::Relaxed);
+    /// The tabs of the older document with 1, and of the shown one with 0.
+    pub fn side(&mut self, is_older: u32) -> &Tabs {
+        match is_older {
+            1 => self.older.as_ref().expect("the older document is open"),
+            _ => &self.made().tabs,
+        }
+    }
+    pub fn difference(&mut self) -> &Difference {
+        let difference = self.made().difference.as_ref();
+        difference.expect("the documents are compared")
+    }
+    /// The difference before a view shows it.
+    pub fn noted(&mut self) -> &mut Difference {
+        let difference = self.made().difference.as_mut().and_then(Rc::get_mut);
+        difference.expect("the documents were compared just now")
+    }
+
+    /// The tabs and the view of the older document with 1, and of the shown one with 0.
+    pub fn viewed(&mut self, is_older: u32) -> (&Tabs, &mut View) {
+        let Made { tabs, view, .. } = self.made();
+        match is_older {
+            1 => {
+                let older = view.older.as_mut().expect("the documents are compared");
+                (&older.tabs, &mut older.view)
+            }
+            _ => (tabs, view),
+        }
+    }
+
+    /// The document that is shown, and what was made for its graph.
+    pub fn graph_parts(&mut self) -> (&Tabs, &mut Graphs) {
+        let made = self.versions[self.now].made.as_ref();
+        let Made { number, tabs, .. } = made.expect("`show` made it");
+        if self.graphs.made != *number {
+            self.graphs = Graphs::of(*number);
+        }
+        (tabs, &mut self.graphs)
+    }
 }
 
 /// Room for an argument of `length` bytes.
@@ -342,16 +343,4 @@ extern "C" fn step(forward: u32) {
             state.show(if forward == 1 { at + 1 } else { at });
         }
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_hashes_depend_on_the_seed() {
-        let before = Seeded.hash_one("a");
-        seed(1);
-        assert_ne!(Seeded.hash_one("a"), before);
-    }
 }

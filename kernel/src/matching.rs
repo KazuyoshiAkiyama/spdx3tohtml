@@ -2,7 +2,7 @@
 
 use crate::labels::Names;
 use crate::purl::PurlParts;
-use crate::state::Seeded;
+use crate::seeded::Seeded;
 use crate::tabs::{Property, Tabs, distinct};
 use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{Object, Text, TextId, Value, json_string};

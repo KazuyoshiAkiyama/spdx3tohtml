@@ -1,10 +1,9 @@
 //! Edits as changes of the library, with the rules of src/model/edit.ts and test/today/edit.ts.
 
-use crate::argument::Argument;
-use crate::scope::id_of;
-use crate::state::{with, words_of};
+use crate::argument::{Argument, words_of};
+use crate::ids::{id_of, references};
+use crate::state::with;
 use crate::tabs::{Property, Tabs, distinct};
-use crate::whole::references;
 use spdx3_rs::{Change, Key, LinkKey, Node, NodeId, Object, Text, Value, json_string};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write;
