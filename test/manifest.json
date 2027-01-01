@@ -131,7 +131,7 @@
     "test/diff-cli.test.ts": { "categories": ["diff", "cli", "page"] },
     "test/diff-page.test.ts": { "categories": ["diff", "page", "export-and-shell"] },
     "test/diff.heavy.test.ts": { "categories": ["diff", "model", "table", "edit", "page", "vex", "corpus"] },
-    "test/diff.test.ts": { "categories": ["diff", "model", "config", "vex"] },
+    "test/diff.test.ts": { "categories": ["diff", "model", "config", "vex", "page"] },
     "test/docs.test.ts": { "categories": ["docs", "page", "cli"], "reads": ["docs/**", ".claude/skills/verify/**", "src/**"] },
     "test/download-batches.test.ts": { "categories": ["export-and-shell", "page"] },
     "test/download-link.test.ts": { "categories": ["export-and-shell", "page"] },
