@@ -133,7 +133,7 @@ The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) 
 
 **Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it. The warning is one line on standard error, and the changelog entry of that release names the item.
 
-**Check.** `test/cli-contract.test.ts` checks the options and the exit codes. `test/corpus.test.ts`, `test/corpus.heavy.test.ts`, `test/edit-property.test.ts`, and `test/edit-property.heavy.test.ts` compare the meaning of exported documents.
+**Check.** `test/cli-contract.test.ts` checks the options and the exit codes. `test/promise.test.ts` names the tests of each promised item, so a new option or exit code needs a row there. `test/corpus.test.ts`, `test/corpus.heavy.test.ts`, `test/edit-property.test.ts`, and `test/edit-property.heavy.test.ts` compare the meaning of exported documents.
 
 ## Add a theme
 

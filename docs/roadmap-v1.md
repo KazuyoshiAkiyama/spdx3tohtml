@@ -542,7 +542,11 @@ These are the risks.
 
 ### Fuzz and fix
 
-**Status.** Not done. No commit since 0.10.0 fuzzes the command or the page, and no file of `fixtures/` changed, so no input joined the broken-input corpus. One test uses random input. In `test/cli.test.ts`, one input holds a random value in each of 400 elements of `@graph` and 400 other root keys, and the warning must count the numbers that change in `JSON.parse`. That test is not the fuzzing that this part plans. The stop condition, [open question 40](#open-questions), is still open.
+**Status.** Done on 2027-01-01, after 0.17.0. 20,000 damaged documents and 250 seeds of random edits found no new defect. [Open question 40](#open-questions) set the amounts. `test/support/fuzz.ts` makes each damaged document from its seed, gives it to the command, and uses it as the page does. `npm test` runs the seeds 1 to 60 and the heavy tests those up to 1,000. This command runs all of them:
+
+```sh
+FUZZ_SEEDS=1-20000 node scripts/tests.mjs test/fuzz.heavy.test.ts
+```
 
 **Goal.** The defects that random input and random use can find are found before the compatibility audit, and none of them returns.
 
@@ -569,7 +573,11 @@ These are the risks.
 
 ### Compatibility audit
 
-**Status.** Not started. The repository has no table that maps each promised item to a test, and no check fails when an option of `--help` has no row. `test/cli-contract.test.ts` and `test/cli-contract.heavy.test.ts` pin the options and the exit codes, as before. The strict root of 0.11.0 adds inputs that end with exit code 2, and [cli.md](cli.md#exit-codes) lists them.
+**Status.** Done on 2027-01-01, after 0.17.0. `test/promise.test.ts` holds the table that maps each promised item to its tests, and it fails when an option of `--help`, an exit code of [cli.md](cli.md#exit-codes), or a row of [the promise](#the-compatibility-promise-of-10) has none. The audit found these gaps, and all are closed:
+
+- A page had other bytes on Windows and on macOS than on Linux. CI now compares the pages of the three.
+- No test held exit code 134, the short forms of the options, or all defaults together.
+- CI did not run on Node.js 26.
 
 **Goal.** Every row of the compatibility promise is backed by a test before 1.0.0 declares it.
 
@@ -757,9 +765,9 @@ The owner has not decided these points, except the ones that say "Decided". Each
 ### Questions of 0.11.0
 
 39. Which targets does the optimization part take, and is there a goal beyond the ceilings of 0.9.0?
-40. What ends the fuzz-and-fix period? Candidates are a fixed length and a number of fuzz hours without a new defect.
-41. Does 1.0.0 wait for a period of use after 0.11.0, and how long?
+40. What ends the fuzz-and-fix period? Candidates are a fixed length and a number of fuzz hours without a new defect. **Decided on 2027-01-01:** a fixed amount, 20,000 damaged inputs and 250 seeds of random edits without a new defect.
+41. Does 1.0.0 wait for a period of use after 0.11.0, and how long? **Decided on 2027-01-01:** no, there is no waiting period.
 
 This question came after the release of 0.11.0.
 
-46. 0.11.0 was released on 2026-12-17 with a part of its plan. The fuzz-and-fix period and the compatibility audit did not run. The optimizations do not record each number before and after with its command, and the split of the graph preparation that question 44 decided was not done. Do these parts go into 0.11.x releases or into a 0.12.0? 0.12.0 holds none of them. Step 1 of 1.0.0 asks that every exit criterion of every release passes on `main`, so the answer decides which release holds these exit criteria.
+46. 0.11.0 was released on 2026-12-17 with a part of its plan. The fuzz-and-fix period and the compatibility audit did not run. The optimizations do not record each number before and after with its command, and the split of the graph preparation that question 44 decided was not done. Do these parts go into 0.11.x releases or into a 0.12.0? 0.12.0 holds none of them. Step 1 of 1.0.0 asks that every exit criterion of every release passes on `main`, so the answer decides which release holds these exit criteria. **Decided on 2027-01-01:** the fuzzing and the audit are done after 0.17.0, and go into the release that follows it.
