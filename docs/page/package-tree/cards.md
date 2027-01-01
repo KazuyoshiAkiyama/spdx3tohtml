@@ -185,7 +185,7 @@ A relationship can lead to an id that no element of the document has. This happe
 
 - The card counts as a dependency in the tree and in the column **Dependencies** of the Packages table. The graph draws the id beside the relationship.
 - The details list only what needs it, because nothing else is known.
-- A statement about a vulnerability in the id colors no card. The details of the package tree count it under **Vulnerabilities on no card**.
+- A statement about a vulnerability in the id colors no card. The line above the tree counts it under **Vulnerabilities on no card**.
 - The card is not an element. **Export JSON-LD** and **Export HTML** write the document without it. In Edit mode, **Create a package with this id** adds a package with the id. From then on it is a normal card, which you can edit and save.
 - `NoneElement` and `NoAssertionElement` get no card. They say that there is no dependency, or that nobody knows.
 
