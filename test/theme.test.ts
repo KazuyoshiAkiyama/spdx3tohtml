@@ -203,7 +203,7 @@ describe('--title', () => {
     assert.equal(mounted({ title: 'Firmware <7>' }).querySelector('header h1')?.textContent, 'Firmware <7>');
   });
 
-  it('is spdx3tohtml in both places without the option', async () => {
+  it('is the name of the input file without its suffix when the option is missing', async () => {
     assert.match((await call(['in.spdx.json', '-o', '-'])).out, /<title>in\.spdx<\/title>/);
     assert.match((await call(['firmware.jsonld', '-o', '-'])).out, /<title>firmware<\/title>/);
   });

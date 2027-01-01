@@ -17,7 +17,7 @@ const CHOICES: Held = [['cli-contract.heavy', 'a page that has those four choice
 
 const OPTIONS: Record<string, Held> = {
   '--output': [['cli-contract', 'writes the page of -o <file> to standard output'], ['cli', 'names the output after the input'], ['stream-input', 'refuses an output path that is the input file']],
-  '--title': [['theme', 'is the title of the page and the title that the header shows'], ['theme', 'is spdx3tohtml in both places without the option']],
+  '--title': [['theme', 'is the title of the page and the title that the header shows'], ['theme', 'is the name of the input file without its suffix'], ['cli', 'writes spdx3tohtml.html for standard input']],
   '--lang': CHOICES,
   '--icon': [['theme', 'embeds the image as the favicon of the page'], ['theme', 'refuses a file of another type']],
   '--theme': [...CHOICES, ['theme', 'lists the eighteen themes, with the default first']],
