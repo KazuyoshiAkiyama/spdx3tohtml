@@ -326,7 +326,8 @@ describe('connecting', () => {
       return chosen;
     };
     const vulnerability = offered('CVE-1', 'pkg');
-    assert.ok(vulnerability.types.includes('affects'));
+    assert.deepEqual(vulnerability.types.filter((type) => ['affects', 'doesNotAffect', 'fixedIn', 'hasAssessmentFor', 'underInvestigationFor'].includes(type)), []);
+    assert.ok(vulnerability.types.includes('other'));
     assert.deepEqual(vulnerability.classes, ['Relationship', 'LifecycleScopedRelationship']);
     assert.ok(!offered('pkg', 'CVE-1').types.includes('affects'));
     assert.ok(offered('build', 'file').types.includes('hasOutput'));
