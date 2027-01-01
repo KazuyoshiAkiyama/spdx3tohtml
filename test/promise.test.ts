@@ -47,7 +47,7 @@ const EXIT_CODES: Record<string, Held> = {
 };
 
 const REST: Record<string, Held> = {
-  'The meaning of exported JSON-LD': [['test/support/corpus-documents.ts', 'is exported as JSON-LD with the same normalized document'], ['promise', 'every class that the page can edit is in a document of the round trip']],
+  'The meaning of exported JSON-LD': [['test/support/edit-property.ts', 'edit property: ${sample.file} seed ${seed}'], ['test/support/corpus-documents.ts', 'is exported as JSON-LD with the same normalized document'], ['promise', 'every class that the page can edit is in a document of the round trip']],
   'Reproducible pages': [['reproducibility', 'write the same bytes for'], ['.github/workflows/ci.yml', 'The same pages on']],
   'SPDX 3.0.1': [['test/support/corpus-documents.ts', 'schema issues']],
   'The adapter': [['adapter', 'opens nothing when the adapter is missing or wrong'], ['adapter', 'sends what Export JSON-LD writes'], ['adapter', 'takes a value from save for a failure'], ['adapter', 'cancels the loading']],
@@ -71,6 +71,7 @@ describe('the compatibility promise', () => {
 
   for (const [item, held] of Object.entries({ ...OPTIONS, ...EXIT_CODES, ...REST })) {
     it(`${item}: the named tests exist`, () => {
+      assert.ok(held.length > 0);
       for (const [file, name] of held) assert.ok(read(file.includes('/') ? file : `test/${file}.test.ts`).includes(name), `${file} has no "${name}"`);
     });
   }
