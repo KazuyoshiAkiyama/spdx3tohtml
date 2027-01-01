@@ -300,7 +300,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write
       pull-requests: read
     steps:
       - uses: actions/checkout@v7
@@ -312,43 +311,12 @@ jobs:
           merge-multiple: true
         # The notice of a release needs the plan, so a rerun of this job must be able to repeat it.
         continue-on-error: ${{ needs.watch.outputs.passed != 'true' }}
-      - name: Open an issue for a fix that needs a release, and for an update that failed on main
-        run: |
-          open() {
-            node scripts/dependency-issue.mjs "$1" "$RUNNER_TEMP/results" > "$RUNNER_TEMP/$1.md"
-            [ -s "$RUNNER_TEMP/$1.md" ] || return 0
-            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$RUNNER_TEMP/$1.md"
-            gh label create "$2" --color D93F0B --description "Opened by the workflow Dependency update" --force
-            gh issue create --title "$3" --body-file "$RUNNER_TEMP/$1.md" --label "$2" --assignee "$GITHUB_REPOSITORY_OWNER"
-          }
-          open red-main update-failed "An update of the dependencies failed on main"
-          open release release-needed "Release a fix of a vulnerability"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          NEEDS: ${{ toJSON(needs) }}
-      - name: Write the issue when the owner has something to do
+      - name: Write into the summary what waits for the owner
         if: always()
         run: |
-          mkdir -p "$RUNNER_TEMP/results"
           PULLS=$(gh pr list --author app/dependabot --state all --limit 200 --json number,title,state,body --jq '[.[] | {number, title, state, versions: [.body | scan("(?m)^(?:Bumps|Updates) .*$")]}]')
           export PULLS
-          number=$(gh issue list --label dependency-update --state open --json number --jq '.[0].number // empty')
-          ISSUE="$number" node scripts/dependency-issue.mjs state "$RUNNER_TEMP/results" > "$RUNNER_TEMP/issue.md"
-          cat "$RUNNER_TEMP/issue.md" >> "$GITHUB_STEP_SUMMARY"
-          if [ ! -s "$RUNNER_TEMP/issue.md" ]; then
-            [ -z "$number" ] || [ ! -f "$RUNNER_TEMP/results/plan.json" ] || gh issue close "$number" --comment "Nothing waits in this issue any more.
-
-          $(node scripts/dependency-issue.mjs pulls "$RUNNER_TEMP/results")"
-            exit 0
-          fi
-          gh label create dependency-update --color 1D76DB --description "Opened by the workflow Dependency update" --force
-          if [ -z "$number" ]; then
-            gh issue create --title "Dependency update needs you" --body-file "$RUNNER_TEMP/issue.md" --label dependency-update --assignee "$GITHUB_REPOSITORY_OWNER"
-          elif [ "$(gh issue view "$number" --json body --jq .body)" != "$(cat "$RUNNER_TEMP/issue.md")" ]; then
-            gh issue edit "$number" --body-file "$RUNNER_TEMP/issue.md"
-            gh issue comment "$number" --body "The state changed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          fi
+          node scripts/update-summary.mjs "$RUNNER_TEMP/results" >> "$GITHUB_STEP_SUMMARY"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

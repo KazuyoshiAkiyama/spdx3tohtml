@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { load } from 'js-yaml';
-import { issueText, pullsText, redMainText, releaseText } from '../scripts/dependency-issue.mjs';
 import { changesOf, kindOf, notAllowed, shippedNames, whyHeld, withRelease } from '../scripts/dependency-update.mjs';
+import { summaryText } from '../scripts/update-summary.mjs';
 import { mayProceed, requestOf, verdictOf, type Finding, type Plan } from '../scripts/vulnerability-triage.mjs';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
@@ -85,56 +85,59 @@ describe('the verdict of the model', () => {
   });
 });
 
-describe('the issue of the dependency update', () => {
+describe('the summary of the dependency update', () => {
   const passed = { plan: { result: 'success' }, triage: { result: 'success' }, test: { result: 'success' }, publish: { result: 'success' }, watch: { result: 'success', outputs: { passed: 'true' } } };
 
   it('is empty when the owner has nothing to do', () => {
-    assert.equal(issueText({ plan: planWith({ updates: [PATCH] }), needs: passed }), '');
+    assert.equal(summaryText({ plan: planWith({ updates: [PATCH] }), needs: passed }), '');
   });
 
   it('names a failed job, a stop, a held update and a vulnerability that is left', () => {
     const plan = planWith({ findings: [{ ...FINDING, isLeft: true }], updates: [FIX], held: [{ ...FIX, to: '2.0.0', reason: 'is a major update' }] });
     const verdict = { proceed: false, reason: 'It breaks', findings: [{ id: 'CVE-1', name: 'left', reach: 'not_reached', explanation: 'Unused.', justification: 'vulnerableCodeNotInExecutePath' }] };
-    const text = issueText({ plan, verdict, needs: passed });
+    const text = summaryText({ plan, verdict, needs: passed });
     for (const part of ['It breaks', 'is a major update', 'CVE-1', 'which nobody has approved: not affected, `vulnerableCodeNotInExecutePath`']) assert.ok(text.includes(part), part);
-    assert.ok(issueText({ needs: { plan: { result: 'failure' } } }).includes('The job `plan` failed'));
+    assert.ok(summaryText({ needs: { plan: { result: 'failure' } } }).includes('The job `plan` failed'));
   });
 
-  it('leaves a held update to its pull request, and names one that is old and has none', () => {
+  it('links the pull request of a held update, and names one that is old and has none', () => {
     const held = [{ ...FIX, name: '@a/b', to: '2.0.0' }, { ...FIX, file: 'scripts/browser/package-lock.json', name: 'left', to: '2.0.0' }];
     const plan = planWith({ held });
     const pulls = [{ number: 7, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0', state: 'OPEN', versions: [] }, { number: 8, title: 'chore(deps): bump left and right in /scripts/browser', state: 'OPEN', versions: [] }];
-    assert.equal(issueText({ plan, needs: passed, pulls }), '');
-    assert.match(pullsText({ plan, pulls }), /^- #7: `@?\s?a\/b` .*\n- #8: `left` .*\n$/);
+    assert.match(summaryText({ plan, needs: passed, pulls }), /^## Pull requests\n\n- #7: `a\/b` .*\n- #8: `left` .*\n$/);
     const elsewhere = [{ number: 9, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0 in /scripts/browser', state: 'OPEN', versions: [] }, { number: 10, title: 'chore(deps): bump left from 1.0.0 to 2.0.0', state: 'OPEN', versions: [] }];
-    assert.equal(pullsText({ plan, pulls: elsewhere }), '', 'a pull request of the other folder');
-    assert.match(issueText({ plan, needs: passed, pulls: pulls.slice(0, 1) }), /## Updates without a pull request yet\n\n- `left`[^#]*## Pull requests\n\n- #7/);
+    assert.doesNotMatch(summaryText({ plan, needs: passed, pulls: elsewhere }), /## Pull requests/, 'a pull request of the other folder');
+    assert.match(summaryText({ plan, needs: passed, pulls: pulls.slice(0, 1) }), /## Updates without a pull request yet\n\n- `left`[^#]*## Pull requests\n\n- #7/);
     const closed = (to: string) => [{ number: 11, title: 'chore(deps): bump @a/b and right', state: 'CLOSED', versions: ['Bumps [@a/b](https://example.com) and [right](https://example.com).', `Updates \`@a/b\` from 1.0.0 to ${to}`] }];
     const one = planWith({ held: held.slice(0, 1) });
-    assert.equal(issueText({ plan: one, needs: passed, pulls: closed('2.0.0') }) + pullsText({ plan: one, pulls: closed('2.0.0') }), '', 'the owner closed it');
-    assert.notEqual(issueText({ plan: one, needs: passed, pulls: closed('1.9.0') }), '', 'the owner closed an older version');
-    assert.equal(issueText({ plan: planWith({ held: held.map((update) => ({ ...update, isNew: true })) }), needs: passed }), '', 'Dependabot still has time');
-    assert.notEqual(issueText({ plan: planWith({ held: [{ ...FIX, to: '2.0.0', isNew: true }] }), needs: passed, isOpen: true }), '', 'an open issue waits for the pull request');
+    assert.equal(summaryText({ plan: one, needs: passed, pulls: closed('2.0.0') }), '', 'the owner closed it');
+    assert.notEqual(summaryText({ plan: one, needs: passed, pulls: closed('1.9.0') }), '', 'the owner closed an older version');
+    assert.equal(summaryText({ plan: planWith({ held: held.map((update) => ({ ...update, isNew: true })) }), needs: passed }), '', 'Dependabot still has time');
   });
 
-  it('says in an issue of its own whether an update that failed on main was taken back', () => {
-    assert.match(redMainText({ needs: { watch: { result: 'failure', outputs: { reverted: 'true' } } } }), /took the update back/);
-    assert.match(redMainText({ needs: { watch: { result: 'cancelled', outputs: {} } } }), /was not taken back/);
-    for (const needs of [passed, { watch: { result: 'skipped' } }]) assert.equal(redMainText({ needs }), '');
+  it('says whether an update that failed on main was taken back', () => {
+    assert.match(summaryText({ needs: { watch: { result: 'failure', outputs: { reverted: 'true' } } } }), /took the update back/);
+    assert.match(summaryText({ needs: { watch: { result: 'cancelled', outputs: {} } } }), /was not taken back/);
+    assert.equal(summaryText({ needs: { watch: { result: 'skipped' } } }), '');
   });
 
   it('asks for a release only for a fix of a shipped package that is on main', () => {
     const plan = planWith({ updates: [FIX, PATCH, { ...FIX, name: 'tool', shipped: false }] });
-    assert.match(releaseText({ plan, needs: passed }), /^- `left` 1\.0\.0 to 1\.1\.0 .*CVE-1.*\n$/);
-    assert.equal(releaseText({ plan, needs: { ...passed, watch: { result: 'skipped' } } }), '');
-    assert.equal(releaseText({ plan, needs: { ...passed, release: { result: 'success' } } }), '', 'the workflow released it');
-    assert.notEqual(releaseText({ plan, needs: { ...passed, release: { result: 'failure' } } }), '');
+    const needsRelease = (needs: Parameters<typeof summaryText>[0]['needs']) => /## A fix needs a release\n\n- `left` 1\.0\.0 to 1\.1\.0 .*CVE-1.*\n$/.test(summaryText({ plan, needs }));
+    assert.equal(needsRelease(passed), true);
+    assert.equal(needsRelease({ ...passed, watch: { result: 'skipped' } }), false);
+    assert.equal(needsRelease({ ...passed, release: { result: 'success' } }), false, 'the workflow released it');
+    assert.equal(needsRelease({ ...passed, release: { result: 'failure' } }), true);
   });
 
   it('shows the texts of other people without mentions, links or markup', () => {
-    const text = issueText({ plan: planWith({ findings: [{ ...FINDING, isLeft: true, title: '@everyone [x](https://evil.example) www.evil.example &commat;octocat GH-1 <img> `a`' }] }), needs: passed });
+    const text = summaryText({ plan: planWith({ findings: [{ ...FINDING, isLeft: true, title: '@everyone [x](https://evil.example) www.evil.example &commat;octocat GH-1 <img> `a`' }] }), needs: passed });
     for (const part of ['@everyone', '](', 'https://', 'www.', '&', 'GH-1', '<img', '`a`']) assert.ok(!text.includes(part), part);
   });
+});
+
+it('gives no workflow the right to write an issue', () => {
+  for (const file of readdirSync(repoPath('.github/workflows'))) assert.doesNotMatch(readFileSync(repoPath(`.github/workflows/${file}`), 'utf8'), /issues: *write|write-all|gh issue/, file);
 });
 
 describe('the push of an update, and the watch over it', () => {
@@ -270,7 +273,7 @@ describe('.github/workflows/dependency-update.yml', () => {
     const withKey = Object.entries(workflow.jobs).filter(([, job]) => JSON.stringify(job).includes('secrets.')).map(([name]) => name);
     assert.deepEqual(withKey, ['triage']);
     const writers = Object.entries(workflow.jobs).filter(([, job]) => Object.values(job.permissions ?? {}).includes('write')).map(([name]) => name);
-    assert.deepEqual(writers, ['publish', 'watch', 'release', 'notify']);
+    assert.deepEqual(writers, ['publish', 'watch', 'release']);
   });
 
   it('pushes nothing in a dry run and in a rehearsal', () => {

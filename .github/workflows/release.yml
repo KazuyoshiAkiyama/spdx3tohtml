@@ -164,18 +164,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-
-  notify:
-    needs: [checks, heavy, decide, package, publish, github-release]
-    if: (failure() || cancelled()) && github.actor == 'github-actions[bot]'
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Open an issue for an automatic release that failed
-        run: |
-          gh label create release-needed --color D93F0B --description "Opened by the workflow Dependency update" --force
-          gh issue create --title "The automatic release $GITHUB_REF_NAME failed" --label release-needed --assignee "$GITHUB_REPOSITORY_OWNER" --body "The fix is on main. Look at the run, and see on npm whether $GITHUB_REF_NAME is there: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
