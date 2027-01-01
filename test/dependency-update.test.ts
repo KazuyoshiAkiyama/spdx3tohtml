@@ -127,7 +127,9 @@ describe('the summary of the dependency update', () => {
     assert.equal(needsRelease(passed), true);
     assert.equal(needsRelease({ ...passed, watch: { result: 'skipped' } }), false);
     assert.equal(needsRelease({ ...passed, release: { result: 'success' } }), false, 'the workflow released it');
-    assert.equal(needsRelease({ ...passed, release: { result: 'failure' } }), true);
+    const failed = { ...passed, release: { result: 'failure' } };
+    assert.equal(needsRelease(failed), true);
+    assert.match(summaryText({ needs: failed }), /The job `release` failed/, 'without the plan');
   });
 
   it('shows the texts of other people without mentions, links or markup', () => {

@@ -41,7 +41,7 @@ export function summaryText({ plan, verdict = {}, needs, pulls = [] }) {
       const draft = answer?.justification ? ` Draft of a judgment, which nobody has approved: not affected, \`${plain(answer.justification)}\`.` : '';
       return `${plain(finding.id)} (${plain(finding.severity)}) in \`${plain(finding.name)}\` ${plain(finding.version)}, ${finding.shipped ? 'shipped' : 'not shipped'}: ${plain(finding.title)}.${answer ? ` Model: ${plain(answer.reach)}. ${plain(answer.explanation)}` : ''}${draft}`;
     })),
-    ...section('A fix needs a release', !needsRelease ? [] : plan.updates.filter((update) => update.shipped && update.fixes.length > 0)
+    ...section('A fix needs a release', !needsRelease ? [] : (plan?.updates ?? []).filter((update) => update.shipped && update.fixes.length > 0)
       .map((update) => `${packageOf(update)} fixes ${update.fixes.map(plain).join(', ')} in a shipped package. The fix is on main, and not on npm.`)),
     ...section('Updates without a pull request yet', held.filter((update) => !update.isNew && !pullOf(update, pulls)).map((update) => `${packageOf(update)}, ${update.shipped ? 'shipped' : 'not shipped'}: ${plain(update.reason)}.`)),
     ...section('Pull requests', held.flatMap((update) => {
