@@ -5,7 +5,7 @@ use crate::tabs::{Property, Tabs, distinct, nodes_of};
 use std::collections::BTreeSet;
 
 /// The types of the relationships by which a package depends on another one.
-pub const DEPENDENCIES: [&str; 9] = [
+pub const DEPENDENCIES: [&str; 11] = [
     "dependsOn",
     "DEPENDS_ON",
     "hasPrerequisite",
@@ -15,6 +15,8 @@ pub const DEPENDENCIES: [&str; 9] = [
     "hasProvidedDependency",
     "hasOptionalComponent",
     "hasRequirement",
+    "hasDataFile",
+    "trainedOn",
 ];
 
 /// A package, one that it needs, and the relationship that says so.
@@ -71,6 +73,7 @@ impl Links {
         let any: Test = &|_| true;
         let build: Test = &|node| tabs.kind(node).is("build_Build");
         let package: Test = &|node| is_package[node as usize];
+        let dataset: Test = &|node| tabs.kind(node).is("dataset_DatasetPackage");
         let mut links = Links::default();
         let mut files = Files::default();
         for relationship in tabs.nodes_where(|kind| kind.is_relationship) {
@@ -87,8 +90,12 @@ impl Links {
             };
             let kind = kind.to_str();
             let is_generation = kind == "generates";
-            if is_generation || DEPENDENCIES.contains(&&*kind) {
-                for (from, to) in pairs_of(is_generation) {
+            let is_input = kind == "hasInput";
+            if is_generation || is_input || DEPENDENCIES.contains(&&*kind) {
+                // What a Build takes in is a source. What a dataset was made from is a dependency.
+                let pairs = pairs_of(is_generation)
+                    .filter(|&(from, to)| !is_input || dataset(from) && dataset(to));
+                for (from, to) in pairs {
                     let need = (from, to, relationship);
                     if [package, build].iter().any(|is| is(from) && is(to)) {
                         if !is_generation {

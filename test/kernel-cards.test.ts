@@ -515,6 +515,20 @@ describe('the files of packages', () => {
   });
 });
 
+describe('the packages of an AI system', () => {
+  const dataset = (id: string): Item => ({ type: 'dataset_DatasetPackage', spdxId: id, name: id }), model: Item = { type: 'ai_AIPackage', spdxId: 'model', name: 'model' };
+
+  it('depend on the datasets that a model was trained on, those that a dataset was made from, and the model that an application loads', () => {
+    const doc = opened(root('app'), packages('app'), model, dataset('train'), dataset('raw'), dataset('test'), file('main.py'), joins('app', 'contains', 'main.py'), joins('main.py', 'hasDataFile', 'model'), joins('model', 'trainedOn', 'train'), joins('model', 'testedOn', 'test'), joins('train', 'hasInput', 'raw'));
+    assert.deepEqual([doc.roots(), doc.below('app'), doc.below('model'), doc.below('train'), doc.outside()], [['app'], ['model'], ['train'], ['raw'], ['test']]);
+    assert.deepEqual(cardsNamed(doc.kernel, cardsAbove(doc.kernel, [doc.card('raw').card])).map(({ name }) => name), ['app', 'model', 'raw', 'train']);
+  });
+
+  it('do not depend on the input of a package that is no dataset', () => {
+    assert.deepEqual(opened(packages('a'), dataset('d'), joins('a', 'hasInput', 'd')).below('a'), []);
+  });
+});
+
 describe('what recipes and Builds depend on', () => {
   const scoped = (from: string, scope: string, ...to: string[]): Item => ({ ...joins(from, 'dependsOn', ...to), type: 'LifecycleScopedRelationship', scope });
   const notes = (doc: ReturnType<typeof opened>, name: string) => childrenOf(doc.kernel, doc.card(name).card, 0, ALL).items.map(({ name, via, forBuild }) => [name, via, forBuild]);
