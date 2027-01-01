@@ -28,6 +28,8 @@ try {
   await page.addInitScript(trackPending);
   await page.goto(pathToFileURL(html).href);
   await waitForRender(page);
+  // The name in a row is a link to the graph.
+  const pressRow = () => page.locator('.tabulator-row').first().locator('[tabulator-field="c-version"]').click();
   const role = (name) => page.locator(`[data-role="${name}"]`);
   const step = async (name, run) => {
     await run();
@@ -37,7 +39,7 @@ try {
   };
 
   await step('table', async () => {
-    await page.locator('.tabulator-row').first().locator('[tabulator-field="c-name"]').click();
+    await pressRow();
     await page.locator('#details-panel textarea[data-key="name"]').waitFor();
   });
   await step('graph', async () => {
@@ -57,7 +59,7 @@ try {
     await role('mode-edit').click();
     await waitForRender(page);
     const name = page.locator('#details-panel textarea[data-key="name"]');
-    await page.locator('.tabulator-row').first().locator('[tabulator-field="c-name"]').click();
+    await pressRow();
     const before = await name.inputValue();
     for (const text of ['undone', 'kept']) {
       await name.fill(text);
