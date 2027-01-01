@@ -2,7 +2,7 @@
 
 use crate::argument::words_of;
 use crate::card_tree::Card;
-use crate::cards::{Cards, INSTALLED, Member, SECTIONS};
+use crate::cards::{Cards, Member, SECTIONS};
 use crate::packages::Seen;
 use crate::pairs::{NONE, Pairs, joined_to, walk};
 use crate::spelling::Spellings;
@@ -56,9 +56,9 @@ impl Cards {
 
     /// The name of the first package outside the card that contains one of the card.
     pub fn holder(&self, tabs: &Tabs, card: u32) -> String {
-        let installed = self.members_of(card).iter();
-        let holder = installed
-            .filter(|member| member.section == INSTALLED)
+        let members = self.members_of(card).iter();
+        let holder = members
+            .filter(|member| self.card_of[member.node as usize] == card)
             .flat_map(|member| joined_to(&self.holders, member.node))
             .find(|&holder| self.card_of[holder as usize] != card);
         holder.map_or("null".into(), |holder| json_string(&tabs.name_of(holder)))

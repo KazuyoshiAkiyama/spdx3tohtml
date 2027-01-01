@@ -592,6 +592,19 @@ describe('what recipes and Builds depend on', () => {
     assert.deepEqual(doc.below('tool'), ['gen']);
   });
 
+  it('joins a Build to the recipe with its name, also if that has a package', () => {
+    const doc = opened(installs('app', 'tool-bin'), build('app:do'), build('tool:do'), recipe('tool'), joins('app:do', 'hasOutput', 'app'), joins('tool', 'generates', 'tool-bin'), joins('app:do', 'dependsOn', 'tool:do'));
+    assert.deepEqual([doc.cards(), doc.below('app'), doc.parts('tool-bin')['build']], [['app', 'tool-bin'], ['tool-bin'], ['tool', 'tool:do?']]);
+    const needed = opened(packages('app', 'lib'), recipe('tool'), build('tool:do'), joins('app', 'dependsOn', 'tool'), joins('tool:do', 'dependsOn', 'lib'));
+    assert.deepEqual([needed.below('app'), needed.below('tool')], [['tool'], ['lib']]);
+  });
+
+  it('has a card with its id for a Build without a name, and says what contains a recipe outside the tree', () => {
+    const doc = opened(root('app'), packages('app', 'box', 'user'), { type: 'build_Build', spdxId: 'http://x/b' }, recipe('tool'), joins('app', 'dependsOn', 'http://x/b'), joins('user', 'dependsOn', 'tool'), joins('box', 'contains', 'tool'));
+    assert.deepEqual(doc.below('app'), ['http://x/b']);
+    assert.equal(outsideCards(doc.kernel, 0, ALL).items.find(({ name }) => name === 'tool')!.inside, 'box');
+  });
+
   it('joins no Build to one of two recipes with its name', () => {
     const doc = opened(image, build('app:do'), build('m4:do'), joins('app:do', 'hasOutput', 'app'), joins('app:do', 'dependsOn', 'm4:do'), recipe('r1', { name: 'm4' }), recipe('r2', { name: 'm4' }));
     assert.deepEqual([doc.with('m4:do'), cardFacts(doc.kernel).idleRecipes], ['m4:do', 2]);
@@ -622,15 +635,15 @@ describe('two variants of one package', () => {
     assert.deepEqual(cycle.cards(), ['a']);
   });
 
-  it('keep the name of the maker of several packages', () => {
+  it('have the name of the package that they are variants of, and not of their maker', () => {
     const doc = opened(recipe('tool'), packages('tool-bin', 'upstream'), joins('tool', 'generates', 'tool-bin'), joins('upstream', 'hasVariant', 'tool-bin'));
-    assert.deepEqual([doc.cards(), doc.with('tool-bin')], [['tool'], 'upstream']);
+    assert.deepEqual([doc.cards(), doc.with('tool-bin')], [['upstream'], 'upstream']);
   });
 
   it('are joined by the relationship, also if only a name joins the recipe of one of them', () => {
     const named = { name: 'ring', software_packageVersion: '1' };
     const doc = opened(packaged('source', undefined, named), packaged('r', 'specification', named), packages('upstream'), joins('upstream', 'hasVariant', 'source'));
-    assert.deepEqual([doc.parts('ring')['installed'], doc.parts('ring')['build'], doc.with('r')], [['source', 'upstream'], ['r?'], 'upstream']);
+    assert.deepEqual([doc.parts('upstream')['installed'], doc.parts('upstream')['build'], doc.with('r')], [['source', 'upstream'], ['r?'], 'upstream']);
   });
 
   it('also if one of them would have no card', () => {

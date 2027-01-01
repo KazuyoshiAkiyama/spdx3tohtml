@@ -43,6 +43,8 @@ pub struct Links {
     pub outputs: Pairs,
     /// A package and its recipe.
     pub recipes: Pairs,
+    /// A recipe and a Build that only its name joins to it.
+    pub named: Pairs,
     /// A package and its distribution artifact.
     pub artifacts: Pairs,
     /// A Build and its input.
@@ -242,11 +244,14 @@ impl Links {
         self.needs.iter().map(|&(from, to, _)| (from, to))
     }
 
-    /// The Builds that made a package, also through its distribution artifact.
+    /// The Builds that made a package, also through its distribution artifact, and those with the name of its recipe.
     pub fn builds(&self, package: u32) -> Vec<u32> {
         let mut builds = joined_to(&self.outputs, package);
         for artifact in joined_to(&self.artifacts, package) {
             builds.extend(joined_to(&self.outputs, artifact));
+        }
+        for recipe in seconds(&self.recipes, package).chain([package]) {
+            builds.extend(seconds(&self.named, recipe));
         }
         builds
     }

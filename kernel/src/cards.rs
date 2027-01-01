@@ -132,8 +132,8 @@ fn recipe_name(tabs: &Tabs, build: u32) -> String {
 struct Roles(Vec<Option<Role>>);
 
 impl Roles {
-    /// Also adds the guessed recipes and Builds to the links, and gives them.
-    fn new(tabs: &Tabs, links: &mut Links, packages: &[u32], roots: &[u32]) -> (Roles, Pairs) {
+    /// Also adds the guessed recipes and Builds to the links, and gives the elements that only a guess joins.
+    fn new(tabs: &Tabs, links: &mut Links, packages: &[u32], roots: &[u32]) -> (Roles, Vec<u32>) {
         let mut roles = Roles(vec![None; tabs.node_end()]);
         for &package in packages {
             let is_recipe = has_purpose(tabs, package, "specification");
@@ -161,7 +161,7 @@ impl Roles {
         without_maker.retain(|&package| {
             joined_to(&links.recipes, package).is_empty() && links.builds(package).is_empty()
         });
-        let mut guesses = guess_recipes(tabs, without_maker, roles.nodes(Role::Idle));
+        let guesses = guess_recipes(tabs, without_maker, roles.nodes(Role::Idle));
         for &(_, recipe) in &guesses {
             roles.set(recipe, Role::Recipe);
         }
@@ -171,8 +171,13 @@ impl Roles {
             roles.set(root, Role::Main);
         }
         roles.give_places(tabs, links);
-        guesses.extend(roles.keep_makers(tabs, links));
-        (roles, guesses)
+        roles.join_builds(tabs, links, packages);
+        roles.keep_makers(links);
+        let inferred = guesses
+            .iter()
+            .flat_map(|&(package, recipe)| [package, recipe]);
+        let inferred = inferred.chain(links.named.iter().map(|&(_, build)| build));
+        (roles, inferred.collect())
     }
     /// Gives a card to each recipe and source that would be on none, except the sources that only the Builds of idle recipes use. Such a Build has no output, and nothing else tells whose it is.
     fn give_places(&mut self, tabs: &Tabs, links: &Links) {
@@ -224,42 +229,53 @@ impl Roles {
             }
         }
     }
-    /// Gives a card to the recipes and Builds without a package that those of the cards need. Gives the pairs of such a recipe and a Build that only the name joins to it.
-    fn keep_makers(&mut self, tabs: &Tabs, links: &mut Links) -> Pairs {
-        let mut open = self.nodes(Role::Main);
-        for package in open.clone() {
-            open.extend(joined_to(&links.recipes, package));
-            open.extend(links.builds(package));
+    /// The packages with a card, their recipes and their Builds.
+    fn on_cards(&self, links: &Links) -> BTreeSet<u32> {
+        let mut nodes = self.nodes(Role::Main);
+        for package in nodes.clone() {
+            nodes.extend(joined_to(&links.recipes, package));
+            nodes.extend(links.builds(package));
         }
+        nodes.into_iter().collect()
+    }
+    /// Joins each Build that is on no card, but has or is a dependency, to the only recipe with its name.
+    fn join_builds(&self, tabs: &Tabs, links: &mut Links, packages: &[u32]) {
+        let on_cards = self.on_cards(links);
+        let mut recipes: HashMap<String, Vec<u32>, Seeded> = HashMap::default();
+        for &recipe in packages {
+            if has_purpose(tabs, recipe, "specification")
+                && let Some(name) = tabs.text(tabs.node(recipe).object(), Property::Name)
+            {
+                recipes.entry(name.to_string()).or_default().push(recipe);
+            }
+        }
+        for build in distinct(links.dependencies().flat_map(|(from, to)| [from, to])) {
+            if tabs.kind(build).is("build_Build")
+                && !on_cards.contains(&build)
+                && let Some(&[recipe]) = recipes.get(&recipe_name(tabs, build)).map(|it| &it[..])
+            {
+                links.named.push((recipe, build));
+            }
+        }
+        links.named.sort_unstable();
+    }
+    /// Gives a card to the recipes and Builds without a package that those of the cards need.
+    fn keep_makers(&mut self, links: &Links) {
+        let mut open = Vec::from_iter(self.on_cards(links));
         let mut has_card = vec![false; self.0.len()];
         for &node in &open {
             has_card[node as usize] = true;
         }
-        let mut recipes: HashMap<String, Vec<u32>, Seeded> = HashMap::default();
-        for recipe in self.nodes(Role::Idle) {
-            let name = tabs.text(tabs.node(recipe).object(), Property::Name);
-            let of_name = name.map(|name| recipes.entry(name.to_string()).or_default());
-            of_name.into_iter().for_each(|of_name| of_name.push(recipe));
-        }
-        // A Build and the only recipe with its name.
-        let mut guesses = Pairs::new();
-        for build in distinct(links.dependencies().flat_map(|(from, to)| [from, to])) {
-            if tabs.kind(build).is("build_Build")
-                && !has_card[build as usize]
-                && let Some(&[recipe]) = recipes.get(&recipe_name(tabs, build)).map(|it| &it[..])
-            {
-                guesses.push((build, recipe));
-            }
-        }
-        guesses.sort_unstable();
-        let builds = Pairs::from_iter(guesses.iter().map(|&(build, recipe)| (recipe, build)));
-        links.outputs.extend(&builds);
-        links.outputs.sort_unstable();
+        let recipe_of: HashMap<u32, u32, Seeded> = links
+            .named
+            .iter()
+            .map(|&(recipe, build)| (build, recipe))
+            .collect();
         let mut needs: Pairs = links.dependencies().collect();
         needs.dedup();
         while let Some(node) = open.pop() {
             for needed in seconds(&needs, node) {
-                let maker = seconds(&guesses, needed).next().unwrap_or(needed);
+                let maker = recipe_of.get(&needed).copied().unwrap_or(needed);
                 let role = &mut self.0[maker as usize];
                 if !has_card[maker as usize] && matches!(role, None | Some(Role::Idle)) {
                     *role = Some(Role::Main);
@@ -269,7 +285,6 @@ impl Roles {
                 }
             }
         }
-        builds
     }
     /// Nothing for a node that is no package.
     fn set(&mut self, node: u32, role: Role) {
@@ -284,7 +299,7 @@ impl Roles {
     }
 }
 
-/// The place in `names` of the name of a card, and the element that stands for it. That is no variant of another package, unless all are.
+/// The place in `names` of the name of a card, and the element that stands for it. If packages are variants, that is the one that they are variants of.
 fn name_card(
     members: &[Member],
     names: &[Cow<str>],
@@ -298,9 +313,16 @@ fn name_card(
             .filter(move |member| member.section == section)
     };
     let installed: Vec<&Member> = of_section(INSTALLED).collect();
-    let is_base = |member: &&Member| seconds(bases, member.node).next().is_none();
+    let with_variants = installed
+        .iter()
+        .flat_map(|member| seconds(bases, member.node));
+    let with_variants = BTreeSet::from_iter(with_variants);
+    let is_base = |member: &&Member| {
+        with_variants.contains(&member.node) && seconds(bases, member.node).next().is_none()
+    };
     let mut standing: Vec<&Member> = installed.iter().copied().filter(is_base).collect();
-    if standing.is_empty() {
+    let has_base = !standing.is_empty();
+    if !has_base {
         standing.clone_from(&installed);
     }
     let first = |members: &mut dyn Iterator<Item = &Member>| {
@@ -331,7 +353,7 @@ fn name_card(
     };
     let of_maker = from.into_iter().min_by_key(|&name| ranks[name as usize]);
     match of_maker {
-        Some(name) if installed.len() > 1 => (name, shown.1),
+        Some(name) if installed.len() > 1 && !has_base => (name, shown.1),
         _ => shown,
     }
 }
@@ -391,7 +413,9 @@ fn gather<'a>(
                 // Without a name it is empty.
                 let of_recipe = is_build.then(|| recipe_name(tabs, node));
                 if section == INSTALLED && tabs.kind(node).is("build_Build") {
-                    label = Cow::from(recipe_name(tabs, node));
+                    label = Some(recipe_name(tabs, node))
+                        .filter(|name| !name.is_empty())
+                        .map_or(label, Cow::from);
                 }
                 members.push(Member {
                     card,
@@ -416,8 +440,8 @@ struct Groups<'a> {
     roots: Vec<u32>,
     /// Those of them that generate a package.
     makers: BTreeSet<u32>,
-    /// The pairs that only a name or a purl joins.
-    guesses: Pairs,
+    /// What only a name or a purl joins to its card.
+    inferred: Vec<u32>,
     members: Vec<Member>,
     names: Vec<Cow<'a, str>>,
 }
@@ -439,7 +463,7 @@ impl<'a> Groups<'a> {
             .flat_map(|collection| tabs.first_named(collection, Property::RootElement))
             .collect();
         roots.retain(|&root| is_package[root as usize]);
-        let (roles, guesses) = Roles::new(tabs, &mut links, &packages, &roots);
+        let (roles, inferred) = Roles::new(tabs, &mut links, &packages, &roots);
         let makers = links.makers(&roots);
         let (members, names) = gather(tabs, &links, &roles, &makers);
         Groups {
@@ -447,7 +471,7 @@ impl<'a> Groups<'a> {
             roles,
             roots,
             makers,
-            guesses,
+            inferred,
             members,
             names,
         }
@@ -484,17 +508,24 @@ pub fn dependency_counts(tabs: &Tabs) -> Vec<u32> {
         NONE => end + node,
         card => card,
     };
+    let cards_of = |node: u32| seconds(&needs, node).map(card_or_node);
+    // Many packages can share their makers.
+    let mut of_makers: HashMap<Vec<u32>, BTreeSet<u32>, Seeded> = HashMap::default();
     let mut counts = vec![0; tabs.node_end()];
     for package in tabs.nodes_where(|kind| kind.is("software_Package")) {
         let own = card_or_node(package);
-        let mut needing = joined_to(&links.recipes, package);
-        needing.extend(links.builds(package));
-        needing.retain(|&maker| card_or_node(maker) == own);
-        needing.push(package);
-        let needed = needing.into_iter().flat_map(|node| seconds(&needs, node));
-        let mut cards = BTreeSet::from_iter(needed.map(card_or_node));
-        cards.remove(&own);
-        counts[package as usize] = cards.len() as u32;
+        let mut makers = joined_to(&links.recipes, package);
+        makers.extend(links.builds(package));
+        makers.retain(|&maker| card_or_node(maker) == own);
+        let shared = of_makers.entry(makers).or_insert_with_key(|makers| {
+            let cards = makers.iter().flat_map(|&maker| cards_of(maker));
+            cards.filter(|&card| card != own).collect()
+        });
+        let others = BTreeSet::from_iter(cards_of(package));
+        let others = others
+            .iter()
+            .filter(|&card| *card != own && !shared.contains(card));
+        counts[package as usize] = (shared.len() + others.count()) as u32;
     }
     counts
 }
@@ -512,7 +543,7 @@ impl Cards {
             roles,
             roots,
             makers,
-            guesses,
+            inferred,
             mut members,
             names,
         } = groups;
@@ -521,9 +552,8 @@ impl Cards {
         };
 
         let mut guessed = vec![false; tabs.node_end()];
-        for (package, recipe) in guesses {
-            guessed[package as usize] = true;
-            guessed[recipe as usize] = true;
+        for node in inferred {
+            guessed[node as usize] = true;
         }
         let (mut order, mut shown) = (Vec::new(), Vec::new());
         for of_card in members.chunk_by_mut(|a, b| a.card == b.card) {
