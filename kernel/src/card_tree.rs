@@ -163,6 +163,7 @@ impl Tree {
         let whole = links.whole.iter();
         let whole = whole.filter(|&&(from, to, _)| has_card(from) && has_card(to));
         let mut steps = [Pairs::new(), Pairs::new()];
+        let mut of_owners = Pairs::new();
         for &(from, to, relationship) in whole.chain(&links.in_files) {
             // Those of a file are the needs of its packages.
             let mut needing = joined_to(&links.owners, from);
@@ -170,8 +171,11 @@ impl Tree {
                 needing.push(from);
             }
             let is_outside = |&it: &u32| outside_scope(tabs, &(it, to, relationship)).is_some();
-            let is_outside = needing.iter().all(is_outside);
-            steps[usize::from(is_outside)].push(places(&(from, to)));
+            let (outside, inside): (Vec<u32>, Vec<u32>) = needing.into_iter().partition(is_outside);
+            steps[usize::from(!outside.is_empty())].push(places(&(from, to)));
+            if !outside.is_empty() {
+                of_owners.extend(inside.into_iter().map(|owner| places(&(owner, to))));
+            }
         }
         let holders = links.holders.iter();
         steps[0].extend(holders.map(|&(inner, holder)| (place(holder), place(inner))));
@@ -185,6 +189,7 @@ impl Tree {
             let owners = links.owners.iter().map(places);
             steps[0].extend(owners.map(|(file, owner)| (file, again + owner)));
         }
+        steps[0].extend(of_owners);
         steps.map(|mut steps| {
             steps.retain(|&(from, to)| from != to);
             steps.sort_unstable();

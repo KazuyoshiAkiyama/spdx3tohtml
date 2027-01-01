@@ -55,6 +55,8 @@ describe('a way with a step outside the product', () => {
       assert.deepEqual(childrenOf(kernel, card('app').card, 0, ALL).items.map(({ name, outsideFor }) => [name, outsideFor]), [['lib', 'build']]);
       assert.deepEqual(nearestBelow(kernel, card('app').card, [card('lib').card]), [[], [card('lib').card]], ofRecipe);
     }
+    const shared = opened(packages('app', 'lib', 'other'), recipe('rec'), file('fr'), joins('rec', 'generates', 'app'), joins('rec', 'contains', 'fr'), joins('other', 'contains', 'fr'), joins('fr', 'dependsOn', 'lib')), lib = shared.card('lib').card;
+    assert.deepEqual(['app', 'other'].map((name) => nearestBelow(shared.kernel, shared.card(name).card, [lib])), [[[], [lib]], [[lib], []]]);
     const { kernel, card } = opened(packages('app', 'lib'), joins('app', 'contains', 'lib'), scoped('app', 'build', 'lib'));
     assert.equal(childrenOf(kernel, card('app').card, 0, ALL).items[0]!.outsideFor, null);
     assert.deepEqual(nearestBelow(kernel, card('app').card, [card('lib').card]), [[card('lib').card], []]);
@@ -68,6 +70,12 @@ describe('the packages of a file', () => {
     assert.deepEqual(shown('files', 'package'), ['image', 'maker, image', 'maker, image']);
     assert.deepEqual(shown('packages', 'files'), ['3', '0', '2']);
     assert.deepEqual(filesOf(kernel, 2, '', 0, ALL).items.map(({ name }) => name), ['b', 's']);
+  });
+
+  it('do not include the maker of the folder that the file is in', () => {
+    const { kernel, below } = opened(packages('image', 'zlib', 'maker'), file('folder'), file('leaf'), joins('maker', 'generates', 'folder'), joins('folder', 'contains', 'leaf'), joins('image', 'contains', 'folder'), joins('leaf', 'dependsOn', 'zlib'));
+    assert.deepEqual(tableView(kernel, { tab: 'files' }).texts('package'), ['maker, image', 'image']);
+    assert.deepEqual([below('maker'), below('image').includes('zlib')], [[], true]);
   });
 });
 
@@ -97,7 +105,7 @@ describe('a dependency on what is not in the document', () => {
   });
 
   it('has no card if what needs it has none', () => {
-    assert.deepEqual(opened(root('app'), packaged('app'), file('loose'), joins('loose', 'dependsOn', 'urn:gone')).cards(), ['app']);
+    assert.deepEqual(opened(root('app'), packaged('app'), file('loose'), joins('loose', 'dependsOn', 'urn:gone'), joins('app', 'dependsOn', '')).cards(), ['app']);
   });
 
   it('is in the count of the table, and is the same card when the element comes', () => {
