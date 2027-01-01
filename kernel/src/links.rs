@@ -130,13 +130,14 @@ impl Links {
             };
             if let Some(is_need) = test {
                 let mut outside = Pairs::new();
+                let needing = distinct(nodes_of(ends.from().map(Into::into)));
                 for end in distinct(ends.to().map(End::from)) {
                     let End::Unknown(id) = end else { continue };
-                    if is_generation || individual(&string(tabs, id)).is_some() {
+                    let name = string(tabs, id);
+                    if is_generation || name.is_empty() || individual(&name).is_some() {
                         continue;
                     }
-                    let needing = distinct(nodes_of(ends.from().map(Into::into)));
-                    for from in needing.into_iter().filter(|&it| is_need(tabs, it, end)) {
+                    for &from in needing.iter().filter(|&&it| is_need(tabs, it, end)) {
                         let next = (tabs.node_end() + external.len()) as u32;
                         outside.push((from, *external.entry(id).or_insert(next)));
                     }
