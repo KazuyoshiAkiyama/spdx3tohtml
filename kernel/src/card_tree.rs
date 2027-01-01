@@ -202,20 +202,21 @@ impl Tree {
         cards: &[Card],
         card_of: &[u32],
     ) -> Tree {
-        // Two cards, a package of the first one that causes the dependency, and whether it is only for the build.
+        // Two cards, the element of the first one that needs the second one, and whether it does only for the build.
         let mut causes = Vec::new();
         for needs in links.needs.chunk_by(|a, b| (a.0, a.2) == (b.0, b.2)) {
-            let (from, card) = (needs[0].0, card_of[needs[0].0 as usize]);
+            let (from, ..) = needs[0];
+            let card = card_of[from as usize];
+            if card == NONE {
+                continue;
+            }
             let for_build = is_for_build(tabs, &needs[0]);
             let children = needs.iter().map(|need| card_of[need.1 as usize]);
             let children = children.filter(|&child| child != NONE && child != card);
-            if card != NONE {
-                causes.extend(children.map(|child| (card, child, from, for_build)));
-            }
+            causes.extend(children.map(|child| (card, child, from, for_build)));
         }
         causes.sort_unstable();
         causes.dedup();
-        // `via` and `for_build` of each two cards.
         let edges = causes.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1));
         let edges = edges.map(|causes| {
             let (card, child, cause, _) = causes[0];
@@ -225,7 +226,8 @@ impl Tree {
                 && !tabs.kind(cause).is("build_Build")
                 && tabs.name_of(cause) != *name;
             let via = if is_split { cause } else { NONE };
-            ((card, child), (via, causes.iter().all(|it| it.3)))
+            let for_build = causes.iter().all(|it| it.3);
+            ((card, child), (via, for_build))
         });
         let mut edges = BTreeMap::from_iter(edges);
         let in_use = edges.iter().filter(|(_, (_, for_build))| !for_build);
@@ -263,8 +265,8 @@ impl Tree {
         for &root in &roots {
             above[root as usize] = root;
         }
-        let in_use = edges.iter().filter(|(_, (_, for_build))| !for_build);
-        let in_use = Pairs::from_iter(in_use.map(|(&pair, _)| pair));
+        let mut in_use = Pairs::from_iter(needed.iter().chain(&contents).copied());
+        in_use.sort_unstable();
         let mut queue = roots.clone();
         for children in [&in_use, &children] {
             let mut at = 0;

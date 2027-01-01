@@ -2,7 +2,7 @@
 
 use crate::card_tree::{Card, Tree};
 use crate::collate::{Item, Weights, in_ascii, ranks};
-use crate::links::{Links, Need, has_purpose, is_maker};
+use crate::links::{Links, Need, has_purpose, is_build_or_recipe};
 use crate::pairs::{NONE, Pairs, joined_to, seconds};
 use crate::seeded::Seeded;
 use crate::tabs::{Property, Tabs, distinct};
@@ -22,7 +22,7 @@ enum Role {
 
 /// The names of `Section` in src/kernel/cards.ts, by the numbers here.
 pub const SECTIONS: [&str; 4] = ["installed", "build", "sources", "distribution"];
-pub const INSTALLED: u8 = 0;
+const INSTALLED: u8 = 0;
 const BUILD: u8 = 1;
 const SOURCES: u8 = 2;
 const DISTRIBUTION: u8 = 3;
@@ -42,7 +42,7 @@ pub struct Cards {
     pub cards: Vec<Card>,
     /// By card and section, and then in the order of the names.
     pub members: Vec<Member>,
-    /// Node -> the card that lists it as a package, or NONE.
+    /// Node -> the card whose dependencies it has, or NONE.
     pub card_of: Vec<u32>,
     pub tree: Tree,
     pub holders: Pairs,
@@ -215,8 +215,7 @@ impl Roles {
     }
     /// Gives a card to all that a package with a card depends on, to its variants, and to what it is a variant of, also if it is a recipe or a source.
     fn keep_dependencies(&mut self, links: &Links) {
-        let mut needs: Pairs = links.dependencies().collect();
-        needs.dedup();
+        let needs = links.distinct_dependencies();
         let mut open = self.nodes(Role::Main);
         while let Some(package) = open.pop() {
             let variants = seconds(&links.variants, package);
@@ -262,28 +261,23 @@ impl Roles {
     }
     /// Gives a card to the recipes, Builds and sources that are on no card, but that those of the cards need.
     fn keep_makers(&mut self, tabs: &Tabs, links: &Links) {
-        let mut open = Vec::from_iter(self.on_cards(links));
-        let mut has_card = vec![false; self.0.len()];
-        for &node in &open {
-            has_card[node as usize] = true;
-        }
+        let mut on_cards = self.on_cards(links);
+        let mut open = Vec::from_iter(on_cards.iter().copied());
         let recipe_of: HashMap<u32, u32, Seeded> = links
             .named
             .iter()
             .map(|&(recipe, build)| (build, recipe))
             .collect();
-        let mut needs: Pairs = links.dependencies().collect();
-        needs.dedup();
+        let needs = links.distinct_dependencies();
         while let Some(node) = open.pop() {
             // `Groups::card_of` leaves out the needs of the others.
-            if self.0[node as usize] != Some(Role::Main) && !is_maker(tabs, node) {
+            if self.0[node as usize] != Some(Role::Main) && !is_build_or_recipe(tabs, node) {
                 continue;
             }
             for needed in seconds(&needs, node) {
                 let maker = recipe_of.get(&needed).copied().unwrap_or(needed);
-                if !has_card[maker as usize] {
+                if on_cards.insert(maker) {
                     self.0[maker as usize] = Some(Role::Main);
-                    has_card[maker as usize] = true;
                     open.push(maker);
                     open.extend(links.builds(maker));
                 }
@@ -417,9 +411,10 @@ fn gather<'a>(
                 // Without a name it is empty.
                 let of_recipe = is_build.then(|| recipe_name(tabs, node));
                 if section == INSTALLED && tabs.kind(node).is("build_Build") {
-                    label = Some(recipe_name(tabs, node))
-                        .filter(|name| !name.is_empty())
-                        .map_or(label, Cow::from);
+                    let name = recipe_name(tabs, node);
+                    if !name.is_empty() {
+                        label = name.into();
+                    }
                 }
                 members.push(Member {
                     card,
@@ -490,7 +485,8 @@ impl<'a> Groups<'a> {
         }
         for member in of_section(BUILD) {
             let card = &mut card_of[member.node as usize];
-            let has_needs = self.makers.contains(&member.node) || is_maker(tabs, member.node);
+            let has_needs =
+                self.makers.contains(&member.node) || is_build_or_recipe(tabs, member.node);
             if *card == NONE && has_needs {
                 *card = member.card;
             }
@@ -504,8 +500,7 @@ pub fn dependency_counts(tabs: &Tabs) -> Vec<u32> {
     let groups = Groups::new(tabs);
     let card_of = groups.card_of(tabs);
     let links = &groups.links;
-    let mut needs: Pairs = links.dependencies().collect();
-    needs.dedup();
+    let needs = links.distinct_dependencies();
     let end = tabs.node_end() as u32;
     // An element without a card counts as one.
     let card_or_node = |node: u32| match card_of[node as usize] {
@@ -588,7 +583,7 @@ impl Cards {
         for member in &mut members {
             member.card = place[member.card as usize];
             is_used[member.node as usize] = true;
-            if member.section == INSTALLED && is_maker(tabs, member.node) {
+            if member.section == INSTALLED && is_build_or_recipe(tabs, member.node) {
                 member.section = BUILD;
             }
             if member.section == BUILD && has_purpose(tabs, member.node, "source") {

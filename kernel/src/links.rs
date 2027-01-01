@@ -55,7 +55,7 @@ pub struct Links {
     pub needs: Vec<Need>,
     /// A package or a Build and one that it depends on as a whole.
     pub whole: Pairs,
-    /// An element and one that it depends on, if one of them is neither a package nor a Build. What generates a file is in `owners`.
+    /// An element and one that it depends on, if one of them is neither a package nor a Build. A package that generates a file is in `owners`.
     pub in_files: Pairs,
     /// A file that depends on something or is depended on, and its packages, by `Links::owners_of`.
     pub owners: Pairs,
@@ -244,6 +244,13 @@ impl Links {
         self.needs.iter().map(|&(from, to, _)| (from, to))
     }
 
+    /// `dependencies`, each pair once.
+    pub fn distinct_dependencies(&self) -> Pairs {
+        let mut pairs: Pairs = self.dependencies().collect();
+        pairs.dedup();
+        pairs
+    }
+
     /// The Builds that made a package, also through its distribution artifact, and those with the name of its recipe.
     pub fn builds(&self, package: u32) -> Vec<u32> {
         let mut builds = joined_to(&self.outputs, package);
@@ -283,12 +290,11 @@ impl Links {
 pub fn is_for_build(tabs: &Tabs, &(from, _, relationship): &Need) -> bool {
     match tabs.text(tabs.node(relationship).object(), Property::Scope) {
         Some(scope) => scope == "build",
-        None => is_maker(tabs, from),
+        None => is_build_or_recipe(tabs, from),
     }
 }
 
-/// Is it a Build or a recipe?
-pub fn is_maker(tabs: &Tabs, node: u32) -> bool {
+pub fn is_build_or_recipe(tabs: &Tabs, node: u32) -> bool {
     tabs.kind(node).is("build_Build") || has_purpose(tabs, node, "specification")
 }
 

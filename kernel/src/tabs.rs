@@ -170,9 +170,9 @@ pub struct Tabs {
     /// Values such as a hash can stand in nodes of their own.
     pub has_values_apart: bool,
     pub contents: Contents,
-    /// How many users each license has, by node. Made when it is first asked for.
+    /// How many users each license has, by node.
     users: OnceCell<Vec<u32>>,
-    /// On how many other cards each package depends, by node. Made when it is first asked for.
+    /// On how many other cards each package depends, by node.
     pub dependency_counts: OnceCell<Vec<u32>>,
     /// The place of each class in the tab Other and the title of its profile, which JS gives.
     arranged: OnceCell<Vec<(u32, String)>>,

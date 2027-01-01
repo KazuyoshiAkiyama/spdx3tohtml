@@ -214,7 +214,7 @@ function packageCells(lookup: NodeLookup, related: Related | null, obj: JsonObje
   };
 }
 
-// Only the kernel has the package tree, whose cards this column counts. test/kernel-cards.test.ts compares the two.
+// Only the kernel has the package tree, whose cards this column counts.
 const countsOf = new WeakMap<NodeLookup, ReadonlyMap<number, number>>();
 function dependencyCount(lookup: NodeLookup, at: number): number {
   let counts = countsOf.get(lookup);
