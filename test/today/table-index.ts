@@ -136,12 +136,12 @@ function deriveTableIndex(index: DocumentIndex): TableIndex {
   const containedOutsideNestedPackages = (holder: number): number[] => {
     walk += 1;
     meets(holder);
-    const found = [...generatedFiles(holder), ...itemsOf(contains, holder)].filter(meets);
+    const found = [...itemsOf(contains, holder)].filter(meets);
     for (const at of found) {
       if (isPackage(at)) continue;
       for (const member of itemsOf(contains, at)) if (meets(member)) found.push(member);
     }
-    return found;
+    return [...found, ...generatedFiles(holder).filter(meets)];
   };
 
   const contentPairs: Pairs = { keys: [], items: [] };

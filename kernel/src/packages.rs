@@ -109,16 +109,10 @@ impl Tabs {
         nodes_of(self.joined(package, Fact::Generates)).filter(|&node| self.kind(node).tab == FILES)
     }
 
-    /// What the node holds, also through others, and the files that it generates, but not what a package inside it holds, in no order.
+    /// What the node holds, also through others, and the files that it generates, but not what those or a package inside it hold, in no order.
     fn held(&self, holder: u32, seen: &mut Seen) -> Vec<u32> {
         let mut found = Vec::new();
         seen.meets(holder);
-        if self.kind(holder).tab == PACKAGES && self.kind(holder).is_holder {
-            found.extend(
-                self.generated_files(holder)
-                    .filter(|&file| seen.meets(file)),
-            );
-        }
         let mut node = holder;
         let mut next = 0;
         loop {
@@ -134,6 +128,12 @@ impl Tabs {
             };
             node = member;
             next += 1;
+        }
+        if self.kind(holder).tab == PACKAGES && self.kind(holder).is_holder {
+            found.extend(
+                self.generated_files(holder)
+                    .filter(|&file| seen.meets(file)),
+            );
         }
         for &node in found.iter().chain([&holder]) {
             seen.0[node as usize] = false;
