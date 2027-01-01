@@ -287,6 +287,13 @@ describe('.github/workflows/dependency-update.yml', () => {
     assert.deepEqual(writers, ['publish', 'watch', 'release']);
   });
 
+  it('fails with the title of the summary as the name of a job', () => {
+    const { name, if: condition, steps } = workflow.jobs.notify as unknown as { name: string; if: string; steps: { run: string }[] };
+    assert.match(name, /^\$\{\{ needs\.summary\.outputs\.title \|\| /);
+    assert.equal(condition, "always() && needs.summary.outputs.title != ''");
+    assert.equal(spawnSync('bash', ['-c', steps[0]!.run], { env: { ...process.env, TITLE: 'x' } }).status, 1);
+  });
+
   it('pushes nothing in a dry run and in a rehearsal', () => {
     assert.match(workflow.jobs.publish?.if ?? '', /&& !inputs\.dry-run && !inputs\.rehearse }}$/);
     assert.match(workflow.jobs.watch?.if ?? '', /needs\.publish\.outputs\.commit != ''/);
