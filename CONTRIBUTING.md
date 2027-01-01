@@ -296,7 +296,9 @@ The workflow makes no release if a vulnerability is left in the npm package, if 
 
 Every other update of a direct dependency gets a pull request from [Dependabot](.github/dependabot.yml), for example one that `package.json` does not allow. The pull request changes the range and the lock file, and CI runs on it. The owner merges or closes it. If CI says that a derived file is stale, write that file again on the branch: run `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
 
-No workflow opens an issue. When something waits for the owner, the run fails, and GitHub notifies the owner as it does for each failed run. The name of the last job says what waits, for example **Action needed: Vulnerabilities without an update**. The summary of the run has the same title, the details, and the open pull requests. A failed job, an update that failed on `main`, or an update that is 7 days old and has no pull request also counts. The scheduled runs fail each day until nothing waits. The owner decides about each draft of a judgment.
+No workflow opens an issue. When something waits for the owner, the run fails, and GitHub notifies the owner as it does for each failed run. The name of the last job says what waits, for example **Action needed: Vulnerabilities without an update**. The summary of the run has the same title, the details, and the open pull requests.
+
+A failed job, an update that failed on `main`, or an update that is 7 days old and has no pull request also counts. The scheduled runs fail each day until nothing waits. The owner decides about each draft of a judgment.
 
 1. To try the workflow, start **Dependency update** on GitHub. The option **dry-run** is on, and the run then pushes nothing. It still writes the summary.
 2. To check the key of the model, start the workflow with **rehearse**. The run starts from an old `ajv` with a known vulnerability, asks the model, and pushes nothing. The artifact `verdict` holds the answer. The job **rehearse-release** makes the commit of a release, and checks that the gate stops it after a change to a source file, to a workflow, and to a minor version.
