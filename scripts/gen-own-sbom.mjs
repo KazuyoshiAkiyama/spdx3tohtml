@@ -104,6 +104,7 @@ const listed = new Set(graph.flatMap((element) => element.software_packageUrl ??
 const expected = locked.union(new Set([npmPurl('spdx3tohtml', version), ...shipped.flatMap(({ purl }) => purl ?? [])]));
 const different = [...expected.symmetricDifference(listed)];
 if (different.length > 0) throw new Error(`The SBOM does not list the packages of the lock files and of the notices: ${different.join(', ')}`);
+if (!graph.some((element) => element.software_packageUrl === npmPurl('spdx3tohtml', version) && element.software_primaryPurpose === 'application')) throw new Error('The product is not an application');
 const fileNames = new Set(graph.filter((element) => element.type === 'software_File').map((element) => element.name));
 const otherFiles = [...fileNames.symmetricDifference(new Set(tracked.map((path) => `./${path}`)))];
 if (otherFiles.length > 0) throw new Error(`The SBOM does not list the files that git tracks: ${otherFiles.join(', ')}`);
