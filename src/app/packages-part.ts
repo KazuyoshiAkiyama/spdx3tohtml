@@ -27,6 +27,8 @@ type Item = Card & Partial<Pick<Child, 'via' | 'outsideFor'> & Pick<OutsideCard,
 type List = CardList<Item>;
 
 // A path names a place on the screen, because a card can stand in several. These name the lists that have no card above them, and each step down adds the number of a card, as in '/3/17'.
+// The pattern of an spdxId in the schema.
+const IS_ID = /^(?!_:).+:.+/;
 const ROOTS = '', OUTSIDE = 'outside';
 const searchPath = (query: string): string => `?${query}`;
 const isSearch = (path: string): boolean => path.startsWith('?');
@@ -544,7 +546,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
       el(owner, 'h2', { text: name }),
       el(owner, 'p', { dataRole: 'card-external', text: say('cardExternalHint') }),
       ...part('neededBy', 'sectionNeededBy', ties.neededBy, tieRow),
-      ...(canEdit() ? [create] : []),
+      ...(canEdit() && IS_ID.test(name) ? [create] : []),
     );
   }
 

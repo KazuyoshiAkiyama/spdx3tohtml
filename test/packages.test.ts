@@ -942,6 +942,13 @@ describe('the package tree after an edit', () => {
       assert.equal(page.root.querySelector('[data-role="card-external"]'), null);
     });
 
+    it('cannot be made if the name is no valid spdxId', () => {
+      const page = open(documentOf([packaged('r'), { ...needs('r', 'x'), to: ['_:lost'] }], 'r'), '#page=packages');
+      page.click('[data-role="mode-edit"]');
+      page.choose('_:lost');
+      assert.equal(page.root.querySelector('[data-role="card-create"]'), null);
+    });
+
     it('is found by its id, and from the details of the card that needs it', () => {
       const page = open(documentOf(graph, 'r'));
       const search = page.find<HTMLInputElement>('input[type="search"]');
