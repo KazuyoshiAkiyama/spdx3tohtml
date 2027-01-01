@@ -56,7 +56,7 @@ function productPart(npm, rust) {
     externalDocumentRefs: Object.entries(documents).map(([part, file]) => refTo(part, file)),
     documentDescribes: ['SPDXRef-product'],
     packages: [
-      packageOf('product', 'spdx3tohtml', version, license, npmPurl('spdx3tohtml', version)),
+      { ...packageOf('product', 'spdx3tohtml', version, license, npmPurl('spdx3tohtml', version)), primaryPackagePurpose: 'APPLICATION' },
       ...shipped.map((entry, at) => packageOf(`shipped-${at}`, entry.name, entry.version, entry.license.replaceAll('/', ' OR '), entry.purl)),
     ],
     relationships: [
