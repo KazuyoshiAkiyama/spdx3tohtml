@@ -21,7 +21,7 @@ pub const DEPENDENCIES: [&str; 9] = [
 pub type Need = (u32, u32, u32);
 
 /// How many needs the links of files can give.
-/// shortcut: with more, the tree lacks edges, but not the impact of vulnerabilities. Raise it if a real document has files that thousands of packages share.
+/// shortcut: with more, the tree lacks edges, and a source or a recipe that only files need has no card of its own. Raise it if a real document has files that thousands of packages share.
 const MOST_NEEDS: usize = 2_000_000;
 
 /// What the relationships of files say, as pairs of a file, or another element, and a package or what holds it.
@@ -105,7 +105,8 @@ impl Links {
                 "hasOutput" => (&mut links.outputs, build, any, true),
                 "generates" => (&mut links.recipes, package, package, true),
                 "hasDistributionArtifact" => {
-                    let artifacts = pairs_of(true).filter(|&(_, holder)| package(holder));
+                    let artifacts = pairs_of(true)
+                        .filter(|&(inner, holder)| !package(inner) && package(holder));
                     files.holders.extend(artifacts);
                     (&mut links.artifacts, package, any, false)
                 }
@@ -126,8 +127,6 @@ impl Links {
             let found = pairs_of(false).filter(|&(from, to)| is_from(from) && is_to(to));
             pairs.extend(found.map(|(from, to)| if is_reversed { (to, from) } else { (from, to) }));
         }
-        links.recipes.sort_unstable();
-        links.add_files(files, is_package);
         for pairs in [
             &mut links.outputs,
             &mut links.recipes,
@@ -135,12 +134,14 @@ impl Links {
             &mut links.inputs,
             &mut links.packaged,
             &mut links.whole,
-            &mut links.in_files,
-            &mut links.owners,
-            &mut links.files,
             &mut links.variants,
             &mut links.holders,
         ] {
+            pairs.sort_unstable();
+            pairs.dedup();
+        }
+        links.add_files(files, is_package);
+        for pairs in [&mut links.in_files, &mut links.owners, &mut links.files] {
             pairs.sort_unstable();
             pairs.dedup();
         }
@@ -151,7 +152,6 @@ impl Links {
 
     fn add_files(&mut self, mut files: Files, is_package: &[bool]) {
         files.generated.sort_unstable();
-        files.holders.sort_unstable();
         let makers: Pairs = files
             .generated
             .iter()
@@ -160,14 +160,10 @@ impl Links {
         let is_package = |node: u32| is_package[node as usize];
         let ends = files.links.iter().flat_map(|&(from, to, _)| [from, to]);
         let ends = ends.chain(makers.iter().map(|&(file, _)| file));
-        for file in BTreeSet::from_iter(ends.filter(|&end| !is_package(end))) {
-            // Also through other files, but not through a package.
-            let mut around = BTreeSet::new();
-            walk(file, &mut around, &|node| match is_package(node) {
-                true => Vec::new(),
-                false => joined_to(&files.holders, node),
-            });
-            around.retain(|&node| is_package(node));
+        let wanted = BTreeSet::from_iter(ends.filter(|&end| !is_package(end)));
+        let mut holders = packages_around(&files.holders, &wanted, &is_package);
+        for &file in &wanted {
+            let around = joined_to(&holders, file);
             let made = joined_to(&makers, file);
             let owners = match made.is_empty() {
                 true => around.clone(),
@@ -178,13 +174,7 @@ impl Links {
             let packages = around.iter().chain(&made);
             self.files.extend(packages.map(|&package| (package, file)));
         }
-        self.files.sort_unstable();
-        let mut holders: Pairs = self
-            .files
-            .iter()
-            .map(|&(package, file)| (file, package))
-            .collect();
-        holders.sort_unstable();
+        holders.retain(|pair| makers.binary_search(pair).is_err());
         let owners = |node: u32| match is_package(node) {
             true => vec![node],
             false => joined_to(&self.owners, node),
@@ -194,7 +184,9 @@ impl Links {
             let pairs = needing
                 .iter()
                 .flat_map(|&a| needed.iter().map(move |&b| (a, b)));
-            let pairs = pairs.filter(|&(a, b)| a != b);
+            // A recipe or a source shares the card of what it generates.
+            let pairs =
+                pairs.filter(|pair| pair.0 != pair.1 && self.recipes.binary_search(pair).is_err());
             let left = MOST_NEEDS.saturating_sub(needs.len());
             needs.extend(pairs.take(left).map(|(a, b)| (a, b, relationship)));
         };
@@ -209,8 +201,9 @@ impl Links {
             } else {
                 owners
             };
+            // What a Build takes in is a source of its package, and no dependency.
             let mut needing = joined_to(&holders, file);
-            needing.retain(|package| makers.binary_search(&(file, *package)).is_err());
+            needing.retain(|&package| !self.inputs(&[package]).contains(&maker));
             add(needing, needed, relationship);
         }
         self.needs.extend(needs);
@@ -222,17 +215,17 @@ impl Links {
     }
 
     /// The packages that own a file with makers: a package around it that the same maker generates, which shares a card with the maker, or else the maker.
-    fn owners_of(&self, makers: &[u32], around: &BTreeSet<u32>) -> BTreeSet<u32> {
-        let mut owners = BTreeSet::new();
-        for &maker in makers {
-            let is_made = |&&package: &&u32| self.recipes.binary_search(&(package, maker)).is_ok();
-            let before = owners.len();
-            owners.extend(around.iter().filter(is_made));
-            if owners.len() == before {
-                owners.insert(maker);
+    fn owners_of(&self, makers: &[u32], around: &[u32]) -> Vec<u32> {
+        let owners = makers.iter().flat_map(|&maker| {
+            let mut owners = around.to_vec();
+            owners.retain(|&package| self.recipes.binary_search(&(package, maker)).is_ok());
+            if owners.is_empty() {
+                vec![maker]
+            } else {
+                owners
             }
-        }
-        owners
+        });
+        owners.collect()
     }
 
     /// A package and one that it depends on.
@@ -275,4 +268,31 @@ impl Links {
 pub fn has_purpose(tabs: &Tabs, node: u32, purpose: &str) -> bool {
     let own = tabs.text(tabs.node(node).object(), Property::Purpose);
     own.is_some_and(|own| own == purpose)
+}
+
+/// The wanted files and the packages that contain them, also through other files, but not through a package. `holders` have an element and what contains it.
+fn packages_around(
+    holders: &Pairs,
+    wanted: &BTreeSet<u32>,
+    is_package: &dyn Fn(u32) -> bool,
+) -> Pairs {
+    let mut contents: Pairs = holders
+        .iter()
+        .map(|&(inner, holder)| (holder, inner))
+        .collect();
+    contents.sort_unstable();
+    let packages = BTreeSet::from_iter(
+        contents
+            .iter()
+            .map(|&(holder, _)| holder)
+            .filter(|&it| is_package(it)),
+    );
+    let mut around = Pairs::new();
+    for package in packages {
+        let mut inside = BTreeSet::new();
+        walk(package, &mut inside, &|node| joined_to(&contents, node));
+        around.extend(inside.intersection(wanted).map(|&file| (file, package)));
+    }
+    around.sort_unstable();
+    around
 }

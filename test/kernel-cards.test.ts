@@ -471,6 +471,20 @@ describe('the files of packages', () => {
     }
   });
 
+  it('leave a source on the card of its product if it has several makers, or other files of the source lead there', () => {
+    const product = [packaged('bin'), packaged('src', 'source'), file('so'), joins('bin', 'contains', 'so'), joins('src', 'generates', 'bin')];
+    for (const more of [[joins('src', 'generates', 'so', 'so')], [packaged('src2', 'source'), joins('src', 'generates', 'so'), joins('src2', 'generates', 'bin', 'so')],
+      [file('main.c'), joins('src', 'contains', 'main.c'), joins('main.c', 'generates', 'so')], [file('pre.a'), joins('src', 'contains', 'pre.a'), joins('so', 'hasStaticLink', 'pre.a')]])
+      assert.deepEqual(opened(...product, ...more).cards(), ['bin']);
+    const built = opened(packaged('bin'), packaged('src', 'source'), file('so'), build('b'), joins('b', 'hasInput', 'src'), joins('b', 'hasOutput', 'bin'), joins('bin', 'contains', 'so'), joins('src', 'generates', 'so'));
+    assert.deepEqual([built.cards(), built.parts('bin')['sources']], [['bin'], ['src']]);
+  });
+
+  it('do not belong to a package through another package, such as its distribution artifact', () => {
+    const wrapped = opened(packages('app', 'archive', 'lib'), file('f'), joins('app', 'hasDistributionArtifact', 'archive'), joins('archive', 'contains', 'f'), joins('f', 'hasStaticLink', 'lib'));
+    assert.deepEqual([wrapped.below('archive'), above(wrapped, 'lib')], [['lib'], ['archive', 'lib']]);
+  });
+
   it('lead on from a package without a card to what it contains', () => {
     const hidden = opened(packages('a', 'bad'), recipe('r'), makes('a1'), file('x'), file('r1'), joins('a1', 'hasStaticLink', 'x'), joins('x', 'hasStaticLink', 'r1'), joins('r', 'contains', 'r1', 'bad'));
     assert.deepEqual(above(hidden, 'bad'), ['a', 'bad']);
@@ -487,6 +501,7 @@ describe('the files of packages', () => {
     const many = (name: string): string[] => Array.from({ length: 6000 }, (_, at) => `${name}${at}`);
     const shared = [packages('b'), file('f'), file('g'), packages(...many('p'), ...many('q'))], links = many('l');
     for (const more of [[...many('p').map((id) => joins(id, 'contains', 'f')), ...many('q').map((id) => joins(id, 'contains', 'g')), joins('f', 'hasStaticLink', 'g')],
+      [links.map(file), joins('p0', 'contains', 'l0'), ...links.slice(1).map((id, at) => joins(links[at]!, 'contains', id)), ...links.map((id) => joins(id, 'hasStaticLink', 'f'))],
       [joins('b', 'generates', 'f'), ...many('p').map((id) => joins(id, 'contains', 'f')), links.map(file), joins('b', 'generates', ...links), ...links.map((id) => joins(id, 'hasStaticLink', 'f'))]]) {
       const kernel = openText(JSON.stringify({ '@context': 'c', '@graph': [shared, more].flat(3) })), start = performance.now();
       assert.ok(topCards(kernel, 0, 1).total > 0);
