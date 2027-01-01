@@ -9,10 +9,11 @@ import type { PageContext } from './page-context.ts';
 import { primaryType } from '../model/classify.ts';
 import { str, type JsonObject } from '../model/json.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, filesOf, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type Section, type Tie } from '../kernel/index.ts';
+import { cardFacts, cardOf, cellsOf, childrenOf, elementAt, filesOf, neededBy, needsOf, outsideCards, pathTo, searchCards, sectionsOf, topCards, wayDown, type Card, type CardFacts, type CardList, type Child, type Member, type OutsideCard, type OutsideScope, type Section, type Tie } from '../kernel/index.ts';
 
 const STEP = 100;
 const SECTION_LABEL: Record<Section, CopyKey> = { installed: 'sectionInstalled', build: 'sectionBuild', sources: 'sectionSources', distribution: 'sectionDistribution' };
+const OUTSIDE_NOTE: Record<OutsideScope, CopyKey> = { build: 'cardForBuild', development: 'cardForDevelopment', test: 'cardForTest', design: 'cardForDesign' };
 const SECTIONS = Object.keys(SECTION_LABEL) as Section[];
 // The lists of the details. The first ones start with a few lines, so that the members of the card stay near the top.
 const FEW = 5;
@@ -22,7 +23,7 @@ type OpenFiles = Map<`${Section} ${number}`, { query: string; shown: number }>;
 // `name` is that of the member of the card that has the vulnerability.
 interface Vulnerability extends CardFlaw { name: string }
 
-type Item = Card & Partial<Pick<Child, 'via' | 'forBuild'> & Pick<OutsideCard, 'inside'>>;
+type Item = Card & Partial<Pick<Child, 'via' | 'outsideFor'> & Pick<OutsideCard, 'inside'>>;
 type List = CardList<Item>;
 
 // A path names a place on the screen, because a card can stand in several. These name the lists that have no card above them, and each step down adds the number of a card, as in '/3/17'.
@@ -255,7 +256,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     box.append(el(owner, 'strong', { text: item.name }));
     for (const [className, content] of [['card-version', item.version], ['card-purpose', item.purpose], ['card-counts', counts.join(' ')]] as const) if (content !== '') box.append(el(owner, 'span', { className, text: content }));
     impacts.mark(item.card, box);
-    const notes = [isBack && say('cardBack', { name: item.name }), item.forBuild && say('cardForBuild'), item.via && say('cardVia', { name: item.via }), item.inside && say('cardInside', { name: item.inside })].filter((note) => typeof note === 'string');
+    const notes = [isBack && say('cardBack', { name: item.name }), item.outsideFor && say(OUTSIDE_NOTE[item.outsideFor]), item.via && say('cardVia', { name: item.via }), item.inside && say('cardInside', { name: item.inside })].filter((note) => typeof note === 'string');
     const act = user(() => {
       if (isFound) {
         // The way to the card shows only without the search.

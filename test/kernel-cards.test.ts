@@ -559,20 +559,20 @@ describe('the column with the number of dependencies', () => {
 
 describe('what recipes and Builds depend on', () => {
   const scoped = (from: string, scope: string, ...to: string[]): Item => ({ ...joins(from, 'dependsOn', ...to), type: 'LifecycleScopedRelationship', scope });
-  const notes = (doc: ReturnType<typeof opened>, name: string) => childrenOf(doc.kernel, doc.card(name).card, 0, ALL).items.map(({ name, via, forBuild }) => [name, via, forBuild]);
+  const notes = (doc: ReturnType<typeof opened>, name: string) => childrenOf(doc.kernel, doc.card(name).card, 0, ALL).items.map(({ name, via, outsideFor }) => [name, via, outsideFor]);
   const image = [root('image'), ...packages('image', 'lib'), ...installs('app'), joins('image', 'contains', 'app', 'lib')];
 
   it('is below the cards of what they make, and says that it is for the build', () => {
     const byRecipe = opened(image, recipe('app-r'), recipe('lib-r'), joins('app-r', 'generates', 'app'), joins('lib-r', 'generates', 'lib'), joins('app-r', 'dependsOn', 'lib-r'));
     const byBuild = opened(image, build('app:do'), build('lib:do'), joins('app:do', 'hasOutput', 'app'), joins('lib:do', 'hasOutput', 'lib'), joins('app:do', 'dependsOn', 'lib:do'));
-    assert.deepEqual([byRecipe.cards(), notes(byRecipe, 'app'), notes(byBuild, 'app')], [['app', 'image', 'lib'], [['lib', 'app-r', true]], [['lib', null, true]]]);
+    assert.deepEqual([byRecipe.cards(), notes(byRecipe, 'app'), notes(byBuild, 'app')], [['app', 'image', 'lib'], [['lib', 'app-r', 'build']], [['lib', null, 'build']]]);
   });
 
   it('leaves each package that the image contains directly below the image', () => {
     const doc = opened(image, build('app:do'), build('lib:do'), joins('app:do', 'hasOutput', 'app'), joins('lib:do', 'hasOutput', 'lib'), scoped('app:do', 'build', 'lib:do'));
-    assert.deepEqual([notes(doc, 'image'), notes(doc, 'app')], [[['app', null, false], ['lib', null, false]], [['lib', null, true]]]);
+    assert.deepEqual([notes(doc, 'image'), notes(doc, 'app')], [[['app', null, null], ['lib', null, null]], [['lib', null, 'build']]]);
     const both = opened(image, build('app:do'), build('lib:do'), joins('app:do', 'hasOutput', 'app'), joins('lib:do', 'hasOutput', 'lib'), scoped('app:do', 'build', 'lib:do'), scoped('app', 'runtime', 'lib'));
-    assert.deepEqual([notes(both, 'image'), notes(both, 'app')], [[['app', null, false]], [['lib', null, false]]]);
+    assert.deepEqual([notes(both, 'image'), notes(both, 'app')], [[['app', null, null]], [['lib', null, null]]]);
   });
 
   it('has a card also without a package: its recipe, with the Build of that name, or else the Build', () => {
@@ -588,6 +588,12 @@ describe('what recipes and Builds depend on', () => {
   it('is on the way to a card only if no other way leads there', () => {
     const doc = opened(root('app'), installs('app'), packages('mid', 'lib'), build('app:do'), build('lib:do'), build('tool:do'), joins('app:do', 'hasOutput', 'app'), joins('lib:do', 'hasOutput', 'lib'), joins('app', 'dependsOn', 'mid'), joins('mid', 'dependsOn', 'lib'), joins('app:do', 'dependsOn', 'lib:do'), joins('lib:do', 'dependsOn', 'tool:do'));
     assert.deepEqual([doc.way('lib'), doc.way('tool')], [['app', 'mid', 'lib'], ['app', 'mid', 'lib', 'tool']]);
+  });
+
+  it('says what a dependency is for if that is not in the product, but never of linked code or of a source', () => {
+    const doc = opened(packages('app', 'bison', 'lint', 'junit', 'uml', 'jvm', 'zlib'), scoped('app', 'design', 'uml'), scoped('app', 'test', 'junit'), scoped('app', 'development', 'lint', 'junit'), scoped('app', 'build', 'bison', 'jvm'), scoped('app', 'runtime', 'jvm'),
+      { ...scoped('app', 'build', 'zlib'), relationshipType: 'hasStaticLink' });
+    assert.deepEqual(notes(doc, 'app').map(([name, , scope]) => [name, scope]), [['jvm', null], ['zlib', null], ['bison', 'build'], ['junit', 'development'], ['lint', 'development'], ['uml', 'design']]);
   });
 
   it('can be between a Build and a package, a file or a recipe', () => {

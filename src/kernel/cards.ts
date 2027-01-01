@@ -5,8 +5,9 @@ import { needle, ranksOf, textsAt, weights } from './view.ts';
 export type Section = 'installed' | 'build' | 'sources' | 'distribution';
 // The packages that one maker produced. `card` is a number that only this version of the document has, and `node` is the element that stands for the card. `purpose` is its primaryPurpose, or '', and `sections` has the number of members of each one.
 export interface Card { card: number; node: number; name: string; version: string; purpose: string; sections: Record<Section, number>; children: number; isInferred: boolean }
-// `via` is the split package that alone causes the dependency, and `forBuild` says that the card needs it only for its build.
-export interface Child extends Card { via: string | null; forBuild: boolean }
+// `via` is the split package that alone causes the dependency, and `outsideFor` is what the card needs it for if that is not in the product.
+export type OutsideScope = 'build' | 'development' | 'test' | 'design';
+export interface Child extends Card { via: string | null; outsideFor: OutsideScope | null }
 // `inside` is the package that contains the card.
 export interface OutsideCard extends Card { inside: string | null }
 export interface CardList<T> { items: T[]; total: number }
@@ -38,7 +39,7 @@ export const cardFacts = (kernel: Kernel): CardFacts => ask(kernel, 'card_facts'
 export const topCards = (kernel: Kernel, from: number, count: number): CardList<Card> => ask(kernel, 'top_cards', [from, count]);
 // The cards that no root leads to.
 export const outsideCards = (kernel: Kernel, from: number, count: number): CardList<OutsideCard> => ask(kernel, 'outside_cards', [from, count]);
-// Those that the card needs only for its build come last.
+// Those that are not in the product come last.
 export const childrenOf = (kernel: Kernel, card: number, from: number, count: number): CardList<Child> => ask(kernel, 'child_cards', [card, from, count]);
 // By the names of the cards and of the elements that are joined in them.
 export const searchCards = (kernel: Kernel, query: string, from: number, count: number): CardList<Card> => ask(kernel, 'search_cards', [from, count], needle(query));

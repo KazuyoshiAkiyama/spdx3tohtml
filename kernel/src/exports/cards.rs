@@ -4,6 +4,7 @@ use crate::argument::words_of;
 use crate::card_questions::files_of_package;
 use crate::cards::{Cards, ranked};
 use crate::collate::weights_of;
+use crate::links::OUTSIDE;
 use crate::pairs::joined_to;
 use crate::state::with;
 use crate::tabs::{Tabs, join};
@@ -77,12 +78,13 @@ extern "C" fn outside_cards(from: usize, count: usize) {
 extern "C" fn child_cards(card: u32, from: usize, count: usize) {
     answer(|cards, tabs| {
         let mut children = joined_to(&cards.tree.children, card);
-        children.sort_by_key(|&child| cards.tree.is_for_build(card, child));
+        children.sort_by_key(|&child| cards.tree.scope(card, child).is_some());
         cards.list(tabs, &children, [from, count], &|child| {
             let via = cards.tree.via(card, child);
             let via = via.map_or("null".into(), |via| json_string(&tabs.name_of(via)));
-            let for_build = cards.tree.is_for_build(card, child);
-            format!(r#","via":{via},"forBuild":{for_build}"#)
+            let scope = cards.tree.scope(card, child);
+            let scope = scope.map_or("null".into(), |scope| json_string(OUTSIDE[scope]));
+            format!(r#","via":{via},"outsideFor":{scope}"#)
         })
     })
 }

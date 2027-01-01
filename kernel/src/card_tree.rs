@@ -1,6 +1,6 @@
 //! The tree of the cards of packages.
 
-use crate::links::{Links, is_for_build};
+use crate::links::{Links, outside_scope};
 use crate::pairs::{NONE, Pairs, joined_to, walk};
 use crate::tabs::{Fact, Tabs, nodes_of};
 use std::cell::Cell;
@@ -20,10 +20,10 @@ pub struct Tree {
     pub children: Pairs,
     /// For each of `children` the package that alone causes the dependency, if its card has another name, or NONE.
     via: Vec<u32>,
-    /// For each of `children`: is the dependency only for the build?
-    for_build: Vec<bool>,
+    /// For each of `children` the place in `OUTSIDE` of its scope, or None if the child is in the product.
+    scopes: Vec<Option<usize>>,
     pub roots: Vec<u32>,
-    /// The card above each one on the shortest way from a root, the card itself for a root, or NONE outside the tree. A way with a dependency only for the build is there if no other one is.
+    /// The card above each one on the shortest way from a root, the card itself for a root, or NONE outside the tree. A way that leaves the product is there if no other one is.
     pub above: Vec<u32>,
     /// Those of `children` that only a root contains.
     contents: Pairs,
@@ -202,7 +202,7 @@ impl Tree {
         cards: &[Card],
         card_of: &[u32],
     ) -> Tree {
-        // Two cards, the element of the first one that needs the second one, and whether it does only for the build.
+        // Two cards, the element of the first one that needs the second one, and the scope if that is outside the product.
         let mut causes = Vec::new();
         for needs in links.needs.chunk_by(|a, b| (a.0, a.2) == (b.0, b.2)) {
             let (from, ..) = needs[0];
@@ -210,10 +210,10 @@ impl Tree {
             if card == NONE {
                 continue;
             }
-            let for_build = is_for_build(tabs, &needs[0]);
+            let scope = outside_scope(tabs, &needs[0]);
             let children = needs.iter().map(|need| card_of[need.1 as usize]);
             let children = children.filter(|&child| child != NONE && child != card);
-            causes.extend(children.map(|child| (card, child, from, for_build)));
+            causes.extend(children.map(|child| (card, child, from, scope)));
         }
         causes.sort_unstable();
         causes.dedup();
@@ -226,11 +226,12 @@ impl Tree {
                 && !tabs.kind(cause).is("build_Build")
                 && tabs.name_of(cause) != *name;
             let via = if is_split { cause } else { NONE };
-            let for_build = causes.iter().all(|it| it.3);
-            ((card, child), (via, for_build))
+            // None comes first.
+            let scope = causes.iter().map(|it| it.3).min().flatten();
+            ((card, child), (via, scope))
         });
         let mut edges = BTreeMap::from_iter(edges);
-        let in_use = edges.iter().filter(|(_, (_, for_build))| !for_build);
+        let in_use = edges.iter().filter(|(_, (_, scope))| scope.is_none());
         let needed = Pairs::from_iter(in_use.map(|(&pair, _)| pair));
 
         let mut is_child = vec![false; cards.len()];
@@ -254,7 +255,7 @@ impl Tree {
             children: &needed,
         };
         let contents = roots.contents(&is_child).unwrap_or_else(|| roots.steps());
-        edges.extend(contents.iter().map(|&pair| (pair, (NONE, false))));
+        edges.extend(contents.iter().map(|&pair| (pair, (NONE, None))));
         let children = Pairs::from_iter(edges.keys().copied());
 
         if tops_of_roots.is_empty() {
@@ -283,7 +284,7 @@ impl Tree {
         Tree {
             children,
             via: edges.values().map(|&(via, _)| via).collect(),
-            for_build: edges.values().map(|&(_, for_build)| for_build).collect(),
+            scopes: edges.values().map(|&(_, scope)| scope).collect(),
             roots,
             above,
             contents,
@@ -295,9 +296,10 @@ impl Tree {
         Some(self.via[at]).filter(|&via| via != NONE)
     }
 
-    pub fn is_for_build(&self, card: u32, child: u32) -> bool {
-        let at = self.children.binary_search(&(card, child));
-        at.is_ok_and(|at| self.for_build[at])
+    /// The place in `OUTSIDE` of the scope of the dependency, or None if the child is in the product.
+    pub fn scope(&self, card: u32, child: u32) -> Option<usize> {
+        let at = self.children.binary_search(&(card, child)).ok()?;
+        self.scopes[at]
     }
 
     pub fn outside(&self) -> Vec<u32> {

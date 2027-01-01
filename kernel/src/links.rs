@@ -291,11 +291,19 @@ impl Links {
     }
 }
 
-/// Is a need only for the production of what needs it? Without a scope, that of a Build or a recipe is.
-pub fn is_for_build(tabs: &Tabs, &(from, _, relationship): &Need) -> bool {
-    match tabs.text(tabs.node(relationship).object(), Property::Scope) {
-        Some(scope) => scope == "build",
-        None => is_build_or_recipe(tabs, from),
+/// What is not in the product itself is needed only with one of these scopes.
+pub const OUTSIDE: [&str; 4] = ["build", "development", "test", "design"];
+
+/// The place in `OUTSIDE` of the scope of a need, or None if what is needed is in the product. Without a scope, that of a Build or a recipe is for the build. Linked code and the source of a product are in it, whatever the scope says.
+pub fn outside_scope(tabs: &Tabs, &(from, _, relationship): &Need) -> Option<usize> {
+    let object = tabs.node(relationship).object();
+    let kind = tabs.text(object, Property::RelationshipType)?;
+    if ["hasStaticLink", "hasDynamicLink", "generates"].contains(&&*kind.to_str()) {
+        return None;
+    }
+    match tabs.text(object, Property::Scope) {
+        Some(scope) => OUTSIDE.iter().position(|outside| scope == *outside),
+        None => is_build_or_recipe(tabs, from).then_some(0),
     }
 }
 
