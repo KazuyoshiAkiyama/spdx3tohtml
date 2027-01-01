@@ -3,8 +3,7 @@
 use crate::card_tree::{Card, Tree};
 use crate::collate::{Item, Weights, in_ascii, ranks};
 use crate::links::{Links, has_purpose};
-use crate::pairs::NONE;
-use crate::pairs::{Pairs, joined_to, seconds};
+use crate::pairs::{NONE, Pairs, joined_to, seconds};
 use crate::seeded::Seeded;
 use crate::tabs::{Property, Tabs, distinct};
 use std::borrow::Cow;

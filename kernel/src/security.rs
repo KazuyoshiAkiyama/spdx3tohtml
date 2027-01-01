@@ -2,8 +2,7 @@
 
 use crate::ids::{id_of, nodes_with};
 use crate::state::with;
-use crate::tabs::nodes_of;
-use crate::tabs::{PACKAGES, Property, Tabs};
+use crate::tabs::{PACKAGES, Property, Tabs, nodes_of};
 use spdx3_rs::{Target, json_string};
 use std::fmt::Write;
 

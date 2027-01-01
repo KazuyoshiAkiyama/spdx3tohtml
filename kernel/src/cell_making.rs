@@ -18,48 +18,8 @@ fn named_by(id: Text) -> Cell {
 }
 
 impl Tabs {
-    /// Visits the objects that the items of a property are, or that they name with an id: inlineOrReferencedNodes of src/model/index.ts.
-    pub fn values<'a>(
-        &'a self,
-        object: Object<'a>,
-        property: Property,
-        mut visit: impl FnMut(Object<'a>),
-    ) {
-        for item in self.items(object, property) {
-            let id = match item {
-                Value::Text(id) => id,
-                Value::Object(object) => match only_id(object) {
-                    Some(id) => id,
-                    None => {
-                        visit(object);
-                        continue;
-                    }
-                },
-                _ => continue,
-            };
-            // A blank node, or one whose class is no Element, is a value.
-            if let Some(node) = id.nodes().next().filter(|node| {
-                !self.kind(u32::from(node.at())).is_element || id.to_str().starts_with("_:")
-            }) {
-                visit(node.object());
-            }
-        }
-    }
-
     fn cell(&self, text: Option<Text>) -> Cell {
         text.map_or(Cell::Nothing, |text| Cell::Text(text.id()))
-    }
-    fn strings<'a>(
-        &self,
-        object: Object<'a>,
-        property: Property,
-    ) -> impl Iterator<Item = Text<'a>> + use<'a> {
-        self.items(object, property).filter_map(Value::as_text)
-    }
-    pub fn purls<'a>(&'a self, object: Object<'a>) -> Vec<Text<'a>> {
-        let own = self.strings(object, Property::PackageUrl);
-        let others = self.identifiers(object, &["packageUrl", "purl"]);
-        own.chain(others).collect()
     }
     /// An edit gives a text a number of its own, also if the document has the same string already.
     fn distinct_texts<'a>(&'a self, texts: impl Iterator<Item = Text<'a>>) -> Vec<Cell> {
@@ -69,26 +29,6 @@ impl Tabs {
             .into_iter()
             .map(|text| Cell::Text(text.id()))
             .collect()
-    }
-    fn identifiers<'a>(&'a self, object: Object<'a>, types: &[&str]) -> Vec<Text<'a>> {
-        let mut found = Vec::new();
-        self.values(object, Property::Identifiers, |identifier| {
-            let is_wanted = self
-                .text(identifier, Property::IdentifierType)
-                .is_some_and(|of| types.iter().any(|wanted| of == *wanted));
-            let value = self.text(identifier, Property::Identifier);
-            found.extend(value.filter(|_| is_wanted));
-        });
-        found
-    }
-}
-
-/// The id of an object that has nothing else.
-fn only_id(object: Object<'_>) -> Option<Text<'_>> {
-    let mut members = object.iter();
-    match members.len() {
-        1 => members.next().filter(|&(key, _)| key == "@id")?.1.as_text(),
-        _ => None,
     }
 }
 

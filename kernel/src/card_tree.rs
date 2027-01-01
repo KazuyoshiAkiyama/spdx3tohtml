@@ -1,10 +1,8 @@
-//! The tree of the cards of packages, and the questions about the cards.
+//! The tree of the cards of packages.
 
 use crate::links::Links;
-use crate::pairs::NONE;
-use crate::pairs::{Pairs, joined_to};
-use crate::tabs::nodes_of;
-use crate::tabs::{Fact, Tabs};
+use crate::pairs::{NONE, Pairs, joined_to};
+use crate::tabs::{Fact, Tabs, nodes_of};
 use std::cell::Cell;
 use std::collections::BTreeSet;
 
@@ -197,7 +195,7 @@ impl Tree {
         for causes in causes.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
             let (card, child, cause) = causes[0];
             let Card { node, name } = &cards[card as usize];
-            let is_alone = causes.len() == 1 && cause != *node && label(tabs, cause) != *name;
+            let is_alone = causes.len() == 1 && cause != *node && tabs.name_of(cause) != *name;
             edges.push((card, child, if is_alone { cause } else { NONE }));
         }
         let mut children: Pairs = edges
@@ -274,9 +272,4 @@ impl Tree {
         let cards = cards.filter(|&(_, &above)| above == NONE);
         cards.map(|(card, _)| card).collect()
     }
-}
-
-pub fn label(tabs: &Tabs, node: u32) -> String {
-    tabs.node_label(node)
-        .map_or(String::new(), |label| label.to_string())
 }

@@ -1,8 +1,7 @@
 //! What relationships join packages, Builds, recipes and sources.
 
 use crate::pairs::{Pairs, joined_to, seconds};
-use crate::tabs::nodes_of;
-use crate::tabs::{Property, Tabs, distinct};
+use crate::tabs::{Property, Tabs, distinct, nodes_of};
 use std::collections::BTreeSet;
 
 /// The types of the relationships by which a package depends on another one.

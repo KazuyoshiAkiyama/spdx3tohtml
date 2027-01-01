@@ -2,12 +2,11 @@
 
 use crate::argument::words_of;
 use crate::card_questions::Step;
-use crate::card_tree::{Card, label, walk};
+use crate::card_tree::{Card, walk};
 use crate::cards::{Cards, ranked};
 use crate::collate::weights_of;
 use crate::packages::Seen;
-use crate::pairs::NONE;
-use crate::pairs::{Pairs, joined_to};
+use crate::pairs::{NONE, Pairs, joined_to};
 use crate::spelling::Spellings;
 use crate::state::with;
 use crate::tabs::{Tabs, join};
@@ -85,7 +84,7 @@ extern "C" fn child_cards(card: u32, from: usize, count: usize) {
         let children = joined_to(&cards.tree.children, card);
         cards.list(tabs, &children, [from, count], &|child| {
             let via = cards.tree.via(card, child);
-            let via = via.map_or("null".into(), |via| json_string(&label(tabs, via)));
+            let via = via.map_or("null".into(), |via| json_string(&tabs.name_of(via)));
             format!(r#","via":{via}"#)
         })
     })
@@ -212,7 +211,7 @@ extern "C" fn way_down(from: u32, to: u32) {
             let Step { place, before } = found[step];
             way.push(match cards.cards.get(place as usize) {
                 Some(card) => json_string(&card.name),
-                None => json_string(&label(tabs, place - cards.cards.len() as u32)),
+                None => json_string(&tabs.name_of(place - cards.cards.len() as u32)),
             });
             at = (step > 0).then_some(before);
         }
@@ -248,7 +247,7 @@ extern "C" fn package_files(node: u32, from: usize, count: usize) {
     answer_input(|_, tabs, input| {
         let text = Spellings::new(str::from_utf8(input).expect("JS writes UTF-8"));
         let files = tabs.files(node, &mut Seen::new(tabs));
-        let files = files.into_iter().map(|file| (label(tabs, file), file));
+        let files = files.into_iter().map(|file| (tabs.name_of(file), file));
         let mut files = Vec::from_iter(files.filter(|(name, _)| text.are_in(name)));
         files.sort_unstable_by(|a, b| numeric_order(&a.0, &b.0).then_with(|| a.cmp(b)));
         let shown = files

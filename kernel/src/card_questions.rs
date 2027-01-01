@@ -1,15 +1,13 @@
 //! What the package view asks about the cards, answered in JSON.
 
-use crate::card_tree::{Card, label};
+use crate::card_tree::Card;
 use crate::cards::{Cards, INSTALLED, Member, SECTIONS};
 use crate::ids::referrers;
 use crate::links::DEPENDENCIES;
 use crate::packages::Seen;
-use crate::pairs::NONE;
-use crate::pairs::joined_to;
+use crate::pairs::{NONE, joined_to};
 use crate::spelling::Spellings;
-use crate::tabs::nodes_of;
-use crate::tabs::{End, Property, Tabs};
+use crate::tabs::{End, Property, Tabs, nodes_of};
 use spdx3_rs::{LinkKey, json_string};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -63,7 +61,7 @@ impl Cards {
             .filter(|member| member.section == INSTALLED)
             .flat_map(|member| joined_to(&self.holders, member.node))
             .find(|&holder| self.card_of[holder as usize] != card);
-        holder.map_or("null".into(), |holder| json_string(&label(tabs, holder)))
+        holder.map_or("null".into(), |holder| json_string(&tabs.name_of(holder)))
     }
 
     /// The cards whose name or whose joined elements hold a text in lower case.
@@ -78,7 +76,7 @@ impl Cards {
             holds(&self.cards[members[0].card as usize].name)
                 || members
                     .iter()
-                    .any(|member| is_joined(member) && holds(&label(tabs, member.node)))
+                    .any(|member| is_joined(member) && holds(&tabs.name_of(member.node)))
         });
         found.map(|members| members[0].card).collect()
     }
@@ -185,7 +183,7 @@ impl Cards {
             let version = tabs.text(tabs.node(*node).object(), Property::Version);
             let version = version.map_or(String::new(), |version| version.to_string());
             let [name, version] = [name, &version].map(|text| json_string(text));
-            let via = via.map_or("null".into(), |via| json_string(&label(tabs, via)));
+            let via = via.map_or("null".into(), |via| json_string(&tabs.name_of(via)));
             let kinds = kinds.iter().map(|kind| {
                 let [kind, scope] = kind.each_ref().map(|text| json_string(text));
                 format!(r#"{{"type":{kind},"scope":{scope}}}"#)

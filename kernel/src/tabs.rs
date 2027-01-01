@@ -560,6 +560,75 @@ impl Tabs {
             .or_else(|| self.node(node).id())
             .or_else(|| self.document.text(self.kind(node).class_text?))
     }
+
+    /// Visits the objects that the items of a property are, or that they name with an id: inlineOrReferencedNodes of src/model/index.ts.
+    pub fn values<'a>(
+        &'a self,
+        object: Object<'a>,
+        property: Property,
+        mut visit: impl FnMut(Object<'a>),
+    ) {
+        for item in self.items(object, property) {
+            let id = match item {
+                Value::Text(id) => id,
+                Value::Object(object) => match only_id(object) {
+                    Some(id) => id,
+                    None => {
+                        visit(object);
+                        continue;
+                    }
+                },
+                _ => continue,
+            };
+            // A blank node, or one whose class is no Element, is a value.
+            if let Some(node) = id.nodes().next().filter(|node| {
+                !self.kind(u32::from(node.at())).is_element || id.to_str().starts_with("_:")
+            }) {
+                visit(node.object());
+            }
+        }
+    }
+
+    pub fn strings<'a>(
+        &self,
+        object: Object<'a>,
+        property: Property,
+    ) -> impl Iterator<Item = Text<'a>> + use<'a> {
+        self.items(object, property).filter_map(Value::as_text)
+    }
+
+    pub fn purls<'a>(&'a self, object: Object<'a>) -> Vec<Text<'a>> {
+        let own = self.strings(object, Property::PackageUrl);
+        let others = self.identifiers(object, &["packageUrl", "purl"]);
+        own.chain(others).collect()
+    }
+
+    pub fn identifiers<'a>(&'a self, object: Object<'a>, types: &[&str]) -> Vec<Text<'a>> {
+        let mut found = Vec::new();
+        self.values(object, Property::Identifiers, |identifier| {
+            let is_wanted = self
+                .text(identifier, Property::IdentifierType)
+                .is_some_and(|of| types.iter().any(|wanted| of == *wanted));
+            let value = self.text(identifier, Property::Identifier);
+            found.extend(value.filter(|_| is_wanted));
+        });
+        found
+    }
+
+    /// The string of nodeLabel, or an empty one.
+    pub fn name_of(&self, node: u32) -> String {
+        self.node_label(node)
+            .map_or(String::new(), |label| label.to_string())
+    }
+}
+
+/// The id of an object that has nothing else.
+fn only_id(object: Object<'_>) -> Option<Text<'_>> {
+    let mut members = object.iter();
+    match members.len() {
+        1 => members.next().filter(|&(key, _)| key == "@id")?.1.as_text(),
+        _ => None,
+    }
 }
 
 /// The items of a value that can be a list, or the value.
