@@ -1,4 +1,5 @@
 name: Dependency update
+run-name: ${{ inputs.rehearse && 'Dependency update, rehearsal' || inputs.dry-run && 'Dependency update, dry run' || 'Dependency update' }}
 
 on:
   schedule:
@@ -276,7 +277,7 @@ jobs:
     needs: [plan, publish, watch]
     if: always() && needs.watch.outputs.passed == 'true' && needs.plan.outputs.release != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 90
     permissions:
       contents: write
       actions: write
@@ -294,10 +295,12 @@ jobs:
           RELEASE: ${{ needs.plan.outputs.release }}
           GH_TOKEN: ${{ github.token }}
 
-  notify:
+  summary:
     needs: [plan, triage, test, publish, rehearse-release, watch, release]
     if: always() && needs.plan.result != 'skipped'
     runs-on: ubuntu-latest
+    outputs:
+      title: ${{ steps.summary.outputs.title }}
     permissions:
       contents: read
       pull-requests: read
@@ -311,13 +314,27 @@ jobs:
           merge-multiple: true
         # The notice of a release needs the plan, so a rerun of this job must be able to repeat it.
         continue-on-error: ${{ needs.watch.outputs.passed != 'true' }}
-      - name: Write into the summary what waits for the owner
+      - id: summary
         if: always()
         run: |
           PULLS=$(gh pr list --author app/dependabot --state all --limit 200 --json number,title,state,body --jq '[.[] | {number, title, state, versions: [.body | scan("(?m)^(?:Bumps|Updates) .*$")]}]')
           export PULLS
-          node scripts/update-summary.mjs "$RUNNER_TEMP/results" >> "$GITHUB_STEP_SUMMARY"
+          node scripts/update-summary.mjs "$RUNNER_TEMP/results"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NEEDS: ${{ toJSON(needs) }}
+
+  # GitHub tells the owner only about a failed run, and only the name of a job can say what the run found.
+  notify:
+    name: ${{ needs.summary.outputs.title || 'Nothing waits for the owner' }}
+    needs: summary
+    if: always() && needs.summary.outputs.title != ''
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: |
+          echo "::error title=$TITLE::The summary of this run has the details."
+          exit 1
+        env:
+          TITLE: ${{ needs.summary.outputs.title }}

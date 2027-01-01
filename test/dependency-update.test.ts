@@ -5,7 +5,7 @@ import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { load } from 'js-yaml';
 import { changesOf, kindOf, notAllowed, shippedNames, whyHeld, withRelease } from '../scripts/dependency-update.mjs';
-import { summaryText } from '../scripts/update-summary.mjs';
+import { summaryOf } from '../scripts/update-summary.mjs';
 import { mayProceed, requestOf, verdictOf, type Finding, type Plan } from '../scripts/vulnerability-triage.mjs';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
@@ -86,6 +86,7 @@ describe('the verdict of the model', () => {
 });
 
 describe('the summary of the dependency update', () => {
+  const summaryText = (state: Parameters<typeof summaryOf>[0]) => summaryOf(state).text;
   const passed = { plan: { result: 'success' }, triage: { result: 'success' }, test: { result: 'success' }, publish: { result: 'success' }, watch: { result: 'success', outputs: { passed: 'true' } } };
 
   it('is empty when the owner has nothing to do', () => {
@@ -104,6 +105,7 @@ describe('the summary of the dependency update', () => {
     const held = [{ ...FIX, name: '@a/b', to: '2.0.0' }, { ...FIX, file: 'scripts/browser/package-lock.json', name: 'left', to: '2.0.0' }];
     const plan = planWith({ held });
     const pulls = [{ number: 7, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0', state: 'OPEN', versions: [] }, { number: 8, title: 'chore(deps): bump left and right in /scripts/browser', state: 'OPEN', versions: [] }];
+    assert.equal(summaryOf({ plan, needs: passed, pulls }).title, '', 'a pull request needs no notice');
     assert.match(summaryText({ plan, needs: passed, pulls }), /^## Pull requests\n\n- #7: `a\/b` .*\n- #8: `left` .*\n$/);
     const elsewhere = [{ number: 9, title: 'chore(deps): bump @a/b from 1.0.0 to 2.0.0 in /scripts/browser', state: 'OPEN', versions: [] }, { number: 10, title: 'chore(deps): bump left from 1.0.0 to 2.0.0', state: 'OPEN', versions: [] }];
     assert.doesNotMatch(summaryText({ plan, needs: passed, pulls: elsewhere }), /## Pull requests/, 'a pull request of the other folder');
@@ -123,13 +125,20 @@ describe('the summary of the dependency update', () => {
 
   it('asks for a release only for a fix of a shipped package that is on main', () => {
     const plan = planWith({ updates: [FIX, PATCH, { ...FIX, name: 'tool', shipped: false }] });
-    const needsRelease = (needs: Parameters<typeof summaryText>[0]['needs']) => /## A fix needs a release\n\n- `left` 1\.0\.0 to 1\.1\.0 .*CVE-1.*\n$/.test(summaryText({ plan, needs }));
+    const needsRelease = (needs: Parameters<typeof summaryOf>[0]['needs']) => /## A fix needs a release\n\n- `left` 1\.0\.0 to 1\.1\.0 .*CVE-1.*\n$/.test(summaryText({ plan, needs }));
     assert.equal(needsRelease(passed), true);
     assert.equal(needsRelease({ ...passed, watch: { result: 'skipped' } }), false);
     assert.equal(needsRelease({ ...passed, release: { result: 'success' } }), false, 'the workflow released it');
     const failed = { ...passed, release: { result: 'failure' } };
     assert.equal(needsRelease(failed), true);
     assert.match(summaryText({ needs: failed }), /The job `release` failed/, 'without the plan');
+  });
+
+  it('names each kind of problem in the title, and no text of other people', () => {
+    const plan = planWith({ findings: [{ ...FINDING, isLeft: true }], updates: [FIX] });
+    const { title, text } = summaryOf({ plan, verdict: { proceed: false, reason: 'It breaks', findings: [] }, needs: { ...passed, test: { result: 'failure' } } });
+    assert.equal(title, 'Action needed: Failed job: test; The model stopped the update; Vulnerabilities without an update; A fix needs a release');
+    assert.ok(text.startsWith(`# ${title}\n`));
   });
 
   it('shows the texts of other people without mentions, links or markup', () => {
@@ -285,7 +294,7 @@ describe('.github/workflows/dependency-update.yml', () => {
   });
 
   it('installs no package in a job that can write', () => {
-    for (const name of ['publish', 'watch', 'release', 'notify']) assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /npm (?:ci|install)|npx|cargo/);
+    for (const name of ['publish', 'watch', 'release', 'summary']) assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /npm (?:ci|install)|npx|cargo/);
   });
 });
 

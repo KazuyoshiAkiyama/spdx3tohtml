@@ -98,17 +98,17 @@ describe('scripts/check-patch-release.mjs', () => {
 });
 
 describe('scripts/tag-release.sh', () => {
-  function tagRelease(next: Files, version: string, tagged?: string) {
+  function tagRelease(next: Files, version: string, tagged?: string, conclusion = 'success') {
     const { cwd, git } = repository(next);
     if (tagged) git('tag', `v${version}`, tagged);
     const [remote, bin, log] = ['remote.git', 'bin', 'gh.txt'].map((name) => join(cwd, name)) as [string, string, string];
     for (const file of ['dependency-update.mjs', 'check-release.mjs', 'check-patch-release.mjs', 'tag-release.sh']) cpSync(repoPath(`scripts/${file}`), join(cwd, 'scripts', file));
     mkdirSync(bin);
-    writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> '${log}'\n`);
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\nif [ "$1" = run ]; then echo '${conclusion}'; else echo "$@" >> '${log}'; fi\n`);
     chmodSync(join(bin, 'gh'), 0o755);
     git('init', '--quiet', '--bare', remote);
     git('remote', 'add', 'origin', remote);
-    const { status } = spawnSync('bash', ['scripts/tag-release.sh', version], { cwd, encoding: 'utf8', env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` } });
+    const { status } = spawnSync('bash', ['scripts/tag-release.sh', version], { cwd, encoding: 'utf8', env: { ...process.env, POLL_SECONDS: '0', POLL_TIMES: '2', PATH: `${bin}${delimiter}${process.env.PATH}` } });
     const tags = spawnSync('git', ['ls-remote', '--tags', 'origin'], { cwd, encoding: 'utf8' }).stdout.trim().split('/').at(-1);
     return { status, tags, log: existsSync(log) ? readFileSync(log, 'utf8') : '' };
   }
@@ -121,6 +121,10 @@ describe('scripts/tag-release.sh', () => {
     assert.deepEqual(tagRelease(bump('1.2.4'), '1.2.4', 'HEAD'), { status: 0, tags: 'v1.2.4', log: 'workflow run release.yml --ref v1.2.4\n' });
     const { status, log } = tagRelease(bump('1.2.4'), '1.2.4', 'HEAD~2');
     assert.deepEqual([status === 0, log], [false, '']);
+  });
+
+  it('fails when the workflow Release fails or does not end', () => {
+    for (const conclusion of ['failure', 'cancelled', '']) assert.equal(tagRelease(bump('1.2.4'), '1.2.4', undefined, conclusion).status, 1);
   });
 
   it('makes no tag when the gate stops the release, or for another version', () => {
