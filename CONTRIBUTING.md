@@ -298,7 +298,7 @@ Every other update of a direct dependency gets a pull request from [Dependabot](
 
 No workflow opens an issue. When something waits for the owner, the run fails, and GitHub notifies the owner as it does for each failed run. The name of the last job says what waits, for example **Action needed: Vulnerabilities without an update**. The summary of the run has the same title, the details, and the open pull requests.
 
-A failed job, an update that failed on `main`, or an update that is 7 days old and has no pull request also counts. The scheduled runs fail each day until nothing waits. The owner decides about each draft of a judgment.
+A failed job, an update that failed on `main`, or an update that is 7 days old and has no pull request also counts. A vulnerability without an update, or an update without a pull request, fails the scheduled run each day until it is settled. A failed release and an update that failed on `main` fail only the run in which they happen. The owner decides about each draft of a judgment.
 
 1. To try the workflow, start **Dependency update** on GitHub. The option **dry-run** is on, and the run then pushes nothing. It still writes the summary.
 2. To check the key of the model, start the workflow with **rehearse**. The run starts from an old `ajv` with a known vulnerability, asks the model, and pushes nothing. The artifact `verdict` holds the answer. The job **rehearse-release** makes the commit of a release, and checks that the gate stops it after a change to a source file, to a workflow, and to a minor version.
