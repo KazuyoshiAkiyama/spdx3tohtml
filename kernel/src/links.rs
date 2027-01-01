@@ -35,7 +35,7 @@ pub fn dependency_test(kind: &str) -> Option<IsNeed> {
         "hasInput" => {
             Some(|tabs, from, to| is(tabs, End::Node(from), &[DATASET]) && is(tabs, to, &[DATASET]))
         }
-        // Also for logs and temporary files.
+        // The type also names logs and temporary files.
         "hasDataFile" => Some(|tabs, _, to| is(tabs, to, &["ai_AIPackage", DATASET])),
         // A tool can also be no package.
         "usesTool" => Some(|tabs, _, to| is(tabs, to, &["software_Package"])),
@@ -200,7 +200,7 @@ impl Links {
             pairs.sort_unstable();
             pairs.dedup();
         }
-        links.add_files(files, is_package, build);
+        links.add_files(files, package, build);
         for pairs in [&mut links.owners, &mut links.files] {
             pairs.sort_unstable();
             pairs.dedup();
@@ -212,18 +212,22 @@ impl Links {
         links
     }
 
-    fn add_files(&mut self, mut files: Files, is_package: &[bool], is_build: &dyn Fn(u32) -> bool) {
+    fn add_files(
+        &mut self,
+        mut files: Files,
+        is_package: &dyn Fn(u32) -> bool,
+        is_build: &dyn Fn(u32) -> bool,
+    ) {
         files.generated.sort_unstable();
         let makers: Pairs = files
             .generated
             .iter()
             .map(|&(file, maker, _)| (file, maker))
             .collect();
-        let is_package = |node: u32| is_package.get(node as usize).is_none_or(|&is| is);
         let ends = files.links.iter().flat_map(|&(from, to, _)| [from, to]);
         let ends = ends.chain(makers.iter().map(|&(file, _)| file));
         let wanted = BTreeSet::from_iter(ends.filter(|&end| !is_package(end) && !is_build(end)));
-        let mut holders = packages_around(&files.holders, &wanted, &is_package);
+        let mut holders = packages_around(&files.holders, &wanted, is_package);
         for &file in &wanted {
             let around = joined_to(&holders, file);
             let made = joined_to(&makers, file);

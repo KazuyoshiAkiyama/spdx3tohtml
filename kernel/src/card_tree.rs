@@ -49,7 +49,7 @@ struct Roots<'a> {
     in_cards: &'a Pairs,
     /// The roots that generate a package.
     makers: BTreeSet<u32>,
-    /// A card and one that it depends on not only for the build, sorted.
+    /// A card and one that it depends on in the product, sorted.
     children: &'a Pairs,
 }
 

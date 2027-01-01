@@ -113,7 +113,7 @@ pub struct CardNeeds {
     pub files: Pairs,
 }
 
-/// A package, and one that it needs because of a relationship, or one that it contains. The Build of a root can take in the contents.
+/// A package, and one that it needs, with the relationship that says so, or one that it contains or that its Build takes in, with None.
 pub type CardStep = (u32, u32, Option<u32>);
 
 /// What a reference names: a node, or an id that no node has.
@@ -188,7 +188,6 @@ pub struct Tabs {
     pub contents: Contents,
     /// How many users each license has, by node.
     users: OnceCell<Vec<u32>>,
-    /// On how many other cards each package depends, by node.
     pub card_needs: OnceCell<CardNeeds>,
     /// The place of each class in the tab Other and the title of its profile, which JS gives.
     arranged: OnceCell<Vec<(u32, String)>>,
@@ -371,10 +370,8 @@ impl Tabs {
             from.dedup();
             starts.push(to.len() as u32);
         }
-        for fact in [Fact::Contains, Fact::Generates] {
-            for &(node, _) in &self.joined[fact as usize].from {
-                self.kinds[self.kind_of[node as usize] as usize].is_holder = true;
-            }
+        for &(node, _) in &self.joined[Fact::Contains as usize].from {
+            self.kinds[self.kind_of[node as usize] as usize].is_holder = true;
         }
         self.has_values_apart = self
             .kinds

@@ -254,7 +254,7 @@ impl Cards {
             let above = above.into_iter().map(|place| self.first_place(place));
             BTreeSet::from_iter(above.filter(|&place| place < self.cards.len() as u32))
         };
-        let [in_product, all] = [&self.down[0], &self.down[1]].map(|down| add(down));
+        let [in_product, all] = self.down.each_ref().map(|down| add(down));
         let outside = Vec::from_iter(all.difference(&in_product));
         format!("[{:?},{outside:?}]", Vec::from_iter(&in_product))
     }
@@ -333,18 +333,19 @@ impl Cards {
 
 /// The text of a property, or an empty one.
 fn text_of(tabs: &Tabs, node: u32, property: Property) -> String {
-    let text = tabs
-        .has_node(node)
-        .then(|| tabs.text(tabs.node(node).object(), property));
-    text.flatten()
+    if !tabs.has_node(node) {
+        return String::new();
+    }
+    tabs.text(tabs.node(node).object(), property)
         .map_or(String::new(), |text| text.to_string())
 }
 
 /// The number of a node, or null for one of `Links::external`.
 fn node_json(tabs: &Tabs, node: u32) -> String {
-    tabs.has_node(node)
-        .then_some(node)
-        .map_or("null".into(), |node| node.to_string())
+    match tabs.has_node(node) {
+        true => node.to_string(),
+        false => "null".into(),
+    }
 }
 
 /// The JSON of an `ImpactBelow`, or null. `flaws` have a severity, a place and a group, those of the nearest place first.

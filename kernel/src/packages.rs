@@ -129,7 +129,7 @@ impl Tabs {
             node = member;
             next += 1;
         }
-        if self.kind(holder).tab == PACKAGES && self.kind(holder).is_holder {
+        if self.kind(holder).tab == PACKAGES {
             found.extend(
                 self.generated_files(holder)
                     .filter(|&file| seen.meets(file)),

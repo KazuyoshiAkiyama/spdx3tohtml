@@ -7,7 +7,8 @@ import { groupLabel } from '../model/vex.ts';
 import { cardsAbove, cardsNamed, cardsOf, impactsOnlyFromBelow, nearestBelow, type Flaw, type ImpactBelow, type RankedFlaw, type Ways } from '../kernel/index.ts';
 
 // `reached` is a card that needs or contains a package with the chosen vulnerability, at any depth, and `outside` one that does so only outside the product.
-type Mark = Impact | 'reached' | 'outside';
+const REACHED = ['reached', 'outside'] as const;
+type Mark = Impact | (typeof REACHED)[number];
 export const IMPACT_LABEL: Record<Mark, CopyKey> = {
   affected: 'impactAffected', investigated: 'impactInvestigated', unassessed: 'impactUnassessed', fixed: 'impactFixed',
   unexplained: 'impactUnexplained', mitigated: 'impactMitigated', unreachable: 'impactUnreachable', absent: 'impactAbsent', reached: 'impactReached', outside: 'impactOutsideReached',
@@ -161,9 +162,9 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
     mark(card: number, box: HTMLElement): void {
       const flaws = (all.get(card) ?? []).filter(({ group }) => chosen === '' || group === chosen), worst = mostSevere(flaws.map(({ impact }) => impact));
       const way = worst !== undefined && spreads(worst) ? -1 : reached.findIndex((cards) => cards.has(card));
-      const mark = (['reached', 'outside'] as const)[way] ?? worst, below = impactOfBelow.get(card) ?? [];
+      const reach = REACHED[way], mark = reach ?? worst, below = impactOfBelow.get(card) ?? [];
       if (mark !== undefined) box.dataset['impact'] = mark;
-      if (way !== -1) box.append(chip(mark!, say('impactReachedFrom', { range: say(IMPACT_LABEL[mark!]), from: origin(below[way]!) })));
+      if (reach) box.append(chip(reach, say('impactReachedFrom', { range: say(IMPACT_LABEL[reach]), from: origin(below[way]!) })));
       if (worst !== undefined) box.append(chip(worst, chosen === '' ? `${say(IMPACT_LABEL[worst])} ${new Set(flaws.flatMap(({ impact, group }) => (impact === worst ? [group] : []))).size}` : undefined));
       if (chosen !== '') return;
       for (const [way, under] of below.entries()) {
@@ -175,7 +176,7 @@ export function cardImpacts(page: PageContext, host: HTMLElement, onChoose: (gro
       const option = options.get(chosen)!;
       if (!option.selected) option.selected = true;
       const shown = chosen === '' ? present : new Set([...byGroup.get(chosen)!.values()].flat());
-      legend.replaceChildren(...IMPACTS.filter((impact) => shown.has(impact)).map((impact) => chip(impact)), ...(['reached', 'outside'] as const).flatMap((mark, way) => {
+      legend.replaceChildren(...IMPACTS.filter((impact) => shown.has(impact)).map((impact) => chip(impact)), ...REACHED.flatMap((mark, way) => {
         const { size } = reached[way]!;
         return size === 0 ? [] : [chip(mark), el(owner, 'span', { text: say('impactRange', { count: size }) })];
       }));

@@ -5,12 +5,11 @@ import { relationshipTypeValues } from '../model/validate.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { button, el, selectedOption } from './dom.ts';
-import { PALETTE_CLASSES } from '../model/catalog.ts';
+import { classProperties, PALETTE_CLASSES } from '../model/catalog.ts';
 import { folded, needleOf } from '../model/query.ts';
 
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
-// The values of LifecycleScopeType.
-const SCOPES = ['design', 'development', 'build', 'test', 'runtime', 'other'];
+const SCOPES = classProperties('LifecycleScopedRelationship').find(({ key }) => key === 'scope')?.values ?? [];
 
 type DialogFailure = EditError['failure'] | 'cannot-create' | 'cannot-add';
 
@@ -195,6 +194,7 @@ export function buildRelationshipDialog(
   const relationshipLabel = el(owner, 'label');
   const relationshipType = relationshipTypeSelect(owner, 'relationship-type');
   const scopeLabel = el(owner, 'label'), scope = el(owner, 'select', { dataRole: 'relationship-scope' }), noScope = el(owner, 'option');
+  noScope.value = '';
   scope.append(noScope, ...SCOPES.map((value) => {
     const option = el(owner, 'option', { text: value });
     option.value = value;
@@ -257,7 +257,6 @@ export function buildRelationshipDialog(
       heading.textContent = text(lang(), 'openRelationship');
       scopeLabel.textContent = text(lang(), 'relationshipScope');
       noScope.textContent = text(lang(), 'relationshipNoScope');
-      noScope.value = '';
       warn();
       search.placeholder = text(lang(), 'bulkTargetSearch');
       search.setAttribute('aria-label', text(lang(), 'bulkTargetSearch'));
