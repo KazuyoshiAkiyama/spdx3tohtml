@@ -16,7 +16,7 @@ import { NO_VEX, unmatchedProducts, type VexStatement } from '../../src/model/ve
 import { indented } from '../fixture.ts';
 import { chooseDelete, choosePaste, chooseRename, makeRandom, nextEdit } from '../random-edits.ts';
 import { apply, CREATED_AT, type Answers, type Choose, type Edit, type Extra, type Open, type Step, type TableAsk } from './expected.ts';
-import { checkModelConformance, validateDocument } from './validation.ts';
+import { findings } from './validation.ts';
 import { readOnlyAt } from '../today/classify.ts';
 import { ancestorsOf } from '../today/depth.ts';
 import { diffCounts, diffRows, elementChange } from '../today/diff-rows.ts';
@@ -119,7 +119,7 @@ export function answersOf(first: SpdxDocument, extra: Extra = {}): Today {
       expansion: { counts: new Map(Object.entries(expanded).map(([node, count]) => [`n${node}`, count])), pinned: new Set(pinned.map((at) => `n${at}`)) },
     }),
     ancestors: (node, scope) => ancestorsOf(scopeDepth(state().doc, scope, 'simplified'), node),
-    issues: () => ({ issues: validateDocument(state().doc), modelIssues: checkModelConformance(state().doc), hints: [] }),
+    issues: () => findings(state().doc),
     unmatchedProducts() {
       const unmatched = unmatchedProducts(vex);
       for (const obj of graphOf(state().doc)) unmatched.add(obj);

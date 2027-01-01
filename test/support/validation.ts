@@ -13,7 +13,7 @@ export function drain<R>(run: Generator<unknown, R>): R {
 
 export const loadValidator = (): ValidateFunction => validateSpdx;
 
-const findings = (doc: SpdxDocument): Findings => drain(findingsInChunks(sourceOf(doc), Infinity, loadValidator));
+export const findings = (doc: SpdxDocument): Findings => drain(findingsInChunks(sourceOf(doc), Infinity, loadValidator));
 
 export const checkModelConformance = (doc: SpdxDocument): Findings['modelIssues'] => findings(doc).modelIssues;
 
