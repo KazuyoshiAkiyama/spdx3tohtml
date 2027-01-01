@@ -1,6 +1,7 @@
 //! The cards of packages: the packages that one maker produced are one card, with the makers and their sources.
 
 use crate::card_tree::{Card, Tree};
+use crate::cells::string;
 use crate::collate::{Item, Weights, in_ascii, ranks};
 use crate::links::{Links, Need, has_purpose, is_build_or_recipe};
 use crate::pairs::{NONE, Pairs, joined_to, seconds};
@@ -37,7 +38,7 @@ pub struct Member {
     name: u32,
 }
 
-/// The numbers of the cards have the order of their names.
+/// The numbers of the cards have the order of their names. Those of elements that are not in the document come last.
 pub struct Cards {
     pub cards: Vec<Card>,
     /// By card and section, and then in the order of the names.
@@ -134,7 +135,7 @@ struct Roles(Vec<Option<Role>>);
 impl Roles {
     /// Also adds the guessed recipes and Builds to the links, and gives the elements that only a guess joins.
     fn new(tabs: &Tabs, links: &mut Links, packages: &[u32], roots: &[u32]) -> (Roles, Vec<u32>) {
-        let mut roles = Roles(vec![None; tabs.node_end()]);
+        let mut roles = Roles(vec![None; tabs.node_end() + links.external.len()]);
         for &package in packages {
             let is_recipe = has_purpose(tabs, package, "specification");
             let role = if is_recipe { Role::Idle } else { Role::Main };
@@ -249,7 +250,8 @@ impl Roles {
                 recipes.entry(name.to_string()).or_default().push(recipe);
             }
         }
-        for build in distinct(links.dependencies().flat_map(|(from, to)| [from, to])) {
+        let ends = links.dependencies().flat_map(|(from, to)| [from, to]);
+        for build in distinct(ends.filter(|&end| tabs.has_node(end))) {
             if tabs.kind(build).is("build_Build")
                 && !on_cards.contains(&build)
                 && let Some(&[recipe]) = recipes.get(&recipe_name(tabs, build)).map(|it| &it[..])
@@ -274,7 +276,7 @@ impl Roles {
             if self.0[node as usize] != Some(Role::Main) && !is_build_or_recipe(tabs, node) {
                 continue;
             }
-            for needed in seconds(&needs, node) {
+            for needed in seconds(&needs, node).filter(|&needed| tabs.has_node(needed)) {
                 let maker = recipe_of.get(&needed).copied().unwrap_or(needed);
                 if on_cards.insert(maker) {
                     self.0[maker as usize] = Some(Role::Main);
@@ -476,9 +478,9 @@ impl<'a> Groups<'a> {
         }
     }
 
-    /// Node -> the card whose dependencies it has, or NONE.
+    /// Node -> the card whose dependencies it has, or NONE. Each of `Links::external` that a card needs is a card of its own.
     fn card_of(&self, tabs: &Tabs) -> Vec<u32> {
-        let mut card_of = vec![NONE; tabs.node_end()];
+        let mut card_of = vec![NONE; tabs.node_end() + self.links.external.len()];
         let of_section = |section| self.members.iter().filter(move |it| it.section == section);
         for member in of_section(INSTALLED) {
             card_of[member.node as usize] = member.card;
@@ -489,6 +491,17 @@ impl<'a> Groups<'a> {
                 self.makers.contains(&member.node) || is_build_or_recipe(tabs, member.node);
             if *card == NONE && has_needs {
                 *card = member.card;
+            }
+        }
+        let mut next = self.members.last().map_or(0, |member| member.card + 1);
+        for (from, to) in self
+            .links
+            .dependencies()
+            .filter(|&(_, to)| !tabs.has_node(to))
+        {
+            if card_of[from as usize] != NONE && card_of[to as usize] == NONE {
+                card_of[to as usize] = next;
+                next += 1;
             }
         }
         card_of
@@ -505,24 +518,36 @@ pub fn card_needs(tabs: &Tabs) -> CardNeeds {
         let products = links.products(tabs, &[root]);
         products.into_iter().map(move |product| (root, product))
     });
-    let contents = holders.chain(products).collect();
+    let contents = holders.chain(products).map(|(from, to)| (from, to, None));
+    let needs = links.needs.iter();
+    let needs = needs.map(|&(from, to, relationship)| (from, to, Some(relationship)));
+    let steps = needs
+        .chain(contents)
+        .map(|step| (card_or_node(&card_of, step.0), step));
+    let mut steps = Vec::from_iter(steps);
+    steps.sort_unstable();
     CardNeeds {
         counts,
         card_of,
-        needs: links.needs,
-        contents,
+        steps,
+        files: links.files,
+    }
+}
+
+/// The card of a node, or a number after those of all cards.
+pub fn card_or_node(card_of: &[u32], node: u32) -> u32 {
+    match card_of[node as usize] {
+        NONE => card_of.len() as u32 + node,
+        card => card,
     }
 }
 
 fn dependency_counts(tabs: &Tabs, groups: &Groups, card_of: &[u32]) -> Vec<u32> {
     let links = &groups.links;
     let needs = links.distinct_dependencies();
-    let end = tabs.node_end() as u32;
+    let end = card_of.len() as u32;
     // An element without a card counts as one.
-    let card_or_node = |node: u32| match card_of[node as usize] {
-        NONE => end + node,
-        card => card,
-    };
+    let card_or_node = |node: u32| card_or_node(card_of, node);
     let cards_of = |node: u32| seconds(&needs, node).map(card_or_node);
     // Many packages can share their makers.
     let mut of_makers: HashMap<(u32, Vec<u32>), BTreeSet<u32>, Seeded> = HashMap::default();
@@ -585,11 +610,20 @@ impl Cards {
             shown.push(name);
         }
         order.sort_unstable();
-        let mut place = vec![0; order.len()];
+        let external = (tabs.node_end() as u32..).zip(&links.external);
+        let external = external.filter(|&(node, _)| card_of[node as usize] != NONE);
+        let external = external.map(|(node, &id)| (string(tabs, id), node));
+        let external = BTreeSet::from_iter(external);
+        let mut place = vec![0; order.len() + external.len()];
         let mut cards = Vec::new();
         for (_, node, card) in order {
             place[card as usize] = cards.len() as u32;
             let name = names[shown[card as usize] as usize].to_string();
+            cards.push(Card { node, name });
+        }
+        for (name, node) in external {
+            place[card_of[node as usize] as usize] = cards.len() as u32;
+            let name = name.into();
             cards.push(Card { node, name });
         }
         for card in card_of.iter_mut().filter(|card| **card != NONE) {

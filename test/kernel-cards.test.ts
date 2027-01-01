@@ -33,9 +33,73 @@ function opened(...graph: (Item | Item[])[]) {
     // The ids of the members of each section, with a ? after an inferred one.
     parts: (name: string) => Object.fromEntries(Object.entries(sectionsOf(kernel, card(name).card)).map(([section, members]) => [section, members.map((member) => id(member.node) + (member.isInferred ? '?' : ''))])),
     // The card of an element, by the id of the element that stands for it.
-    with: (of: string) => { const found = cardOf(kernel, node(of)); return found === null ? null : id(all().find((one) => one.card === found)!.node); },
+    with: (of: string) => { const found = cardOf(kernel, node(of)); return found === null ? null : id(all().find((one) => one.card === found)!.node!); },
   };
 }
+
+describe('a way with a step outside the product', () => {
+  const scoped = (from: string, scope: string, ...to: string[]): Item => ({ ...joins(from, 'dependsOn', ...to), type: 'LifecycleScopedRelationship', scope });
+
+  it('is the shortest one, and starts at any card of the product', () => {
+    const { kernel, card } = opened(packages('S', 'P1', 'P2', 'P3', 'T', 'U', 'V'), joins('S', 'dependsOn', 'P1'), joins('P1', 'dependsOn', 'P2'), joins('P2', 'dependsOn', 'P3'), scoped('P3', 'build', 'V'), scoped('S', 'build', 'T'), joins('T', 'dependsOn', 'U'));
+    const at = (name: string): number => card(name).card;
+    assert.deepEqual(nearestBelow(kernel, at('S'), [at('V'), at('U')]), [[], [at('U'), at('V')]]);
+    const { kernel: other, card: of } = opened(packages('a', 'b', 'c', 'd'), scoped('a', 'build', 'c'), joins('a', 'dependsOn', 'b'), joins('b', 'dependsOn', 'c'), joins('c', 'usesTool', 'd'), scoped('b', 'test', 'd'));
+    assert.deepEqual(wayDown(other, of('a').card, of('c').card), ['a', 'b', 'c']);
+    assert.deepEqual(wayDown(other, of('a').card, of('d').card), ['a', 'b', 'd']);
+  });
+
+  it('is the same for the note and for the impact, also through a file of a recipe and for a package that is contained too', () => {
+    for (const ofRecipe of ['generates', 'contains']) {
+      const { kernel, card } = opened(packages('app', 'lib'), recipe('rec'), file('fr'), joins('rec', 'generates', 'app'), joins('rec', ofRecipe, 'fr'), joins('fr', 'dependsOn', 'lib'));
+      assert.deepEqual(childrenOf(kernel, card('app').card, 0, ALL).items.map(({ name, outsideFor }) => [name, outsideFor]), [['lib', 'build']]);
+      assert.deepEqual(nearestBelow(kernel, card('app').card, [card('lib').card]), [[], [card('lib').card]], ofRecipe);
+    }
+    const { kernel, card } = opened(packages('app', 'lib'), joins('app', 'contains', 'lib'), scoped('app', 'build', 'lib'));
+    assert.equal(childrenOf(kernel, card('app').card, 0, ALL).items[0]!.outsideFor, null);
+    assert.deepEqual(nearestBelow(kernel, card('app').card, [card('lib').card]), [[card('lib').card], []]);
+  });
+});
+
+describe('a dependency on what is not in the document', () => {
+  const NONE = 'https://spdx.org/rdf/3.0.1/terms/Core/NoneElement';
+
+  it('is a card of its own, after those of the document, once for each id', () => {
+    const { kernel, below, cards, card, found, way, outside } = opened(root('app'), packaged('app'), packaged('lib'), packaged('zlib'), joins('app', 'dependsOn', 'urn:gone', 'zlib', 'lib', 'urn:away', 'urn:gone'), joins('lib', 'hasPrerequisite', 'urn:gone'));
+    assert.deepEqual(below('app'), ['lib', 'zlib', 'urn:away', 'urn:gone']);
+    assert.deepEqual(below('lib'), ['urn:gone']);
+    assert.deepEqual([cards(), found('AWAY'), way('urn:away'), outside()], [['app', 'lib', 'zlib', 'urn:away', 'urn:gone'], ['urn:away'], ['app', 'urn:away'], []]);
+    const gone = card('urn:gone');
+    assert.deepEqual([gone.node, gone.version, gone.children], [null, '', 0]);
+    assert.deepEqual(neededBy(kernel, gone.card).map(({ name, kinds }) => [name, kinds]), [['app', [{ type: 'dependsOn', scope: '' }]], ['lib', [{ type: 'hasPrerequisite', scope: '' }]]]);
+    assert.deepEqual(needsOf(kernel, card('lib').card).map(({ card, node }) => [card, node]), [[gone.card, null]]);
+  });
+
+  it('is no card for what says that there is none, for another relationship, or for a type that needs a class', () => {
+    const { below } = opened(root('app'), packaged('app'), joins('app', 'dependsOn', NONE), joins('app', 'contains', 'urn:inside'), joins('app', 'usesTool', 'urn:tool'), joins('app', 'hasDataFile', 'urn:data'));
+    assert.deepEqual(below('app'), []);
+  });
+
+  it('counts for the packages of a file and for what a recipe needs, with its scope', () => {
+    const { kernel, below, card } = opened(root('app'), packaged('app'), file('app.bin'), joins('app', 'contains', 'app.bin'), joins('app.bin', 'hasStaticLink', 'urn:lib.a'), recipe('app-r'), joins('app-r', 'generates', 'app'), joins('app-r', 'dependsOn', 'urn:tool'));
+    assert.deepEqual(below('app'), ['urn:lib.a', 'urn:tool']);
+    assert.deepEqual(childrenOf(kernel, card('app').card, 0, ALL).items.map(({ outsideFor }) => outsideFor), [null, 'build']);
+  });
+
+  it('has no card if what needs it has none', () => {
+    assert.deepEqual(opened(root('app'), packaged('app'), file('loose'), joins('loose', 'dependsOn', 'urn:gone')).cards(), ['app']);
+  });
+
+  it('is in the count of the table, and is the same card when the element comes', () => {
+    const app = packaged('app'), needs = joins('app', 'dependsOn', 'urn:gone', 'urn:away'), { kernel, node } = opened(root('app'), app, needs);
+    const count = (): string => tableView(kernel, { tab: 'packages' }).texts('dependencyCount')[0]!;
+    assert.equal(count(), '2');
+    change(kernel, [{ do: 'append', text: JSON.stringify(packaged('urn:gone')) }]);
+    assert.equal(count(), '2');
+    const { items } = childrenOf(kernel, cardOf(kernel, node('app'))!, 0, ALL);
+    assert.deepEqual(items.map(({ name, node }) => [name, node]), [['urn:gone', 3], ['urn:away', null]]);
+  });
+});
 
 describe('what one maker produced is one card', () => {
   it('the outputs of a Build', () => {

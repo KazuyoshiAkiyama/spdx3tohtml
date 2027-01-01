@@ -2019,9 +2019,9 @@ df12d7b26f22eae46fbc1b824c1edc39fbd72b925b12ab94697d6844c975c613
 > {"do":"set","at":193,"key":"spdxId","value":"https://example.org/renamed-297301","nodes":[194]}
 69c201871f405df327084d587c252f61b90f4b17067a8272f297f2ef92df705d
 > {"do":"delete","at":75,"withReferrers":false,"nodes":[75]}
-088babad3a354ab7fb3bf433c6b722d8f770554238a1eeeb6bae5510759e8bf5
+46c7c25d0aad83076d85d2aa9a8431e6b693931aab17483a4c9caa7febe902df
 export with a new CreationInfo
-ecc86efa5bf656077eef1d515f588d2c09fbaaee11585768422f56cb7adb5ce4
+b4ad058bed7fb65dd96395a4b662f44d8b4341a6220f037096716e058090e80f
 document zephyr-shape.spdx.json
 seed 1325800249
 > {"do":"delete","at":24,"withReferrers":false,"nodes":[24]}

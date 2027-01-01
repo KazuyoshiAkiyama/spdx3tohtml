@@ -999,6 +999,7 @@ header input[type="search"] {
 
 @media (forced-colors: active) { .card-row[aria-selected="true"] .card { border-color: Highlight; } }
 
+.card[data-external] { border-style: dotted; background: none; color: var(--muted); }
 .card[data-inferred], .card-details li[data-inferred] { border: 1px dashed var(--warn); }
 
 [data-impact="affected"] { --impact: var(--level-required); }

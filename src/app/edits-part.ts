@@ -60,6 +60,10 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     if (node !== null && page.screen().page.kind === 'table') page.reveal(node, true);
   }
   const createTyped = (type: string, name: string): void => createInView(() => edits.add(type, name), 'element');
+  // Makes a package of an id that only relationships name.
+  function createWithId(id: string): void {
+    if (allowEdit()) createInView(() => edits.add('software_Package', /[^/#]+(?=[/#]*$)/.exec(id)?.[0] ?? id, () => id), 'none');
+  }
 
   const elementDialog = buildElementDialog(document, () => classesOf(side).classes.filter((type) => type !== ''), lang, allowEdit, drawing(createTyped));
   const relationshipDialog = buildRelationshipDialog(document, lang, allowEdit, drawing((from, to, relationshipType) => createInView(() => edits.relate({ from, to, relationshipType }), 'none')));
@@ -217,7 +221,7 @@ export function editsPart({ root, chooserHost, clip, board, turn }: Hosts, page:
     dialogs: [elementDialog, relationshipDialog, bulkDialog, judgmentDialog, cascadeDialog, rootDialog, confirmDialog, clips.dialog],
     clips,
     connect,
-    judge, judgeChosenVulnerability, judgeInChosenPackage,
+    judge, judgeChosenVulnerability, judgeInChosenPackage, createWithId,
     // The package tree keeps its row shown where the new severity puts it.
     lastJudged: () => lastJudged,
     // The element from which the graph offers a connection.

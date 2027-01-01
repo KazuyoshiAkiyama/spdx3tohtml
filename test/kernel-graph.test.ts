@@ -4,7 +4,6 @@ import { ancestorsIn, askGraph, cardOf, cardsOf, childrenOf, drawsElement, match
 import { openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { elementsToDraw } from './today/drawn-graph.ts';
-import { belowIn } from './today/scope.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { makeRandom } from './random-edits.ts';
 import { documents } from './support/expected.ts';
@@ -126,8 +125,6 @@ it('the neighbors take no more time if a relationship names the element 40,000 t
 it('a fading node is not expanded, and a relationship without from is in no scope', () => {
   const chain = ['a', 'b', 'c', 'd'], text = document([element('SpdxDocument', 'doc', { rootElement: 'a' }), ...packages(chain), ...chain.slice(1).map((id, at) => relation(`r${at}`, chain[at]!, id, 'contains')), { type: 'Relationship', spdxId: 'none', to: ['a'], relationshipType: 'contains' }]);
   const side = openText(text), doc = parseDocument(text), expansion = { counts: new Map([['n2', 5]]), pinned: new Set<string>() };
-  // The package tree has all that a root contains below it.
-  belowIn.set(doc, () => [2, 3, 4]);
   for (const ask of [{ depth: 1.5, expansion }, { style: 'full', scope: 1 }] as const) {
     const wanted = elementsToDraw({ doc, scope: null, graphStyle: 'simplified', center: null, filter: { query: '', type: '' }, depth: null, expansion, ...ask, ...('style' in ask && { graphStyle: ask.style }) });
     assert.deepEqual(runThrough(askGraph(side, ask)).elements, wanted);
@@ -146,6 +143,7 @@ describe('the scope of a package', () => {
     it(`has an element of each card below it in the package tree, and nothing of the other cards but what is next to it: ${name}`, () => {
       const side = openText(text), cards = searchCards(side, '', 0, 1e6).items;
       for (const { card, node } of cards.slice(0, 40)) {
+        if (node === null) continue;
         const tree = below(side, card), shown = graphNodes(side, node), onCards = cardsOf(side, shown);
         for (const one of tree) assert.ok(onCards.some((of) => of.includes(one)), `card ${one} is below ${node}`);
         const near = new Set(neighborsOf(side, node).elements.nodes.map(({ data: { index } }) => index));
@@ -154,6 +152,14 @@ describe('the scope of a package', () => {
       }
     });
   }
+
+  it('has only the files that cause a need, and not the others of the same relationship', () => {
+    const files = list(50, (at) => `g${at}`), ids = ['img', 'z', 'rec', 'app', 'ai', 'log', ...files];
+    const side = openText(document([...packages(['img', 'z', 'rec', 'app']), element('ai_AIPackage', 'ai'), element('software_File', 'log'), ...files.map((id) => element('software_File', id)),
+      relation('1', 'img', 'g0', 'contains'), relation('2', 'rec', files, 'generates'), relation('3', 'z', ['img', 'app'], 'dependsOn'), relation('4', 'app', ['ai', 'log'], 'hasDataFile')]));
+    const shown = (id: string): string[] => graphNodes(side, ids.indexOf(id)).flatMap((node) => ids[node] ?? []).sort();
+    assert.deepEqual(shown('z'), ['ai', 'app', 'g0', 'img', 'rec', 'z']);
+  });
 
   it('follows files, recipes and Builds to what the package needs', () => {
     const ids = ['app', 'lib', 'app-r', 'lib-r', 'app.bin', 'lib.a', 'other', 'image'], at = (id: string): number => ids.indexOf(id);

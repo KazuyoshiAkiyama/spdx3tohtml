@@ -914,6 +914,48 @@ describe('the package tree after an edit', () => {
   }
   const chain = ['r', 'a', 'b', 'u'].map((id) => packaged(id));
 
+  describe('a package that only relationships name', () => {
+    const graph = [packaged('r'), packaged('a'), needs('r', 'a'), needs('a', 'pkg/zlib')], notes = (row: Element): string => row.textContent!;
+
+    it('has a card that says so, with what needs it, and no button to make it in a page that only shows the document', () => {
+      const page = open(documentOf(graph, 'r'), '#page=packages', { parts: { ...pageParts(), edit: false } });
+      page.toggle('a');
+      assert.deepEqual(page.tree(), ['r', '>a', '>>urn:pkg/zlib']);
+      assert.match(notes(page.row('urn:pkg/zlib')), /not in this document/);
+      assert.doesNotMatch(notes(page.row('a')), /not in this document/);
+      page.choose('urn:pkg/zlib');
+      assert.deepEqual([page.chosen(), page.details()], [['urn:pkg/zlib'], { 'Needed by 1': ['a'] }]);
+      assert.match(page.find('[data-role="card-external"]').textContent!, /no element with it/);
+      assert.equal(page.root.querySelector('[data-role="card-create"]'), null);
+      page.choose('a');
+      assert.equal(page.root.querySelector('[data-role="card-external"]'), null);
+    });
+
+    it('is found by its id, and from the details of the card that needs it', () => {
+      const page = open(documentOf(graph, 'r'));
+      const search = page.find<HTMLInputElement>('input[type="search"]');
+      search.value = 'ZLIB';
+      page.fire(search, 'input');
+      assert.deepEqual(page.tree(), ['urn:pkg/zlib']);
+      page.choose('urn:pkg/zlib');
+      assert.deepEqual([page.tree(), page.chosen()], [['r', '>a', '>>urn:pkg/zlib'], ['urn:pkg/zlib']]);
+      page.choose('a');
+      page.click('[data-role="card-tie-card"][aria-label$="urn:pkg/zlib"]');
+      assert.deepEqual(page.chosen(), ['urn:pkg/zlib']);
+    });
+
+    it('becomes an element of the document with its button, and no longer is one after Undo', () => {
+      const page = editable(graph, 'r');
+      page.toggle('a');
+      page.choose('urn:pkg/zlib');
+      page.click('[data-role="card-create"]');
+      assert.deepEqual(page.tree(), ['r', '>a', '>>zlib']);
+      assert.deepEqual(page.chosen(), ['zlib']);
+      page.undo();
+      assert.deepEqual(page.tree(), ['r', '>a', '>>urn:pkg/zlib']);
+    });
+  });
+
   it('opens nothing below a card that a merge put below itself', () => {
     const page = editable([...['root', 'A', 'B', 'C', 'D'].map((id) => packaged(id)), needs('root', 'A'), needs('A', 'B'), needs('B', 'C'), needs('C', 'D'), { type: 'build_Build', spdxId: 'urn:do', name: 'do' }, joins('do', 'hasOutput', 'A', 'C')], 'root');
     page.remove('do');

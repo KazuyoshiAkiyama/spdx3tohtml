@@ -25,7 +25,8 @@ The relationships of the document and the purposes of its packages decide what i
 | Two packages have the same name, without a relationship | [Two cards](#the-same-name-alone) |
 | A package depends on another package | [Two cards with a line](#dependencies-and-contents) |
 | A package `contains` another package | [Two cards](#dependencies-and-contents) |
-| `ancestorOf`, `descendantOf`, `copiedTo`, `patchedBy`, `usesTool`, `other` | [Two cards without a line](#relationships-that-the-tree-does-not-read) |
+| A package depends on an id that is not in the document | [A card of its own, with a note](#a-dependency-that-is-not-in-the-document) |
+| `ancestorOf`, `descendantOf`, `copiedTo`, `patchedBy`, `hasRequirement`, `other` | [Two cards without a line](#relationships-that-the-tree-does-not-read) |
 
 ## What is bundled
 
@@ -143,7 +144,7 @@ A dependency that is not in the product has a note, such as **only for the build
 
 ### Relationships that the tree does not read
 
-The tree does not read the other types, so the two packages stay apart, and no line joins them. Examples are `ancestorOf`, `descendantOf`, `copiedTo`, `expandsTo`, `patchedBy`, `hasSpecification`, `usesTool`, and `other`. The details of a package and the graph show these relationships.
+The tree does not read the other types, so the two packages stay apart, and no line joins them. Examples are `ancestorOf`, `descendantOf`, `copiedTo`, `expandsTo`, `patchedBy`, `hasSpecification`, `hasRequirement`, `usesTool` to something other than a package, and `other`. The details of a package and the graph show these relationships.
 
 ### Inputs of earlier Builds
 
@@ -178,11 +179,21 @@ flowchart LR
 
 To get the Build and the sources on the card, the producer of the SBOM has to give the Build the package as `hasOutput` too.
 
+### A dependency that is not in the document
+
+A relationship can lead to an id that no element of the document has. This happens if the other part of the product has an SBOM of its own, or if a tool left the element out. The tree then shows a card in place of the missing package, with the id as its name, a dotted border, and the note "not in this document".
+
+- The card counts as a dependency in the tree and in the column **Dependencies** of the Packages table. The graph draws the id beside the relationship.
+- The details list only what needs it, because nothing else is known.
+- A statement about a vulnerability in the id colors no card. The details of the package tree count it under **Vulnerabilities on no card**.
+- The card is not an element. **Export JSON-LD** and **Export HTML** write the document without it. In Edit mode, **Create a package with this id** adds a package with the id. From then on it is a normal card, which you can edit and save.
+- `NoneElement` and `NoAssertionElement` get no card. They say that there is no dependency, or that nobody knows.
+
 ### Elements without a card
 
 - **A file** is not a card. The details list the files of each package of the card.
 - **A recipe that nothing uses** is not shown, unless it is a root element. Its details say that it is on no card.
-- **An element outside of the document** has no card, because the document does not give its name or version. The tree does not show a dependency on it.
+- **An element outside of the document** has a card only if [something depends on it](#a-dependency-that-is-not-in-the-document).
 
 ## If a card looks wrong
 

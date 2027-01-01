@@ -34,11 +34,9 @@ impl Cards {
     ) -> String {
         let items = cards.iter().skip(from).take(count).map(|&card| {
             let Card { node, name } = &self.cards[card as usize];
-            let [version, purpose] = [Property::Version, Property::Purpose].map(|property| {
-                let text = tabs.text(tabs.node(*node).object(), property);
-                text.map_or(String::new(), |text| text.to_string())
-            });
-            let [name, version, purpose] = [name, &version, &purpose].map(|text| json_string(text));
+            let [version, purpose] = [Property::Version, Property::Purpose]
+                .map(|property| json_string(&text_of(tabs, *node, property)));
+            let (node, name) = (node_json(tabs, *node), json_string(name));
             let members = self.members_of(card);
             let sections = (0..).zip(SECTIONS).map(|(section, name)| {
                 let count = members.iter().filter(|member| member.section == section).count();
@@ -78,7 +76,10 @@ impl Cards {
                     .iter()
                     .any(|member| is_joined(member) && holds(&tabs.name_of(member.node)))
         });
-        found.map(|members| members[0].card).collect()
+        let found = found.map(|members| members[0].card);
+        let external = (0..).zip(&self.cards);
+        let external = external.filter(|(_, card)| !tabs.has_node(card.node) && holds(&card.name));
+        found.chain(external.map(|(card, _)| card)).collect()
     }
 
     pub fn card_with(&self, tabs: &Tabs, node: u32) -> Option<u32> {
@@ -102,43 +103,35 @@ impl Cards {
         place.checked_sub(self.again()).unwrap_or(place)
     }
 
-    /// The ways to all places that one leads to. Those in the product come first, and then those that need a step outside it, each with the nearest first. The second answer is the number of the first ones.
-    fn nearest_first(&self, start: u32) -> (Vec<Step>, usize) {
-        let [in_product, outside] = &self.down;
-        let mut seen = vec![false; in_product.len()];
+    /// The shortest ways to all places that one leads to, the nearest first. `downs` are parts of `Cards::down`.
+    fn nearest_first(&self, start: u32, downs: &[Vec<Vec<u32>>]) -> Vec<Step> {
+        let mut seen = vec![false; self.down[0].len()];
         seen[start as usize] = true;
         let mut found = vec![Step {
             place: start,
             before: 0,
         }];
-        let mut follow = |downs: &[&Vec<Vec<u32>>]| {
-            let mut at = 0;
-            while let Some(&Step { place, .. }) = found.get(at) {
-                for &place in downs.iter().flat_map(|down| &down[place as usize]) {
-                    if !std::mem::replace(&mut seen[place as usize], true) {
-                        found.push(Step { place, before: at });
-                    }
+        let mut at = 0;
+        while let Some(&Step { place, .. }) = found.get(at) {
+            for &place in downs.iter().flat_map(|down| &down[place as usize]) {
+                if !std::mem::replace(&mut seen[place as usize], true) {
+                    found.push(Step { place, before: at });
                 }
-                at += 1;
             }
-            at
-        };
-        let count = follow(&[in_product]);
-        follow(&[in_product, outside]);
-        (found, count)
+            at += 1;
+        }
+        found
     }
 
-    /// The places that one leads to in the product and those outside it, the nearest first, without itself. Each card is there once, in its first place.
+    /// The places that one leads to in the product, and those that it leads to only with a step outside it, the nearest first, without itself. Each card is there once, in its first place.
     fn places_from(&self, start: u32) -> [Vec<u32>; 2] {
         let mut seen = vec![false; self.card_of.len() + self.cards.len()];
         seen[start as usize] = true;
-        let (steps, count) = self.nearest_first(start);
-        let (in_product, outside) = steps.split_at(count);
-        [in_product, outside].map(|steps| {
-            let places = steps.iter().map(|step| self.first_place(step.place));
-            let places =
-                places.filter(|&place| !std::mem::replace(&mut seen[place as usize], true));
-            places.collect()
+        [&self.down[..1], &self.down].map(|downs| {
+            let steps = self.nearest_first(start, downs).into_iter();
+            let mut places = Vec::from_iter(steps.map(|step| self.first_place(step.place)));
+            places.retain(|&place| !std::mem::replace(&mut seen[place as usize], true));
+            places
         })
     }
 
@@ -172,10 +165,8 @@ impl Cards {
         let others =
             BTreeSet::from_iter(others.map(|(_, other, relationship)| (other, relationship)));
         for (other, relationship) in others {
-            let kinds = [Property::RelationshipType, Property::Scope].map(|property| {
-                let text = tabs.text(tabs.node(relationship).object(), property);
-                text.map_or(String::new(), |text| text.to_string())
-            });
+            let kinds = [Property::RelationshipType, Property::Scope]
+                .map(|property| text_of(tabs, relationship, property));
             found.entry(other).or_default().insert(kinds);
         }
         let ties = found.into_iter().map(|(other, kinds)| {
@@ -190,16 +181,15 @@ impl Cards {
         ties.sort_by_key(|&(is_outside, via, other, _)| (is_outside, via.is_some(), other));
         let ties = ties.into_iter().map(|(_, via, other, kinds)| {
             let Card { node, name } = &self.cards[other as usize];
-            let version = tabs.text(tabs.node(*node).object(), Property::Version);
-            let version = version.map_or(String::new(), |version| version.to_string());
-            let [name, version] = [name, &version].map(|text| json_string(text));
+            let version = json_string(&text_of(tabs, *node, Property::Version));
+            let (node, name) = (node_json(tabs, *node), json_string(name));
             let via = via.map_or("null".into(), |via| json_string(&tabs.name_of(via)));
             let kinds = kinds.iter().map(|kind| {
                 let [kind, scope] = kind.each_ref().map(|text| json_string(text));
                 format!(r#"{{"type":{kind},"scope":{scope}}}"#)
             });
             let kinds = kinds.collect::<Vec<_>>().join(",");
-            format!(r#"{{"node":{node},"name":{name},"version":{version},"via":{via},"kinds":[{kinds}]}}"#)
+            format!(r#"{{"card":{other},"node":{node},"name":{name},"version":{version},"via":{via},"kinds":[{kinds}]}}"#)
         });
         format!("[{}]", ties.collect::<Vec<_>>().join(","))
     }
@@ -302,13 +292,15 @@ impl Cards {
         format!("[{}]", found.collect::<Vec<String>>().join(","))
     }
 
-    /// The names on the shortest way from a card to another.
+    /// The names on the shortest way from a card to another, in the product if there is one.
     pub fn way_down(&self, tabs: &Tabs, from: u32, to: u32) -> String {
-        let (found, _) = self.nearest_first(from);
         let mut way = Vec::new();
-        let mut at = found
-            .iter()
-            .position(|step| self.first_place(step.place) == to);
+        let end = |found: &[Step]| found.iter().position(|it| self.first_place(it.place) == to);
+        let mut found = self.nearest_first(from, &self.down[..1]);
+        if end(&found).is_none() {
+            found = self.nearest_first(from, &self.down);
+        }
+        let mut at = end(&found);
         while let Some(step) = at {
             let Step { place, before } = found[step];
             let place = self.first_place(place);
@@ -329,6 +321,22 @@ impl Cards {
         });
         format!("[{}]", named.collect::<Vec<_>>().join(","))
     }
+}
+
+/// The text of a property, or an empty one.
+fn text_of(tabs: &Tabs, node: u32, property: Property) -> String {
+    let text = tabs
+        .has_node(node)
+        .then(|| tabs.text(tabs.node(node).object(), property));
+    text.flatten()
+        .map_or(String::new(), |text| text.to_string())
+}
+
+/// The number of a node, or null for one of `Links::external`.
+fn node_json(tabs: &Tabs, node: u32) -> String {
+    tabs.has_node(node)
+        .then_some(node)
+        .map_or("null".into(), |node| node.to_string())
 }
 
 /// The JSON of an `ImpactBelow`, or null. `flaws` have a severity, a place and a group, those of the nearest place first.

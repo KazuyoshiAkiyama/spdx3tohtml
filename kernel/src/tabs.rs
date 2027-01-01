@@ -101,11 +101,14 @@ pub struct CardNeeds {
     pub counts: Vec<u32>,
     /// The card of each node, or NONE. The numbers are not those of `Cards`.
     pub card_of: Vec<u32>,
-    /// As `Links::needs`.
-    pub needs: Vec<(u32, u32, u32)>,
-    /// A package and one in it, also one that the Build of a root takes in.
-    pub contents: Pairs,
+    /// What the tree has below each place of `card_or_node`, sorted.
+    pub steps: Vec<(u32, CardStep)>,
+    /// As `Links::files`.
+    pub files: Pairs,
 }
+
+/// A package, and one that it needs because of a relationship, or one that it contains. The Build of a root can take in the contents.
+pub type CardStep = (u32, u32, Option<u32>);
 
 /// What a reference names: a node, or an id that no node has.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -401,6 +404,10 @@ impl Tabs {
         self.document
             .node(NodeId::from(node))
             .expect("a row is of a node that is there")
+    }
+    /// Not for one of `Links::external`.
+    pub fn has_node(&self, node: u32) -> bool {
+        (node as usize) < self.node_end()
     }
     pub fn kind(&self, node: u32) -> &Kind {
         &self.kinds[self.kind_of[node as usize] as usize]

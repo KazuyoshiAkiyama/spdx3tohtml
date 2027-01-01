@@ -1,8 +1,12 @@
 //! What relationships join packages, Builds, recipes and sources.
 
+use crate::cells::string;
+use crate::ids::individual;
 use crate::pairs::{Pairs, joined_to, seconds, walk};
+use crate::seeded::Seeded;
 use crate::tabs::{End, Property, Tabs, distinct, nodes_of};
-use std::collections::BTreeSet;
+use spdx3_rs::TextId;
+use std::collections::{BTreeSet, HashMap};
 
 /// The types of the relationships by which an element depends on another one, whatever the two are.
 const DEPENDENCIES: [&str; 9] = [
@@ -87,6 +91,8 @@ pub struct Links {
     pub bases: Pairs,
     /// A package and one that contains it.
     pub holders: Pairs,
+    /// The ids without an element that something depends on. Here they have the numbers after those of the nodes.
+    pub external: Vec<TextId>,
 }
 
 impl Links {
@@ -94,9 +100,11 @@ impl Links {
         type Test<'a> = &'a dyn Fn(u32) -> bool;
         let any: Test = &|_| true;
         let build: Test = &|node| tabs.kind(node).is("build_Build");
-        let package: Test = &|node| is_package[node as usize];
+        // Whatever is not in the document counts as a package.
+        let package: Test = &|node| is_package.get(node as usize).is_none_or(|&is| is);
         let mut links = Links::default();
         let mut files = Files::default();
+        let mut external: HashMap<TextId, u32, Seeded> = HashMap::default();
         for relationship in tabs.nodes_where(|kind| kind.is_relationship) {
             let node = tabs.node(relationship);
             let Some(kind) = tabs.text(node.object(), Property::RelationshipType) else {
@@ -121,9 +129,21 @@ impl Links {
                 false => dependency_test(&kind),
             };
             if let Some(is_need) = test {
+                let mut outside = Pairs::new();
+                for end in distinct(ends.to().map(End::from)) {
+                    let End::Unknown(id) = end else { continue };
+                    if is_generation || individual(&string(tabs, id)).is_some() {
+                        continue;
+                    }
+                    let needing = distinct(nodes_of(ends.from().map(Into::into)));
+                    for from in needing.into_iter().filter(|&it| is_need(tabs, it, end)) {
+                        let next = (tabs.node_end() + external.len()) as u32;
+                        outside.push((from, *external.entry(id).or_insert(next)));
+                    }
+                }
                 let pairs = pairs_of(is_generation)
                     .filter(|&(from, to)| is_need(tabs, from, End::Node(to)));
-                for (from, to) in pairs {
+                for (from, to) in pairs.chain(outside) {
                     let need = (from, to, relationship);
                     if [from, to].iter().all(|&end| package(end) || build(end)) {
                         if !is_generation {
@@ -186,6 +206,8 @@ impl Links {
         }
         links.needs.sort_unstable();
         links.needs.dedup();
+        links.external = external.keys().copied().collect();
+        links.external.sort_unstable_by_key(|id| external[id]);
         links
     }
 
@@ -196,7 +218,7 @@ impl Links {
             .iter()
             .map(|&(file, maker, _)| (file, maker))
             .collect();
-        let is_package = |node: u32| is_package[node as usize];
+        let is_package = |node: u32| is_package.get(node as usize).is_none_or(|&is| is);
         let ends = files.links.iter().flat_map(|&(from, to, _)| [from, to]);
         let ends = ends.chain(makers.iter().map(|&(file, _)| file));
         let wanted = BTreeSet::from_iter(ends.filter(|&end| !is_package(end) && !is_build(end)));

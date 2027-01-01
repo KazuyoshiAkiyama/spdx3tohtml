@@ -3,8 +3,8 @@ import { wordsAsBytes, type Kernel } from './kernel.ts';
 import { needle, ranksOf, textsAt, weights } from './view.ts';
 
 export type Section = 'installed' | 'build' | 'sources' | 'distribution';
-// The packages that one maker produced. `card` is a number that only this version of the document has, and `node` is the element that stands for the card. `purpose` is its primaryPurpose, or '', and `sections` has the number of members of each one.
-export interface Card { card: number; node: number; name: string; version: string; purpose: string; sections: Record<Section, number>; children: number; isInferred: boolean }
+// The packages that one maker produced, or something that they depend on and that is not in the document. `card` is a number that only this version of the document has, and `node` is the element that stands for the card, or null if it is not in the document. Its name is its id then. `purpose` is its primaryPurpose, or '', and `sections` has the number of members of each one.
+export interface Card { card: number; node: number | null; name: string; version: string; purpose: string; sections: Record<Section, number>; children: number; isInferred: boolean }
 // `via` is the split package that alone causes the dependency, and `outsideFor` is what the card needs it for if that is not in the product.
 export type OutsideScope = 'build' | 'development' | 'test' | 'design';
 export interface Child extends Card { via: string | null; outsideFor: OutsideScope | null }
@@ -14,7 +14,7 @@ export interface CardList<T> { items: T[]; total: number }
 // Beside the numbers of cards, those of the recipes and the sources that are on no card.
 export interface CardFacts { cards: number; outside: number; idleRecipes: number; unusedSources: number }
 // Another card that a card depends on, or that depends on it, with the relationships between them. `scope` is '' for one without a scope, and `via` is as in `Child`.
-export interface Tie { node: number; name: string; version: string; via: string | null; kinds: { type: string; scope: string }[] }
+export interface Tie { card: number; node: number | null; name: string; version: string; via: string | null; kinds: { type: string; scope: string }[] }
 // `files` is a count, and 0 for an element that is not a package.
 export interface Member { node: number; isInferred: boolean; files: number }
 export interface PackageFile { node: number; name: string }

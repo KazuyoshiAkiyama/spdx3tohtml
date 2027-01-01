@@ -1,15 +1,33 @@
-import { elementId, endpoints, type SpdxDocument } from '../../src/model/document.ts';
+import { askGraph, type Kernel } from '../../src/kernel/index.ts';
+import { openText, runThrough } from '../../src/kernel/node.ts';
+import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from '../../src/model/document.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { relationshipsOf } from '../../src/model/links.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
 import { itemsOf, tableIndexOf } from './table-index.ts';
 
-// What is below an element in the package tree, for a document. The kernel gives it, and test/kernel-graph.test.ts compares it with the tree.
-export const belowIn = new WeakMap<SpdxDocument, (scope: number) => readonly number[]>();
+type Below = (scope: number) => readonly number[];
+const belowIn = new WeakMap<SpdxDocument, Below>();
+
+// What is below an element in the package tree comes from the kernel, and test/kernel-graph.test.ts compares it with the tree. `nodes` are the numbers of the elements in the kernel.
+export function takeBelowFrom(doc: SpdxDocument, side: Kernel, nodes: readonly number[]): Below {
+  const graph = graphOf(doc), places = new Map(nodes.map((node, at) => [node, at])), known = new Map<number, number[]>();
+  const below = (scope: number): readonly number[] => {
+    const found = known.get(scope) ?? runThrough(askGraph(side, { style: 'full', scope: nodes[scope]! })).elements.nodes.flatMap(({ data: { index } }) => {
+      const at = places.get(index);
+      return at === undefined || isRelationship(graph[at]!) ? [] : [at];
+    });
+    known.set(scope, found);
+    return found;
+  };
+  belowIn.set(doc, below);
+  return below;
+}
+const ownBelow = (doc: SpdxDocument): Below => takeBelowFrom(doc, openText(JSON.stringify(doc.root)), graphOf(doc).map((_, at) => at));
 
 export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<number> {
   const index = documentIndex(doc);
-  const members = new Set<number>([scope, ...itemsOf(tableIndexOf(doc).contents, scope), ...belowIn.get(doc)?.(scope) ?? []]);
+  const members = new Set<number>([scope, ...itemsOf(tableIndexOf(doc).contents, scope), ...(belowIn.get(doc) ?? ownBelow(doc))(scope)]);
   const obj = index.graph[scope];
   const id = obj ? elementId(obj) : undefined;
   if (id === undefined) return members;

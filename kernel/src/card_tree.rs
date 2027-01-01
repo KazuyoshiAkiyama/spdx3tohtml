@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 const MOST_REPEATED: usize = 4_000_000;
 
 pub struct Card {
-    /// The element that stands for it.
+    /// The element that stands for it, or one of `Links::external`.
     pub node: u32,
     pub name: String,
 }
@@ -163,9 +163,15 @@ impl Tree {
         let whole = links.whole.iter();
         let whole = whole.filter(|&&(from, to, _)| has_card(from) && has_card(to));
         let mut steps = [Pairs::new(), Pairs::new()];
-        for need in whole.chain(&links.in_files) {
-            let is_outside = outside_scope(tabs, need).is_some();
-            steps[usize::from(is_outside)].push(places(&(need.0, need.1)));
+        for &(from, to, relationship) in whole.chain(&links.in_files) {
+            // Those of a file are the needs of its packages.
+            let mut needing = joined_to(&links.owners, from);
+            if needing.is_empty() {
+                needing.push(from);
+            }
+            let is_outside = |&it: &u32| outside_scope(tabs, &(it, to, relationship)).is_some();
+            let is_outside = needing.iter().all(is_outside);
+            steps[usize::from(is_outside)].push(places(&(from, to)));
         }
         let holders = links.holders.iter();
         steps[0].extend(holders.map(|&(inner, holder)| (place(holder), place(inner))));
@@ -215,6 +221,10 @@ impl Tree {
         }
         causes.sort_unstable();
         causes.dedup();
+        let holders = links.holders.iter();
+        let holders =
+            holders.map(|&(inner, holder)| [holder, inner].map(|it| card_of[it as usize]));
+        let holders = BTreeSet::from_iter(holders);
         let edges = causes.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1));
         let edges = edges.map(|causes| {
             let (card, child, cause, _) = causes[0];
@@ -224,8 +234,9 @@ impl Tree {
                 && !tabs.kind(cause).is("build_Build")
                 && tabs.name_of(cause) != *name;
             let via = if is_split { cause } else { NONE };
-            // None comes first.
+            // What the card contains is in the product. None comes first.
             let scope = causes.iter().map(|it| it.3).min().flatten();
+            let scope = scope.filter(|_| !holders.contains(&[card, child]));
             ((card, child), (via, scope))
         });
         let mut edges = BTreeMap::from_iter(edges);

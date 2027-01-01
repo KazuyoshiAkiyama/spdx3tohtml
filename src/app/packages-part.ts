@@ -43,7 +43,7 @@ interface RowParts {
   toggle?: (() => void) | undefined;
 }
 
-export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<EditsPart, 'judge' | 'judgeChosenVulnerability' | 'lastJudged'>) {
+export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<EditsPart, 'judge' | 'judgeChosenVulnerability' | 'lastJudged' | 'createWithId'>) {
   const { side, edits, state, user, drawing } = page, owner = host.ownerDocument;
   const treeHost = el(owner, 'div', { className: 'cards', dataRole: 'cards' }), detailsHost = el(owner, 'div', { className: 'card-details', dataRole: 'card-details' });
   const impactHost = el(owner, 'div', { className: 'impacts', dataRole: 'impacts' }), treeSide = el(owner, 'div', { className: 'cards-side' });
@@ -71,7 +71,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
       : path === OUTSIDE ? outsideCards(side, from, STEP)
       : isSearch(path) ? searchCards(side, path.slice(1), from, STEP)
       : childrenOf(side, cardAt(path), from, STEP);
-    for (const { card, node } of list.items) nodeOfCard.set(card, node);
+    for (const { card, node } of list.items) if (node !== null) nodeOfCard.set(card, node);
     return list;
   }
   const longer = (path: string, { items }: List): List => {
@@ -97,13 +97,13 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
   }
 
   function leave(): void {
-    if (chosen) left.set(chosen.item.node, { shown: chosen.shown, files: chosen.files, top: detailsHost.scrollTop });
+    if (chosen && chosen.item.node !== null) left.set(chosen.item.node, { shown: chosen.shown, files: chosen.files, top: detailsHost.scrollTop });
     chosen = null;
   }
 
   function choose(path: string, item: Item): void {
     leave();
-    const { shown, files, top } = left.get(item.node) ?? { shown: { ...FIRST_SHOWN }, files: new Map(), top: 0 };
+    const { shown, files, top } = (item.node === null ? undefined : left.get(item.node)) ?? { shown: { ...FIRST_SHOWN }, files: new Map(), top: 0 };
     page.afterDrawing(() => { detailsHost.scrollTop = top; });
     shown.vulnerabilities = Math.max(shown.vulnerabilities, impacts.of(item.card).findIndex(({ group, node }) => group === editor.lastJudged().group && node === editor.lastJudged().node) + 1);
     chosen = { path, item, members: sectionsOf(side, item.card), ties: { needs: needsOf(side, item.card), neededBy: neededBy(side, item.card) }, reaching: impacts.onlyFromBelow(item.card), shown, files };
@@ -179,7 +179,10 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
       openSources();
     }
     const card = selected === null ? null : cardOf(side, selected);
-    if (card === null) leave();
+    // No selected element stands for a card outside the document.
+    if (card === null) {
+      if (selected !== null || chosen?.item.node !== null) leave();
+    }
     else if (chosen?.item.card !== card) {
       const [list, ...way] = kept?.split('/') ?? [];
       if (list !== undefined && Number(way.at(-1)) === card) openWay(list, way.map(Number));
@@ -253,11 +256,13 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     const canOpen = !isFound && !isBack && item.children > 0;
     const box = el(owner, 'span', { className: 'card' }), counts = SECTIONS.filter((section) => item.sections[section] > 0).map((section) => `${say(SECTION_LABEL[section])} ${item.sections[section]}`);
     if (item.isInferred) box.dataset['inferred'] = 'true';
+    if (item.node === null) box.dataset['external'] = 'true';
     box.append(el(owner, 'strong', { text: item.name }));
     for (const [className, content] of [['card-version', item.version], ['card-purpose', item.purpose], ['card-counts', counts.join(' ')]] as const) if (content !== '') box.append(el(owner, 'span', { className, text: content }));
     impacts.mark(item.card, box);
-    const notes = [isBack && say('cardBack', { name: item.name }), item.outsideFor && say(OUTSIDE_NOTE[item.outsideFor]), item.via && say('cardVia', { name: item.via }), item.inside && say('cardInside', { name: item.inside })].filter((note) => typeof note === 'string');
+    const notes = [item.node === null && say('cardExternal'), isBack && say('cardBack', { name: item.name }), item.outsideFor && say(OUTSIDE_NOTE[item.outsideFor]), item.via && say('cardVia', { name: item.via }), item.inside && say('cardInside', { name: item.inside })].filter((note) => typeof note === 'string');
     const act = user(() => {
+      if (isFound && item.node === null) return showExternal(item.card);
       if (isFound) {
         // The way to the card shows only without the search.
         state.change({ query: '' });
@@ -436,9 +441,19 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     page.afterDrawing(() => { if (chosen) rows.get(chosen.path)?.focus(); });
   });
 
-  function tieRow({ node, name, version, via, kinds }: Tie): HTMLElement {
-    const made = el(owner, 'li', { dataRole: 'card-tie' }), go = action(owner, 'card-tie-card', say('tieCard'), () => showCard(node), 'link');
-    const notes = [...kinds.map(({ type, scope }) => `${type} ${scope}`.trimEnd()), ...(via === null ? [] : [say('cardVia', { name: via })])];
+  function showExternal(card: number): void {
+    const way = pathTo(side, card);
+    state.asOneStep(() => {
+      state.change({ query: '' });
+      state.select(null);
+    });
+    openWay(listOf(way), way);
+    page.afterDrawing(() => { if (chosen) rows.get(chosen.path)?.focus(); });
+  }
+
+  function tieRow({ card, node, name, version, via, kinds }: Tie): HTMLElement {
+    const made = el(owner, 'li', { dataRole: 'card-tie' }), go = action(owner, 'card-tie-card', say('tieCard'), () => (node === null ? user(() => showExternal(card))() : showCard(node)), 'link');
+    const notes = [...kinds.map(({ type, scope }) => `${type} ${scope}`.trimEnd()), ...(via === null ? [] : [say('cardVia', { name: via })]), ...(node === null ? [say('cardExternal')] : [])];
     go.setAttribute('aria-label', `${say('tieCard')}: ${name}`);
     made.append(el(owner, 'span', { className: 'card-member-name', text: `${name} ${version}`.trimEnd() }), el(owner, 'span', { className: 'card-member-kind', text: notes.join(', ') }), go);
     return made;
@@ -475,7 +490,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     return [made];
   }
 
-  function addJudgment({ card, node, name }: Item): HTMLElement[] {
+  function addJudgment({ card, name }: Item, node: number): HTMLElement[] {
     const held = new Set(impacts.of(card).map(({ group }) => group)), groups = [...edits.given().groups.keys()], canAdd = (group: string): boolean => !held.has(group) && edits.canJudge(group, node);
     if (!canEdit() || !groups.some(canAdd)) return [];
     const made = action(owner, 'card-add-judgment', say('addJudgment'), drawing(() => editor.judgeChosenVulnerability(node, groups.filter(canAdd))));
@@ -483,7 +498,7 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     return [made];
   }
 
-  const reachingRow = ({ card, node, name }: Item) => ({ isOutside, flaw: { group, label, impact, key }, nearestWorst, others }: Reaching): HTMLElement => {
+  const reachingRow = ({ card, name }: Item, node: number) => ({ isOutside, flaw: { group, label, impact, key }, nearestWorst, others }: Reaching): HTMLElement => {
     const made = el(owner, 'li', { dataRole: 'card-reaching' }), what = el(owner, 'span', { className: 'card-member-name', text: `${label} ` }), way = wayDown(side, card, nearestWorst);
     const badge = el(owner, 'span', { className: 'impact', text: say(IMPACT_LABEL[impact]) }), go = action(owner, 'card-reaching-card', say('tieCard'), () => showCard(impacts.nodeOfSpreading(nearestWorst)), 'link');
     badge.dataset['impact'] = impact;
@@ -523,21 +538,32 @@ export function packagesPart(host: HTMLElement, page: PageContext, editor: Pick<
     return [made];
   }
 
+  function drawExternal({ name }: Item, ties: Record<'needs' | 'neededBy', Tie[]>): void {
+    const create = action(owner, 'card-create', say('cardCreate'), drawing(() => editor.createWithId(name)));
+    detailsHost.replaceChildren(
+      el(owner, 'h2', { text: name }),
+      el(owner, 'p', { dataRole: 'card-external', text: say('cardExternalHint') }),
+      ...part('neededBy', 'sectionNeededBy', ties.neededBy, tieRow),
+      ...(canEdit() ? [create] : []),
+    );
+  }
+
   function drawDetails(selected: number | null): void {
     if (!chosen) {
       const isEmpty = facts.cards === 0 && selected === null;
       return detailsHost.replaceChildren(...(isEmpty ? [] : [el(owner, 'p', { dataRole: 'card-none', text: selected === null ? say('cardChoose') : say('cardAbsent', { name: displayName(elementAt(side, selected)) }) })]));
     }
-    const { item, members, ties, reaching } = chosen, lists = sourceLists(members.sources), isChosen = ({ flaw }: Reaching): boolean => flaw.group === impacts.chosen(), heading = el(owner, 'h2', { text: item.name });
+    if (chosen.item.node === null) return drawExternal(chosen.item, chosen.ties);
+    const { item, item: { node }, members, ties, reaching } = chosen, lists = sourceLists(members.sources), isChosen = ({ flaw }: Reaching): boolean => flaw.group === impacts.chosen(), heading = el(owner, 'h2', { text: item.name });
     if (item.version !== '') heading.append(' ', el(owner, 'span', { className: 'card-version', text: item.version }));
     detailsHost.replaceChildren(
       heading,
-      packageFacts(owner, page.lang(), elementAt(side, item.node), cellsOf(side, item.node, edits.given()), showRow),
+      packageFacts(owner, page.lang(), elementAt(side, node), cellsOf(side, node, edits.given()), showRow),
       ...part('needs', 'sectionNeeds', ties.needs, tieRow),
       ...part('neededBy', 'sectionNeededBy', ties.neededBy, tieRow),
       ...part('vulnerabilities', 'tabVulnerabilities', vulnerabilities(item.card, members), vulnerabilityRow),
-      ...part('reaching', 'sectionReaching', [...reaching].sort((a, b) => Number(isChosen(b)) - Number(isChosen(a))), reachingRow(item)),
-      ...addJudgment(item),
+      ...part('reaching', 'sectionReaching', [...reaching].sort((a, b) => Number(isChosen(b)) - Number(isChosen(a))), reachingRow(item, node)),
+      ...addJudgment(item, node),
       ...part('installed', 'sectionInstalled', members.installed, memberRow('installed')),
       ...part('build', 'sectionBuild', members.build, memberRow('build')),
       ...part('sources', 'sectionSourceCode', lists.sources, memberRow('sources')),
