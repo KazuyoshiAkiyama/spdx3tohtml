@@ -34,6 +34,15 @@ const PARTLY_IN_SCOPE = JSON.stringify({
   ],
 });
 
+// One collection does not always free everything that nothing refers to.
+async function freed(held: WeakRef<object>): Promise<void> {
+  for (let tries = 0; tries < 10 && held.deref() !== undefined; tries++) {
+    await turn();
+    collect();
+  }
+  assert.ok(held.deref() === undefined, 'the cells are still there');
+}
+
 describe('the cells of the table rows', () => {
   it('of a relationship with ends outside the scope sit on the rows of their ends', () => {
     const doc = parseDocument(PARTLY_IN_SCOPE);
@@ -52,8 +61,7 @@ describe('the cells of the table rows', () => {
     const relationships = tabRows(doc, 'relationships', null);
     assert.equal(relationships.length, 1_001_000);
     assert.ok(relationships[0]?.cells());
-    collect();
-    assert.equal(held.deref(), undefined);
+    await freed(held);
     assert.equal(JSON.stringify(file.cells()), shown);
   });
 
@@ -65,8 +73,7 @@ describe('the cells of the table rows', () => {
     };
     const held = read();
     await turn();
-    collect();
-    assert.equal(held.deref(), undefined);
+    await freed(held);
   });
 
   it('of a diff tab are freed once the tabs read after it hold more than 1,000,000 rows', async () => {
@@ -79,8 +86,7 @@ describe('the cells of the table rows', () => {
     const held = new WeakRef(file.cells());
     await turn();
     assert.ok(tabRows(parseDocument(MANY_ROWS), 'relationships', null)[0]?.cells());
-    collect();
-    assert.equal(held.deref(), undefined);
+    await freed(held);
     assert.equal(JSON.stringify(file.cells()), shown);
   });
 
