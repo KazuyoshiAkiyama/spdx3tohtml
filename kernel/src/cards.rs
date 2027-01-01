@@ -2,7 +2,7 @@
 
 use crate::card_tree::{Card, Tree};
 use crate::collate::{Item, Weights, in_ascii, ranks};
-use crate::links::{Links, Need, has_purpose};
+use crate::links::{Links, Need, has_purpose, is_maker};
 use crate::pairs::{NONE, Pairs, joined_to, seconds};
 use crate::seeded::Seeded;
 use crate::tabs::{Property, Tabs, distinct};
@@ -121,11 +121,18 @@ impl Sets {
     }
 }
 
-/// Node -> its role if it is a package.
+/// The name of the recipe in that of a Build, as in `zlib:do_package`.
+fn recipe_name(tabs: &Tabs, build: u32) -> String {
+    let name = tabs.text(tabs.node(build).object(), Property::Name);
+    let name = name.map_or(String::new(), |name| name.to_string());
+    name.split(':').next().unwrap_or_default().to_string()
+}
+
+/// Node -> its role if it is a package, or a Build with a card of its own.
 struct Roles(Vec<Option<Role>>);
 
 impl Roles {
-    /// Also adds the guessed recipes to the links, and gives them.
+    /// Also adds the guessed recipes and Builds to the links, and gives them.
     fn new(tabs: &Tabs, links: &mut Links, packages: &[u32], roots: &[u32]) -> (Roles, Pairs) {
         let mut roles = Roles(vec![None; tabs.node_end()]);
         for &package in packages {
@@ -154,7 +161,7 @@ impl Roles {
         without_maker.retain(|&package| {
             joined_to(&links.recipes, package).is_empty() && links.builds(package).is_empty()
         });
-        let guesses = guess_recipes(tabs, without_maker, roles.nodes(Role::Idle));
+        let mut guesses = guess_recipes(tabs, without_maker, roles.nodes(Role::Idle));
         for &(_, recipe) in &guesses {
             roles.set(recipe, Role::Recipe);
         }
@@ -164,6 +171,7 @@ impl Roles {
             roles.set(root, Role::Main);
         }
         roles.give_places(tabs, links);
+        guesses.extend(roles.keep_makers(tabs, links));
         (roles, guesses)
     }
     /// Gives a card to each recipe and source that would be on none, except the sources that only the Builds of idle recipes use. Such a Build has no output, and nothing else tells whose it is.
@@ -215,6 +223,53 @@ impl Roles {
                 }
             }
         }
+    }
+    /// Gives a card to the recipes and Builds without a package that those of the cards need. Gives the pairs of such a recipe and a Build that only the name joins to it.
+    fn keep_makers(&mut self, tabs: &Tabs, links: &mut Links) -> Pairs {
+        let mut open = self.nodes(Role::Main);
+        for package in open.clone() {
+            open.extend(joined_to(&links.recipes, package));
+            open.extend(links.builds(package));
+        }
+        let mut has_card = vec![false; self.0.len()];
+        for &node in &open {
+            has_card[node as usize] = true;
+        }
+        let mut recipes: HashMap<String, Vec<u32>, Seeded> = HashMap::default();
+        for recipe in self.nodes(Role::Idle) {
+            let name = tabs.text(tabs.node(recipe).object(), Property::Name);
+            let of_name = name.map(|name| recipes.entry(name.to_string()).or_default());
+            of_name.into_iter().for_each(|of_name| of_name.push(recipe));
+        }
+        // A Build and the only recipe with its name.
+        let mut guesses = Pairs::new();
+        for build in distinct(links.dependencies().flat_map(|(from, to)| [from, to])) {
+            if tabs.kind(build).is("build_Build")
+                && !has_card[build as usize]
+                && let Some(&[recipe]) = recipes.get(&recipe_name(tabs, build)).map(|it| &it[..])
+            {
+                guesses.push((build, recipe));
+            }
+        }
+        guesses.sort_unstable();
+        let builds = Pairs::from_iter(guesses.iter().map(|&(build, recipe)| (recipe, build)));
+        links.outputs.extend(&builds);
+        links.outputs.sort_unstable();
+        let mut needs: Pairs = links.dependencies().collect();
+        needs.dedup();
+        while let Some(node) = open.pop() {
+            for needed in seconds(&needs, node) {
+                let maker = seconds(&guesses, needed).next().unwrap_or(needed);
+                let role = &mut self.0[maker as usize];
+                if !has_card[maker as usize] && matches!(role, None | Some(Role::Idle)) {
+                    *role = Some(Role::Main);
+                    has_card[maker as usize] = true;
+                    open.push(maker);
+                    open.extend(links.builds(maker));
+                }
+            }
+        }
+        builds
     }
     /// Nothing for a node that is no package.
     fn set(&mut self, node: u32, role: Role) {
@@ -331,14 +386,13 @@ fn gather<'a>(
         for (section, nodes) in (0..).zip(joined) {
             for node in distinct(nodes.into_iter()) {
                 let label = tabs.node_label(node).map(|label| label.to_str());
-                let label = label.unwrap_or_default();
+                let mut label = label.unwrap_or_default();
                 let is_build = section == BUILD && roles.0[node as usize].is_none();
                 // Without a name it is empty.
-                let of_recipe = is_build.then(|| {
-                    let name = tabs.text(tabs.node(node).object(), Property::Name);
-                    let name = name.map_or(String::new(), |name| name.to_string());
-                    name.split(':').next().unwrap_or_default().to_string()
-                });
+                let of_recipe = is_build.then(|| recipe_name(tabs, node));
+                if section == INSTALLED && tabs.kind(node).is("build_Build") {
+                    label = Cow::from(recipe_name(tabs, node));
+                }
                 members.push(Member {
                     card,
                     section,
@@ -417,11 +471,15 @@ impl Cards {
             }
         }
         for member in &mut members {
+            if member.section == INSTALLED && is_maker(tabs, member.node) {
+                member.section = BUILD;
+            }
             if member.section != BUILD {
                 continue;
             }
             let card = &mut card_of[member.node as usize];
-            if *card == NONE && makers.contains(&member.node) {
+            let has_needs = makers.contains(&member.node) || is_maker(tabs, member.node);
+            if *card == NONE && has_needs {
                 *card = member.card;
             }
             if has_purpose(tabs, member.node, "source") {

@@ -76,11 +76,13 @@ extern "C" fn outside_cards(from: usize, count: usize) {
 #[unsafe(no_mangle)]
 extern "C" fn child_cards(card: u32, from: usize, count: usize) {
     answer(|cards, tabs| {
-        let children = joined_to(&cards.tree.children, card);
+        let mut children = joined_to(&cards.tree.children, card);
+        children.sort_by_key(|&child| cards.tree.is_for_build(card, child));
         cards.list(tabs, &children, [from, count], &|child| {
             let via = cards.tree.via(card, child);
             let via = via.map_or("null".into(), |via| json_string(&tabs.name_of(via)));
-            format!(r#","via":{via}"#)
+            let for_build = cards.tree.is_for_build(card, child);
+            format!(r#","via":{via},"forBuild":{for_build}"#)
         })
     })
 }

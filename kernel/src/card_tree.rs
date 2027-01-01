@@ -1,10 +1,10 @@
 //! The tree of the cards of packages.
 
-use crate::links::Links;
+use crate::links::{Links, is_for_build};
 use crate::pairs::{NONE, Pairs, joined_to, walk};
 use crate::tabs::{Fact, Tabs, nodes_of};
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How many steps the search for the contents of the roots can take more than once.
 const MOST_REPEATED: usize = 4_000_000;
@@ -20,6 +20,8 @@ pub struct Tree {
     pub children: Pairs,
     /// For each of `children` the package that alone causes the dependency, if its card has another name, or NONE.
     via: Vec<u32>,
+    /// For each of `children`: is the dependency only for the build?
+    for_build: Vec<bool>,
     pub roots: Vec<u32>,
     /// The card above each one on the shortest way from a root, the card itself for a root, or NONE outside the tree.
     pub above: Vec<u32>,
@@ -47,7 +49,7 @@ struct Roots<'a> {
     in_cards: &'a Pairs,
     /// The roots that generate a package.
     makers: BTreeSet<u32>,
-    /// A card and one that it depends on, sorted.
+    /// A card and one that it depends on not only for the build, sorted.
     children: &'a Pairs,
 }
 
@@ -200,30 +202,33 @@ impl Tree {
         cards: &[Card],
         card_of: &[u32],
     ) -> Tree {
-        // Two cards and a package of the first one that causes the dependency.
+        // Two cards, a package of the first one that causes the dependency, and whether it is only for the build.
         let mut causes = Vec::new();
-        for (from, to) in links.dependencies() {
-            let [a, b] = [from, to].map(|node| card_of[node as usize]);
+        for need in &links.needs {
+            let [a, b] = [need.0, need.1].map(|node| card_of[node as usize]);
             if a != NONE && b != NONE && a != b {
-                causes.push((a, b, from));
+                causes.push((a, b, need.0, is_for_build(tabs, need)));
             }
         }
         causes.sort_unstable();
         causes.dedup();
-        let mut edges = Vec::new();
+        // `via` and `for_build` of each two cards.
+        let mut edges = BTreeMap::new();
         for causes in causes.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
-            let (card, child, cause) = causes[0];
+            let (card, child, cause, _) = causes[0];
             let Card { node, name } = &cards[card as usize];
-            let is_alone = causes.len() == 1 && cause != *node && tabs.name_of(cause) != *name;
-            edges.push((card, child, if is_alone { cause } else { NONE }));
+            let is_split = causes.iter().all(|it| it.2 == cause)
+                && cause != *node
+                && !tabs.kind(cause).is("build_Build")
+                && tabs.name_of(cause) != *name;
+            let via = if is_split { cause } else { NONE };
+            edges.insert((card, child), (via, causes.iter().all(|it| it.3)));
         }
-        let mut children: Pairs = edges
-            .iter()
-            .map(|&(card, child, _)| (card, child))
-            .collect();
+        let in_use = edges.iter().filter(|(_, (_, for_build))| !for_build);
+        let needed = Pairs::from_iter(in_use.map(|(&pair, _)| pair));
 
         let mut is_child = vec![false; cards.len()];
-        for &(_, child) in &children {
+        for &(_, child) in &needed {
             is_child[child as usize] = true;
         }
 
@@ -240,16 +245,11 @@ impl Tree {
             card_of,
             in_cards: &in_cards,
             makers,
-            children: &children,
+            children: &needed,
         };
         let contents = roots.contents(&is_child).unwrap_or_else(|| roots.steps());
-        edges.extend(contents.iter().map(|&(card, child)| (card, child, NONE)));
-        edges.sort_unstable();
-        edges.dedup();
-        children = edges
-            .iter()
-            .map(|&(card, child, _)| (card, child))
-            .collect();
+        edges.extend(contents.iter().map(|&pair| (pair, (NONE, false))));
+        let children = Pairs::from_iter(edges.keys().copied());
 
         if tops_of_roots.is_empty() {
             tops_of_roots.extend(0..cards.len() as u32);
@@ -271,7 +271,8 @@ impl Tree {
         }
         Tree {
             children,
-            via: edges.into_iter().map(|(.., via)| via).collect(),
+            via: edges.values().map(|&(via, _)| via).collect(),
+            for_build: edges.values().map(|&(_, for_build)| for_build).collect(),
             roots,
             above,
             contents,
@@ -281,6 +282,11 @@ impl Tree {
     pub fn via(&self, card: u32, child: u32) -> Option<u32> {
         let at = self.children.binary_search(&(card, child)).ok()?;
         Some(self.via[at]).filter(|&via| via != NONE)
+    }
+
+    pub fn is_for_build(&self, card: u32, child: u32) -> bool {
+        let at = self.children.binary_search(&(card, child));
+        at.is_ok_and(|at| self.for_build[at])
     }
 
     pub fn outside(&self) -> Vec<u32> {

@@ -147,7 +147,7 @@ impl Cards {
         path
     }
 
-    /// The JSON of the `Tie`s of a card: those that it depends on with `LinkKey::From`, or those that depend on it with `LinkKey::To`. Those that only one split package causes come last.
+    /// The JSON of the `Tie`s of a card: those that it depends on with `LinkKey::From`, or those that depend on it with `LinkKey::To`. Those only for the build come last, and before them those that only one split package causes.
     pub fn ties(&self, tabs: &Tabs, card: u32, own_end: LinkKey) -> String {
         // The other cards, each with the types and the scopes of the relationships.
         let mut found: BTreeMap<u32, BTreeSet<[String; 2]>> = BTreeMap::new();
@@ -170,15 +170,16 @@ impl Cards {
             found.entry(other).or_default().insert(kinds);
         }
         let ties = found.into_iter().map(|(other, kinds)| {
-            let via = match own_end {
-                LinkKey::From => self.tree.via(card, other),
-                _ => self.tree.via(other, card),
+            let (above, below) = match own_end {
+                LinkKey::From => (card, other),
+                _ => (other, card),
             };
-            (via, other, kinds)
+            let for_build = self.tree.is_for_build(above, below);
+            (for_build, self.tree.via(above, below), other, kinds)
         });
         let mut ties: Vec<_> = ties.collect();
-        ties.sort_by_key(|&(via, other, _)| (via.is_some(), other));
-        let ties = ties.into_iter().map(|(via, other, kinds)| {
+        ties.sort_by_key(|&(for_build, via, other, _)| (for_build, via.is_some(), other));
+        let ties = ties.into_iter().map(|(_, via, other, kinds)| {
             let Card { node, name } = &self.cards[other as usize];
             let version = tabs.text(tabs.node(*node).object(), Property::Version);
             let version = version.map_or(String::new(), |version| version.to_string());

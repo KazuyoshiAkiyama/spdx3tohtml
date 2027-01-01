@@ -47,9 +47,9 @@ pub struct Links {
     pub inputs: Pairs,
     /// A package and what it was packaged from.
     pub packaged: Pairs,
-    /// What packages need, also through their files.
+    /// What packages need, also through their files, and what Builds need of other Builds.
     pub needs: Vec<Need>,
-    /// A package and one that it depends on as a whole.
+    /// A package or a Build and one that it depends on as a whole.
     pub whole: Pairs,
     /// An element and one that it depends on, if one of them is no package. What generates a file is in `owners`.
     pub in_files: Pairs,
@@ -89,16 +89,16 @@ impl Links {
             let is_generation = kind == "generates";
             if is_generation || DEPENDENCIES.contains(&&*kind) {
                 for (from, to) in pairs_of(is_generation) {
-                    match (package(from), package(to)) {
-                        (true, true) if is_generation => {}
-                        (true, true) => {
+                    let need = (from, to, relationship);
+                    if [package, build].iter().any(|is| is(from) && is(to)) {
+                        if !is_generation {
                             links.whole.push((from, to));
-                            links.needs.push((from, to, relationship));
+                            links.needs.push(need);
                         }
-                        (false, true) if is_generation => {
-                            files.generated.push((from, to, relationship));
-                        }
-                        _ => files.links.push((from, to, relationship)),
+                    } else if is_generation && package(to) {
+                        files.generated.push(need);
+                    } else {
+                        files.links.push(need);
                     }
                 }
             }
@@ -266,6 +266,19 @@ impl Links {
     pub fn is_product(&self, tabs: &Tabs, input: u32) -> bool {
         seconds(&self.outputs, input).next().is_some() || has_purpose(tabs, input, "install")
     }
+}
+
+/// Is a need only for the production of what needs it? Without a scope, that of a Build or a recipe is.
+pub fn is_for_build(tabs: &Tabs, &(from, _, relationship): &Need) -> bool {
+    match tabs.text(tabs.node(relationship).object(), Property::Scope) {
+        Some(scope) => scope == "build",
+        None => is_maker(tabs, from),
+    }
+}
+
+/// Is it a Build or a recipe?
+pub fn is_maker(tabs: &Tabs, node: u32) -> bool {
+    tabs.kind(node).is("build_Build") || has_purpose(tabs, node, "specification")
 }
 
 pub fn has_purpose(tabs: &Tabs, node: u32, purpose: &str) -> bool {

@@ -76,7 +76,7 @@ describe('what one maker produced is one card', () => {
 
 describe('the sources of a card', () => {
   it('are the inputs of its Build, one step far', () => {
-    const doc = opened(installs('app'), packages('tar', 'patch', 'far'), file('fix'), build('b'), build('before'), joins('b', 'hasOutput', 'app'), joins('b', 'hasInput', 'tar', 'fix'), joins('patch', 'packagedBy', 'app'), joins('before', 'hasInput', 'far'), joins('b', 'dependsOn', 'before'));
+    const doc = opened(installs('app'), packages('tar', 'patch', 'far'), file('fix'), build('b'), build('before'), joins('b', 'hasOutput', 'app'), joins('b', 'hasInput', 'tar', 'fix'), joins('patch', 'packagedBy', 'app'), joins('before', 'hasInput', 'far'));
     assert.deepEqual(doc.cards(), ['app']);
     assert.deepEqual(doc.parts('app')['sources'], ['fix', 'patch', 'tar']);
     assert.equal(doc.with('far'), null);
@@ -105,7 +105,7 @@ describe('the sources of a card', () => {
 
 describe('what has no card', () => {
   it('counts the recipes that generate nothing', () => {
-    const doc = opened(recipe('used'), recipe('idle-native'), installs('a'), joins('used', 'generates', 'a'), joins('used', 'dependsOn', 'idle-native'));
+    const doc = opened(recipe('used'), recipe('idle-native'), installs('a'), joins('used', 'generates', 'a'));
     assert.deepEqual(cardFacts(doc.kernel), { cards: 1, outside: 0, idleRecipes: 1, unusedSources: 0 });
     assert.equal(doc.with('idle-native'), null);
     assert.equal(doc.with('used'), 'a');
@@ -222,7 +222,7 @@ describe('a package that a package with a card depends on', () => {
     }
   });
 
-  it('has none if only a recipe depends on it', () => {
+  it('has none if only a recipe depends on it and it generates a package', () => {
     both([recipe('r1'), recipe('r2'), ...installs('a', 'b'), joins('r1', 'generates', 'a'), joins('r2', 'generates', 'b'), joins('r1', 'dependsOn', 'r2')], (doc) => {
       assert.deepEqual([doc.cards(), doc.with('r2')], [['a', 'b'], 'b']);
     });
@@ -346,9 +346,9 @@ describe('the tree', () => {
     assert.deepEqual(outsideCards(doc.kernel, 0, ALL).items.map(({ name, inside }) => [name, inside]), [['do', null]]);
   });
 
-  it('follows each type of dependency, but not that of recipes and Builds', () => {
+  it('follows each type of dependency', () => {
     const types = ['dependsOn', 'DEPENDS_ON', 'hasPrerequisite', 'hasStaticLink', 'hasDynamicLink', 'hasOptionalDependency', 'hasProvidedDependency', 'hasOptionalComponent', 'hasRequirement'];
-    const doc = opened(root('a'), packages('a', 'z', ...types), types.map((type) => joins('a', type, type)), joins('a', 'hasTest', 'z'), recipe('ra'), recipe('rz'), joins('ra', 'generates', 'a'), joins('rz', 'generates', 'z'), joins('ra', 'dependsOn', 'rz'));
+    const doc = opened(root('a'), packages('a', 'z', ...types), types.map((type) => joins('a', type, type)), joins('a', 'hasTest', 'z'));
     assert.deepEqual(doc.below('a').sort(), [...types].sort());
   });
 
@@ -515,6 +515,46 @@ describe('the files of packages', () => {
   });
 });
 
+describe('what recipes and Builds depend on', () => {
+  const scoped = (from: string, scope: string, ...to: string[]): Item => ({ ...joins(from, 'dependsOn', ...to), type: 'LifecycleScopedRelationship', scope });
+  const notes = (doc: ReturnType<typeof opened>, name: string) => childrenOf(doc.kernel, doc.card(name).card, 0, ALL).items.map(({ name, via, forBuild }) => [name, via, forBuild]);
+  const image = [root('image'), ...packages('image', 'lib'), ...installs('app'), joins('image', 'contains', 'app', 'lib')];
+
+  it('is below the cards of what they make, and says that it is for the build', () => {
+    const byRecipe = opened(image, recipe('app-r'), recipe('lib-r'), joins('app-r', 'generates', 'app'), joins('lib-r', 'generates', 'lib'), joins('app-r', 'dependsOn', 'lib-r'));
+    const byBuild = opened(image, build('app:do'), build('lib:do'), joins('app:do', 'hasOutput', 'app'), joins('lib:do', 'hasOutput', 'lib'), joins('app:do', 'dependsOn', 'lib:do'));
+    assert.deepEqual([byRecipe.cards(), notes(byRecipe, 'app'), notes(byBuild, 'app')], [['app', 'image', 'lib'], [['lib', 'app-r', true]], [['lib', null, true]]]);
+  });
+
+  it('leaves each package that the image contains directly below the image', () => {
+    const doc = opened(image, build('app:do'), build('lib:do'), joins('app:do', 'hasOutput', 'app'), joins('lib:do', 'hasOutput', 'lib'), scoped('app:do', 'build', 'lib:do'));
+    assert.deepEqual([notes(doc, 'image'), notes(doc, 'app')], [[['app', null, false], ['lib', null, false]], [['lib', null, true]]]);
+    const both = opened(image, build('app:do'), build('lib:do'), joins('app:do', 'hasOutput', 'app'), joins('lib:do', 'hasOutput', 'lib'), scoped('app:do', 'build', 'lib:do'), scoped('app', 'runtime', 'lib'));
+    assert.deepEqual([notes(both, 'image'), notes(both, 'app')], [[['app', null, false]], [['lib', null, false]]]);
+  });
+
+  it('has a card also without a package: its recipe, with the Build of that name, or else the Build', () => {
+    const tools = [...image, build('app:do'), build('m4-native:do'), build('gcc-cross:do'), build('unused:do'), file('m4.tar'), joins('app:do', 'hasOutput', 'app'), scoped('app:do', 'build', 'm4-native:do'), scoped('m4-native:do', 'build', 'gcc-cross:do'), joins('m4-native:do', 'hasInput', 'm4.tar')];
+    const bare = opened(...tools);
+    assert.deepEqual([bare.cards(), bare.below('app'), bare.below('m4-native'), bare.outside()], [['app', 'gcc-cross', 'image', 'lib', 'm4-native'], ['m4-native'], ['gcc-cross'], []]);
+    assert.deepEqual([bare.parts('gcc-cross'), bare.with('m4-native:do')], [{ installed: [], build: ['gcc-cross:do'], sources: [], distribution: [] }, 'm4-native:do']);
+    const named = opened(...tools, recipe('m4-native', { software_packageVersion: '1.4' }), recipe('app-recipe'), joins('app-recipe', 'generates', 'app'), scoped('app-recipe', 'build', 'm4-native'));
+    assert.deepEqual([named.cards(), named.card('m4-native').version, named.below('m4-native')], [bare.cards(), '1.4', ['gcc-cross']]);
+    assert.deepEqual([named.parts('m4-native')['build'], named.parts('m4-native')['sources'], cardFacts(named.kernel).idleRecipes], [['m4-native', 'm4-native:do?'], ['m4.tar'], 0]);
+  });
+
+  it('joins no Build to one of two recipes with its name', () => {
+    const doc = opened(image, build('app:do'), build('m4:do'), joins('app:do', 'hasOutput', 'app'), joins('app:do', 'dependsOn', 'm4:do'), recipe('r1', { name: 'm4' }), recipe('r2', { name: 'm4' }));
+    assert.deepEqual([doc.with('m4:do'), cardFacts(doc.kernel).idleRecipes], ['m4:do', 2]);
+  });
+
+  it('comes after the other dependencies, and carries the impact of a vulnerability', () => {
+    const doc = opened(root('app'), installs('app'), packages('zlib'), build('app:do'), build('bison:do'), joins('app:do', 'hasOutput', 'app'), joins('app', 'dependsOn', 'zlib'), scoped('app:do', 'build', 'bison:do'));
+    assert.deepEqual([doc.below('app'), needsOf(doc.kernel, doc.card('app').card).map(({ name, kinds }) => [name, kinds[0]!.scope])], [['zlib', 'bison'], [['zlib', ''], ['bison', 'build']]]);
+    assert.deepEqual(cardsNamed(doc.kernel, cardsAbove(doc.kernel, [doc.card('bison').card])).map(({ name }) => name), ['app', 'bison']);
+  });
+});
+
 describe('two variants of one package', () => {
   it('are one card, with what each of them needs and is needed by', () => {
     const doc = opened(root('app'), packages('app', 'x', 'y'), [packaged('upstream', undefined, { name: 'ring', software_packageVersion: '0.17.2' }), packaged('source', undefined, { name: 'ring' })], joins('upstream', 'hasVariant', 'source'), joins('app', 'dependsOn', 'source'), joins('upstream', 'dependsOn', 'x'), joins('source', 'dependsOn', 'y'));
@@ -595,8 +635,8 @@ describe('what a card depends on, and what needs it', () => {
     assert.ok(performance.now() - start < 3000);
   });
 
-  it('leave out what is no dependency, and what a recipe depends on', () => {
-    const doc = opened(recipe('r'), recipe('other'), packages('a', 'inner'), joins('r', 'generates', 'a'), joins('r', 'dependsOn', 'other'), joins('a', 'contains', 'inner'));
+  it('leave out what is no dependency', () => {
+    const doc = opened(packages('a', 'inner'), joins('a', 'contains', 'inner'));
     assert.deepEqual(needsOf(doc.kernel, doc.card('a').card), []);
     assert.deepEqual(neededBy(doc.kernel, doc.card('inner').card), []);
   });
