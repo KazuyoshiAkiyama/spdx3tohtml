@@ -82,7 +82,7 @@ jobs:
 
   # The new packages run here for the first time, so this job has no secret and no right to write.
   test:
-    needs: plan
+    needs: [plan, rescan]
     if: needs.plan.outputs.updates == 'true' && !inputs.unfixable
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -146,7 +146,7 @@ jobs:
             test/golden/examples.sha256
           if-no-files-found: error
 
-  # The scan of the plan read each lock file while it changed. This one reads the files that main gets.
+  # The scan of the plan read each lock file while it changed. This one reads the files that main gets, before a new package runs and could replace them.
   rescan:
     needs: plan
     if: needs.plan.outputs.updates == 'true'
