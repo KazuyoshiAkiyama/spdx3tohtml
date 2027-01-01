@@ -2,8 +2,8 @@
 
 use crate::card_tree::{Card, Tree};
 use crate::collate::{Item, Weights, in_ascii, ranks};
-use crate::graph::NONE;
 use crate::links::{Links, has_purpose};
+use crate::pairs::NONE;
 use crate::pairs::{Pairs, joined_to, seconds};
 use crate::seeded::Seeded;
 use crate::tabs::{Property, Tabs, distinct};

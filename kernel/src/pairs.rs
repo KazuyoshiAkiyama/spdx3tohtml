@@ -1,5 +1,8 @@
 //! Sorted pairs of numbers, which join a first one to several second ones.
 
+/// In the place of a node or a card, if there is none.
+pub const NONE: u32 = u32::MAX;
+
 /// Pairs of nodes or of cards, sorted.
 pub type Pairs = Vec<(u32, u32)>;
 

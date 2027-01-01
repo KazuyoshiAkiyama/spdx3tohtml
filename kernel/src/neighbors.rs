@@ -1,8 +1,9 @@
 //! An element and up to 50 nodes at each side of it: neighborGraph of test/today/neighbor-graph.ts.
 
-use crate::graph::{Edge, Graph, NONE};
+use crate::graph::{Edge, Graph};
 use crate::ids::{nodes_with, references, referrers};
 use crate::labels::{CREATION_INFO, Labels};
+use crate::pairs::NONE;
 use crate::tabs::{Property, Tabs, distinct};
 use spdx3_rs::LinkKey;
 use std::mem::replace;

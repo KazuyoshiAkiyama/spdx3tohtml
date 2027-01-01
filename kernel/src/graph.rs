@@ -2,11 +2,10 @@
 //! A node has a key: the number of an element, or one from `Tabs::node_end` on for an `Outside`.
 
 use crate::labels::Labels;
+use crate::pairs::NONE;
 use crate::tabs::{End, Tabs};
 use spdx3_rs::{LinkKey, TextId};
 use std::rc::Rc;
-
-pub const NONE: u32 = u32::MAX;
 
 /// The order of the first node without an element.
 pub const OUTSIDE_ORDER: u32 = 1_000_000;

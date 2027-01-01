@@ -1,9 +1,9 @@
 //! The tree of the cards of packages, and the questions about the cards.
 
-use crate::graph::NONE;
 use crate::links::Links;
-use crate::packages::nodes_of;
+use crate::pairs::NONE;
 use crate::pairs::{Pairs, joined_to};
+use crate::tabs::nodes_of;
 use crate::tabs::{Fact, Tabs};
 use std::cell::Cell;
 use std::collections::BTreeSet;

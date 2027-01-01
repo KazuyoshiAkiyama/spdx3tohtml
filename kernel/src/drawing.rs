@@ -2,9 +2,10 @@
 
 use crate::argument::Argument;
 use crate::depth::{Depth, Limit, Limited};
-use crate::graph::{Graph, NONE, OUTSIDE_ORDER, Outside};
+use crate::graph::{Graph, OUTSIDE_ORDER, Outside};
 use crate::ids::individual;
 use crate::labels::Labels;
+use crate::pairs::NONE;
 use crate::spelling::Spellings;
 use crate::tabs::{Property, Tabs};
 use crate::whole::Whole;

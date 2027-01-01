@@ -1,8 +1,8 @@
 //! The parts of the document that TypeScript reads: that of the findings about vulnerabilities, and that of the tab Document.
 
 use crate::ids::{id_of, nodes_with};
-use crate::packages::nodes_of;
 use crate::state::with;
+use crate::tabs::nodes_of;
 use crate::tabs::{PACKAGES, Property, Tabs};
 use spdx3_rs::{Target, json_string};
 use std::fmt::Write;

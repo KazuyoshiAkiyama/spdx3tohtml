@@ -2,12 +2,13 @@
 
 use crate::card_tree::{Card, label};
 use crate::cards::{Cards, INSTALLED, Member, SECTIONS};
-use crate::graph::NONE;
 use crate::ids::referrers;
 use crate::links::DEPENDENCIES;
-use crate::packages::{Seen, nodes_of};
+use crate::packages::Seen;
+use crate::pairs::NONE;
 use crate::pairs::joined_to;
 use crate::spelling::Spellings;
+use crate::tabs::nodes_of;
 use crate::tabs::{End, Property, Tabs};
 use spdx3_rs::{LinkKey, json_string};
 use std::collections::{BTreeMap, BTreeSet};

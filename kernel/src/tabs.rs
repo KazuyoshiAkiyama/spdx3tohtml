@@ -107,6 +107,13 @@ pub enum End {
     Unknown(TextId),
 }
 
+pub fn nodes_of(ends: impl IntoIterator<Item = End>) -> impl Iterator<Item = u32> {
+    ends.into_iter().filter_map(|end| match end {
+        End::Node(node) => Some(node),
+        End::Unknown(_) => None,
+    })
+}
+
 impl From<Target<'_>> for End {
     fn from(target: Target) -> End {
         match target {

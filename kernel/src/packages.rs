@@ -2,6 +2,7 @@
 
 use crate::contents::Contents;
 use crate::pairs::seconds;
+use crate::tabs::nodes_of;
 use crate::tabs::*;
 
 /// The nodes that a walk has met. Each walk leaves it empty.
@@ -80,13 +81,6 @@ impl Contents {
         contents.more_owners.sort_unstable();
         contents
     }
-}
-
-pub fn nodes_of(ends: impl IntoIterator<Item = End>) -> impl Iterator<Item = u32> {
-    ends.into_iter().filter_map(|end| match end {
-        End::Node(node) => Some(node),
-        End::Unknown(_) => None,
-    })
 }
 
 impl Tabs {
