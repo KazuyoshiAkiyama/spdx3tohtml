@@ -24,7 +24,7 @@ const page = (argv: string[]): Promise<Outcome> => runInProcess([...argv, '-o', 
 const cli = (argv: string[], options: { cwd?: string; input?: string; env?: NodeJS.ProcessEnv } = {}): SpawnSyncReturns<string> => spawnSync(process.execPath, [CLI, ...argv], { encoding: 'utf8', input: '', maxBuffer: 1 << 26, timeout: COMMAND_TIMEOUT_MS, ...options });
 
 describe('the options that change the page', () => {
-  it('write the same page without an option as with its default from docs/cli.md', async () => {
+  it('write the same page without an option as with its default from docs/command/cli.md', async () => {
     const bare = await page([]);
     const spelled = await page(['--edit', 'on', '--view', 'both', '--lang', 'en', '--theme', 'default']);
     assert.equal(bare.code, 0);

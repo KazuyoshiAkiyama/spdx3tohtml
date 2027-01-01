@@ -18,8 +18,8 @@ function blocks(text: string): Block[] {
   return found;
 }
 
-describe('docs/config.md', () => {
-  const page = readFileSync(repoPath('docs', 'config.md'), 'utf8');
+describe('docs/command/config.md', () => {
+  const page = readFileSync(repoPath('docs', 'command', 'config.md'), 'utf8');
   const yaml = blocks(page).filter((block) => block.info.startsWith('yaml'));
 
   it('has a YAML example of each kind', () => {

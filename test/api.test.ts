@@ -28,7 +28,7 @@ const AFTER = readFileSync(repoPath('fixtures/diff/after.spdx.json'));
 const BEFORE = readFileSync(repoPath('fixtures/diff/before.spdx.json'));
 const VENDOR = fixture('vex/vendor.openvex.json');
 const DISTRIBUTOR = fixture('vex/distributor.openvex.json');
-const CONFIG = readFileSync(repoPath('docs/config-reference.yaml'), 'utf8');
+const CONFIG = readFileSync(repoPath('docs/command/config-reference.yaml'), 'utf8');
 const ICON = readFileSync(repoPath('examples/s-bomb-icon.png'));
 const INEXACT = Buffer.from(SBOM.toString('utf8').replace('{', '{"n":12345678901234567890,'));
 file('vendor.openvex.json', VENDOR);

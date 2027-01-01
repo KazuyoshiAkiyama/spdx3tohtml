@@ -18,7 +18,7 @@ const build = /\/submitted\/(\d+)\//.exec(latest)?.[1];
 if (build === undefined) throw new Error(`No build number in ${latest}`);
 const text = curl(`https://ci.android.com/builds/submitted/${build}/${ANDROID.target}/latest/raw/sbom/sbom.spdx.json`);
 const { spdxVersion, dataLicense } = JSON.parse(text);
-if (spdxVersion !== 'SPDX-2.3' || dataLicense !== 'CC0-1.0') throw new Error(`Build ${build} has ${spdxVersion} under ${dataLicense}, and docs/sample-sources.md states SPDX-2.3 under CC0-1.0`);
+if (spdxVersion !== 'SPDX-2.3' || dataLicense !== 'CC0-1.0') throw new Error(`Build ${build} has ${spdxVersion} under ${dataLicense}, and docs/project/sample-sources.md states SPDX-2.3 under CC0-1.0`);
 
 const dir = mkdtempSync(join(tmpdir(), 'spdx3-android-'));
 try {

@@ -97,7 +97,7 @@ SPDX-License-Identifier = "MIT AND CC-BY-4.0"
 SPDX-FileComment = "The field names are selected from docs/columns.md of spdx3-spreadsheet, commit 1cbb043e2b2331cf8688c0be3a53a36ef7bb9793."
 
 [[annotations]]
-path = ["config/default.yaml", "docs/config-reference.yaml", "src/config/default-config.generated.ts"]
+path = ["config/default.yaml", "docs/command/config-reference.yaml", "src/config/default-config.generated.ts"]
 precedence = "override"
 SPDX-FileCopyrightText = [
   "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>",
@@ -137,4 +137,4 @@ path = "src/cli/license-texts.json.br"
 precedence = "override"
 SPDX-FileCopyrightText = "NOASSERTION"
 SPDX-License-Identifier = "LicenseRef-No-License-Stated"
-SPDX-FileComment = "docs/sample-sources.md gives the source."
+SPDX-FileComment = "docs/project/sample-sources.md gives the source."

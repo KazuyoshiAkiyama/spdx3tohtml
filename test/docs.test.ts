@@ -26,7 +26,7 @@ function filesUnder(dir: string, extension: string): string[] {
 }
 
 const CONTRIBUTING = 'CONTRIBUTING.md';
-const ROADMAP = 'docs/roadmap-v1.md';
+const ROADMAP = 'docs/project/roadmap-v1.md';
 const USER_DOCS = ['README.md', CONTRIBUTING, 'CHANGELOG.md', 'THIRD-PARTY.md', ...filesUnder('docs', '.md')];
 const VERIFY_SKILL = '.claude/skills/verify';
 const VERIFY_DOCS = filesUnder(VERIFY_SKILL, '.md');
@@ -75,18 +75,18 @@ describe('documents', () => {
   });
 
   it('show every theme of --theme, each with its picture', () => {
-    const rows = matches(read('docs/themes.md'), /^\| `([a-z0-9-]+)` \|.*\(images\/themes\/\1\.png\)/gm);
-    assert.deepEqual(rows, [...THEME_NAMES], 'docs/themes.md needs one row for each name of THEME_NAMES, in that order, and scripts/shoot-themes.mjs writes the pictures');
-    assert.deepEqual(rows.filter((name) => !tracked(`docs/images/themes/${name}.png`)), [], 'git add the picture of each theme');
+    const rows = matches(read('docs/command/themes.md'), /^\| `([a-z0-9-]+)` \|.*\(images\/themes\/\1\.png\)/gm);
+    assert.deepEqual(rows, [...THEME_NAMES], 'docs/command/themes.md needs one row for each name of THEME_NAMES, in that order, and scripts/shoot-themes.mjs writes the pictures');
+    assert.deepEqual(rows.filter((name) => !tracked(`docs/command/images/themes/${name}.png`)), [], 'git add the picture of each theme');
   });
 
   it('describe every option that the usage of the command lists', () => {
-    const reference = read('docs/cli.md');
+    const reference = read('docs/command/cli.md');
     for (const argv of [['--help'], ['rehash', '--help']]) {
       const usage = spawnSync(process.execPath, [repoPath('dist/cli.js'), ...argv], { encoding: 'utf8' }).stdout;
       const options = [...new Set(matches(usage, /(--[a-z][a-z-]*)/g))];
       assert.ok(options.length > 0, `${argv.join(' ')} lists no option`);
-      assert.deepEqual(options.filter((option) => !reference.includes(option)), [], 'add each option to docs/cli.md');
+      assert.deepEqual(options.filter((option) => !reference.includes(option)), [], 'add each option to docs/command/cli.md');
     }
   });
 });
@@ -123,7 +123,7 @@ const REPLACED_WORDS: readonly (readonly [RegExp, string])[] = [
 ];
 
 // These files keep the words of their time, or the text of others.
-const HISTORY = ['CHANGELOG.md', 'THIRD-PARTY.md', ROADMAP, 'docs/exploration-0100.md'];
+const HISTORY = ['CHANGELOG.md', 'THIRD-PARTY.md', ROADMAP, 'docs/project/exploration-0100.md'];
 const MESSAGES = 'src/app/i18n.ts';
 
 const prose = (doc: string): string => read(doc).replace(/^( *)```[\s\S]*?^\1```/gm, '').replace(/`[^`\n]*`/g, '').replace(/\]\([^)]*\)/g, ']');
@@ -171,9 +171,9 @@ describe('CONTRIBUTING.md', () => {
   });
 });
 
-describe('docs/decisions.tsv', () => {
+describe('docs/project/decisions.tsv', () => {
   it('has a UTC time, an area, a decision, a reason, evidence, and a result in every row', () => {
-    const [header, ...rows] = read('docs/decisions.tsv').trimEnd().split('\n');
+    const [header, ...rows] = read('docs/project/decisions.tsv').trimEnd().split('\n');
     assert.equal(header, 'ts\tphase\tdecision\twhy\tevidence\tresult');
     const wrong = rows.filter((row) => !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ(\t[^\t]+){4}\t(decided|open|closed)$/.test(row));
     assert.deepEqual(wrong, [], 'write six fields, the time as 2026-01-31T00:00:00Z, and the result decided, open, or closed');

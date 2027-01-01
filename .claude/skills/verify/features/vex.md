@@ -1,6 +1,6 @@
 # Vulnerabilities and OpenVEX statements
 
-A user runs `spdx3tohtml` with one or more `--vex <file>` options and reads, in the same HTML file as the SBOM, which vulnerabilities affect each package and which do not. The Vulnerabilities tab lists one row for each pair of a vulnerability and a product, and the Packages tab shows a status badge for each package. The statements come from the Security elements of the document and from the OpenVEX files. `docs/cli.md` is the reference for a user.
+A user runs `spdx3tohtml` with one or more `--vex <file>` options and reads, in the same HTML file as the SBOM, which vulnerabilities affect each package and which do not. The Vulnerabilities tab lists one row for each pair of a vulnerability and a product, and the Packages tab shows a status badge for each package. The statements come from the Security elements of the document and from the OpenVEX files. `docs/command/cli.md` is the reference for a user.
 
 ## Sub-features
 

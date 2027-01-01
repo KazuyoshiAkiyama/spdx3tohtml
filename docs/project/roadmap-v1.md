@@ -36,18 +36,18 @@ From 1.0, a minor or patch release does not break the items in the first table.
 
 | Promised | What the promise covers |
 | --- | --- |
-| The command line | The options, their defaults, and the exit codes that [docs/cli.md](cli.md) lists. `rehash`, `--serve`, and the default port are included, and so are the 18 theme names of `--theme`. A release can add a theme, and it does not remove or rename one. |
+| The command line | The options, their defaults, and the exit codes that [docs/command/cli.md](../command/cli.md) lists. `rehash`, `--serve`, and the default port are included, and so are the 18 theme names of `--theme`. A release can add a theme, and it does not remove or rename one. |
 | The meaning of exported JSON-LD | A document that the page exports means the same when spdx3tohtml or another SPDX 3 tool reads it again. |
 | Reproducible pages | One version of the command writes the same bytes for the same input and the same options, on every operating system and on Node.js 22 and 24. |
 | SPDX 3.0.1 | The command reads SPDX 3.0.1 JSON-LD and the page validates against it. |
-| The adapter | The interface of version 1 that [docs/adapter.md](adapter.md) describes, and what the page does with it. A new optional member can come in any release. |
+| The adapter | The interface of version 1 that [docs/integration/adapter.md](../integration/adapter.md) describes, and what the page does with it. A new optional member can come in any release. |
 | Node.js 22 or later | The command runs on Node.js 22 and on every later release line. |
 
 | Not promised | What can change in any release |
 | --- | --- |
 | The DOM and the internals of the generated HTML | Element structure, `data-` attributes, class names, the embedded script, and the embedded stylesheet. |
 | The exact look | The look and the features of the page stay broadly the same. No release note treats a visual change as a break. |
-| The JavaScript API | `convert`, `InputError`, their options and types, and the `exports` of `package.json`, which [docs/api.md](api.md) describes. They are experimental in 0.x and are not promised before 1.0. |
+| The JavaScript API | `convert`, `InputError`, their options and types, and the `exports` of `package.json`, which [docs/integration/api.md](../integration/api.md) describes. They are experimental in 0.x and are not promised before 1.0. |
 
 The generated HTML is a deliverable. A person edits the SBOM through the page and exports it. No person or tool is expected to edit or parse the HTML source, so its internals can change between versions.
 
@@ -73,8 +73,8 @@ This release is complete. A page can show the columns that a job needs, and a re
 - `--config <file>` reads a YAML file that sets the columns of each table and their order. `--print-default-config` prints the default layout.
 - A column takes `level`, `width`, `minWidth`, `maxWidth`, `align`, `help`, `monospace`, and `wrap`. A table takes `pinned`, which keeps its first column in view.
 - A column can show any SPDX 3.0.1 property that an element of the table can carry.
-- [config-reference.yaml](config-reference.yaml) is the generated reference, with a comment on every setting. [config.md](config.md) holds the rules.
-- [examples/licence-review.yaml](../examples/licence-review.yaml) is a configuration for a license review.
+- [config-reference.yaml](../command/config-reference.yaml) is the generated reference, with a comment on every setting. [config.md](../command/config.md) holds the rules.
+- [examples/licence-review.yaml](../../examples/licence-review.yaml) is a configuration for a license review.
 
 **Checks.** `test/column-config.test.ts`, `test/column-layout.test.ts` and `test/property-column.test.ts` cover the settings, the errors, the layout of a table page, and the property columns. `test/config-reference.test.ts` compares the reference and the default layout with the committed files, so a change of a default shows in the diff of a commit.
 
@@ -116,7 +116,7 @@ The parts run in this order.
 
 These items are in scope.
 
-- Make `scripts/browser-smoke.mjs` deterministic. Replace each fixed `waitForTimeout` with a wait on a state of the page. The property card check on the Yocto-like sample fails under load today, and `docs/decisions.tsv` records that the cause is not found. Find the cause and remove it.
+- Make `scripts/browser-smoke.mjs` deterministic. Replace each fixed `waitForTimeout` with a wait on a state of the page. The property card check on the Yocto-like sample fails under load today, and `docs/project/decisions.tsv` records that the cause is not found. Find the cause and remove it.
 - Run the browser smoke in CI. `.github/workflows/ci.yml` runs only the build and `npm test` today.
 - CLI contract tests. A table drives every combination of `--edit`, `--view`, and `--lang` with each theme. Each invalid value exits with a code other than 0. A snapshot pins the text of `--help` and of `rehash --help`.
 - Reproducibility test. The same input with the same options gives a byte-identical HTML file.
@@ -131,7 +131,7 @@ These are the exit criteria.
 
 - The browser smoke contains no fixed-time wait and passes 20 consecutive runs on the Yocto-like sample while the machine is loaded.
 - CI runs the browser smoke, the contract table, the `--help` snapshots, the reproducibility test, and the size budget on every pull request.
-- The row of `docs/decisions.tsv` about the property card failure is closed with the cause.
+- The row of `docs/project/decisions.tsv` about the property card failure is closed with the cause.
 
 These are the risks.
 
@@ -164,12 +164,12 @@ These are the exit criteria.
 These are the risks.
 
 - The license of a real SBOM can forbid redistribution. Such a file cannot be committed. `fixtures/external/` is ignored by git today, and `scripts/fetch-samples.mjs` fetches into it.
-- The validation lists exist only in the page. `docs/decisions.tsv` records that the CLI prints neither list. The corpus test must call the validator from the test code and must not add a CLI option for it.
+- The validation lists exist only in the page. `docs/project/decisions.tsv` records that the CLI prints neither list. The corpus test must call the validator from the test code and must not add a CLI option for it.
 - Random edits can produce documents that are invalid by design, for example an element with a mandatory property removed. The generator must apply only edits that the page allows and that keep the document valid, or the test must state which issues it accepts.
 
 ### VEX
 
-**Status.** Complete. [cli.md](cli.md#add-openvex-statements) describes the result, and `test/vex.test.ts`, `test/vex-cli.test.ts`, and `test/read-only.test.ts` hold it.
+**Status.** Complete. [cli.md](../command/cli.md#add-openvex-statements) describes the result, and `test/vex.test.ts`, `test/vex-cli.test.ts`, and `test/read-only.test.ts` hold it.
 
 **Goal.** A reader sees, for each package, which vulnerabilities affect it and which do not, in the same HTML file as the SBOM.
 
@@ -182,13 +182,13 @@ These items are in scope.
 - A **Vulnerabilities** tab in the table, with a filter on the four statuses `affected`, `not_affected`, `fixed`, and `under_investigation`.
 - A jump from a row of the Vulnerabilities tab to the package that it names. The jump reuses the link on a package name.
 - A status badge on each package that a statement names.
-- `--vex` in [docs/cli.md](cli.md) and in the README. `test/docs.test.ts` fails until `docs/cli.md` names the option.
+- `--vex` in [docs/command/cli.md](../command/cli.md) and in the README. `test/docs.test.ts` fails until `docs/command/cli.md` names the option.
 
 These items are out of scope.
 
 - CSAF. See [Not doing](#not-doing).
 - A graph view of VEX. The table comes first, and the graph is not needed.
-- Fetching a VEX document from a URL. `--vex` takes local files. `docs/decisions.tsv` records that the page fetches no resource.
+- Fetching a VEX document from a URL. `--vex` takes local files. `docs/project/decisions.tsv` records that the page fetches no resource.
 - Writing OpenVEX.
 
 These are the exit criteria.
@@ -214,7 +214,7 @@ These are the risks.
 
 `CONTRIBUTING.md` holds these parts.
 
-- The working method: the pstack flow, the rule that a behavior is verified in the real artifact before it is claimed, and the recording of decisions in `docs/decisions.tsv`.
+- The working method: the pstack flow, the rule that a behavior is verified in the real artifact before it is claimed, and the recording of decisions in `docs/project/decisions.tsv`.
 - The compatibility policy and the deprecation procedure of this roadmap.
 - How to add a theme. A theme is a palette and nothing else, and it passes the contrast check.
 - How to add support for an SPDX profile.
@@ -311,7 +311,7 @@ These items are in scope.
 
 - Keyboard operation of the header, the menu, the tables, the details panel, the dialogs, the validation lists, and the Vulnerabilities tab.
 - A visible focus on every control.
-- The focus returns to the control that opened a dialog or a popup. `docs/decisions.tsv` has an open row about the focus after the column filter closes. This part closes it.
+- The focus returns to the control that opened a dialog or a popup. `docs/project/decisions.tsv` has an open row about the focus after the column filter closes. This part closes it.
 
 These items are out of scope.
 
@@ -322,7 +322,7 @@ These are the exit criteria.
 
 - The browser smoke completes one run without a pointer event. The run opens the menu, changes the tab, filters a column, selects a row, edits a cell, opens the validation lists, follows a validation row, and saves.
 - After each dialog or popup closes in that run, the focus is on the control that opened it.
-- The open row of `docs/decisions.tsv` about the column filter is closed.
+- The open row of `docs/project/decisions.tsv` about the column filter is closed.
 - axe-core finds no serious and no critical violation in the states that the run opens, and CI fails on one.
 
 These are the risks.
@@ -385,7 +385,7 @@ These are the exit criteria.
 
 **Goal.** A reader sees the text of a listed license that the document only names.
 
-**Status.** Complete. [cli.md](cli.md#read-the-texts-of-listed-licenses) describes the result, and `test/license-texts.test.ts` and `test/size-limit.test.ts` hold it.
+**Status.** Complete. [cli.md](../command/cli.md#read-the-texts-of-listed-licenses) describes the result, and `test/license-texts.test.ts` and `test/size-limit.test.ts` hold it.
 
 These items are in scope.
 
@@ -406,12 +406,12 @@ These are the exit criteria.
 
 **Goal.** A reader sees what changed between two versions of an SBOM in one HTML file.
 
-**Status.** Complete. [cli.md](cli.md#compare-with-an-older-document) describes the result, and `test/diff.test.ts`, `test/diff-page.test.ts`, and `test/diff-cli.test.ts` hold it. The owner decided the open questions 31 to 35 on 2026-12-14. The exit criterion of a byte-identical page is not met as written. A page without a second document differs from the page before this part in the embedded program and stylesheet, which hold the code of the diff view. The rest of the page is identical, and no test holds this. See open question 42.
+**Status.** Complete. [cli.md](../command/cli.md#compare-with-an-older-document) describes the result, and `test/diff.test.ts`, `test/diff-page.test.ts`, and `test/diff-cli.test.ts` hold it. The owner decided the open questions 31 to 35 on 2026-12-14. The exit criterion of a byte-identical page is not met as written. A page without a second document differs from the page before this part in the embedded program and stylesheet, which hold the code of the diff view. The rest of the page is identical, and no test holds this. See open question 42.
 
 These items are in scope.
 
 - A view of the page that shows the elements that were added, removed, and changed between two SPDX 3 documents.
-- The command-line input for the second document, in [docs/cli.md](cli.md) and in the README.
+- The command-line input for the second document, in [docs/command/cli.md](../command/cli.md) and in the README.
 
 These items are out of scope.
 
@@ -448,10 +448,10 @@ These items are in scope.
 
 These items are out of scope.
 
-- Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.9.0.
+- Documents far above 10,000 elements. `docs/project/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.9.0.
 - A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
 
-**Status.** Complete. The baseline is measured on the development machine, and [measurements.tsv](measurements.tsv) records it. The baseline on the CI runner comes from the job `measure` of the CI run 49421184093 on 2026-12-14, and measurements.tsv records it too. The four time ceilings are in [scripts/measure-limits.json](../scripts/measure-limits.json), and the job `measure` fails when a median passes one of them. The first CI run with this check, 49438046795 at 891a7a6, passed on a runner with another processor, and measurements.tsv records it too. [CONTRIBUTING.md](../CONTRIBUTING.md#measure-large-documents) gives the steps.
+**Status.** Complete. The baseline is measured on the development machine, and [measurements.tsv](measurements.tsv) records it. The baseline on the CI runner comes from the job `measure` of the CI run 49421184093 on 2026-12-14, and measurements.tsv records it too. The four time ceilings are in [scripts/measure-limits.json](../../scripts/measure-limits.json), and the job `measure` fails when a median passes one of them. The first CI run with this check, 49438046795 at 891a7a6, passed on a runner with another processor, and measurements.tsv records it too. [CONTRIBUTING.md](../../CONTRIBUTING.md#measure-large-documents) gives the steps.
 
 **What the baseline shows.** A document of 10,000 elements converts in 0.2 seconds, and its Packages table is usable after 0.6 seconds. The AGL image has 107,566 elements, which is more than this part covers. It converts in 2.3 seconds and is usable after 6.7 seconds. The same code differs by 8 to 22% between two sessions on one machine, so compare two versions in one session. A CPU profile puts most of the load time into the validation against the JSON Schema, and for the AGL image also into the index of the tables.
 
@@ -461,7 +461,7 @@ These items are out of scope.
 
 These are the exit criteria.
 
-- Before any ceiling is set, a baseline is measured on the CI runner and recorded in `docs/decisions.tsv` with the command that reproduces it.
+- Before any ceiling is set, a baseline is measured on the CI runner and recorded in `docs/project/decisions.tsv` with the command that reproduces it.
 - Each ceiling is a number in the repository, and a CI job fails when a measurement passes it.
 - Each ceiling and each budget names the recorded measurement that it is based on. A limit without a measurement is not accepted.
 - Each measurement states what it timed. A generation time that excludes the write to disk, or a startup time that stops before the first row is drawn, is not accepted.
@@ -479,7 +479,7 @@ The measurements, the candidates, and the recommendation for 0.11.0 are in [the 
 
 **Status.** Complete. Every ceiling of 0.9.0 passed on the development machine for the source of the release commit, and CI judges them again. The pages of yocto-like-sample, incomplete-sample, and a diff page of 10,000 elements are identical to those of 0.9.0 outside the program, the stylesheet, the encoding of the documents, and the version in the notices. The report gives the command of each number that `scripts/measure.mjs` measured. The comparisons of the compression formats, of the sorts, and of WebAssembly ran scripts that are not in the repository, so the report names the measurements but not a command that repeats them.
 
-0.10.0 also ships work that came in during the round, ahead of its plan: the fixes of two defects that users reported, copy and paste of cells, properties, and parts of the graph, and more tests of the edit screen. [CHANGELOG.md](../CHANGELOG.md) lists them.
+0.10.0 also ships work that came in during the round, ahead of its plan: the fixes of two defects that users reported, copy and paste of cells, properties, and parts of the graph, and more tests of the edit screen. [CHANGELOG.md](../../CHANGELOG.md) lists them.
 
 These items are in scope.
 
@@ -502,7 +502,7 @@ These are the exit criteria.
 
 Optimization and the fuzz-and-fix period come first, in either order. The compatibility audit goes last, because a fix can change what the audit checks.
 
-**Status.** Released on 2026-12-17 with a part of the plan. The owner decided to release the work that was done by then. No part meets all of its exit criteria, and [open question 46](#open-questions) asks where the unfinished parts go. [CHANGELOG.md](../CHANGELOG.md) lists what 0.11.0 contains.
+**Status.** Released on 2026-12-17 with a part of the plan. The owner decided to release the work that was done by then. No part meets all of its exit criteria, and [open question 46](#open-questions) asks where the unfinished parts go. [CHANGELOG.md](../../CHANGELOG.md) lists what 0.11.0 contains.
 
 0.11.0 also ships work that the plan did not name. An input of 256 MiB or more converts as a stream, and `rehash`, `--diff`, and `--serve` read an input of up to 536,870,888 bytes. The browser Back and Forward buttons move between screens. In Edit, you can add and delete rows and move a node of the graph. A handle extends a selected block of cells, and the row menu copies the block. The diff view writes changes as patch lines.
 
@@ -514,7 +514,7 @@ The strict root and the new order of the `--vex` warnings are breaking changes, 
 
 The parse runs its reviver only when a number can change. The command skips the check of unmatched `--vex` products when no `--vex` is given. The generated validator tries first the class that the type of a member names, and it appends errors in place. The tables dedupe relationship targets with sets.
 
-The commit messages give a number before and after for the first two changes only, and they give no command. [measurements.tsv](measurements.tsv) records the numbers of 0.11.0 from `scripts/measure.mjs`, and [CHANGELOG.md](../CHANGELOG.md) compares them with 0.10.0 measured in the same session. Both sets of rows are in measurements.tsv.
+The commit messages give a number before and after for the first two changes only, and they give no command. [measurements.tsv](measurements.tsv) records the numbers of 0.11.0 from `scripts/measure.mjs`, and [CHANGELOG.md](../../CHANGELOG.md) compares them with 0.10.0 measured in the same session. Both sets of rows are in measurements.tsv.
 
 The CI job `measure` checks the ceilings of 0.9.0 on each pull request and on `main`, and `npm test` checks the size budget. No ceiling and no budget changed in 0.11.0. The edit property tests and `test/reproducibility.test.ts` did not change. The round-trip cases moved to `test/support/corpus-documents.ts` with their names. One test of `test/lazy-validation.test.ts` got a clock that advances on each reading, because the faster validator ended the check in one slice.
 
@@ -558,7 +558,7 @@ These items are in scope.
 
 These items are out of scope.
 
-- New features. A defect that needs a design change gets an issue and a row in `docs/decisions.tsv`, and the owner decides.
+- New features. A defect that needs a design change gets an issue and a row in `docs/project/decisions.tsv`, and the owner decides.
 
 These are the exit criteria.
 
@@ -573,7 +573,7 @@ These are the risks.
 
 ### Compatibility audit
 
-**Status.** Done on 2027-01-01, after 0.17.0. `test/promise.test.ts` holds the table that maps each promised item to its tests, and it fails when an option of `--help`, an exit code of [cli.md](cli.md#exit-codes), or a row of [the promise](#the-compatibility-promise-of-10) has none. The audit found these gaps, and all are closed:
+**Status.** Done on 2027-01-01, after 0.17.0. `test/promise.test.ts` holds the table that maps each promised item to its tests, and it fails when an option of `--help`, an exit code of [cli.md](../command/cli.md#exit-codes), or a row of [the promise](#the-compatibility-promise-of-10) has none. The audit found these gaps, and all are closed:
 
 - A page had other bytes on Windows and on macOS than on Linux. CI now compares the pages of the three.
 - No test held exit code 134, the short forms of the options, or all defaults together.
@@ -583,7 +583,7 @@ These are the risks.
 
 These items are in scope.
 
-- A comparison of every option, default, and exit code of [docs/cli.md](cli.md) with the contract tests.
+- A comparison of every option, default, and exit code of [docs/command/cli.md](../command/cli.md) with the contract tests.
 - A check that the round-trip tests cover every class that the page can edit, including the Security profile classes.
 - A check that CI runs on Node.js 22.
 - A fix, with a test, for each gap that the audit finds. A change to the command line that the audit requires is made in 0.11.0, because the promise starts at 1.0.0.
@@ -604,14 +604,14 @@ These are the risks.
 
 ## 0.12.0: the page in parts and the fixes of the bug hunt
 
-**Status.** Released on 2026-12-24. The owner decided on 2026-12-23 to release 0.12.0 once the tables show their rows in pages. 0.12.0 contains none of the unfinished parts of 0.11.0, so [open question 46](#open-questions) stays open. [CHANGELOG.md](../CHANGELOG.md) lists what 0.12.0 contains.
+**Status.** Released on 2026-12-24. The owner decided on 2026-12-23 to release 0.12.0 once the tables show their rows in pages. 0.12.0 contains none of the unfinished parts of 0.11.0, so [open question 46](#open-questions) stays open. [CHANGELOG.md](../../CHANGELOG.md) lists what 0.12.0 contains.
 
 **Goal of the page in parts.** The owner set this goal on 2026-12-23. A page opens an SPDX 3 document of at least 1.5 GB of gzip in Chromium. Slow is acceptable, and there is no size cap. A small document never gets slower. The code has one path for every size of document, unless a strong reason needs two.
 
 0.12.0 delivers these parts of that goal:
 
 - Every page holds its documents in parts and every conversion streams its input.
-- The page reads a document within the heap guard as before, with every view. It reads a larger document in background threads and shows its tables and the Document tab. [Convert a large input](cli.md#convert-a-large-input) gives the limits and the measurements.
+- The page reads a document within the heap guard as before, with every view. It reads a larger document in background threads and shows its tables and the Document tab. [Convert a large input](../command/cli.md#convert-a-large-input) gives the limits and the measurements.
 - Every table shows 1,000 rows a page.
 - 13 of the 14 defects of the bug hunt of 2026-12-21 have fixes. The owner accepted the last one, an edited text that gets LF line breaks, as it is.
 - The page runs the code of the graph only when it first draws the graph. [Size limits](size-limits.md) derives the limits of the page bundles, and over a limit means cutting code.
@@ -624,12 +624,12 @@ One question is for later and not for 0.14.0. It is whether to document the form
 
 ## 0.13.0: Export, the JavaScript API, and a very large page
 
-**Status.** The owner decided on 2026-12-24 to release 0.13.0 once the round of 2026-12-24 was done. 0.13.0 contains none of the later units of the page in parts, so [open question 46](#open-questions) stays open. [CHANGELOG.md](../CHANGELOG.md) lists what 0.13.0 contains.
+**Status.** The owner decided on 2026-12-24 to release 0.13.0 once the round of 2026-12-24 was done. 0.13.0 contains none of the later units of the page in parts, so [open question 46](#open-questions) stays open. [CHANGELOG.md](../../CHANGELOG.md) lists what 0.13.0 contains.
 
 0.13.0 delivers these parts:
 
 - The commands that write a copy of the document are called Export.
-- The package exports `convert` and `InputError` from [the JavaScript API](api.md), which is experimental in 0.x. [Embedding in a web page](api.md#embedding-in-a-web-page) shows the page in a sandboxed frame.
+- The package exports `convert` and `InputError` from [the JavaScript API](../integration/api.md), which is experimental in 0.x. [Embedding in a web page](../integration/api.md#embedding-in-a-web-page) shows the page in a sandboxed frame.
 - A page in a frame asks before a delete in a dialog of its own, and it keeps the **Not exported** mark after a download until the person confirms that the file arrived.
 - `rehash` and the older document of `--diff` are read in parts, and `rehash` writes through a temporary file as the conversion does.
 - The page of the AGL SBOM 17 times, 1.4 GB, opens its large tabs without a crash, and a large page searches, switches tabs, and validates faster.
@@ -638,7 +638,7 @@ The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that
 
 ## 0.14.0: The kernel in WebAssembly
 
-**Status.** Released on 2026-12-28. The page and the command run on the kernel alone. [CHANGELOG.md](../CHANGELOG.md) lists what 0.14.0 contains.
+**Status.** Released on 2026-12-28. The page and the command run on the kernel alone. [CHANGELOG.md](../../CHANGELOG.md) lists what 0.14.0 contains.
 
 0.14.0 delivers these parts:
 
@@ -648,7 +648,7 @@ The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that
 
 ## 0.15.0: The package tree
 
-**Status.** Released on 2026-12-29. [CHANGELOG.md](../CHANGELOG.md) lists what 0.15.0 contains.
+**Status.** Released on 2026-12-29. [CHANGELOG.md](../../CHANGELOG.md) lists what 0.15.0 contains.
 
 0.15.0 delivers these parts:
 
@@ -658,7 +658,7 @@ The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that
 
 ## 0.16.0: The impact of vulnerabilities
 
-**Status.** Released on 2026-12-30. [CHANGELOG.md](../CHANGELOG.md) lists what 0.16.0 contains.
+**Status.** Released on 2026-12-30. [CHANGELOG.md](../../CHANGELOG.md) lists what 0.16.0 contains.
 
 0.16.0 delivers these parts:
 
@@ -668,7 +668,7 @@ The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that
 
 ## 0.17.0: Judgments and the adapter
 
-**Status.** Released on 2026-12-31. [CHANGELOG.md](../CHANGELOG.md) lists what 0.17.0 contains.
+**Status.** Released on 2026-12-31. [CHANGELOG.md](../../CHANGELOG.md) lists what 0.17.0 contains.
 
 0.17.0 delivers these parts:
 
@@ -704,7 +704,7 @@ The owner has not decided these points, except the ones that say "Decided". Each
 2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options? **Decided on 2026-12-14:** yes, all three.
 3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`. **Decided on 2026-12-14:** the second one. Every other array keeps its order. `test/normalized.ts` implements it.
 4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog. **Decided on 2026-12-14:** both. The warning is one line on standard error, and the changelog has an entry.
-5. `docs/decisions.tsv` had five open rows when this question was written: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five. **Extended on 2026-12-14:** the rows that were added later do not block 1.0 either.
+5. `docs/project/decisions.tsv` had five open rows when this question was written: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five. **Extended on 2026-12-14:** the rows that were added later do not block 1.0 either.
 
 ### Questions of VEX
 
@@ -733,7 +733,7 @@ The owner has not decided these points, except the ones that say "Decided". Each
 ### Questions of the release automation
 
 24. Which tool generates the changelog, and from which source? **Decided on 2026-12-14:** no new tool. A person writes `CHANGELOG.md`, and `scripts/draft-changelog.mjs` drafts entries from the git log for the editor of the release.
-25. How does the workflow authenticate to npm? **Decided on 2026-12-14:** by Trusted Publishing with the OIDC token of GitHub Actions, without an npm token and with provenance. The owner published 0.7.0 by hand. **Enabled on 2026-12-14:** from 0.8.0 on, a pushed version tag starts the workflow, and it publishes after the owner approves the environment `npm`. **Changed on 2026-12-31:** the environment asks nobody. The tag of the owner is the approval, and a gate decides about the patch release that fixes a vulnerability. The trusted publisher must publish once before 2026-12-16 12:09 UTC, or it expires. [CONTRIBUTING.md](../CONTRIBUTING.md#release) has the steps.
+25. How does the workflow authenticate to npm? **Decided on 2026-12-14:** by Trusted Publishing with the OIDC token of GitHub Actions, without an npm token and with provenance. The owner published 0.7.0 by hand. **Enabled on 2026-12-14:** from 0.8.0 on, a pushed version tag starts the workflow, and it publishes after the owner approves the environment `npm`. **Changed on 2026-12-31:** the environment asks nobody. The tag of the owner is the approval, and a gate decides about the patch release that fixes a vulnerability. The trusted publisher must publish once before 2026-12-16 12:09 UTC, or it expires. [CONTRIBUTING.md](../../CONTRIBUTING.md#release) has the steps.
 26. Which tool checks the licenses of the dependencies, and which licenses are accepted? **Decided on 2026-12-14:** a script, `scripts/check-licenses.mjs`, compares the licenses with `THIRD-PARTY.md`. The accepted licenses are fixed to the set of the present dependencies, and a new license fails CI. The decision names the MIT, Apache-2.0, BSD, and ISC families. MPL-2.0 (`lightningcss`, through `vite`) and PSF-2.0 (`argparse`, through `js-yaml`) are accepted too, on the condition that the documents say clearly that both are for development only. `THIRD-PARTY.md` says so, and `test/notices.test.ts` checks it.
 
 ### Questions of 0.8.0

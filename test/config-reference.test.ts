@@ -13,7 +13,7 @@ import { assertGolden, UPDATE_GOLDENS } from './golden.ts';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
-const REFERENCE = repoPath('docs', 'config-reference.yaml');
+const REFERENCE = repoPath('docs', 'command', 'config-reference.yaml');
 const LAYOUT_GOLDEN = repoPath('test', 'golden', 'default-layout.json');
 const defaults = (): string => readFileSync(repoPath('config', 'default.yaml'), 'utf8');
 const reference = (): string => readFileSync(REFERENCE, 'utf8');

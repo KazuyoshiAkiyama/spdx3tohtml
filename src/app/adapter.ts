@@ -1,4 +1,4 @@
-// The adapter that the operator embeds with --adapter. docs/adapter.md describes the interface.
+// The adapter that the operator embeds with --adapter. docs/integration/adapter.md describes the interface.
 import type { Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
 

@@ -101,7 +101,7 @@ export default defineConfig(({ command }) => {
         external: () => false,
         output: {
           assetFileNames: 'app.css',
-          // V8 holds a source with any character above U+00FF as two-byte text; docs/size-limits.md
+          // V8 holds a source with any character above U+00FF as two-byte text; docs/project/size-limits.md
           charset: 'ascii',
         },
       },

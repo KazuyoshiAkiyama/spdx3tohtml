@@ -1,0 +1,195 @@
+# What a card of the package tree bundles
+
+[日本語](cards.ja.md)
+
+A card of the package tree stands for the packages that were made together, with the recipe, the Build, and the sources that made them. An SBOM often describes one product as many elements. The card shows them as one thing, and the lines of the tree then show only what one product needs from another.
+
+The relationships of the document and the purposes of its packages decide what is bundled. The exceptions [use names](#joined-by-a-name-or-a-package-url), and the page marks them with a dashed border. In the diagrams, a box with a title is one card, and an arrow has the type of its relationship.
+
+![The card libaurora-crypto with three installed packages, its recipe, its Build, and its sources](images/card.en.png)
+
+*The card `libaurora-crypto` of the Yocto-like sample. The recipe generated three packages, and the details list them under **Installed**.*
+
+## At a glance
+
+| The document says | Result |
+| --- | --- |
+| One Build has several packages as `hasOutput` | [One card](#packages-of-one-build-or-recipe) |
+| One recipe `generates` several packages | [One card](#packages-of-one-build-or-recipe) |
+| A source package `generates` a product | [One card](#a-product-and-its-source) |
+| A source package is `packagedBy` a product | [One card](#a-product-and-its-source) |
+| A package `hasVariant` another package | [One card](#variants-of-a-package) |
+| A Build `hasInput` a source or a patch | [In **Sources** of the card](#a-product-and-its-source) |
+| A package `hasDistributionArtifact` a file | [In **Distribution** of the card](#a-file-for-distribution) |
+| A Build has only a file of the package as `hasOutput` | [The Build is not on the card](#the-build-of-a-file-in-a-package) |
+| Two packages have the same name, without a relationship | [Two cards](#the-same-name-alone) |
+| A package depends on another package | [Two cards with a line](#dependencies-and-contents) |
+| A package `contains` another package | [Two cards](#dependencies-and-contents) |
+| `ancestorOf`, `descendantOf`, `copiedTo`, `patchedBy`, `usesTool`, `other` | [Two cards without a line](#relationships-that-the-tree-does-not-read) |
+
+## What is bundled
+
+### Packages of one Build or recipe
+
+Packages are on one card if the same Build has them as `hasOutput`, or if the same recipe `generates` them. A recipe is a package with the purpose `specification`, as in the SBOMs of Yocto.
+
+```mermaid
+flowchart LR
+  subgraph card["Card: zlib"]
+    recipe["zlib<br>specification"] -- generates --> lib["zlib<br>install"]
+    recipe -- generates --> dev["zlib-dev<br>install"]
+    build(["Build zlib:do_package"]) -- hasOutput --> lib
+    build -- hasOutput --> dev
+  end
+```
+
+The card lists `zlib` and `zlib-dev` under **Installed**, and the recipe and the Build under **Build**. If one package comes from two Builds or two recipes, the packages of both are on one card.
+
+### A product and its source
+
+What a Build has as `hasInput` is in **Sources**. A package that is `packagedBy` the product is there too, and so is a package with the purpose `source` that `generates` it. A package without this purpose that `generates` the product is under **Build**. The details group the sources into source code, patches, and other.
+
+```mermaid
+flowchart LR
+  subgraph card["Card: app"]
+    src["app-src<br>source"] -- generates --> app["app<br>application"]
+    build(["Build"]) -- hasOutput --> app
+    build -- hasInput --> src
+    build -- hasInput --> patch["fix.patch<br>patch"]
+  end
+```
+
+Two cards can list the same source, because two Builds can use one archive. An input that is itself a product, because a Build made it or because its purpose is `install`, is not a source. If it is a package, it has a card of its own.
+
+A source or a recipe that another package depends on also has a card of its own, and stays in the list of its product.
+
+### Variants of a package
+
+A package and its variants are on one card. The `from` of `hasVariant` gives the card its name, its version, and its details.
+
+```mermaid
+flowchart LR
+  subgraph card["Card: ring 0.17.2"]
+    up["ring<br>version 0.17.2"] -- hasVariant --> src["ring<br>version CP4A.261205.010"]
+  end
+```
+
+The SBOM of Android has such pairs. The card shows the version of the upstream project, and not the number of the Android build.
+
+### A file for distribution
+
+The file of `hasDistributionArtifact` is under **Distribution**, and the Build that made the file is under **Build**.
+
+```mermaid
+flowchart LR
+  subgraph card["Card: app"]
+    app["app"] -- hasDistributionArtifact --> tar[/"app.tar.gz"/]
+    build(["Build pack"]) -- hasOutput --> tar
+  end
+```
+
+### Joined by a name or a package URL
+
+Some documents give a recipe or a Build no relationship to its package. The page then joins them by name, and draws the joined element with a dashed border. Each of these rules joins only a single match.
+
+- A package that no recipe and no Build of the document made is joined to the only recipe with the same name and version. If there is none, the only recipe with the same package URL is used. A recipe that `generates` a package, or that has a different package URL, does not count.
+- A Build that has or is a dependency, such as `zlib:do_compile`, is joined to the only recipe with the name `zlib`.
+
+```mermaid
+flowchart LR
+  subgraph card["Card: ring 1.0"]
+    pkg["ring 1.0<br>install"] -. "same name and version" .- recipe["ring 1.0<br>specification"]
+  end
+```
+
+If two recipes match, the page joins neither, because it cannot know which one is right. If one recipe matches several packages, all of them are on its card.
+
+## What is not bundled
+
+### The same name alone
+
+Two packages with the same name and version are two cards if no relationship and no recipe joins them. They can be different products, such as builds for two processors, and the document does not say that they belong together.
+
+```mermaid
+flowchart LR
+  subgraph one["Card: ring 1.0"]
+    a["ring 1.0"]
+  end
+  subgraph two["Card: ring 1.0"]
+    b["ring 1.0"]
+  end
+```
+
+To get one card, the producer of the SBOM has to add a relationship, such as `hasVariant`, or a Build or a recipe that made both.
+
+### Dependencies and contents
+
+A dependency joins two cards with a line of the tree and never makes them one card. The types are `dependsOn`, `hasStaticLink`, `hasDynamicLink`, `hasPrerequisite`, `hasOptionalDependency`, `hasProvidedDependency`, `hasOptionalComponent`, `hasRequirement`, `hasDataFile`, `trainedOn`, and `hasInput` between two datasets. A link between two files counts for the packages that own the files.
+
+```mermaid
+flowchart LR
+  subgraph one["Card: app"]
+    app["app"] -- contains --> bin[/"app.bin"/]
+  end
+  subgraph two["Card: lib"]
+    lib["lib"] -- contains --> a[/"lib.a"/]
+  end
+  bin -- hasStaticLink --> a
+```
+
+Here `lib` is below `app` in the tree. `contains` does not bundle packages either. What a root element of the document contains, such as the packages of an image, is below the card of the root.
+
+What only the build needs has the note **only for the build**. This is a dependency with the scope `build`, or one without a scope that starts at a recipe or a Build. The scopes `development` and `test` have no note. A recipe or a Build that another one needs, such as `m4-native`, has a card of its own, also without an installed package.
+
+### Relationships that the tree does not read
+
+The tree does not read the other types, so the two packages stay apart, and no line joins them. Examples are `ancestorOf`, `descendantOf`, `copiedTo`, `expandsTo`, `patchedBy`, `hasSpecification`, `usesTool`, and `other`. The details of a package and the graph show these relationships.
+
+### More than one Build back
+
+**Sources** has the inputs of the Builds that made the packages of the card, and not the inputs of the Builds before them. What another Build made is not a source.
+
+```mermaid
+flowchart LR
+  subgraph one["Card: app"]
+    link(["Build link"]) -- hasOutput --> app["app"]
+  end
+  subgraph two["Card: app-core"]
+    compile(["Build compile"]) -- hasOutput --> core["app-core"]
+    compile -- hasInput --> tar["app.tar.gz"]
+  end
+  link -- hasInput --> core
+```
+
+`app.tar.gz` is a source of `app-core`, and the card `app` lists neither of the two. If `app-core` were a file, it would be on no card.
+
+### The Build of a file in a package
+
+A Build belongs to a card if its output is a package of the card or the file for distribution. If its output is only a file that the package contains, the Build and its inputs are not on the card.
+
+```mermaid
+flowchart LR
+  subgraph one["Card: app"]
+    app["app"] -- contains --> bin[/"app.bin"/]
+  end
+  build(["Build"]) -- hasOutput --> bin
+  build -- hasInput --> src["app-src"]
+```
+
+To get the Build and the sources on the card, the producer of the SBOM has to give the Build the package as `hasOutput` too.
+
+### Elements without a card
+
+- **A file** is not a card. The details list the files of each package of the card.
+- **A recipe that nothing uses** is not shown, unless it is a root element. Its details say that it is on no card.
+- **An element outside of the document** has no name or version here. The tree does not show a dependency on it.
+
+## If a card looks wrong
+
+| You see | Look for |
+| --- | --- |
+| Two cards for one product | A missing `hasVariant`, `generates`, or `hasOutput`. Packages with equal names are not enough. |
+| A card with too many packages | A Build or a recipe with many outputs, or a package that two Builds or two recipes made. |
+| A product without sources | A Build without `hasInput`, sources that belong to an earlier Build, or a Build that has only a file of the package as its output. |
+| An empty **Installed** | A recipe or a Build that something needs, without a package that it made. |
+| A package under **Packages not in the tree** | Neither a dependency nor `contains` leads to it from a root element of the document. |

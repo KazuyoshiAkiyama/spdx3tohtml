@@ -19,10 +19,10 @@ export const LICENCE_REVIEW = 'licence-review.yaml';
 
 export const GROUPS = [
   { id: 'samples', title: 'Samples', note: 'Each document in the default theme, with the interface in English and in Japanese. The language can be switched in the page.' },
-  { id: 'themes', title: 'Themes', note: `The firmware sample in each theme of --theme. ${DOCS}/themes.md describes the themes and gives their sources and licenses.` },
-  { id: 'custom', title: 'Customization', note: `Pages with a title and an icon of their own, and with the columns of a configuration file. ${LICENCE_REVIEW} is the configuration file of the license review page: open it beside the page. ${DOCS}/cli.md describes the options.` },
-  { id: 'diff', title: 'Comparison', note: `The firmware sample written with --diff, compared with an older version of it. ${DOCS}/cli.md describes the comparison.` },
-  { id: 'adapter', title: 'Adapter', note: `A page that loads its document from the server that it is on. ${DOCS}/adapter.md describes the option --adapter.` },
+  { id: 'themes', title: 'Themes', note: `The firmware sample in each theme of --theme. ${DOCS}/command/themes.md describes the themes and gives their sources and licenses.` },
+  { id: 'custom', title: 'Customization', note: `Pages with a title and an icon of their own, and with the columns of a configuration file. ${LICENCE_REVIEW} is the configuration file of the license review page: open it beside the page. ${DOCS}/command/cli.md describes the options.` },
+  { id: 'diff', title: 'Comparison', note: `The firmware sample written with --diff, compared with an older version of it. ${DOCS}/command/cli.md describes the comparison.` },
+  { id: 'adapter', title: 'Adapter', note: `A page that loads its document from the server that it is on. ${DOCS}/integration/adapter.md describes the option --adapter.` },
 ];
 
 const android = { branch: 'aosp-android-latest-release', target: 'aosp_cf_x86_64_only_phone-userdebug' };
@@ -33,7 +33,7 @@ export const ANDROID = {
     { file: 'android-sample.en.html', lang: 'en', text: 'A phone image of Android. On 2026-12-31 it had 853 packages and 8,588 files in about 79,000 objects, and the page had 5 MB. Without a GPU, its Full graph takes a long time to draw. English interface.' },
     { file: 'android-sample.ja.html', lang: 'ja', text: 'The same document. Japanese interface.' },
   ],
-  note: `The SBOM that Google publishes for the target ${android.target} of the branch ${android.branch} on https://ci.android.com/. The site takes the latest build each time it is built, and the title of the page gives the build number and the day. The original is SPDX 2.3, and bomsmith converted it to SPDX 3. Its data license is CC0-1.0, and each license text in it keeps the rights of its author. In the original of build 17174557, two identifiers each name two files, and the validation reports the two elements. ${DOCS}/sample-sources.md has the details.`,
+  note: `The SBOM that Google publishes for the target ${android.target} of the branch ${android.branch} on https://ci.android.com/. The site takes the latest build each time it is built, and the title of the page gives the build number and the day. The original is SPDX 2.3, and bomsmith converted it to SPDX 3. Its data license is CC0-1.0, and each license text in it keeps the rights of its author. In the original of build 17174557, two identifiers each name two files, and the validation reports the two elements. ${DOCS}/project/sample-sources.md has the details.`,
 };
 
 // scripts/gen-own-sbom.mjs writes these.
@@ -139,7 +139,7 @@ export function checksumLine(file, page) {
 
 function linked(text) {
   return escapeHtmlText(text)
-    .replace(/https:\/\/github\.com\/\S+?\/docs\/([a-z-]+\.md)/g, (url, name) => `<a href="${url}">docs/${name}</a>`)
+    .replace(/https:\/\/github\.com\/\S+?\/docs\/([a-z/-]+\.md)/g, (url, name) => `<a href="${url}">docs/${name}</a>`)
     .replace(/(?<![\w.-])licence-review\.yaml(?![\w.-])(?= is the configuration)/, (name) => `<a href="${name}">${name}</a>`);
 }
 

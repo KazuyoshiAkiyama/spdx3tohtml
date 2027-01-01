@@ -125,4 +125,4 @@ A run starts no process that outlives it, except `--serve`: stop that one by the
 
 ## Keeping the index correct
 
-Run `/maintain-verification-skill` after a series of changes. It rereads the source for each feature, operates each feature, and corrects this directory. It also fixes a statement of `README.md`, `docs/cli.md`, or `docs/themes.md` that the code contradicts. It never changes product code.
+Run `/maintain-verification-skill` after a series of changes. It rereads the source for each feature, operates each feature, and corrects this directory. It also fixes a statement of `README.md`, `docs/command/cli.md`, or `docs/command/themes.md` that the code contradicts. It never changes product code.

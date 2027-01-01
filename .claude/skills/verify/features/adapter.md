@@ -1,6 +1,6 @@
 # The adapter
 
-`--adapter` embeds a script that loads and saves the document. [docs/adapter.md](../../../../docs/adapter.md) describes the behavior.
+`--adapter` embeds a script that loads and saves the document. [docs/integration/adapter.md](../../../../docs/integration/adapter.md) describes the behavior.
 
 ## Sub-features
 

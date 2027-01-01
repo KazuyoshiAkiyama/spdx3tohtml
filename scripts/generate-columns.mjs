@@ -11,6 +11,6 @@ const write = (path, text) => {
 const defaults = readFileSync(new URL('../config/default.yaml', import.meta.url), 'utf8');
 write('src/config/default-config.generated.ts', renderDefaultConfig(defaults));
 write('src/config/validate-config.generated.js', renderConfigValidator());
-write('docs/config-reference.yaml', await renderConfigReference(defaults));
+write('docs/command/config-reference.yaml', await renderConfigReference(defaults));
 const { DEFAULT_LAYOUT } = await import('../src/config/columns.ts');
 write('test/golden/default-layout.json', renderLayoutGolden(DEFAULT_LAYOUT));

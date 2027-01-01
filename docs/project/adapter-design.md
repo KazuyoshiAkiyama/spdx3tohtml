@@ -1,6 +1,6 @@
 # Design of the storage adapter
 
-The storage adapter is a script that replaces how a generated page gets its SPDX document and where the page saves it. This document is the design of the adapter, which is a part of 0.17.0. [adapter.md](adapter.md) is the guide for the person who writes an adapter.
+The storage adapter is a script that replaces how a generated page gets its SPDX document and where the page saves it. This document is the design of the adapter, which is a part of 0.17.0. [adapter.md](../integration/adapter.md) is the guide for the person who writes an adapter.
 
 A page without an adapter stays one HTML file that holds the document and the viewer and that loads nothing else. The adapter is for a person who serves the same view from a web server and wants the document to come from that server.
 
@@ -15,7 +15,7 @@ The owner made these decisions, and the design takes them as fixed. The first th
 | The option is `--adapter`. | The option that opens the policy is `--adapter-connect`. |
 | The large sample is the SBOM of the image `agl-ivi-demo-flutter` of Automotive Grade Linux, although it states no license. | [The sources of the samples](sample-sources.md) name the publisher and say that no license is stated. [The measurements](#the-measurements) are in this document. |
 | The workflow fetches the sample from its release address on each publish, without a SHA-256. | The document is not committed. A publish fails while the server of the source is down, and when the address moves. |
-| The loaded text has no limit on its length. | [The guide](adapter.md) states the risk. |
+| The loaded text has no limit on its length. | [The guide](../integration/adapter.md) states the risk. |
 
 The owner did not decide the other points. The design settles them, argues each in its section, and lists them under [Choices of the design](#choices-of-the-design).
 
@@ -146,7 +146,7 @@ The adapter is a classic script and not a module. Therefore the file cannot use 
 
 The command does not rewrite the file the way `escapeEmbeddedSource` rewrites the bundle of the page. That function turns `</` into `<\/`. The change is safe in the bundle, which the build checks. In a file of an unknown author it can change the meaning. For example, `a</b/.test(s)` compares `a` with a regular expression, and after the rewrite it does not compile.
 
-With `--adapter` the input file becomes optional. A document that is given as a file is embedded as before, and an adapter without `load` opens it. A command line with `--adapter` and without an input file embeds no document, and the command does not read standard input. Without `--adapter`, such a command line reads standard input, as `docs/cli.md` says, and that behavior does not change.
+With `--adapter` the input file becomes optional. A document that is given as a file is embedded as before, and an adapter without `load` opens it. A command line with `--adapter` and without an input file embeds no document, and the command does not read standard input. Without `--adapter`, such a command line reads standard input, as `docs/command/cli.md` says, and that behavior does not change.
 
 ### A global variable, read once
 
@@ -228,7 +228,7 @@ Without the option, `connect-src` stays `'none'`, and an adapter that calls `fet
 spdx3tohtml --adapter agl.js --adapter-connect self -o viewer.html
 ```
 
-`script-src` does not change. The policy already allows inline scripts, and the adapter is one more inline script. `docs/decisions.tsv` has an open row about replacing that allowance with hashes. If that work is done, the command must also hash the adapter.
+`script-src` does not change. The policy already allows inline scripts, and the adapter is one more inline script. `docs/project/decisions.tsv` has an open row about replacing that allowance with hashes. If that work is done, the command must also hash the adapter.
 
 The other directives stay closed too. An adapter cannot load a script, an image, a font, or a worker from a server, and it cannot call `eval` or `new Function`. An author who bundles a library into the adapter must check the library against these limits.
 
@@ -270,7 +270,7 @@ One refusal moves from the command to the page. The command exits with code 2 fo
 
 The page has no limit on the size of a document, and the adapter adds none. The page reads and opens a loaded document in short tasks, so that it can draw and answer between them. The memory is the limit. The kernel has at most 4 GB, a JavaScript string has at most 536,870,888 characters in Chromium, and a phone closes a tab long before that.
 
-A page without an adapter is slow for the person who generated it from a file of a known size. An adapter page can receive any size from the server. The owner decided on 2026-12-30 to set no limit until a measurement supports one. [The guide](adapter.md) tells the author that the server or the adapter must refuse a document that is too long.
+A page without an adapter is slow for the person who generated it from a file of a known size. An adapter page can receive any size from the server. The owner decided on 2026-12-30 to set no limit until a measurement supports one. [The guide](../integration/adapter.md) tells the author that the server or the adapter must refuse a document that is too long.
 
 ### The tool holds no credentials
 
@@ -355,7 +355,7 @@ The sample shows that the mechanism works, with a real SPDX 3 document that is l
 
 ### What the sample does
 
-[examples/adapter-sample.js](../examples/adapter-sample.js) is the adapter. Its `load` fetches a compressed copy of the document on the same origin and decompresses it with `DecompressionStream`. The copy has 7 MB, and the document has 84 MB. Its `save` is a download whose file name contains the date, because it only has to show that the page calls `save` with the text. The page is generated with `--adapter-connect self` and without an input file.
+[examples/adapter-sample.js](../../examples/adapter-sample.js) is the adapter. Its `load` fetches a compressed copy of the document on the same origin and decompresses it with `DecompressionStream`. The copy has 7 MB, and the document has 84 MB. Its `save` is a download whose file name contains the date, because it only has to show that the page calls `save` with the text. The page is generated with `--adapter-connect self` and without an input file.
 
 The design holds no sample that calls a REST server, because the owner decided on 2026-12-13 to leave that sample out.
 
@@ -386,7 +386,7 @@ The process of the page used up to 585 MiB of memory. No real phone was measured
 
 A browser cannot fetch the document from the server of its publisher, because the server sends no `Access-Control-Allow-Origin` header. Therefore a copy lies on GitHub Pages beside the sample page. An adapter author has the same general answer, which is to put the page and the data on one origin.
 
-No branch contains the document. The workflow [Pages](../.github/workflows/pages.yml) fetches it from its release address each time it publishes.
+No branch contains the document. The workflow [Pages](../../.github/workflows/pages.yml) fetches it from its release address each time it publishes.
 
 Automotive Grade Linux keeps a snapshot of its main branch for about a week, and a release for longer. It later moves a release to its archive, where the address is different. Such an address can answer with an HTML page and without an error. Therefore the workflow converts the document once, and an HTML page or a damaged file stops the publication. Somebody then sets the new address.
 
@@ -399,7 +399,7 @@ Each phase ends in a state that its tests check.
 1. **One way to open a document.** `src/app/open.ts` starts the kernel once, and opens a document from an image of the page or from a text. No option exists yet.
 2. **The options and the policy.** The command has `--adapter` and `--adapter-connect`. `pageStart` in `src/html/page.ts` writes the adapter element and computes the policy. `--serve` sends the computed policy.
 3. **The adapter in the page.** `src/app/adapter.ts` reads the variable once and gives a checked adapter or the reason of the refusal. The page has the loading screen, the failure screen, **Save**, the mark, and the name of the adapter, in English and in Japanese.
-4. **The documentation and the sample.** [adapter.md](adapter.md) is the reference and the security guidance. The workflow that publishes the example pages fetches the sample data and publishes the sample page beside it. The feature index of the `verify` skill has a file for the adapter.
+4. **The documentation and the sample.** [adapter.md](../integration/adapter.md) is the reference and the security guidance. The workflow that publishes the example pages fetches the sample data and publishes the sample page beside it. The feature index of the `verify` skill has a file for the adapter.
 
 ### Tests
 
@@ -414,7 +414,7 @@ Mock adapters drive the page in Node, where the existing tests of `mount` run. A
 
 ### Rules of this design and what checks each one
 
-A rule that a machine can check becomes a test or a type, and the list above names it. The rules below are the ones that no check can hold. They go into `docs/adapter.md` as guidance for the adapter author, and nowhere else.
+A rule that a machine can check becomes a test or a type, and the list above names it. The rules below are the ones that no check can hold. They go into `docs/integration/adapter.md` as guidance for the adapter author, and nowhere else.
 
 - The adapter is the operator's own code, and the operator answers for it.
 - No secret goes into the adapter file.

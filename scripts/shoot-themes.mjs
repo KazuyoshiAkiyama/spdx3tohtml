@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { THEME_NAMES } from '../src/html/themes.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = join(ROOT, 'docs', 'images', 'themes');
+const OUT = join(ROOT, 'docs', 'command', 'images', 'themes');
 const VIEWPORT = { width: 1200, height: 750 };
 
 let chromium;
@@ -29,7 +29,7 @@ try {
     await page.waitForSelector('.tabulator-row');
     await page.screenshot({ path: join(OUT, `${theme}.png`) });
     await page.close();
-    console.log(`docs/images/themes/${theme}.png`);
+    console.log(`docs/command/images/themes/${theme}.png`);
   }
 } finally {
   await browser.close();

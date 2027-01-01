@@ -1,4 +1,4 @@
-// Measures the main-thread cost of the page bundles and the size sweeps behind docs/size-limits.md.
+// Measures the main-thread cost of the page bundles and the size sweeps behind docs/project/size-limits.md.
 // Usage: node scripts/size-cost.mjs <mode> [runs]
 //   app | app4x             the inline app script of a page of fixtures/minimum-elements.spdx.json (4x: CPU throttled)
 //   style                   the style element of the same page
@@ -7,7 +7,7 @@
 //   lcp | fcp               largest contentful paint; whether the app script ends before first contentful paint
 //   inline-pad1 | inline-pad2 | inline-code   sweeps across memory and cache boundaries
 //   split                   a script near 1 MiB placed before and after the 1 MiB offset of the file
-// app, app4x, style, graph and validator also time a fixed 1 MiB synthetic script after each run: compare it with docs/size-limits.md
+// app, app4x, style, graph and validator also time a fixed 1 MiB synthetic script after each run: compare it with docs/project/size-limits.md
 // before trusting a cost. Run `npm run build` first. Prints one JSON line per point to stdout. Not part of the test suite.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

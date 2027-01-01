@@ -23,7 +23,7 @@ export function noticesJson(): string {
 }
 
 export function defaultConfigText(): string {
-  return readFileSync(join(root, 'docs', 'config-reference.yaml'), 'utf8');
+  return readFileSync(join(root, 'docs', 'command', 'config-reference.yaml'), 'utf8');
 }
 
 export function licenseTexts(): LicenseTexts {

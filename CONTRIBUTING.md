@@ -1,6 +1,6 @@
 # Contributing
 
-This file contains the rules of the project for a human and for an agent. Each procedure ends with the check that shows that a contribution followed it. The [glossary](#glossary) defines the project's own terms. The [roadmap](docs/roadmap-v1.md) contains the plan, and its [open questions](docs/roadmap-v1.md#open-questions) wait for a decision of the owner. Do not settle one in a contribution.
+This file contains the rules of the project for a human and for an agent. Each procedure ends with the check that shows that a contribution followed it. The [glossary](#glossary) defines the project's own terms. The [roadmap](docs/project/roadmap-v1.md) contains the plan, and its [open questions](docs/project/roadmap-v1.md#open-questions) wait for a decision of the owner. Do not settle one in a contribution.
 
 ## Working method
 
@@ -25,7 +25,7 @@ suikou check --fail-on warning --budget 100000 README.md
 
 **Verify in the built page or command.** Before you claim a behavior, see it in a page or a command that the build wrote. A passing Node test does not cover the layout or the browser input. The [verify skill](.claude/skills/verify/SKILL.md) gives the setup and the steps for each feature.
 
-**Record decisions.** Add a row to the end of [docs/decisions.tsv](docs/decisions.tsv) for a choice that a later reader would question.
+**Record decisions.** Add a row to the end of [docs/project/decisions.tsv](docs/project/decisions.tsv) for a choice that a later reader would question.
 
 **Check.** These commands pass, and the last one ends with `SMOKE OK`. [CI](.github/workflows/ci.yml) runs them too, with a second page. `test/docs.test.ts` checks the form of a decision row.
 
@@ -129,7 +129,7 @@ The script keeps the edits of the files and writes only their results again. It 
 
 ## Compatibility
 
-The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) of the roadmap is the policy. It lists the items that are promised from 1.0 and what is not promised. This file repeats only the deprecation procedure.
+The [compatibility promise](docs/project/roadmap-v1.md#the-compatibility-promise-of-10) of the roadmap is the policy. It lists the items that are promised from 1.0 and what is not promised. This file repeats only the deprecation procedure.
 
 **Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it. The warning is one line on standard error, and the changelog entry of that release names the item.
 
@@ -141,7 +141,7 @@ A theme is a color scheme and nothing else. It has no stylesheet of its own.
 
 1. Add the colors to `src/html/themes.ts`.
 2. Find the license of the color scheme, and add the credit to `THEME_CREDITS` in `src/notice/declared.ts`. Its `scheme` is the name of the theme.
-3. Add a row to [docs/themes.md](docs/themes.md), and add the name to the list in `test/theme.test.ts`. Update the number of combinations in `test/cli-contract.heavy.test.ts`.
+3. Add a row to [docs/command/themes.md](docs/command/themes.md), and add the name to the list in `test/theme.test.ts`. Update the number of combinations in `test/cli-contract.heavy.test.ts`.
 4. Run these commands. The last one draws the pictures of all themes. Commit only the new picture.
 
 ```sh
@@ -154,7 +154,7 @@ node scripts/shoot-themes.mjs
 
 **Check.** `npm test` passes. `test/theme.test.ts` checks the contrast and the distance between the colors, and `test/notices.test.ts` checks the credit.
 
-The theme names are part of the [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10). Do not remove or rename a theme.
+The theme names are part of the [compatibility promise](docs/project/roadmap-v1.md#the-compatibility-promise-of-10). Do not remove or rename a theme.
 
 ## Add support for an SPDX profile
 
@@ -175,12 +175,12 @@ The page supports every profile of SPDX 3.0.1 that has classes. The classes of t
 
 ## Add a corpus entry
 
-[fixtures/corpus/manifest.json](fixtures/corpus/manifest.json) lists every document that the tests read, and [docs/sample-sources.md](docs/sample-sources.md) sums up the sources.
+[fixtures/corpus/manifest.json](fixtures/corpus/manifest.json) lists every document that the tests read, and [docs/project/sample-sources.md](docs/project/sample-sources.md) sums up the sources.
 
 1. Find the license that the source states for the document, and quote the statement in `licenseBasis`. If the source states none, the license is `NOASSERTION`, and `licenseBasis` says where you looked.
 2. Commit the file under `fixtures/corpus/` only if it is small and the license permits redistribution. `scripts/fetch-samples.mjs` fetches any other file. Its path in the manifest is `fixtures/external/<file>`, and git ignores that folder.
 3. Add the file to its source in the manifest with its `url`, its `sha256`, and the expected result. Explain a schema or model issue before you record it as expected. A new source also needs an `id`, an `origin`, and the `revision`, if it has one. The `url` names a fixed revision. A document that you wrote for this project belongs to the source `spdx3tohtml` and needs no `url` and no `sha256`.
-4. Update the row of the source in `docs/sample-sources.md`, or add one.
+4. Update the row of the source in `docs/project/sample-sources.md`, or add one.
 5. Run these commands.
 
 ```sh
@@ -203,13 +203,13 @@ npm run generate-third-party
 node scripts/gen-examples.mjs
 ```
 
-3. Write the new version and the commit in `docs/cli.md` and `docs/sample-sources.md`.
+3. Write the new version and the commit in `docs/command/cli.md` and `docs/project/sample-sources.md`.
 
-**Check.** `npm test` passes. `test/license-texts.test.ts` compares the version of the file with `LICENSE_LIST`, and `test/size-limit.test.ts` checks that the page tail with every text fits in one string. [Size limits](docs/size-limits.md) derives each limit of that test and says how to measure its costs again.
+**Check.** `npm test` passes. `test/license-texts.test.ts` compares the version of the file with `LICENSE_LIST`, and `test/size-limit.test.ts` checks that the page tail with every text fits in one string. [Size limits](docs/project/size-limits.md) derives each limit of that test and says how to measure its costs again.
 
 ## Measure large documents
 
-[docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top, including `validated`, the time until the validation section shows its result (`data-state="done"`). Close other programs first, because they change the times.
+[docs/project/measurements.tsv](docs/project/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top, including `validated`, the time until the validation section shows its result (`data-state="done"`). Close other programs first, because they change the times.
 
 To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --lang --option ja`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the stylesheet, the kernel, and the text of the app script, the graph code and the validator. A page that has none of one of these texts differs from a page that has it. It compares each document as its JSON, so the data that the command compresses compares with the data that the page compresses.
 
@@ -220,8 +220,8 @@ npm run build
 node scripts/gen-large-fixture.mjs /tmp/large-10000.json 10000
 node scripts/gen-large-fixture.mjs /tmp/large-10000-old.json 10000 old
 node scripts/fetch-samples.mjs scripts/measure-samples.json
-node scripts/measure.mjs --runs 7 --record docs/measurements.tsv /tmp/large-10000.json fixtures/external/syft/*.jsonld fixtures/external/agl/*.json
-node scripts/measure.mjs --runs 7 --record docs/measurements.tsv --diff /tmp/large-10000-old.json /tmp/large-10000.json
+node scripts/measure.mjs --runs 7 --record docs/project/measurements.tsv /tmp/large-10000.json fixtures/external/syft/*.jsonld fixtures/external/agl/*.json
+node scripts/measure.mjs --runs 7 --record docs/project/measurements.tsv --diff /tmp/large-10000-old.json /tmp/large-10000.json
 ```
 
 2. Commit the new rows. Do not delete an old row.
@@ -345,7 +345,7 @@ The project uses these words with one meaning each, in the page, the code, and t
 
 | Term | Meaning |
 | --- | --- |
-| Built-in column | A column that [docs/config-reference.yaml](docs/config-reference.yaml) lists. Its code gives it a label, a kind of cell, and a default width. |
+| Built-in column | A column that [docs/command/config-reference.yaml](docs/command/config-reference.yaml) lists. Its code gives it a label, a kind of cell, and a default width. |
 | Card | The packages that one maker (a recipe or a build) produced, with the maker and its sources. The package tree draws it as one box. |
 | Chip | A small rounded label. It names an element, a license relationship, a vulnerability finding, or the scope, or it counts the findings that do not fit. A click selects the element or the relationship, shows the findings, or clears the scope. A chip whose target is not in the document has no click. |
 | Claim | The status that one OpenVEX statement or one assessment in the document gives for one vulnerability in one product. The last claim is the one that counts. |
@@ -372,7 +372,7 @@ The project uses these words with one meaning each, in the page, the code, and t
 
 ## Not doing
 
-The [roadmap](docs/roadmap-v1.md#not-doing) is the source of this list.
+The [roadmap](docs/project/roadmap-v1.md#not-doing) is the source of this list.
 
 | Item | Reason |
 | --- | --- |

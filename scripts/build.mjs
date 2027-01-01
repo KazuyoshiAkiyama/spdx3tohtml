@@ -18,7 +18,7 @@ try {
 } finally {
   rmSync(declarations, { recursive: true, force: true });
 }
-copyFileSync('docs/config-reference.yaml', 'dist/default-columns.yaml');
+copyFileSync('docs/command/config-reference.yaml', 'dist/default-columns.yaml');
 copyFileSync('src/cli/license-texts.json.br', 'dist/license-texts.json.br');
 if (!existsSync('kernel/kernel.wasm')) throw new Error('kernel/kernel.wasm is missing: run npm run build:kernel. "Build the kernel" in CONTRIBUTING.md says where to get it without Rust');
 writeFileSync('dist/kernel.wasm.gz', gzipSync(readFileSync('kernel/kernel.wasm'), { level: 9 }));

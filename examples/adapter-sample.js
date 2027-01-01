@@ -1,4 +1,4 @@
-// The sample of docs/adapter.md: the document comes from the server of the page, and a save is a download.
+// The sample of docs/integration/adapter.md: the document comes from the server of the page, and a save is a download.
 // The server must send the .gz file without Content-Encoding, as GitHub Pages does.
 globalThis.spdx3tohtmlAdapter = {
 	apiVersion: 1,

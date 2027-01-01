@@ -23,7 +23,7 @@ describe('the size of the files that the page embeds', () => {
     const [js, css, graph, validator] = [time(COST.js), time(COST.css), time(COST.graph), time(COST.validator)];
     const over = js + css + graph + validator + FIXED_NS - LONG_TASK.ns;
     const cut = Math.ceil(over / nsPerByte(COST.js));
-    assert.ok(over <= 0, `app.js (${(js / 1e6).toFixed(2)} ms), app.css (${(css / 1e6).toFixed(2)} ms) and the texts of graph.js (${(graph / 1e6).toFixed(2)} ms) and validator.js (${(validator / 1e6).toFixed(2)} ms), with the fixed ${(FIXED_NS / 1e6).toFixed(2)} ms, are ${(over / 1e6).toFixed(2)} ms over the long task of 50 ms, about ${cut} bytes of app.js. Cut code; the limit does not move (docs/size-limits.md).`);
+    assert.ok(over <= 0, `app.js (${(js / 1e6).toFixed(2)} ms), app.css (${(css / 1e6).toFixed(2)} ms) and the texts of graph.js (${(graph / 1e6).toFixed(2)} ms) and validator.js (${(validator / 1e6).toFixed(2)} ms), with the fixed ${(FIXED_NS / 1e6).toFixed(2)} ms, are ${(over / 1e6).toFixed(2)} ms over the long task of 50 ms, about ${cut} bytes of app.js. Cut code; the limit does not move (docs/project/size-limits.md).`);
   });
 
   for (const file of [COST.js.file, COST.graph.file, COST.validator.file]) {
@@ -43,6 +43,6 @@ describe('the size of the files that the page embeds', () => {
       notices: readFileSync(repoPath('dist', 'notices.json'), 'utf8'),
       licenseTexts: brotliDecompressSync(readFileSync(repoPath('dist', 'license-texts.json.br'))).toString(),
     });
-    assert.ok(tail.length <= STRING_LENGTH.chars, `the page tail has ${tail.length} characters, over ${STRING_LENGTH.chars} (${STRING_LENGTH.why}); docs/size-limits.md`);
+    assert.ok(tail.length <= STRING_LENGTH.chars, `the page tail has ${tail.length} characters, over ${STRING_LENGTH.chars} (${STRING_LENGTH.why}); docs/project/size-limits.md`);
   });
 });

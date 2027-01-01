@@ -1,6 +1,6 @@
 # Diff of two documents
 
-A user runs `spdx3tohtml <new> --diff <old>` and reads in one HTML file what was added, removed, and changed between two SPDX 3 documents. The marks are in the tables, and the page is read-only. `docs/cli.md` gives the rules of matching and of what counts as a change.
+A user runs `spdx3tohtml <new> --diff <old>` and reads in one HTML file what was added, removed, and changed between two SPDX 3 documents. The marks are in the tables, and the page is read-only. `docs/command/cli.md` gives the rules of matching and of what counts as a change.
 
 ## Sub-features
 

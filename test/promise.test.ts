@@ -10,7 +10,7 @@ import { repoPath } from './fixture.ts';
 
 const read = (path: string): string => readFileSync(repoPath(path), 'utf8');
 
-// The tests that hold each item of "The compatibility promise of 1.0" in docs/roadmap-v1.md: the name of a test file or a path, then a text in it, such as a part of the name of a test.
+// The tests that hold each item of "The compatibility promise of 1.0" in docs/project/roadmap-v1.md: the name of a test file or a path, then a text in it, such as a part of the name of a test.
 type Held = [file: string, name: string][];
 
 const CHOICES: Held = [['cli-contract.heavy', 'a page that has those four choices and no other'], ['cli-contract', 'write the same page without an option as with its default']];
@@ -60,12 +60,12 @@ describe('the compatibility promise', () => {
   it('names a test for each option, subcommand and exit code', () => {
     const options = [...help.matchAll(/^ {2}(?:-\w, | {4})(--[\w-]+)/gm)].map(([, name]) => name);
     assert.deepEqual(Object.keys(OPTIONS), [...options, 'rehash'].sort((a, b) => Object.keys(OPTIONS).indexOf(a!) - Object.keys(OPTIONS).indexOf(b!)));
-    const codes = read('docs/cli.md').split('\n## Exit codes\n')[1]!.split('\n## ')[0]!;
+    const codes = read('docs/command/cli.md').split('\n## Exit codes\n')[1]!.split('\n## ')[0]!;
     assert.deepEqual(Object.keys(EXIT_CODES), [...codes.matchAll(/^\| (\d+) \|/gm)].map(([, code]) => code));
   });
 
   it('names a test for each other row of the promise', () => {
-    const promised = read('docs/roadmap-v1.md').split('| Promised | What the promise covers |')[1]!.split('\n\n')[0]!;
+    const promised = read('docs/project/roadmap-v1.md').split('| Promised | What the promise covers |')[1]!.split('\n\n')[0]!;
     assert.deepEqual(['The command line', ...Object.keys(REST)], [...promised.matchAll(/^\| ([^-|][^|]*) \|/gm)].map(([, item]) => item));
   });
 

@@ -81,7 +81,7 @@ export const READS_BUILD = {
   command: { pattern: /cli\.js/, from: ['src/cli/main.ts', 'src/app/main.ts'] },
   dist: { pattern: /['"`]dist['"`/]/, from: ['src/app/main.ts'] },
   notices: { pattern: /noticesJson\(/, from: ['src/app/main.ts'] },
-  defaults: { pattern: /default-columns\.yaml|defaultConfigText\(/, from: ['docs/config-reference.yaml'] },
+  defaults: { pattern: /default-columns\.yaml|defaultConfigText\(/, from: ['docs/command/config-reference.yaml'] },
   browser: { pattern: /from ['"]playwright['"]/, from: ['src/app/main.ts'] },
 };
 

@@ -88,7 +88,7 @@ describe('test/manifest.json', () => {
     const light = Object.keys(manifest.tests).filter((test) => !isHeavy(test)).sort();
     const docs = light.filter((test) => manifest.tests[test]?.categories.includes('docs'));
     const exists = () => true;
-    assert.deepEqual(select(manifest, ['docs/cli.md'], false, exists).tests, [...new Set([...docs, MANIFEST_TEST])].sort());
+    assert.deepEqual(select(manifest, ['docs/command/cli.md'], false, exists).tests, [...new Set([...docs, MANIFEST_TEST])].sort());
     assert.deepEqual(select(manifest, ['package.json'], false, exists).tests, light);
     assert.deepEqual(select(manifest, ['package.json'], true, exists).tests, Object.keys(manifest.tests).sort());
     assert.deepEqual(select(manifest, ['test/tsv.test.ts'], false, exists), {
