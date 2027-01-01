@@ -532,7 +532,7 @@ pub fn dependency_counts(tabs: &Tabs) -> Vec<u32> {
                 let cards = on_card.flat_map(|&maker| cards_of(maker));
                 cards.filter(|&card| is_other(makers, card)).collect()
             });
-        counts[package as usize] = (shared.len() + needed.difference(shared).count()) as u32;
+        counts[package as usize] = (shared.len() + (&needed - shared).len()) as u32;
     }
     counts
 }
