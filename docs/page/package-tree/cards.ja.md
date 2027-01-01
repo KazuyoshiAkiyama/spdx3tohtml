@@ -124,7 +124,7 @@ flowchart LR
 
 ### 依存と内容物
 
-依存は2枚のカードをツリーの線で接続するが、1枚には統合しない。依存として扱う種類は、`dependsOn`、`hasStaticLink`、`hasDynamicLink`、`hasPrerequisite`、`hasOptionalDependency`、`hasProvidedDependency`、`hasOptionalComponent`、`hasRequirement`、`trainedOn`、AIモデルかデータセットを指す `hasDataFile`、および2つのデータセットの間の `hasInput` である。ログのようなほかの要素を指す `hasDataFile` は、依存として扱わない。ファイル間のリンクは、そのファイルを持つパッケージ間の依存として数える。
+依存は2枚のカードをツリーの線で接続するが、1枚には統合しない。依存として扱う種類は、`dependsOn`、`hasStaticLink`、`hasDynamicLink`、`hasPrerequisite`、`hasOptionalDependency`、`hasProvidedDependency`、`hasOptionalComponent`、`trainedOn`、パッケージを指す `usesTool`、AIモデルかデータセットを指す `hasDataFile`、および2つのデータセットの間の `hasInput` である。ログのようなほかの要素を指す `hasDataFile` と、要求の文書を指す `hasRequirement` は、依存として扱わない。ファイル間のリンクは、そのファイルを持つパッケージ間の依存として数える。
 
 ```mermaid
 flowchart TB
@@ -139,7 +139,7 @@ flowchart TB
 
 この例では、`lib` がツリーで `app` の下に表示される。`contains` もパッケージを束ねない。ただし、イメージが含むパッケージのように、文書のルート要素が含むものは、ルートのカードの下に表示される。
 
-製品に入らない依存には、「ビルド時のみ」や「テスト時のみ」のような注記が表示される。スコープが `build`、`development`、`test`、`design` の依存と、レシピや Build から始まるスコープの無い依存がこれにあたる。ただし、`hasStaticLink`、`hasDynamicLink`、`generates` には、スコープにかかわらず注記が表示されない。リンクされたコードと製品のソースは、製品に含まれるためである。ほかのレシピや Build が必要とする `m4-native` のようなレシピや Build は、インストールされるパッケージが無くても自分のカードを持つ。
+製品に入らない依存には、「ビルド時のみ」や「テスト時のみ」のような注記が表示される。スコープが `build`、`development`、`test`、`design` の依存と、スコープの無い `usesTool` と、レシピや Build から始まるスコープの無い依存がこれにあたる。ただし、`hasStaticLink`、`hasDynamicLink`、`generates` には、スコープにかかわらず注記が表示されない。リンクされたコードと製品のソースは、製品に含まれるためである。ほかのレシピや Build が必要とする `m4-native` のようなレシピや Build は、インストールされるパッケージが無くても自分のカードを持つ。
 
 ### ツリーが読まない関係
 

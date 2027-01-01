@@ -347,7 +347,7 @@ describe('the tree', () => {
   });
 
   it('follows each type of dependency', () => {
-    const types = ['dependsOn', 'DEPENDS_ON', 'hasPrerequisite', 'hasStaticLink', 'hasDynamicLink', 'hasOptionalDependency', 'hasProvidedDependency', 'hasOptionalComponent', 'hasRequirement'];
+    const types = ['dependsOn', 'DEPENDS_ON', 'hasPrerequisite', 'hasStaticLink', 'hasDynamicLink', 'hasOptionalDependency', 'hasProvidedDependency', 'hasOptionalComponent', 'usesTool'];
     const doc = opened(root('a'), packages('a', 'z', ...types), types.map((type) => joins('a', type, type)), joins('a', 'hasTest', 'z'));
     assert.deepEqual(doc.below('a').sort(), [...types].sort());
   });
@@ -594,6 +594,11 @@ describe('what recipes and Builds depend on', () => {
     const doc = opened(packages('app', 'bison', 'lint', 'junit', 'uml', 'jvm', 'zlib'), scoped('app', 'design', 'uml'), scoped('app', 'test', 'junit'), scoped('app', 'development', 'lint', 'junit'), scoped('app', 'build', 'bison', 'jvm'), scoped('app', 'runtime', 'jvm'),
       { ...scoped('app', 'build', 'zlib'), relationshipType: 'hasStaticLink' });
     assert.deepEqual(notes(doc, 'app').map(([name, , scope]) => [name, scope]), [['jvm', null], ['zlib', null], ['bison', 'build'], ['junit', 'development'], ['lint', 'development'], ['uml', 'design']]);
+  });
+
+  it('is a tool that a package or a Build uses, if the tool is a package, but not what it has as a requirement', () => {
+    const doc = opened(installs('app'), packages('gcc', 'ld', 'rules'), build('app:do'), { type: 'Tool', spdxId: 'make', name: 'make' }, joins('app:do', 'hasOutput', 'app'), joins('app', 'usesTool', 'gcc', 'make'), joins('app:do', 'usesTool', 'ld'), joins('app', 'hasRequirement', 'rules'));
+    assert.deepEqual(notes(doc, 'app').map(([name, , scope]) => [name, scope]), [['gcc', 'build'], ['ld', 'build']]);
   });
 
   it('can be between a Build and a package, a file or a recipe', () => {

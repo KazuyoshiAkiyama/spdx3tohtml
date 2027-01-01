@@ -124,7 +124,7 @@ To get one card, the producer of the SBOM has to add a relationship, such as `ha
 
 ### Dependencies and contents
 
-A dependency joins two cards with a line of the tree and never makes them one card. The types are `dependsOn`, `hasStaticLink`, `hasDynamicLink`, `hasPrerequisite`, `hasOptionalDependency`, `hasProvidedDependency`, `hasOptionalComponent`, `hasRequirement`, `trainedOn`, `hasDataFile` to an AI model or a dataset, and `hasInput` between two datasets. `hasDataFile` to another element, such as a log, is no dependency. A link between two files counts for the packages that own the files.
+A dependency joins two cards with a line of the tree and never makes them one card. The types are `dependsOn`, `hasStaticLink`, `hasDynamicLink`, `hasPrerequisite`, `hasOptionalDependency`, `hasProvidedDependency`, `hasOptionalComponent`, `usesTool` to a package, `trainedOn`, `hasDataFile` to an AI model or a dataset, and `hasInput` between two datasets. `hasDataFile` to another element, such as a log, is no dependency, and neither is `hasRequirement`, which leads to a document of requirements. A link between two files counts for the packages that own the files.
 
 ```mermaid
 flowchart TB
@@ -139,7 +139,7 @@ flowchart TB
 
 Here `lib` is below `app` in the tree. `contains` does not bundle packages either. What a root element of the document contains, such as the packages of an image, is below the card of the root.
 
-A dependency that is not in the product has a note, such as **only for the build** or **only for tests**. Its scope is `build`, `development`, `test`, or `design`, or it has no scope and starts at a recipe or a Build. `hasStaticLink`, `hasDynamicLink`, and `generates` never cause a note, because linked code and the source of a product are in the product, whatever the scope says. If another recipe or Build needs a recipe or a Build, such as `m4-native`, that recipe or Build has a card of its own, even if it has no installed package.
+A dependency that is not in the product has a note, such as **only for the build** or **only for tests**. Its scope is `build`, `development`, `test`, or `design`, or it has no scope and is a `usesTool` or starts at a recipe or a Build. `hasStaticLink`, `hasDynamicLink`, and `generates` never cause a note, because linked code and the source of a product are in the product, whatever the scope says. If another recipe or Build needs a recipe or a Build, such as `m4-native`, that recipe or Build has a card of its own, even if it has no installed package.
 
 ### Relationships that the tree does not read
 

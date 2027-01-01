@@ -14,7 +14,7 @@ pub const DEPENDENCIES: [&str; 11] = [
     "hasOptionalDependency",
     "hasProvidedDependency",
     "hasOptionalComponent",
-    "hasRequirement",
+    "usesTool",
     "hasDataFile",
     "trainedOn",
 ];
@@ -100,6 +100,8 @@ impl Links {
                 let pairs = pairs_of(is_generation).filter(|&(from, to)| match &*kind {
                     "hasInput" => dataset(from) && dataset(to),
                     "hasDataFile" => model(to) || dataset(to),
+                    // `to` can also be a tool without a package.
+                    "usesTool" => package(to),
                     _ => true,
                 });
                 for (from, to) in pairs {
@@ -294,7 +296,7 @@ impl Links {
 /// What is not in the product itself is needed only with one of these scopes.
 pub const OUTSIDE: [&str; 4] = ["build", "development", "test", "design"];
 
-/// The place in `OUTSIDE` of the scope of a need, or None if what is needed is in the product. Without a scope, that of a Build or a recipe is for the build. Linked code and the source of a product are in it, whatever the scope says.
+/// The place in `OUTSIDE` of the scope of a need, or None if what is needed is in the product. Without a scope, a tool and what a Build or a recipe needs are for the build. Linked code and the source of a product are in it, whatever the scope says.
 pub fn outside_scope(tabs: &Tabs, &(from, _, relationship): &Need) -> Option<usize> {
     let object = tabs.node(relationship).object();
     let kind = tabs.text(object, Property::RelationshipType)?;
@@ -303,7 +305,7 @@ pub fn outside_scope(tabs: &Tabs, &(from, _, relationship): &Need) -> Option<usi
     }
     match tabs.text(object, Property::Scope) {
         Some(scope) => OUTSIDE.iter().position(|outside| scope == *outside),
-        None => is_build_or_recipe(tabs, from).then_some(0),
+        None => (kind == "usesTool" || is_build_or_recipe(tabs, from)).then_some(0),
     }
 }
 
