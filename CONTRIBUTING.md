@@ -36,6 +36,13 @@ node dist/cli.js fixtures/yocto-like-sample.spdx.json --lang en -o /tmp/sample.h
 node scripts/browser-smoke.mjs /tmp/sample.html /tmp/smoke-sample
 ```
 
+CI also uses a page for a short time in Firefox and in WebKit, the engine of Safari. To do that on your machine, install the browser and run the script. Firefox has no WebGL without a screen, so on a machine without one `xvfb-run` gives it a virtual one:
+
+```sh
+npx --prefix scripts/browser playwright install --with-deps firefox
+xvfb-run -a node scripts/other-browsers.mjs firefox
+```
+
 The browser commands of this file need the setup of the [verify skill](.claude/skills/verify/SKILL.md#doctor).
 
 ## Get the source

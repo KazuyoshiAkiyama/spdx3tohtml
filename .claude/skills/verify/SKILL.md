@@ -11,10 +11,11 @@ That line names the newest commit whose product code and documents the feature i
 
 The product has two parts to verify. The first is the generated HTML page, which you operate in Chromium. The other is the `spdx3tohtml` command, which you run in a shell. There is no long-lived server to keep: the command is short-lived and the page is a local file. `--serve` is the one exception, and its steps are in `features/cli.md`.
 
-Two test scripts already exist, and they stay the only ones. Refer to them; do not copy their steps into a new script.
+These test scripts already exist, and they stay the only ones. Refer to them; do not copy their steps into a new script.
 
 - `npm test` runs the light tests: the model, the CLI, and the page logic in Node against a DOM without layout and a stand-in for the graph renderer. It checks logic. It does not check layout, canvas drawing, or real browser input.
 - `scripts/browser-smoke.mjs` opens a generated file in Chromium through Playwright at a desktop and a phone viewport. It checks the page in a real browser.
+- `scripts/other-browsers.mjs firefox` and `scripts/other-browsers.mjs webkit` do the main steps once: table, graph, package tree, edit, and save. CONTRIBUTING.md says how to run them.
 
 ## Launch
 
