@@ -31,6 +31,7 @@ async function call(argv: string[]): Promise<{ code: number; out: string; err: s
   await writeFile(join(cwd, 'icon.png'), PNG);
   await writeFile(join(cwd, 'icon.SVG'), SVG);
   await writeFile(join(cwd, 'icon.gif'), 'GIF89a');
+  for (const name of ['a.jpg', 'a.jpeg', 'a.ico']) await writeFile(join(cwd, name), PNG);
   return { ...await runCli(argv, assets, { cwd, stdinIsTTY: true }), cwd };
 }
 
@@ -175,6 +176,7 @@ describe('--icon', () => {
     assert.ok(png.out.includes(`<link rel="icon" href="data:image/png;base64,${PNG.toString('base64')}">`));
     const svg = await call(['in.spdx.json', '--icon', 'icon.SVG', '-o', '-']);
     assert.ok(svg.out.includes(`<link rel="icon" href="data:image/svg+xml;base64,${Buffer.from(SVG).toString('base64')}">`));
+    for (const [name, type] of [['a.jpg', 'image/jpeg'], ['a.jpeg', 'image/jpeg'], ['a.ico', 'image/x-icon']] as const) assert.ok((await call(['in.spdx.json', '--icon', name, '-o', '-'])).out.includes(`<link rel="icon" href="data:${type};base64,${PNG.toString('base64')}">`), name);
     assert.match(svg.out, /Content-Security-Policy" content="[^"]*img-src data:/);
     assert.equal((await call(['in.spdx.json', '-o', '-'])).out.includes('rel="icon"'), false);
   });
