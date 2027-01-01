@@ -67,11 +67,6 @@ impl Roots<'_> {
         nodes_of(self.tabs.joined(node, Fact::Contains)).collect()
     }
 
-    fn products(&self, roots: &[u32]) -> impl Iterator<Item = u32> {
-        let inputs = self.links.inputs(roots).into_iter();
-        inputs.filter(|&input| self.links.is_product(self.tabs, input))
-    }
-
     /// Each card with a root and all that its roots contain, at any depth. None if the roots share so much that this takes too long.
     fn contents(&self, is_child: &[bool]) -> Option<Pairs> {
         let steps = Cell::new(0);
@@ -87,7 +82,7 @@ impl Roots<'_> {
             for &root in &roots {
                 walk(root, &mut held, &|node| count(self.contained(node)));
             }
-            held.extend(self.products(&roots));
+            held.extend(self.links.products(self.tabs, &roots));
             let mut contents: BTreeSet<u32> = held
                 .into_iter()
                 .map(|node| self.card_of[node as usize])
@@ -125,8 +120,12 @@ impl Roots<'_> {
     fn steps(&self) -> Pairs {
         let mut pairs = Vec::new();
         for (card, roots) in self.by_card() {
-            let products = self.products(&roots);
-            pairs.extend(products.map(|node| (card, self.card_of[node as usize])));
+            let products = self.links.products(self.tabs, &roots);
+            pairs.extend(
+                products
+                    .iter()
+                    .map(|&node| (card, self.card_of[node as usize])),
+            );
         }
         let mut open = self.in_cards.clone();
         let mut seen: BTreeSet<u32> = open.iter().map(|&(_, root)| root).collect();

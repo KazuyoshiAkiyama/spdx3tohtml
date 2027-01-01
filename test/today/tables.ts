@@ -159,10 +159,13 @@ function references(lookup: NodeLookup, obj: JsonObject, at: number, key: string
   return chips(lookup, refIds(obj[key]), { index: at, key });
 }
 
-function licenseChips(lookup: NodeLookup, tableIndex: TableIndex, at: number, type: (typeof LICENSE_RELATIONSHIPS)[number]): Cell {
+function targetChips(lookup: NodeLookup, tableIndex: TableIndex, targets: readonly number[]): Cell {
   const n = tableIndex.tab.length;
-  const shown = relatedTargets(tableIndex, at, type).flatMap((target) => (target < n ? chipsAt(lookup, [target]) : chipFor(lookup, tableIndex.links.unknown[target - n]!)));
-  return { kind: 'chips', chips: shown, withoutPackage: false };
+  return { kind: 'chips', chips: targets.flatMap((target) => (target < n ? chipsAt(lookup, [target]) : chipFor(lookup, tableIndex.links.unknown[target - n]!))), withoutPackage: false };
+}
+
+function licenseChips(lookup: NodeLookup, tableIndex: TableIndex, at: number, type: (typeof LICENSE_RELATIONSHIPS)[number]): Cell {
+  return targetChips(lookup, tableIndex, relatedTargets(tableIndex, at, [type]));
 }
 
 function chipsAt(lookup: NodeLookup, positions: readonly number[]): Chip[] {
@@ -233,7 +236,7 @@ function relatedPackageCells(lookup: NodeLookup, { tableIndex, security: { badge
     for (const value of noticeTexts(holder)) if (!NO_TEXT.has(value.trim())) notices.add(value);
   }
   const notice = [...notices];
-  const depends = dependenciesOf(tableIndex, at);
+  const depends = dependenciesOf(tableIndex, at, (target) => { const found = lookup.at(target); return found && primaryType(found); });
   return {
     vex: { kind: 'statuses', statuses: badges.get(at) ?? [] },
     concluded: licenseChips(lookup, tableIndex, at, 'hasConcludedLicense'),
@@ -241,7 +244,7 @@ function relatedPackageCells(lookup: NodeLookup, { tableIndex, security: { badge
     notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
     files: { kind: 'number', value: own.filter((member) => tabAt(tableIndex, member) === 'files').length },
     dependencyCount: { kind: 'number', value: dependencyCount(lookup, at) },
-    dependencies: { kind: 'chips', chips: chipsAt(lookup, depends), withoutPackage: false },
+    dependencies: targetChips(lookup, tableIndex, depends),
     vulnerabilities: {
       kind: 'findings',
       findings: (byProduct.get(at) ?? []).map(({ key, vulnerability, claims }) => {

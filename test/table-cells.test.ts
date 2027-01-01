@@ -125,7 +125,7 @@ describe('the cells of the table rows', () => {
     }));
     const shown = (tab: 'packages' | 'files' | 'licenses', columns: readonly ColumnId[]): string[] =>
       tabRows(doc, tab, null).map((row) => columns.map((column) => cellText(row.cells()[column])).join(' | '));
-    assert.deepEqual(shown('packages', ['name', 'files', 'dependencies', 'declared', 'notice']), ['outer | 4 | inner | urn:unlisted, MIT | second\nfirst', 'inner | 1 |  |  | ']);
+    assert.deepEqual(shown('packages', ['name', 'files', 'dependencies', 'declared', 'notice']), ['outer | 4 | urn:nobody, inner | urn:unlisted, MIT | second\nfirst', 'inner | 1 |  |  | ']);
     assert.deepEqual(shown('files', ['name', 'package']), ['early | ', 'leaf | outer', 'folder | outer', 'deep | inner', 'late | outer', 'last | outer', 'loose | bundle', 'hidden | ']);
     assert.deepEqual(shown('licenses', ['name', 'usedBy']), ['MIT | 3']);
   });

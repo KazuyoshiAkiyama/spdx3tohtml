@@ -5,7 +5,7 @@ use crate::collate::{Item, Weights, in_ascii, ranks};
 use crate::links::{Links, Need, has_purpose, is_build_or_recipe};
 use crate::pairs::{NONE, Pairs, joined_to, seconds};
 use crate::seeded::Seeded;
-use crate::tabs::{Property, Tabs, distinct};
+use crate::tabs::{CardNeeds, Property, Tabs, distinct};
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 
@@ -495,10 +495,26 @@ impl<'a> Groups<'a> {
     }
 }
 
-/// On how many other cards each package depends, also through its recipe and its Builds, by node.
-pub fn dependency_counts(tabs: &Tabs) -> Vec<u32> {
+pub fn card_needs(tabs: &Tabs) -> CardNeeds {
     let groups = Groups::new(tabs);
     let card_of = groups.card_of(tabs);
+    let counts = dependency_counts(tabs, &groups, &card_of);
+    let links = groups.links;
+    let holders = links.holders.iter().map(|&(inner, holder)| (holder, inner));
+    let products = groups.roots.iter().flat_map(|&root| {
+        let products = links.products(tabs, &[root]);
+        products.into_iter().map(move |product| (root, product))
+    });
+    let contents = holders.chain(products).collect();
+    CardNeeds {
+        counts,
+        card_of,
+        needs: links.needs,
+        contents,
+    }
+}
+
+fn dependency_counts(tabs: &Tabs, groups: &Groups, card_of: &[u32]) -> Vec<u32> {
     let links = &groups.links;
     let needs = links.distinct_dependencies();
     let end = tabs.node_end() as u32;

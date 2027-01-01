@@ -28,7 +28,7 @@ packages 5 {"index":5,"marked":false}
   copyright {"kind":"text","source":{"index":5,"key":"software_copyrightText"},"text":""}
   cpe {"kind":"text","text":""}
   declared {"chips":[],"kind":"chips","withoutPackage":false}
-  dependencies {"chips":[],"kind":"chips","withoutPackage":false}
+  dependencies {"chips":[{"id":"https://example.org/spdx/incomplete-sample/package/not-in-this-document","index":null,"label":"https://example.org/spdx/incomplete-sample/package/not-in-this-document"}],"kind":"chips","withoutPackage":false}
   dependencyCount {"kind":"number","value":0}
   download {"kind":"text","source":{"index":5,"key":"software_downloadLocation"},"text":""}
   files {"kind":"number","value":0}

@@ -24,7 +24,8 @@ export interface TableIndex {
   owners: Relation;
 }
 
-const FACT_RELATIONSHIPS = ['contains', 'dependsOn', 'hasDeclaredLicense', 'hasConcludedLicense'] as const;
+const DEPENDENCIES = ['dependsOn', 'DEPENDS_ON', 'hasPrerequisite', 'hasStaticLink', 'hasDynamicLink', 'hasOptionalDependency', 'hasProvidedDependency', 'hasOptionalComponent', 'trainedOn', 'hasDataFile', 'usesTool', 'hasInput'] as const;
+const FACT_RELATIONSHIPS = ['contains', 'hasDeclaredLicense', 'hasConcludedLicense', ...DEPENDENCIES] as const;
 const CONTAINS = FACT_RELATIONSHIPS.indexOf('contains');
 const PACKAGES = TAB_IDS.indexOf('packages');
 const FILES = TAB_IDS.indexOf('files');
@@ -77,18 +78,20 @@ function grouped(count: number, pairs: Pairs): Relation {
 }
 
 // A target may be an id that no element has: see Links.
-export function relatedTargets({ links, relationship }: TableIndex, from: number, type: (typeof FACT_RELATIONSHIPS)[number]): number[] {
-  const wanted = FACT_RELATIONSHIPS.indexOf(type);
+export function relatedTargets({ links, relationship }: TableIndex, from: number, types: readonly (typeof FACT_RELATIONSHIPS)[number][], isTarget = (_type: string, _target: number): boolean => true): number[] {
   const found = new Set<number>();
   for (let at = links.incomingStart[from]!; at < links.incomingStart[from + 1]! && links.incomingCode[at]! <= TO; at++) {
-    const source = links.incoming[at]!;
-    if (links.incomingCode[at] === FROM && relationship[source] === wanted) eachEnd(links, source, TO, (target) => found.add(target));
+    const source = links.incoming[at]!, type = FACT_RELATIONSHIPS[relationship[source]!];
+    if (links.incomingCode[at] === FROM && type !== undefined && types.includes(type)) eachEnd(links, source, TO, (target) => { if (isTarget(type, target)) found.add(target); });
   }
   return [...found];
 }
 
-export function dependenciesOf(tableIndex: TableIndex, from: number): number[] {
-  return relatedTargets(tableIndex, from, 'dependsOn').filter((target) => target < tableIndex.tab.length);
+const CLASSES: Readonly<Record<string, readonly string[]>> = { hasDataFile: ['ai_AIPackage', 'dataset_DatasetPackage'], usesTool: ['software_Package', 'ai_AIPackage', 'dataset_DatasetPackage'], hasInput: ['dataset_DatasetPackage'] };
+
+export function dependenciesOf(tableIndex: TableIndex, from: number, classOf: (at: number) => string | undefined): number[] {
+  const isData = classOf(from) === 'dataset_DatasetPackage';
+  return relatedTargets(tableIndex, from, DEPENDENCIES, (type, target) => (type !== 'hasInput' || isData) && (CLASSES[type]?.includes(classOf(target) ?? '') ?? true));
 }
 
 function deriveTableIndex(index: DocumentIndex): TableIndex {

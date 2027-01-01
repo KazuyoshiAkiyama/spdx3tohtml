@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ancestorsIn, askGraph, drawsElement, matchesOf, neighborsOf, pinsFor, removeNode, type GraphAsk } from '../src/kernel/index.ts';
+import { ancestorsIn, askGraph, cardOf, cardsOf, childrenOf, drawsElement, matchesOf, neighborsOf, pinsFor, removeNode, searchCards, type GraphAsk, type Kernel } from '../src/kernel/index.ts';
 import { openText, runThrough } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { elementsToDraw } from './today/drawn-graph.ts';
+import { belowIn } from './today/scope.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { makeRandom } from './random-edits.ts';
 import { documents } from './support/expected.ts';
@@ -125,10 +126,41 @@ it('the neighbors take no more time if a relationship names the element 40,000 t
 it('a fading node is not expanded, and a relationship without from is in no scope', () => {
   const chain = ['a', 'b', 'c', 'd'], text = document([element('SpdxDocument', 'doc', { rootElement: 'a' }), ...packages(chain), ...chain.slice(1).map((id, at) => relation(`r${at}`, chain[at]!, id, 'contains')), { type: 'Relationship', spdxId: 'none', to: ['a'], relationshipType: 'contains' }]);
   const side = openText(text), doc = parseDocument(text), expansion = { counts: new Map([['n2', 5]]), pinned: new Set<string>() };
+  // The package tree has all that a root contains below it.
+  belowIn.set(doc, () => [2, 3, 4]);
   for (const ask of [{ depth: 1.5, expansion }, { style: 'full', scope: 1 }] as const) {
     const wanted = elementsToDraw({ doc, scope: null, graphStyle: 'simplified', center: null, filter: { query: '', type: '' }, depth: null, expansion, ...ask, ...('style' in ask && { graphStyle: ask.style }) });
     assert.deepEqual(runThrough(askGraph(side, ask)).elements, wanted);
   }
+});
+
+describe('the scope of a package', () => {
+  const graphNodes = (side: Kernel, scope: number): number[] => runThrough(askGraph(side, { style: 'full', scope })).elements.nodes.flatMap(({ data: { index } }) => (index >= 0 ? [index] : []));
+  // The cards that the tree leads to from a card, with it.
+  const below = (side: Kernel, card: number): Set<number> => {
+    const found = new Set([card]);
+    for (const at of found) for (const child of childrenOf(side, at, 0, 1e6).items) found.add(child.card);
+    return found;
+  };
+  for (const { name, text } of compared.filter(({ name }) => /yocto-like-sample\.|agl|zephyr|maven|ai\//.test(name))) {
+    it(`has an element of each card below it in the package tree, and nothing of the other cards but what is next to it: ${name}`, () => {
+      const side = openText(text), cards = searchCards(side, '', 0, 1e6).items;
+      for (const { card, node } of cards.slice(0, 40)) {
+        const tree = below(side, card), shown = graphNodes(side, node), onCards = cardsOf(side, shown);
+        for (const one of tree) assert.ok(onCards.some((of) => of.includes(one)), `card ${one} is below ${node}`);
+        const near = new Set(neighborsOf(side, node).elements.nodes.map(({ data: { index } }) => index));
+        const others = shown.filter((at, place) => !near.has(at) && cardOf(side, at) !== null && !onCards[place]!.some((one) => tree.has(one)));
+        assert.deepEqual(others, [], `the graph of ${node}`);
+      }
+    });
+  }
+
+  it('follows files, recipes and Builds to what the package needs', () => {
+    const ids = ['app', 'lib', 'app-r', 'lib-r', 'app.bin', 'lib.a', 'other', 'image'], at = (id: string): number => ids.indexOf(id);
+    const side = openText(document([...packages(['app', 'lib']), ...['app-r', 'lib-r'].map((id) => element('software_Package', id, { software_primaryPurpose: 'specification' })), ...['app.bin', 'lib.a'].map((id) => element('software_File', id)), ...packages(['other', 'image']),
+      relation('1', 'app-r', 'app', 'generates'), relation('2', 'app-r', 'lib-r', 'dependsOn'), relation('3', 'app', 'app.bin', 'contains'), relation('4', 'lib', 'lib.a', 'contains'), relation('5', 'app.bin', 'lib.a', 'hasStaticLink'), relation('6', 'image', 'app', 'contains')]));
+    assert.deepEqual(graphNodes(side, at('image')).filter((node) => node < ids.length).sort(), ['app', 'lib', 'app-r', 'lib-r', 'app.bin', 'lib.a', 'image'].map(at).sort());
+  });
 });
 
 it('the same query gets the graph of the style it asks for', () => {

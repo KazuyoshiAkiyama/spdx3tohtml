@@ -1,7 +1,7 @@
 import { ancestorsIn, askGraph, drawsElement, inlineObjectsOf, matchesOf, neighborsOf, pinsFor, type GraphAsk, type Kernel } from '../../src/kernel/index.ts';
 import { runThrough } from '../../src/kernel/node.ts';
 import { NO_EXPANSION, type Expansion } from '../../src/model/depth.ts';
-import { elementId, graphOf, type SpdxDocument } from '../../src/model/document.ts';
+import { elementId, graphOf, isRelationship, type SpdxDocument } from '../../src/model/document.ts';
 import { depthElements, elementsToDraw, scopeDepth, scopedElements } from '../today/drawn-graph.ts';
 import { documentIndex } from '../../src/model/index.ts';
 import { draws, typeLegend, type GraphElements } from '../../src/model/presentation.ts';
@@ -11,6 +11,7 @@ import { makeRandom } from '../random-edits.ts';
 import { placedGraph, placedId } from './kernel-answers.ts';
 import { same } from './kernel-views.ts';
 import { ancestorsOf, drawnAt } from '../today/depth.ts';
+import { belowIn } from '../today/scope.ts';
 
 const QUERIES = ['a', 'e', '1', ' LIB ', 'contains', 'no such text'];
 
@@ -34,6 +35,12 @@ export function compareGraphs(name: string, doc: SpdxDocument, side: Kernel, nod
   const places = new Map(nodes.map((node, at) => [node, at])), placeOf = (node: number): number => places.get(node)!, nodeOf = (at: number | null): number | null => (at === null ? null : nodes[at]!);
   const toNodes = (id: string): string => placedId(id, (at) => nodes[at]!), toPlaces = (id: string): string => placedId(id, placeOf);
   const placed = (elements: GraphElements): GraphElements => placedGraph(elements, placeOf, (at) => elementId(graph[at]!) !== undefined);
+  const below = new Map<number, number[]>();
+  belowIn.set(doc, (scope) => {
+    const known = below.get(scope) ?? runThrough(askGraph(side, { style: 'full', scope: nodes[scope]! })).elements.nodes.flatMap(({ data: { index } }) => (index >= 0 && !isRelationship(graph[placeOf(index)]!) ? [placeOf(index)] : []));
+    below.set(scope, known);
+    return known;
+  });
   let scope: number | null = null;
   for (let at = 0; at < asks; at += 1) {
     // A scope stays for some questions, because the kernel keeps what it made for it.

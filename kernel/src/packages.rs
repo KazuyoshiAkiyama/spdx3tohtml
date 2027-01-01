@@ -1,9 +1,12 @@
 //! What a package contains and which packages a file belongs to, with the rules of test/today/table-index.ts.
 
 use crate::contents::Contents;
+use crate::ids::referrers;
+use crate::links::dependency_test;
 use crate::pairs::seconds;
 use crate::tabs::nodes_of;
 use crate::tabs::*;
+use spdx3_rs::LinkKey;
 
 /// The nodes that a walk has met. Each walk leaves it empty.
 pub struct Seen(Vec<bool>);
@@ -134,7 +137,22 @@ impl Tabs {
         members
     }
 
-    pub fn dependencies(&self, node: u32) -> Vec<u32> {
-        distinct(nodes_of(self.joined(node, Fact::DependsOn)))
+    /// What the relationships of an element say that it depends on.
+    pub fn dependencies(&self, node: u32) -> Vec<End> {
+        let mut found = Vec::new();
+        // The references are those of the first node with the id.
+        if self.first(self.node(node)) != node {
+            return found;
+        }
+        for link in referrers(self.node(node)).filter(|link| link.key == LinkKey::From) {
+            let kind = self.text(link.from.object(), Property::RelationshipType);
+            let Some(is_need) = kind.and_then(|kind| dependency_test(&kind.to_str())) else {
+                continue;
+            };
+            let ends = link.from.relationship().expect("it has `from`").to();
+            let ends = ends.map(End::from);
+            found.extend(ends.filter(|&end| is_need(self, node, end)));
+        }
+        distinct(found.into_iter())
     }
 }

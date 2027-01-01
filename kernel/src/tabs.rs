@@ -3,7 +3,7 @@
 use crate::argument::Argument;
 use crate::contents::Contents;
 use crate::ids::{id_of, nodes_with, references};
-use crate::pairs::seconds;
+use crate::pairs::{Pairs, seconds};
 use crate::seeded::Seeded;
 use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{Document, Key, LinkKey, Node, NodeId, Object, Target, Text, TextId, Value};
@@ -80,16 +80,10 @@ properties! {
 #[derive(Clone, Copy)]
 pub enum Fact {
     Contains,
-    DependsOn,
     DeclaredLicense,
     ConcludedLicense,
 }
-const FACTS: [&str; 4] = [
-    "contains",
-    "dependsOn",
-    "hasDeclaredLicense",
-    "hasConcludedLicense",
-];
+const FACTS: [&str; 3] = ["contains", "hasDeclaredLicense", "hasConcludedLicense"];
 
 /// The relationships of one type: what they join.
 #[derive(Default)]
@@ -98,6 +92,18 @@ struct Joined {
     from: Vec<(u32, u32)>,
     starts: Vec<u32>,
     to: Vec<End>,
+}
+
+/// What the cards depend on, without their names and their order.
+pub struct CardNeeds {
+    /// On how many other cards each package depends, also through its recipe and its Builds, by node.
+    pub counts: Vec<u32>,
+    /// The card of each node, or NONE. The numbers are not those of `Cards`.
+    pub card_of: Vec<u32>,
+    /// As `Links::needs`.
+    pub needs: Vec<(u32, u32, u32)>,
+    /// A package and one in it, also one that the Build of a root takes in.
+    pub contents: Pairs,
 }
 
 /// What a reference names: a node, or an id that no node has.
@@ -173,7 +179,7 @@ pub struct Tabs {
     /// How many users each license has, by node.
     users: OnceCell<Vec<u32>>,
     /// On how many other cards each package depends, by node.
-    pub dependency_counts: OnceCell<Vec<u32>>,
+    pub card_needs: OnceCell<CardNeeds>,
     /// The place of each class in the tab Other and the title of its profile, which JS gives.
     arranged: OnceCell<Vec<(u32, String)>>,
 }
@@ -257,7 +263,7 @@ impl Tabs {
             has_values_apart: false,
             contents: Contents::default(),
             users: OnceCell::new(),
-            dependency_counts: OnceCell::new(),
+            card_needs: OnceCell::new(),
             arranged: OnceCell::new(),
         }
     }

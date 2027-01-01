@@ -1,6 +1,6 @@
 //! What the cell of a row is, with the rules of cellsFor, relationshipRows and vulnerabilityRows in test/today/tables.ts.
 
-use crate::cards::dependency_counts;
+use crate::cards::card_needs;
 use crate::cells::{
     ADDITION_TEXT, Between, Cell, Cells, DIRECTORY, FILE, LICENSE_TEXT, SNIPPET, first_line,
 };
@@ -136,10 +136,8 @@ impl Cells {
             }
             Reads::FileCount => return Cell::Number(tabs.files(row, seen).len() as u32),
             Reads::DependencyCount => {
-                let counts = tabs
-                    .dependency_counts
-                    .get_or_init(|| dependency_counts(tabs));
-                return Cell::Number(counts[row as usize]);
+                let needs = tabs.card_needs.get_or_init(|| card_needs(tabs));
+                return Cell::Number(needs.counts[row as usize]);
             }
             Reads::Given | Reads::Product | Reads::Change => {
                 unreachable!("these cells need no object")
@@ -182,7 +180,7 @@ impl Cells {
                 distinct(tabs.ids(row, property).into_iter().map(named_by))
             }
             Reads::Joined(fact) => distinct(tabs.joined(row, fact).map(Cell::from)),
-            Reads::Dependencies => nodes(tabs.dependencies(row)),
+            Reads::Dependencies => distinct(tabs.dependencies(row).into_iter().map(Cell::from)),
             Reads::Packages => nodes(tabs.contents.owners(row).collect()),
             Reads::PackageUrls => tabs.distinct_texts(tabs.purls(object).into_iter()),
             Reads::Identifiers(types) => {

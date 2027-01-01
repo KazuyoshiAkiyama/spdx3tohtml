@@ -2,21 +2,14 @@ import { elementId, endpoints, type SpdxDocument } from '../../src/model/documen
 import { documentIndex } from '../../src/model/index.ts';
 import { relationshipsOf } from '../../src/model/links.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
-import { dependenciesOf, itemsOf, tableIndexOf } from './table-index.ts';
+import { itemsOf, tableIndexOf } from './table-index.ts';
+
+// What is below an element in the package tree, for a document. The kernel gives it, and test/kernel-graph.test.ts compares it with the tree.
+export const belowIn = new WeakMap<SpdxDocument, (scope: number) => readonly number[]>();
 
 export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<number> {
   const index = documentIndex(doc);
-  const tableIndex = tableIndexOf(doc);
-  const members = new Set<number>([scope, ...itemsOf(tableIndex.contents, scope)]);
-  const queue = [scope];
-  const walked = new Set<number>();
-  while (queue.length > 0) {
-    const at = queue.shift();
-    if (at === undefined || walked.has(at)) continue;
-    walked.add(at);
-    members.add(at);
-    queue.push(...dependenciesOf(tableIndex, at));
-  }
+  const members = new Set<number>([scope, ...itemsOf(tableIndexOf(doc).contents, scope), ...belowIn.get(doc)?.(scope) ?? []]);
   const obj = index.graph[scope];
   const id = obj ? elementId(obj) : undefined;
   if (id === undefined) return members;

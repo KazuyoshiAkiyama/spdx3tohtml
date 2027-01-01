@@ -1,11 +1,11 @@
 //! What relationships join packages, Builds, recipes and sources.
 
 use crate::pairs::{Pairs, joined_to, seconds, walk};
-use crate::tabs::{Property, Tabs, distinct, nodes_of};
+use crate::tabs::{End, Property, Tabs, distinct, nodes_of};
 use std::collections::BTreeSet;
 
-/// The types of the relationships by which a package depends on another one.
-pub const DEPENDENCIES: [&str; 11] = [
+/// The types of the relationships by which an element depends on another one, whatever the two are.
+const DEPENDENCIES: [&str; 9] = [
     "dependsOn",
     "DEPENDS_ON",
     "hasPrerequisite",
@@ -14,10 +14,30 @@ pub const DEPENDENCIES: [&str; 11] = [
     "hasOptionalDependency",
     "hasProvidedDependency",
     "hasOptionalComponent",
-    "usesTool",
-    "hasDataFile",
     "trainedOn",
 ];
+
+/// Whether `from` depends on `to`.
+pub type IsNeed = fn(&Tabs, u32, End) -> bool;
+
+/// The test for the ends of a relationship type, or None if the type is no dependency.
+pub fn dependency_test(kind: &str) -> Option<IsNeed> {
+    fn is(tabs: &Tabs, end: End, classes: &[&str]) -> bool {
+        matches!(end, End::Node(node) if classes.iter().any(|class| tabs.kind(node).is(class)))
+    }
+    const DATASET: &str = "dataset_DatasetPackage";
+    match kind {
+        // What a Build takes in is a source. What a dataset was made from is a dependency.
+        "hasInput" => {
+            Some(|tabs, from, to| is(tabs, End::Node(from), &[DATASET]) && is(tabs, to, &[DATASET]))
+        }
+        // Also for logs and temporary files.
+        "hasDataFile" => Some(|tabs, _, to| is(tabs, to, &["ai_AIPackage", DATASET])),
+        // A tool can also be no package.
+        "usesTool" => Some(|tabs, _, to| is(tabs, to, &["software_Package"])),
+        _ => DEPENDENCIES.contains(&kind).then_some(|_, _, _| true),
+    }
+}
 
 /// A package, one that it needs, and the relationship that says so.
 pub type Need = (u32, u32, u32);
@@ -75,8 +95,6 @@ impl Links {
         let any: Test = &|_| true;
         let build: Test = &|node| tabs.kind(node).is("build_Build");
         let package: Test = &|node| is_package[node as usize];
-        let dataset: Test = &|node| tabs.kind(node).is("dataset_DatasetPackage");
-        let model: Test = &|node| tabs.kind(node).is("ai_AIPackage");
         let mut links = Links::default();
         let mut files = Files::default();
         for relationship in tabs.nodes_where(|kind| kind.is_relationship) {
@@ -85,25 +103,26 @@ impl Links {
                 continue;
             };
             let ends = node.relationship().expect("its kind says so");
+            // An end can name a node many times.
             let pairs_of = |is_reversed: bool| {
-                nodes_of(ends.from().map(Into::into)).flat_map(move |from| {
-                    let to = nodes_of(ends.to().map(Into::into)).filter(move |&to| to != from);
+                let [from, to] = [
+                    distinct(nodes_of(ends.from().map(Into::into))),
+                    distinct(nodes_of(ends.to().map(Into::into))),
+                ];
+                from.into_iter().flat_map(move |from| {
+                    let to = to.clone().into_iter().filter(move |&to| to != from);
                     to.map(move |to| if is_reversed { (to, from) } else { (from, to) })
                 })
             };
             let kind = kind.to_str();
             let is_generation = kind == "generates";
-            let is_input = kind == "hasInput";
-            if is_generation || is_input || DEPENDENCIES.contains(&&*kind) {
-                // What a Build takes in is a source. What a dataset was made from is a dependency.
-                // `hasDataFile` is also for logs and temporary files.
-                let pairs = pairs_of(is_generation).filter(|&(from, to)| match &*kind {
-                    "hasInput" => dataset(from) && dataset(to),
-                    "hasDataFile" => model(to) || dataset(to),
-                    // `to` can also be a tool without a package.
-                    "usesTool" => package(to),
-                    _ => true,
-                });
+            let test: Option<IsNeed> = match is_generation {
+                true => Some(|_, _, _| true),
+                false => dependency_test(&kind),
+            };
+            if let Some(is_need) = test {
+                let pairs = pairs_of(is_generation)
+                    .filter(|&(from, to)| is_need(tabs, from, End::Node(to)));
                 for (from, to) in pairs {
                     let need = (from, to, relationship);
                     if [from, to].iter().all(|&end| package(end) || build(end)) {
@@ -276,6 +295,13 @@ impl Links {
             .iter()
             .flat_map(|&build| seconds(&self.inputs, build));
         inputs.collect()
+    }
+
+    /// Those of the `inputs` that are products of their own.
+    pub fn products(&self, tabs: &Tabs, packages: &[u32]) -> Vec<u32> {
+        let mut inputs = self.inputs(packages);
+        inputs.retain(|&input| self.is_product(tabs, input));
+        inputs
     }
 
     /// Those of the packages that generate a package.
