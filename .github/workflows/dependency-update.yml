@@ -293,7 +293,8 @@ jobs:
     needs: [plan, test, rescan, publish, watch]
     if: >-
       !cancelled() && needs.plan.outputs.findings == 'true'
-      && (needs.plan.outputs.unfixed == 'true' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+      && (needs.plan.outputs.unfixed == 'true' || needs.watch.outputs.reverted == 'true'
+      || (needs.publish.outputs.commit == '' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: triage
