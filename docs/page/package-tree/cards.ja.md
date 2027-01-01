@@ -124,7 +124,7 @@ flowchart LR
 
 ### 依存と内容物
 
-依存は2枚のカードをツリーの線で接続するが、1枚には統合しない。依存として扱う種類は、`dependsOn`、`hasStaticLink`、`hasDynamicLink`、`hasPrerequisite`、`hasOptionalDependency`、`hasProvidedDependency`、`hasOptionalComponent`、`hasRequirement`、`hasDataFile`、`trainedOn` と、2つのデータセットの間の `hasInput` である。ファイル間のリンクは、そのファイルを持つパッケージ間の依存として数える。
+依存は2枚のカードをツリーの線で接続するが、1枚には統合しない。依存として扱う種類は、`dependsOn`、`hasStaticLink`、`hasDynamicLink`、`hasPrerequisite`、`hasOptionalDependency`、`hasProvidedDependency`、`hasOptionalComponent`、`hasRequirement`、`trainedOn`、AIモデルかデータセットを指す `hasDataFile`、および2つのデータセットの間の `hasInput` である。ログのようなほかの要素を指す `hasDataFile` は、依存として扱わない。ファイル間のリンクは、そのファイルを持つパッケージ間の依存として数える。
 
 ```mermaid
 flowchart TB

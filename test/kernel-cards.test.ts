@@ -524,6 +524,11 @@ describe('the packages of an AI system', () => {
     assert.deepEqual(cardsNamed(doc.kernel, cardsAbove(doc.kernel, [doc.card('raw').card])).map(({ name }) => name), ['app', 'model', 'raw', 'train']);
   });
 
+  it('are needed by what has them as data files, unlike a log or another package', () => {
+    const doc = opened(packages('app', 'logs'), model, dataset('train'), file('run.log'), joins('logs', 'contains', 'run.log'), joins('app', 'hasDataFile', 'model', 'train', 'run.log', 'logs'));
+    assert.deepEqual(doc.below('app').sort(), ['model', 'train']);
+  });
+
   it('do not depend on the input of a package that is no dataset', () => {
     assert.deepEqual(opened(packages('a'), dataset('d'), joins('a', 'hasInput', 'd')).below('a'), []);
   });

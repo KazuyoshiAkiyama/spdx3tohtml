@@ -124,7 +124,7 @@ To get one card, the producer of the SBOM has to add a relationship, such as `ha
 
 ### Dependencies and contents
 
-A dependency joins two cards with a line of the tree and never makes them one card. The types are `dependsOn`, `hasStaticLink`, `hasDynamicLink`, `hasPrerequisite`, `hasOptionalDependency`, `hasProvidedDependency`, `hasOptionalComponent`, `hasRequirement`, `hasDataFile`, `trainedOn`, and `hasInput` between two datasets. A link between two files counts for the packages that own the files.
+A dependency joins two cards with a line of the tree and never makes them one card. The types are `dependsOn`, `hasStaticLink`, `hasDynamicLink`, `hasPrerequisite`, `hasOptionalDependency`, `hasProvidedDependency`, `hasOptionalComponent`, `hasRequirement`, `trainedOn`, `hasDataFile` to an AI model or a dataset, and `hasInput` between two datasets. `hasDataFile` to another element, such as a log, is no dependency. A link between two files counts for the packages that own the files.
 
 ```mermaid
 flowchart TB

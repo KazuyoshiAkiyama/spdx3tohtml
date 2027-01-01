@@ -76,6 +76,7 @@ impl Links {
         let build: Test = &|node| tabs.kind(node).is("build_Build");
         let package: Test = &|node| is_package[node as usize];
         let dataset: Test = &|node| tabs.kind(node).is("dataset_DatasetPackage");
+        let model: Test = &|node| tabs.kind(node).is("ai_AIPackage");
         let mut links = Links::default();
         let mut files = Files::default();
         for relationship in tabs.nodes_where(|kind| kind.is_relationship) {
@@ -95,8 +96,12 @@ impl Links {
             let is_input = kind == "hasInput";
             if is_generation || is_input || DEPENDENCIES.contains(&&*kind) {
                 // What a Build takes in is a source. What a dataset was made from is a dependency.
-                let pairs = pairs_of(is_generation)
-                    .filter(|&(from, to)| !is_input || dataset(from) && dataset(to));
+                // `hasDataFile` is also for logs and temporary files.
+                let pairs = pairs_of(is_generation).filter(|&(from, to)| match &*kind {
+                    "hasInput" => dataset(from) && dataset(to),
+                    "hasDataFile" => model(to) || dataset(to),
+                    _ => true,
+                });
                 for (from, to) in pairs {
                     let need = (from, to, relationship);
                     if [from, to].iter().all(|&end| package(end) || build(end)) {
