@@ -141,7 +141,7 @@ A theme is a color scheme and nothing else. It has no stylesheet of its own.
 
 1. Add the colors to `src/html/themes.ts`.
 2. Find the license of the color scheme, and add the credit to `THEME_CREDITS` in `src/notice/declared.ts`. Its `scheme` is the name of the theme.
-3. Add a row to [docs/command/themes.md](docs/command/themes.md), and add the name to the list in `test/theme.test.ts`. Update the number of combinations in `test/cli-contract.heavy.test.ts`.
+3. Add a row to [docs/command/themes.md](docs/command/themes.md), and add the name to the list in `test/theme.test.ts`.
 4. Run these commands. The last one draws the pictures of all themes. Commit only the new picture.
 
 ```sh
