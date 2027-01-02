@@ -593,15 +593,6 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
     page.undo();
     assert.equal(page.rows().length, 3);
   });
-
-  it('is labelled and asked in Japanese on a Japanese page', () => {
-    const page = open({ source: FANOUT, lang: 'ja' });
-    page.tab('relationships');
-    page.fire(rowOfR4(page), 'contextmenu');
-    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, '2 行をすべて削除');
-    page.click('[data-role="menu-delete-row"]');
-    assert.equal(page.asked(), 'この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。');
-  });
 });
 
 describe('the Delete key on a relationship that the tab shows in several rows', () => {
@@ -656,14 +647,6 @@ describe('the Delete key on a relationship that the tab shows in several rows', 
       assert.match(page.root.textContent ?? '', /assessments of the Security profile are read-only/);
       assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:s'), true);
     }
-  });
-
-  it('asks in Japanese on a Japanese page', () => {
-    const page = open({ source: FANOUT, lang: 'ja' });
-    page.tab('relationships');
-    press(page, 'Delete');
-    assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, '2 行をすべて削除');
-    assert.equal(page.asked(), 'この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。');
   });
 
   it('does nothing on a second press while the question is open', () => {
@@ -744,6 +727,7 @@ describe('the confirmation of a delete', () => {
     refusing(page);
     page.tab('relationships');
     page.fire(page.rows()[1] as HTMLElement, 'contextmenu');
+    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, '2 行をすべて削除');
     page.click('[data-role="menu-delete-row"]');
     assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, '2 行をすべて削除');
     assert.equal(page.find('[data-role="confirm-text"]').textContent, 'この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。');
