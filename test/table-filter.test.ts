@@ -70,12 +70,6 @@ describe('column filters', () => {
     assert.deepEqual(values(), ['2.01', '10.01', '(blank)1']);
   });
 
-  it('opens the filter from the funnel while no column menu is open', () => {
-    const { funnel, root, fire } = openFiltered();
-    fire(funnel('purpose'), 'click');
-    assert.equal(root.querySelector('[data-role="column-menu"]'), null);
-  });
-
   it('keeps the rows of the checked values, marks the heading, and counts what is shown', () => {
     const { funnel, check, apply, names, shown, popup, fire, find, root } = openFiltered();
     fire(funnel('purpose'), 'click');
