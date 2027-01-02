@@ -73,12 +73,6 @@ export function diffCounts(base: DiffBase, doc: SpdxDocument, scope: number | nu
   return { ...counts, files: rowCount('files'), vulnerabilities: rowCount('vulnerabilities'), relationships: rowCount('relationships') };
 }
 
-export function changeCounts(rows: readonly Row[]): Readonly<Record<'added' | 'removed' | 'changed', number>> {
-  const counts = { added: 0, removed: 0, changed: 0 };
-  for (const { change } of rows) if (change !== undefined && change !== 'same') counts[change] += 1;
-  return counts;
-}
-
 export function elementChange(base: DiffBase, doc: SpdxDocument, vex: readonly VexStatement[], index: number): readonly DiffLine[] {
   return changeLines(diffDocuments(base.doc, doc, vex).after, index);
 }
