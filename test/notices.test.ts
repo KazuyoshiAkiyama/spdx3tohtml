@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { parseNotices, parsePackageNotices, renderThirdPartyMarkdown, type Notices } from '../src/notice/notices.ts';
 import { ACCEPTED_LICENSES, BUILD_ONLY_LICENSES } from '../src/notice/declared.ts';
 import { RUST_NOTICES } from '../src/notice/rust-notices.generated.ts';
+import { text } from '../src/app/i18n.ts';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { noticesJson, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -218,10 +219,10 @@ describe('the licenses entry of Menu', () => {
       assert.ok(shown.includes('Permission is hereby granted, free of charge'));
       assert.ok(shown.includes('THE SOFTWARE IS PROVIDED "AS IS"'));
       assert.ok(shown.includes('Ethan Schoonover'));
-      assert.equal(page.dialog.querySelector('h2')?.textContent, 'Licenses and notices');
+      assert.equal(page.dialog.querySelector('h2')?.textContent, text('en', 'licensesTitle'));
       page.click('button[data-lang="ja"]');
-      assert.equal(page.dialog.querySelector('h2')?.textContent, 'ライセンスと著作権表示');
-      assert.equal(page.find('button[data-role="menu-licenses"]').textContent, 'ライセンス');
+      assert.equal(page.dialog.querySelector('h2')?.textContent, text('ja', 'licensesTitle'));
+      assert.equal(page.find('button[data-role="menu-licenses"]').textContent, text('ja', 'licenses'));
       page.click('button[data-role="license-close"]');
       assert.equal(page.dialog.hasAttribute('open'), false);
     });
@@ -231,7 +232,8 @@ describe('the licenses entry of Menu', () => {
     const page = mountPage({});
     page.click('button[data-role="menu-licenses"]');
     const { version } = JSON.parse(readFileSync(repoPath('package.json'), 'utf8'));
-    assert.ok(page.dialog.textContent?.includes(`spdx3tohtml ${version}. License: MIT.`));
+    const line = page.dialog.querySelector('[data-section="tool"] p')?.textContent ?? '';
+    for (const part of ['spdx3tohtml', version, 'MIT']) assert.ok(line.includes(part), part);
   });
 
   it('holds no link and no way to fetch anything', () => {
@@ -278,8 +280,9 @@ describe('THIRD-PARTY.md', () => {
   });
 
   it('is not hidden by REUSE.toml: no file of ours carries a license header, which its first table would override', () => {
-    const { stdout } = spawnSync('git', ['grep', '-lE', 'SPDX-(License-Identifier|FileCopyrightText)[:]', '--', ':!LICENSES', ':!REUSE.toml', ':!fixtures/corpus', ':!test/expected/examplemaven'], { cwd: repoPath('.'), encoding: 'utf8' });
+    const { status, stdout, stderr } = spawnSync('git', ['grep', '-lE', 'SPDX-(License-Identifier|FileCopyrightText)[:]', '--', ':!LICENSES', ':!REUSE.toml', ':!fixtures/corpus', ':!test/expected/examplemaven'], { cwd: repoPath('.'), encoding: 'utf8' });
     assert.equal(stdout, '', 'declare the file in a table of its own in REUSE.toml, and remove the header');
+    assert.equal(status, 1, `git grep did not search: ${stderr}`);
   });
 
   it('states the truth about the licenses that are accepted for development only', () => {

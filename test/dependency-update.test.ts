@@ -71,9 +71,8 @@ describe('the verdict of the model', () => {
     }
   });
 
-  it('asks Haiku with the advisory, the chosen updates and the uses, and says when it cuts a text', () => {
+  it('asks the model with the advisory, the chosen updates and the uses, and says when it cuts a text', () => {
     const request = requestOf(planWith({ findings: [{ ...FINDING, description: 'x'.repeat(5000) }], updates: [FIX] }), () => ['src/a.ts:1:import left']);
-    assert.equal(request.model, 'claude-haiku-5-5');
     for (const part of ['CVE-1', 'src/a.ts:1:import left', '"to":"1.1.0"', '[cut, 5000 characters in all]']) assert.ok(request.messages[0]!.content.includes(part), part);
   });
 });
@@ -278,6 +277,15 @@ describe('the push of an update, and the watch over it', () => {
 describe('.github/workflows/dependency-update.yml', () => {
   const text = readFileSync(repoPath('.github/workflows/dependency-update.yml'), 'utf8');
   const workflow = load(text) as { on: Record<string, unknown>; permissions: object; jobs: Record<string, { permissions?: Record<string, string>; environment?: string; if?: string; steps: object[] }> };
+  type Needs = Record<string, { result?: string; outputs?: Record<string, string> }>;
+  // Whether GitHub runs the job. A condition without a status function also needs the success of every job before it.
+  const runs = (job: string, needs: Needs, inputs: Record<string, boolean> = {}): boolean => {
+    const results = Object.values(needs).map(({ result = 'success' }) => result);
+    const condition = (workflow.jobs[job]!.if ?? 'true').replace(/^\$\{\{|\}\}$/g, '').replace(/needs\.\*\.result/g, 'results').replace(/needs\.(\w+)\.outputs\.(\w+)/g, '(needs.$1?.outputs?.$2 ?? "")').replace(/inputs\.([\w-]+)/g, 'inputs["$1"]');
+    const success = results.every((result) => result === 'success');
+    const status = { always: () => true, cancelled: () => false, success: () => success, failure: () => results.includes('failure') };
+    return Boolean(runInNewContext(/\b(?:always|cancelled|success|failure)\(\)/.test(condition) ? condition : `success() && (${condition})`, { ...status, needs, results, inputs, contains: (list: string[], item: string) => list.includes(item) }));
+  };
 
   it('never starts for a pull request, and gives the key to a job that cannot write', () => {
     assert.deepEqual(Object.keys(workflow.on), ['schedule', 'workflow_dispatch']);
@@ -292,33 +300,46 @@ describe('.github/workflows/dependency-update.yml', () => {
     const needs = Object.fromEntries(Object.entries(workflow.jobs).map(([name, job]) => [name, [(job as { needs?: string | string[] }).needs ?? []].flat()]));
     const before = (name: string): string[] => needs[name]!.flatMap((job) => [job, ...before(job)]);
     assert.deepEqual([...new Set(before('release'))].sort(), ['plan', 'publish', 'rescan', 'test', 'watch']);
-    for (const name of ['test', 'rescan', 'publish']) assert.doesNotMatch(workflow.jobs[name]!.if ?? '', /always|cancelled|failure/, 'runs only after success');
+    const plan = { outputs: { updates: 'true' } };
+    for (const name of ['test', 'rescan', 'publish']) {
+      const passed: Needs = { ...Object.fromEntries(needs[name]!.map((job) => [job, {}])), plan };
+      assert.equal(runs(name, passed), true, name);
+      for (const job of needs[name]!) for (const result of ['failure', 'cancelled', 'skipped']) assert.equal(runs(name, { ...passed, [job]: { ...passed[job], result } }), false, `${name} after ${job}: ${result}`);
+    }
+    for (const name of ['test', 'rescan']) assert.equal(runs(name, { plan: { outputs: { updates: 'false' } } }), false, `${name} without an update`);
     assert.match(JSON.stringify(workflow.jobs.rescan!.steps), /dependency-update\.mjs rescan/);
   });
 
   it('asks the model only for a vulnerability that stays or whose update was stopped', () => {
-    const condition = (workflow.jobs.triage!.if ?? '').replace(/needs\.\*\.result/g, 'results').replace(/needs\.(\w+)\.outputs\.(\w+)/g, '(outputs.$2 ?? "")').replace('cancelled()', 'false');
-    const asks = (outputs: Record<string, string>, ...results: string[]) => runInNewContext(condition, { outputs: { findings: 'true', unfixed: 'false', ...outputs }, results, contains: (list: string[], item: string) => list.includes(item) });
+    const asks = ({ commit = '', reverted = '', ...plan }: Record<string, string>, test: string, publish = test) => runs('triage', { plan: { outputs: { findings: 'true', unfixed: 'false', ...plan } }, test: { result: test }, publish: { result: publish, outputs: { commit } }, watch: { result: reverted ? 'failure' : 'success', outputs: { reverted } } });
     assert.equal(asks({ commit: 'a' }, 'success'), false, 'all is fixed');
     assert.equal(asks({ findings: 'false' }, 'failure'), false);
     assert.equal(asks({ unfixed: 'true' }, 'skipped'), true);
     assert.equal(asks({}, 'failure', 'skipped'), true);
-    assert.equal(asks({ commit: 'a', reverted: 'true' }, 'failure'), true);
+    assert.equal(asks({ commit: 'a', reverted: 'true' }, 'success'), true);
     assert.equal(asks({ commit: 'a' }, 'failure'), false, 'the fix is on main');
-    assert.match(condition, /^!false &&/, 'also runs after a skipped or failed job');
   });
 
   it('fails with the title of the summary as the name of a job', () => {
-    const { name, if: condition, steps } = workflow.jobs.notify as unknown as { name: string; if: string; steps: { run: string }[] };
+    const { name, steps } = workflow.jobs.notify as unknown as { name: string; steps: { run: string }[] };
     assert.match(name, /^\$\{\{ needs\.summary\.outputs\.title \|\| /);
-    assert.equal(condition, "always() && needs.summary.outputs.title != ''");
+    for (const result of ['success', 'failure']) assert.deepEqual(['x', ''].map((title) => runs('notify', { summary: { result, outputs: { title } } })), [true, false], result);
     assert.equal(spawnSync('bash', ['-c', steps[0]!.run], { env: { ...process.env, TITLE: 'x' } }).status, 1);
   });
 
   it('pushes nothing in a dry run and in a rehearsal', () => {
-    assert.match(workflow.jobs.publish?.if ?? '', /^\$\{\{ !inputs\.dry-run && !inputs\.rehearse }}$/);
-    assert.match(workflow.jobs.watch?.if ?? '', /needs\.publish\.outputs\.commit != ''/);
-    assert.match(workflow.jobs.release?.if ?? '', /needs\.watch\.outputs\.passed == 'true'/);
+    const publishes = (inputs?: Record<string, boolean>) => runs('publish', { plan: {}, test: {}, rescan: {} }, inputs);
+    assert.deepEqual([publishes(), publishes({ 'dry-run': false, rehearse: false }), publishes({ 'dry-run': true }), publishes({ rehearse: true })], [true, true, false, false]);
+  });
+
+  it('watches each pushed update, also when the push job fails later, and nothing else', () => {
+    const watches = (result: string, commit: string) => runs('watch', { publish: { result, outputs: { commit } } }, { rehearse: true });
+    assert.deepEqual([watches('success', 'a'), watches('failure', 'a'), watches('success', ''), watches('skipped', '')], [true, true, false, false]);
+  });
+
+  it('releases only a planned version whose CI passed on main', () => {
+    const releases = (passed: string, release: string) => runs('release', { plan: { outputs: { release } }, publish: {}, watch: { outputs: { passed } } }, { rehearse: true });
+    assert.deepEqual([releases('true', '1.2.4'), releases('', '1.2.4'), releases('true', ''), releases('', '')], [true, false, false, false]);
   });
 
   it('installs no package in a job that can write', () => {
