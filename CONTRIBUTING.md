@@ -9,7 +9,7 @@ The project works with the skills of [pstack](https://github.com/michael-denyer/
 | Step | Skill |
 | --- | --- |
 | Name the data shape before you write logic. Sketch the types and the signatures before a change that crosses a function boundary. | `architect` |
-| Write tests that check what a user can observe, not how the code works. | `principle-test-behavior-not-implementation` |
+| Write tests that check what a user can observe, not how the code works. [TESTS.md](TESTS.md) has the rules. | `principle-test-behavior-not-implementation` |
 | Ask for a review that tries to break a contested design. Keep a finding only when a run shows it. | `interrogate` |
 | Check each changed document with [suikou](https://github.com/KazuyoshiAkiyama/suikou), and fix its findings in one pass. | `suikou`, `en-style` |
 | Replace a rule for an agent with a test or a type where one can enforce it, and delete the sentence. | `no-prose` |
@@ -270,7 +270,7 @@ The AGL server keeps an image for about a week. After that, the fetch fails. Use
 3. For a license that is not in `LICENSES/`, run `/tmp/reuse/bin/reuse download <identifier>`. Delete a license text that no file uses. The licenses of dependencies stay in `THIRD-PARTY.md`, because the repository does not contain their files.
 4. Run `/tmp/reuse/bin/reuse lint`. If it names a file of your own, add the path to the first table.
 
-The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or a file named `*.spdx.json`. `LicenseRef-No-License-Stated` marks the one file whose source states no license. Do not add a second one.
+The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or a file named `*.spdx.json`. `LicenseRef-No-License-Stated` marks the two files whose source states no license: `src/cli/license-texts.json.br` and `TESTS.md`. Add another one only if the owner decides it.
 
 **Check.** `reuse lint` reports that the project is compliant, and CI runs it. `node scripts/tests.mjs test/notices.test.ts` passes.
 

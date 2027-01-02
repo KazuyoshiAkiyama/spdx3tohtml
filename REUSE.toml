@@ -146,3 +146,10 @@ precedence = "override"
 SPDX-FileCopyrightText = "NOASSERTION"
 SPDX-License-Identifier = "LicenseRef-No-License-Stated"
 SPDX-FileComment = "docs/project/sample-sources.md gives the source."
+
+[[annotations]]
+path = "TESTS.md"
+precedence = "override"
+SPDX-FileCopyrightText = "2027 Mike @GalahadXCIX"
+SPDX-License-Identifier = "LicenseRef-No-License-Stated"
+SPDX-FileComment = "The text of https://x.com/galahadxcix/status/2139330121324478544 without a change of the body. The owner decided on 2027-01-03 to add it."

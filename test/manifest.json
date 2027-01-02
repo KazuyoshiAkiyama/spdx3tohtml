@@ -98,7 +98,7 @@
     { "match": "docs/command/images/**", "categories": ["docs", "cli"] },
     { "match": "docs/**", "categories": ["docs"] },
     { "match": "examples/**", "categories": ["docs", "config", "cli"] },
-    { "match": "{{README,CONTRIBUTING}.md,.suikou/**}", "categories": ["docs"] },
+    { "match": "{{README,CONTRIBUTING,AGENTS,TESTS}.md,.suikou/**}", "categories": ["docs"] },
     { "match": "CHANGELOG.md", "categories": ["docs", "release"] },
     { "match": "{THIRD-PARTY.md,LICENSE,LICENSES/**,REUSE.toml}", "categories": ["release", "docs"] },
     { "match": ".claude/**", "categories": ["docs"] },
