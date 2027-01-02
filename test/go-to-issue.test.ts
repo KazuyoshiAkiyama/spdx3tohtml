@@ -105,12 +105,13 @@ describe('going from a validation issue to its row', () => {
     }
   }
 
-  it('applies a table search typed just before the move, and then takes it away', async () => {
+  it('applies a table search typed just before the move, and then takes it away', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const page = open(INCOMPLETE, { searchDelay: 20 });
     page.fire(page.find('[data-tab="files"]'), 'click');
     page.type('input[data-role="table-search"]', 'orphan');
     page.issue('software_File https://example.org/spdx/incomplete-sample/file/unnamed: name is missing');
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    t.mock.timers.tick(20);
     assert.equal(page.tab(), 'files');
     assert.ok(page.selectedRow());
     assert.equal((page.find('input[data-role="table-search"]') as HTMLInputElement).value, '');

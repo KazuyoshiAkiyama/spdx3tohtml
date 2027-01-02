@@ -422,7 +422,8 @@ describe('interface language', () => {
 
 describe('search', () => {
   for (const role of ['search', 'table-search']) {
-    it(`waits for typing to pause before it filters, in ${role}`, async () => {
+    it(`filters once, when the search delay has passed since the last key, in ${role}`, (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
       let updates = 0;
       const page = open(documentOf([
         { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
@@ -445,12 +446,14 @@ describe('search', () => {
       assert.equal(rowsOf(page, 'packages').length, 1);
       const before = updates;
       for (const value of ['b', 'be', 'bet']) {
+        t.mock.timers.tick(19);
         search.value = value;
         search.dispatchEvent(event(page.document, 'input'));
       }
+      t.mock.timers.tick(19);
       assert.equal(page.root.querySelectorAll(ROW).length, 1);
       assert.equal(search.value, 'bet');
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      t.mock.timers.tick(1);
       assert.equal(page.root.querySelectorAll(ROW).length, 0);
       assert.equal(updates, before + 1);
     });
@@ -475,7 +478,8 @@ describe('search', () => {
     });
   }
 
-  it('undoes a query typed just before Ctrl+Z as its own step, and keeps Redo', async () => {
+  it('undoes a query typed just before Ctrl+Z as its own step, and keeps Redo', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const page = open(documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
       { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
@@ -488,7 +492,7 @@ describe('search', () => {
     const undo = keyEvent(page.document, 'z');
     Object.defineProperty(undo, 'ctrlKey', { value: true });
     page.document.dispatchEvent(undo);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    t.mock.timers.tick(20);
     assert.equal(search.value, 'alp');
     assert.equal(find<HTMLButtonElement>(page.root, 'button[data-role="redo"]').disabled, false);
     click(page, 'button[data-role="redo"]');
@@ -516,7 +520,8 @@ describe('search', () => {
     assert.equal(find<HTMLButtonElement>(page.root, 'button[data-role="undo"]').disabled, true);
   });
 
-  it('keeps the table search typed in one tab when another tab opens before the pause', async () => {
+  it('keeps the table search typed in one tab when another tab opens before the pause', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const page = open(documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
       { type: 'software_Package', spdxId: 'urn:c', name: 'gamma' },
@@ -531,14 +536,15 @@ describe('search', () => {
     field().value = 'bet';
     field().dispatchEvent(event(page.document, 'input'));
     field().dispatchEvent(keyEvent(page.document, 'Enter'));
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    t.mock.timers.tick(20);
     assert.equal(rowsOf(page, 'packages').length, 1);
     assert.equal(field().value, 'alp');
     assert.equal(rowsOf(page, 'files').length, 1);
     assert.equal(field().value, 'bet');
   });
 
-  it('leaves the text of an input method that composes the next word while the search of the last word is applied', async () => {
+  it('leaves the text of an input method that composes the next word while the search of the last word is applied', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const page = open(documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
       { type: 'software_Package', spdxId: 'urn:c', name: 'gamma' },
@@ -549,7 +555,7 @@ describe('search', () => {
     field.dispatchEvent(event(page.document, 'compositionend'));
     field.dispatchEvent(event(page.document, 'compositionstart'));
     field.value = 'alph';
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    t.mock.timers.tick(20);
     assert.equal(rowCount(page), 1);
     assert.equal(field.value, 'alph');
   });
