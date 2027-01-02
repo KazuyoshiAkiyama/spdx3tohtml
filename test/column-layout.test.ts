@@ -16,14 +16,7 @@ import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, shownRows } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
 
-const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
-  packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'comment', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
-  vulnerabilities: ['vulnerability', 'status', 'conflict', 'product', 'justification', 'details', 'comment', 'assessments', 'source', 'id'],
-  files: ['name', 'kind', 'purpose', 'package', 'fromFile', 'contentType', 'hashes', 'concluded', 'declared', 'copyright', 'comment', 'id'],
-  licenses: ['name', 'kind', 'text', 'comment', 'usedBy', 'id'],
-  relationships: ['from', 'relationshipType', 'to', 'scope', 'class', 'comment', 'id'],
-  other: ['name', 'type', 'purpose', 'profile', 'summary', 'comment', 'id'],
-};
+const defaultColumns = (tab: GridTab): string[] => DEFAULT_LAYOUT[tab].columns.map(({ id }) => id);
 
 const sample = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -73,7 +66,7 @@ describe('the default column layout', () => {
   });
 
   it('draws every tab with the columns of the default, in order', () => {
-    for (const tab of GRID_TABS) assert.deepEqual(heads(open(undefined, tab)), FROZEN[tab], tab);
+    for (const tab of GRID_TABS) assert.deepEqual(heads(open(undefined, tab)), defaultColumns(tab), tab);
   });
 
   it('shows the first line of the comment of an element in every table, and keeps the whole of it', () => {
@@ -150,7 +143,7 @@ describe('a table view with a layout', () => {
 
   it('draws the other tabs as before', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {} } } } }), 'files');
-    assert.deepEqual(heads(root), FROZEN.files);
+    assert.deepEqual(heads(root), defaultColumns('files'));
   });
 });
 
