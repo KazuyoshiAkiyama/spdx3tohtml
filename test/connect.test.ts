@@ -8,6 +8,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import { UUID, fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
+import { PROFILE_TITLE } from '../src/model/catalog.ts';
 import { freshRoot, pageParts, finder, messages } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
@@ -58,7 +59,7 @@ describe('palette', () => {
     assert.deepEqual(groups.map((group) => group.getAttribute('data-profile')).sort(), ['ai', 'build', 'core', 'dataset', 'expandedlicensing', 'security', 'simplelicensing', 'software']);
     for (const group of groups) {
       const profile = group.getAttribute('data-profile') ?? '', entries = [...group.querySelectorAll('[data-role="palette-type"]')];
-      assert.ok(group.querySelector('h3')?.textContent, profile);
+      assert.equal(group.querySelector('h3')?.textContent, (PROFILE_TITLE as Record<string, string>)[profile], profile);
       assert.ok(entries.length > 0, profile);
       for (const entry of entries) {
         const type = entry.getAttribute('data-type') ?? '';
@@ -68,6 +69,7 @@ describe('palette', () => {
       }
     }
     assert.equal(find('.graph-area').contains(find('[data-role="palette"]')), false);
+    assert.equal(find('[data-role="palette"] [data-role="open-element"]').textContent, messages('en', ['otherType']));
   });
 
   it('creates an element at once, selects it, and offers its name for editing', () => {
