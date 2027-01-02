@@ -61,6 +61,7 @@ describe('Yocto-like sample', () => {
 
   it('has the package that the browser job of ci.yml gives a VEX statement', () => {
     const purl = /sed 's\|pkg:npm\/alpha@1\.0\.0\|([^|]+)\|'/.exec(readFileSync(repoPath('.github', 'workflows', 'ci.yml'), 'utf8'))?.[1];
+    assert.ok(purl, 'ci.yml has no command that puts a package URL of the sample into the statement');
     assert.ok(graph.some((obj) => obj['software_packageUrl'] === purl), `no package has the package URL ${purl}`);
   });
 
