@@ -1,6 +1,6 @@
 # spdx3tohtml
 
-<img src="https://raw.githubusercontent.com/KazuyoshiAkiyama/spdx3tohtml/main/examples/logo.svg" alt="The spdx3tohtml logo: a curly brace and an angle bracket between the words SPDX3 and html" width="160">
+<img src="https://raw.githubusercontent.com/KazuyoshiAkiyama/spdx3tohtml/main/examples/logo.svg" alt="The spdx3tohtml logo: SPDX3 at the top, to between a curly brace and an angle bracket, and html at the bottom" width="160">
 
 [![CI](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml?query=branch%3Amain)
 [![GitHub Pages](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/pages.yml/badge.svg?branch=main)](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/)

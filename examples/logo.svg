@@ -6,16 +6,16 @@
   </defs>
   <style>
     /* As a favicon the image is too small for the letters. */
-    @media (max-width: 64px) { .letters { display: none } .signs { transform: translate(256px, 256px) scale(1.55) translate(-256px, -258px) } }
+    @media (max-width: 64px) { .letters { display: none } .brace { transform: translate(-76px, -144px) scale(1.55) } .angle { transform: translate(-203px, -144px) scale(1.55) } }
   </style>
   <g clip-path="url(#tile)">
     <rect width="512" height="512" fill="url(#burgundy)"/>
     <path d="M0 0H336C76 160 436 352 176 512H0Z" fill="url(#blue)"/>
   </g>
   <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
-    <g class="signs" stroke-width="24">
-      <path d="M196 182C168 182 160 194 160 214V232C160 248 152 258 134 258C152 258 160 268 160 284V302C160 322 168 334 196 334"/>
-      <path d="M316 190L384 258L316 326"/>
+    <g stroke-width="24">
+      <path class="brace" d="M154 182C126 182 118 194 118 214V232C118 248 110 258 92 258C110 258 118 268 118 284V302C118 322 126 334 154 334"/>
+      <path class="angle" d="M356 190L424 258L356 326"/>
     </g>
     <g class="letters" stroke-width="15">
       <g transform="translate(86 64)">
@@ -24,6 +24,10 @@
         <path transform="translate(146)" d="M0 0H16A37 38 0 0 1 16 76H0Z"/>
         <path transform="translate(220)" d="M0 0L50 76M50 0L0 76"/>
         <path transform="translate(290)" d="M2 8C8 2 15 0 24 0C38 0 46 8 46 18C46 30 37 36 24 36C40 36 50 44 50 56C50 69 40 76 24 76C13 76 5 73 0 66"/>
+      </g>
+      <g transform="translate(208 210)">
+        <path d="M13 6V60C13 71 19 76 31 76M0 26H31"/>
+        <circle cx="73" cy="51" r="25"/>
       </g>
       <g transform="translate(143 374)">
         <path d="M0 0V76M0 48C0 34 9 26 21 26C34 26 42 34 42 48V76"/>
