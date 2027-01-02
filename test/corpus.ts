@@ -40,6 +40,7 @@ export function sampleText(sample: Sample): string {
 
 export function presentOrSkip(sample: Sample, t: TestContext): boolean {
   if (existsSync(repoPath(sample.file))) return true;
+  if (!isFetched(sample)) assert.fail(`${sample.file} is in fixtures/corpus/manifest.json and is missing`);
   if (process.env['CORPUS'] === 'all') assert.fail(`${sample.file} is missing and CORPUS=all. Run: node scripts/fetch-samples.mjs`);
   t.skip(`${sample.file} is not fetched. Run: node scripts/fetch-samples.mjs`);
   return false;
