@@ -6,15 +6,16 @@ import { detailLines } from '../src/model/diff-rows.ts';
 import { diffLineText, type DocumentDiff } from '../src/model/diff.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
-import { searchRows } from './today/table-view.ts';
 import { cellText, layoutPropertyKeys } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
-import { NO_VEX, vexFindings } from '../src/model/vex.ts';
+import { NO_VEX, vexFindings, type VexStatement } from '../src/model/vex.ts';
+import { openImage } from '../src/kernel/node.ts';
 import { fixture } from './fixture.ts';
 import { marked, withNewIdsReversed } from './support/diff.ts';
-import { changeCounts, diffCounts, diffRows, type DiffBase } from './today/diff-rows.ts';
-import { diffDocuments } from './today/diff.ts';
-import { scopeIndex } from './today/tables.ts';
+import type { Answers } from './support/expected.ts';
+import { openKernel } from './support/kernel-answers.ts';
+import { imageOf, kernelDiff } from './support/kernel-diff.ts';
+import { openOlder } from './support/kernel-older.ts';
 
 const before = parseDocument(fixture('diff/before.spdx.json'));
 const after = parseDocument(fixture('diff/after.spdx.json'));
@@ -24,6 +25,12 @@ const INFO = { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00
 const docOf = (...graph: JsonObject[]): SpdxDocument => parseDocument(JSON.stringify({ '@context': 'c', '@graph': [INFO, ...graph] }));
 const pkg = (spdxId: string, name: string, more: JsonObject = {}): JsonObject => ({ type: 'software_Package', spdxId, creationInfo: '_:info', name, ...more });
 const link = (spdxId: string, from: string, relationshipType: string, ...to: string[]): JsonObject => ({ type: 'Relationship', spdxId, creationInfo: '_:info', from, relationshipType, to });
+
+function diffDocuments(old: SpdxDocument, doc: SpdxDocument, statements: readonly VexStatement[]): DocumentDiff {
+  const kernel = openImage(imageOf(JSON.stringify(doc.root)));
+  openOlder(kernel, imageOf(JSON.stringify(old.root)));
+  return kernelDiff(kernel, statements);
+}
 
 function labelOf(obj: JsonObject | undefined): string {
   return String(obj?.['name'] ?? obj?.['simplelicensing_licenseExpression'] ?? obj?.['spdxId']);
@@ -388,19 +395,25 @@ describe('the statements of --vex', () => {
 });
 
 describe('the rows of a diff', () => {
-  const base: DiffBase = { name: 'before.spdx.json', doc: before };
-  const rows = (tab: GridTab, scope: number | null = null) => diffRows(base, after, tab, scope, KEYS[tab], NO_VEX);
+  const compared = async (old: SpdxDocument, doc: SpdxDocument): Promise<Answers> => (await openKernel(JSON.stringify(doc.root), { before: JSON.stringify(old.root) }))!;
+  const opened = compared(before, after);
+  const rows = async (tab: GridTab, scope: number | null = null) => (await opened).rows(tab, scope, KEYS[tab]);
 
-  it('add the removed elements to the rows of the new document', () => {
-    const names = rows('packages').map((row) => `${cellText(row.cells().name)} ${row.change}`);
+  it('add the removed elements to the rows of the new document', async () => {
+    const names = (await rows('packages')).map((row) => `${cellText(row.cells().name)} ${row.change}`);
     assert.deepEqual(names, ['alpha changed', 'new-lib added', 'beta changed', 'gamma same', 'delta changed', 'zeta changed', 'eta changed', 'old-lib removed']);
-    const old = rows('packages').at(-1);
+    const old = (await rows('packages')).at(-1);
     assert.equal(old?.index, null);
     assert.equal(cellText(old?.cells().version), '0.9.0');
   });
 
-  it('count the changes of each tab', () => {
-    assert.deepEqual(Object.fromEntries(GRID_TABS.map((tab) => [tab, changeCounts(rows(tab))])), {
+  it('count the changes of each tab', async () => {
+    const counts: Record<string, Record<string, number>> = {};
+    for (const tab of GRID_TABS) {
+      const shown = await rows(tab), count = (kind: string): number => shown.filter(({ change }) => change === kind).length;
+      counts[tab] = { added: count('added'), removed: count('removed'), changed: count('changed') };
+    }
+    assert.deepEqual(counts, {
       packages: { added: 1, removed: 1, changed: 5 },
       vulnerabilities: { added: 1, removed: 0, changed: 1 },
       files: { added: 1, removed: 1, changed: 0 },
@@ -410,27 +423,28 @@ describe('the rows of a diff', () => {
     });
   });
 
-  it('agree with the count of each tab, in the whole document and in the scope of one package', () => {
-    const delta = scopeIndex(after, 'https://example.org/spdx/diff/shared/package/delta');
-    assert.notEqual(delta, null);
+  it('agree with the count of each tab, in the whole document and in the scope of one package', async () => {
+    const delta = graphOf(after).findIndex(({ spdxId }) => spdxId === 'https://example.org/spdx/diff/shared/package/delta');
+    assert.notEqual(delta, -1);
     for (const scope of [null, delta]) {
-      const counts = diffCounts(base, after, scope, KEYS, NO_VEX);
-      for (const tab of GRID_TABS) assert.equal(counts[tab], rows(tab, scope).length, `${tab} in the scope ${String(scope)}`);
+      const counts = (await opened).counts(scope);
+      for (const tab of GRID_TABS) assert.equal(counts[tab], (await rows(tab, scope)).length, `${tab} in the scope ${String(scope)}`);
     }
-    assert.deepEqual(rows('files', delta).map((row) => `${cellText(row.cells().name)} ${row.change}`), ['new.c added', 'gone.c removed']);
+    assert.deepEqual((await rows('files', delta)).map((row) => `${cellText(row.cells().name)} ${row.change}`), ['new.c added', 'gone.c removed']);
   });
 
-  it('give the Change cell its text: the change, what matched the element, and a line for each side of a difference', () => {
+  it('give the Change cell its text: the change, what matched the element, and a line for each side of a difference', async () => {
     const old = docOf(pkg('urn:a', 'alpha', { software_packageVersion: '1.0.0' }), pkg('urn:same', 'same'), pkg('urn:gone', 'gone'));
     const doc = docOf(pkg('urn:a', 'alpha', { software_packageVersion: '1.1.0' }), pkg('urn:same', 'same'), pkg('urn:new', 'new'));
-    const shown = diffRows({ name: 'old.json', doc: old }, doc, 'packages', null, KEYS.packages, NO_VEX);
+    const answers = await compared(old, doc), shown = answers.rows('packages', null, KEYS.packages);
+    const found = (query: string): string[] => { const { shown: keys } = answers.view('packages', { query }); return shown.filter(({ key }) => keys.includes(key)).map((row) => cellText(row.cells().name)); };
     assert.deepEqual(shown.map((row) => [cellText(row.cells().name), cellText(row.cells().change)]), [
       ['alpha', 'changed: spdxId\n- software_packageVersion: 1.0.0\n+ software_packageVersion: 1.1.0'],
       ['same', 'same: spdxId'],
       ['new', 'added'],
       ['gone', 'removed'],
     ]);
-    assert.deepEqual(searchRows(shown, '+ software_packageVersion: 1.1').map((row) => cellText(row.cells().name)), ['alpha']);
-    assert.deepEqual(searchRows(shown, 'removed').map((row) => cellText(row.cells().name)), ['gone']);
+    assert.deepEqual(found('+ software_packageVersion: 1.1'), ['alpha']);
+    assert.deepEqual(found('removed'), ['gone']);
   });
 });
