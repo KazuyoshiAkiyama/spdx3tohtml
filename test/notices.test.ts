@@ -278,8 +278,9 @@ describe('THIRD-PARTY.md', () => {
   });
 
   it('is not hidden by REUSE.toml: no file of ours carries a license header, which its first table would override', () => {
-    const { stdout } = spawnSync('git', ['grep', '-lE', 'SPDX-(License-Identifier|FileCopyrightText)[:]', '--', ':!LICENSES', ':!REUSE.toml', ':!fixtures/corpus', ':!test/expected/examplemaven'], { cwd: repoPath('.'), encoding: 'utf8' });
+    const { status, stdout, stderr } = spawnSync('git', ['grep', '-lE', 'SPDX-(License-Identifier|FileCopyrightText)[:]', '--', ':!LICENSES', ':!REUSE.toml', ':!fixtures/corpus', ':!test/expected/examplemaven'], { cwd: repoPath('.'), encoding: 'utf8' });
     assert.equal(stdout, '', 'declare the file in a table of its own in REUSE.toml, and remove the header');
+    assert.equal(status, 1, `git grep did not search: ${stderr}`);
   });
 
   it('states the truth about the licenses that are accepted for development only', () => {
