@@ -1,7 +1,7 @@
 //! Elements that refer to each other in a ring. The comparison writes what such an element refers to in its place, so a ring has no content of its own.
 
 use crate::ids::id_of;
-use crate::matching::{NOT_COMPARED, is_blank, one_root, reference_of};
+use crate::matching::{NOT_COMPARED, has_class, is_blank, one_root, reference_of};
 use crate::tabs::items_of;
 use spdx3_rs::{Document, Node, NodeId, Object, Value, json_string};
 
@@ -91,8 +91,10 @@ impl Walk {
     pub fn step(&mut self, document: &Document) -> Option<Vec<NodeId>> {
         if self.is_open.is_empty() {
             self.is_open.resize(document.len(), None);
-            // A comparison pairs the one root of each document first, and then writes its id.
-            let first = document.nodes().find(|node| node.is("SpdxDocument"));
+            // A comparison pairs the one root of each document first, so what leads to it does not change which elements match.
+            let first = document
+                .nodes()
+                .find(|&node| has_class(node, "SpdxDocument"));
             if let Some(root) = first.and_then(|first| one_root(document, first)) {
                 self.is_open[u32::from(root.at()) as usize] = Some(false);
             }

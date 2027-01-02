@@ -150,6 +150,8 @@ describe('the kernel compares two documents as the code of today does', () => {
     ] });
     const before = rooted('old'), after = rooted('new', 'q');
     compare('a ring through the root', { before, after, vex: [] });
+    const alsoPackage = (text: string): string => text.replace('"software_Sbom"', '["software_Sbom","software_Package"]');
+    compare('a root that is a package first', { before: alsoPackage(before), after: alsoPackage(after), vex: [] });
     const kernel = openImage(imageOf(after));
     openOlder(kernel, imageOf(before));
     const { before: removed, after: shown } = kernelDiff(kernel);

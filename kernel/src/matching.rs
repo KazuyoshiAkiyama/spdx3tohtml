@@ -172,12 +172,18 @@ pub fn is_blank(id: Text) -> bool {
     start.chars().chain(end.chars()).take(2).eq("_:".chars())
 }
 
+/// Whether the one class of the node, which can have several types, is `class` or inherits from it.
+pub fn has_class(node: Node, class: &str) -> bool {
+    node.class()
+        .is_some_and(|own| is_subclass(&own.to_str(), class))
+}
+
 /// The collection that is the one root of an SpdxDocument.
 pub fn one_root<'a>(document: &'a Document, of: Node<'a>) -> Option<Node<'a>> {
     let roots = items_of(of.object().value(document.key("rootElement")?));
     let mut roots = roots.filter_map(|root| id_of(root)?.nodes().next());
     let root = roots.next()?;
-    (roots.next().is_none() && root.is("ElementCollection")).then_some(root)
+    (roots.next().is_none() && has_class(root, "ElementCollection")).then_some(root)
 }
 
 /// Items by the hash of a text, in the order in which the texts first came.

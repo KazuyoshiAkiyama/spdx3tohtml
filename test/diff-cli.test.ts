@@ -71,6 +71,7 @@ describe('--diff', () => {
     const spdxDocument = (...roots: string[]): object => ({ type: 'SpdxDocument', spdxId: 'urn:doc', rootElement: roots, element: roots });
     const note = (id: string, subject: string): object => ({ type: 'Annotation', spdxId: id, subject, annotationType: 'review', statement: 'checked' });
     assert.equal((await written('roots.json', spdxDocument('urn:a', 'urn:c'), sbom('urn:a', 'urn:b'), note('urn:b', 'urn:a'), sbom('urn:c', 'urn:p'))).err, two);
+    assert.equal((await written('package.json', spdxDocument('urn:a'), { ...sbom('urn:a', 'urn:b'), type: ['software_Sbom', 'software_Package'] }, note('urn:b', 'urn:a'))).err, two);
     assert.equal((await written('below.json', spdxDocument('urn:r'), sbom('urn:r', 'urn:a'), sbom('urn:a', 'urn:b'), sbom('urn:b', 'urn:a'))).err, two);
     assert.equal((await written('root.json', spdxDocument('urn:a'), related('urn:a', 'urn:b'), related('urn:b', 'urn:a'))).err, refusal('"urn:a" to "urn:b" to "urn:a"', ''));
     const open: [string, ...object[]][] = [
