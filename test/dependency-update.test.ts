@@ -279,11 +279,11 @@ describe('.github/workflows/dependency-update.yml', () => {
   const workflow = load(text) as { on: Record<string, unknown>; permissions: object; jobs: Record<string, { permissions?: Record<string, string>; environment?: string; if?: string; steps: object[] }> };
   type Needs = Record<string, { result?: string; outputs?: Record<string, string> }>;
   // Whether GitHub runs the job. A condition without a status function also needs the success of every job before it.
-  const runs = (job: string, needs: Needs, inputs: Record<string, boolean> = {}): boolean => {
+  const runs = (job: string, needs: Needs, inputs: Record<string, boolean> = {}, cancelled = false): boolean => {
     const results = Object.values(needs).map(({ result = 'success' }) => result);
     const condition = (workflow.jobs[job]!.if ?? 'true').replace(/^\$\{\{|\}\}$/g, '').replace(/needs\.\*\.result/g, 'results').replace(/needs\.(\w+)\.outputs\.(\w+)/g, '(needs.$1?.outputs?.$2 ?? "")').replace(/inputs\.([\w-]+)/g, 'inputs["$1"]');
     const success = results.every((result) => result === 'success');
-    const status = { always: () => true, cancelled: () => false, success: () => success, failure: () => results.includes('failure') };
+    const status = { always: () => true, cancelled: () => cancelled, success: () => success, failure: () => results.includes('failure') };
     return Boolean(runInNewContext(/\b(?:always|cancelled|success|failure)\(\)/.test(condition) ? condition : `success() && (${condition})`, { ...status, needs, results, inputs, contains: (list: string[], item: string) => list.includes(item) }));
   };
 
@@ -315,6 +315,7 @@ describe('.github/workflows/dependency-update.yml', () => {
     assert.equal(asks({ commit: 'a' }, 'success'), false, 'all is fixed');
     assert.equal(asks({ findings: 'false' }, 'failure'), false);
     assert.equal(asks({ unfixed: 'true' }, 'skipped'), true);
+    assert.equal(runs('triage', { plan: { outputs: { findings: 'true', unfixed: 'true' } } }, {}, true), false, 'a cancelled run');
     assert.equal(asks({}, 'failure', 'skipped'), true);
     assert.equal(asks({ commit: 'a', reverted: 'true' }, 'success'), true);
     assert.equal(asks({ commit: 'a' }, 'failure'), false, 'the fix is on main');
