@@ -56,7 +56,6 @@ pub struct Side {
     /// The compared nodes without a partner.
     pub is_unpaired: Vec<bool>,
     pub unpaired: usize,
-    pub root: Option<u32>,
     /// Of the older document: the shown one, and the id of the partner of the first node with each id.
     newer: Option<(Rc<Tabs>, Vec<Option<TextId>>)>,
     /// No more elements are matched.
@@ -107,7 +106,6 @@ impl Side {
             names: Names::default(),
             is_unpaired: vec![false; end],
             unpaired: 0,
-            root: source.root(),
             newer: newer.map(|tabs| (tabs, vec![None; end])),
             is_matched: false,
             named: RefCell::default(),
@@ -250,6 +248,12 @@ impl Side {
         self.references = Vec::new();
         self.is_matched = true;
         self.contents.take();
+    }
+
+    /// What only the comparison of the edges needs.
+    pub fn forget_edges(&mut self) {
+        self.edges = Vec::new();
+        self.repeated = Vec::new();
     }
 
     pub fn unpaired(&self) -> Vec<u32> {
@@ -438,7 +442,7 @@ impl Side {
     }
 
     /// None if the element has nothing that could be compared.
-    pub fn fingerprint(&self, node: u32, of: Fingerprint) -> Option<u128> {
+    fn fingerprint(&self, node: u32, of: Fingerprint) -> Option<u128> {
         let mut text = String::new();
         if !matches!(of, Fingerprint::Incoming) {
             self.write_properties(&mut text, self.source.object(node), &[]);

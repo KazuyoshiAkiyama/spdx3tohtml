@@ -74,7 +74,7 @@ impl Matching {
     }
 
     async fn pair_all(&mut self) {
-        if let (Some(was), Some(is)) = (self.old.root, self.now.root) {
+        if let (Some(was), Some(is)) = (self.old.source.root(), self.now.source.root()) {
             let is_same = {
                 let [old, now] = [(&self.old, was), (&self.now, is)]
                     .map(|(side, node)| side.source.tabs.node(node).id());

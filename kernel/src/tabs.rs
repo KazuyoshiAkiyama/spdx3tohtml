@@ -2,7 +2,7 @@
 
 use crate::argument::Argument;
 use crate::contents::Contents;
-use crate::ids::{id_of, nodes_with, references};
+use crate::ids::{id_of, is_blank, nodes_with, reference_of, references};
 use crate::pairs::{Pairs, seconds};
 use crate::seeded::Seeded;
 use spdx3_rs::schema::is_subclass;
@@ -597,7 +597,7 @@ impl Tabs {
         for item in self.items(object, property) {
             let id = match item {
                 Value::Text(id) => id,
-                Value::Object(object) => match only_id(object) {
+                Value::Object(object) => match reference_of(Value::Object(object)) {
                     Some(id) => id,
                     None => {
                         visit(object);
@@ -607,9 +607,11 @@ impl Tabs {
                 _ => continue,
             };
             // A blank node, or one whose class is no Element, is a value.
-            if let Some(node) = id.nodes().next().filter(|node| {
-                !self.kind(u32::from(node.at())).is_element || id.to_str().starts_with("_:")
-            }) {
+            if let Some(node) = id
+                .nodes()
+                .next()
+                .filter(|node| !self.kind(u32::from(node.at())).is_element || is_blank(id))
+            {
                 visit(node.object());
             }
         }
@@ -645,15 +647,6 @@ impl Tabs {
     pub fn name_of(&self, node: u32) -> String {
         self.node_label(node)
             .map_or(String::new(), |label| label.to_string())
-    }
-}
-
-/// The id of an object that has nothing else.
-fn only_id(object: Object<'_>) -> Option<Text<'_>> {
-    let mut members = object.iter();
-    match members.len() {
-        1 => members.next().filter(|&(key, _)| key == "@id")?.1.as_text(),
-        _ => None,
     }
 }
 

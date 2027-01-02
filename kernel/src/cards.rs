@@ -518,7 +518,7 @@ pub fn card_needs(tabs: &Tabs) -> &CardNeeds {
 }
 
 fn needs_of(tabs: &Tabs, groups: &Groups, card_of: Vec<u32>) -> CardNeeds {
-    let counts = dependency_counts(tabs, groups, &card_of);
+    let counts = dependency_counts(tabs, &groups.links, &card_of);
     let links = &groups.links;
     let holders = links.holders.iter().map(|&(inner, holder)| (holder, inner));
     let contents = holders.map(|(from, to)| (from, to, None));
@@ -557,8 +557,7 @@ pub fn card_or_node(card_of: &[u32], node: u32) -> u32 {
     }
 }
 
-fn dependency_counts(tabs: &Tabs, groups: &Groups, card_of: &[u32]) -> Vec<u32> {
-    let links = &groups.links;
+fn dependency_counts(tabs: &Tabs, links: &Links, card_of: &[u32]) -> Vec<u32> {
     let needs = links.distinct_dependencies();
     let end = card_of.len() as u32;
     // An element without a card counts as one.

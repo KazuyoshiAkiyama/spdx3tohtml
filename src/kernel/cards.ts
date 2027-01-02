@@ -51,7 +51,7 @@ export const cardsOf = (kernel: Kernel, nodes: readonly number[]): number[][] =>
 export type Ways<T> = [T, T];
 // The cards from which the tree leads to one of these. The first list includes these cards.
 export const cardsAbove = (kernel: Kernel, cards: readonly number[]): Ways<number[]> => (cards.length === 0 ? [[], []] : ask(kernel, 'cards_above', [], cards));
-export const nearestBelow = (kernel: Kernel, card: number, wanted: readonly number[]): Ways<number[]> => ask(kernel, 'cards_below', [card], wanted);
+export const nearestBelow = (kernel: Kernel, card: number, wanted: readonly number[]): Ways<number[]> => (wanted.length === 0 ? [[], []] : ask(kernel, 'cards_below', [card], wanted));
 export interface RankedFlaw { card: number; group: number; severity: number }
 // The worst of what cards below have: how many groups have this severity, the nearest card with one of them, and how many other cards have one of these groups. What the card has itself does not count, and outside the product neither does what is as severe in the product.
 export interface ImpactBelow { severity: number; count: number; nearest: number; others: number }
