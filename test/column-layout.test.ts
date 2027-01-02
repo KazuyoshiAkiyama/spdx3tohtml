@@ -13,9 +13,8 @@ import { compressionsSettled, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
-import { cellSelector } from './support/table-page.ts';
+import { cellSelector, shownRows } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
-import { tabRows } from './today/tables.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
   packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'comment', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
@@ -82,9 +81,9 @@ describe('the default column layout', () => {
       packages: 'software_Package', vulnerabilities: 'security_Vulnerability', files: 'software_File',
       licenses: 'simplelicensing_LicenseExpression', relationships: 'Relationship', other: 'Organization',
     };
-    const doc = parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': GRID_TABS.map((tab) => ({ type: types[tab], spdxId: `urn:${tab}`, comment: `about ${tab}\nmore` })) }));
+    const source = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': GRID_TABS.map((tab) => ({ type: types[tab], spdxId: `urn:${tab}`, comment: `about ${tab}\nmore` })) });
     for (const tab of GRID_TABS) {
-      const cell = tabRows(doc, tab, null, []).find((row) => row.cells().id?.kind === 'text' && cellText(row.cells().id) === `urn:${tab}`)?.cells().comment;
+      const cell = shownRows(source, tab).find((row) => row.cells().id?.kind === 'text' && cellText(row.cells().id) === `urn:${tab}`)?.cells().comment;
       assert.ok(cell?.kind === 'text', tab);
       assert.deepEqual([cellText(cell), wholeText(cell)], [`about ${tab}`, `about ${tab}\nmore`]);
     }
