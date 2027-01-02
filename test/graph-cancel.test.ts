@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { it, type TestContext } from 'node:test';
+import { text } from '../src/app/i18n.ts';
 import type { GraphAttach, GraphBinding } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { graphOf } from '../src/model/document.ts';
@@ -9,6 +10,8 @@ import { loadValidator } from './support/validation.ts';
 
 function slowPage(t: TestContext, more: Partial<Parameters<typeof open>[1]> = {}) {
   let isSlow = true, shown: GraphElements | null = null, canceled = 0;
+  // A test that fails during a drawing would otherwise never end.
+  t.after(() => { isSlow = false; });
   const turn = (): Promise<void> => new Promise((done) => setTimeout(done));
   // Each step outlasts `TASK_MS`, so the page ends its task after it.
   let now = 0;
@@ -51,7 +54,7 @@ it('Cancel goes back to the graph before, with its undo, also after several chan
   page.search('firmware');
   await page.asked();
   assert.ok(page.isDrawing());
-  assert.match(page.find('[data-role="graph-status"]').textContent ?? '', /Drawing the graph/);
+  assert.equal(page.find('[data-role="graph-status"]').textContent, text('en', 'graphDrawing'));
   assert.equal(page.shown(), before);
   page.click('[data-role="graph-cancel"]');
   await page.drawn();

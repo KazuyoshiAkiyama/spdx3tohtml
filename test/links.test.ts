@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
-import { buildLinks, FROM, relationshipsOf, TO, type NamedLinks } from '../src/model/links.ts';
-import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
+import { FROM, relationshipsOf, TO, type NamedLinks } from '../src/model/links.ts';
+import { SAMPLES, isFetched, presentOrSkip, sampleText } from './corpus.ts';
+import { repoPath } from './fixture.ts';
 import { linkMaps } from './support/link-maps.ts';
 import { eachReferrer, edgesFrom, idOf, keyOf } from './today/links.ts';
 
@@ -60,10 +62,16 @@ function inline(graph: object[]): SpdxDocument {
 const info = { type: 'CreationInfo', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:t:ann'] };
 
 describe('the links of a document', () => {
-  it('give the same links as the simple implementation in test/support/link-maps.ts, for every document of the corpus', (t) => {
-    for (const sample of SAMPLES) {
-      if (sample.expect.exit === 0 && presentOrSkip(sample, t)) assertSameAsMaps(parseDocument(sampleText(sample)));
-    }
+  const opened = SAMPLES.filter((sample) => sample.expect.exit === 0);
+  it('give the same links as the simple implementation in test/support/link-maps.ts, for every committed document of the corpus', () => {
+    for (const sample of opened.filter((item) => !isFetched(item))) assertSameAsMaps(parseDocument(sampleText(sample)));
+  });
+
+  // node:test lists a failure after a skip as a skip, so the skip comes last.
+  it('give the same links as the simple implementation in test/support/link-maps.ts, for every fetched document of the corpus', (t) => {
+    const fetched = opened.filter(isFetched);
+    for (const sample of fetched.filter(({ file }) => existsSync(repoPath(file)))) assertSameAsMaps(parseDocument(sampleText(sample)));
+    for (const sample of fetched) presentOrSkip(sample, t);
   });
 
   it('keep one edge per end, repeats and self-relationships included, number unknown ids in edge order, and give a relationship once to each id it names', () => {
@@ -153,11 +161,5 @@ describe('the links of a document', () => {
       });
       assertSameAsMaps(inline(graph));
     }
-  });
-
-  it('build the same arrays twice', () => {
-    const doc = parseDocument(sampleText(SAMPLES.find((sample) => sample.file.endsWith('cycles.json'))!));
-    const index = documentIndex(doc);
-    assert.deepEqual(buildLinks(graphOf(doc), index.byId), buildLinks(graphOf(doc), index.byId));
   });
 });

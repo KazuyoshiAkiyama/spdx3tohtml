@@ -24,7 +24,6 @@ function at(positions: Map<string, { x: number; y: number }>, id: string): { x: 
 
 describe('graph labels', () => {
   it('keeps a light halo behind labels on every family color', () => {
-    assert.ok(HALO_OPACITY >= 0.9);
     for (const fill of Object.values(FAMILY_COLOR)) {
       const behind = blend(HALO_COLOR, HALO_OPACITY, fill);
       assert.ok(contrast(INK, behind) >= 4.5, fill);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { text } from '../src/app/i18n.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { depthOf, EXPANSION_LIMIT, levelOpacity } from '../src/model/depth.ts';
 import { groupSize, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
@@ -131,10 +132,10 @@ describe('depth control', () => {
     wheel(1);
     assert.equal(drawn(), 1051);
     assert.equal(fades.at(-1), null);
-    assert.equal(slider.getAttribute('aria-valuetext'), 'All depths');
+    assert.equal(slider.getAttribute('aria-valuetext'), text('en', 'depthAll'));
     assert.doesNotMatch(counts(), /depth/);
     click('button[data-lang="ja"]');
-    assert.equal(slider.getAttribute('aria-valuetext'), 'すべての深さ');
+    assert.equal(slider.getAttribute('aria-valuetext'), text('ja', 'depthAll'));
     click('button[data-lang="en"]');
     click('[data-role="depth-step"][data-step="2"]');
 
@@ -197,7 +198,7 @@ describe('depth control', () => {
     assert.ok(radial);
     radial.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
-    assert.match(counts(), /Too large for the chosen layout, so the nodes of each depth are drawn in one line/);
+    assert.ok(counts().includes(text('en', 'layoutReplaced')));
   });
 
   it('shows at most seven numbered steps and All', () => {
