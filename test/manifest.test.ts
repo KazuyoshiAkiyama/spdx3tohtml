@@ -32,6 +32,7 @@ describe('test/manifest.json', () => {
     const tracked = spawnSync('git', ['ls-files'], { cwd: repoPath(), encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
     assert.ok(tracked.includes('package.json'), 'git ls-files listed no files');
     const unmapped = tracked.filter((file) => categoriesOf(manifest, file) === undefined);
+    assert.deepEqual(select(manifest, ['notes.txt'], false, () => true).unmapped, ['notes.txt'], 'a rule that matches every file hides the missing ones');
     assert.deepEqual(unmapped, [], `no rule of "sources" matches these files, so a change to one selects no test. Add a rule:${lines(unmapped)}`);
   });
 
