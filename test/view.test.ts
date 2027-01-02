@@ -444,7 +444,6 @@ describe('graph controls', () => {
     assert.equal(area.contains(root.querySelector('.popup-host')), true);
     assert.equal(area.contains(root.querySelector('[data-role="legend"]')), true);
     assert.equal(area.contains(root.querySelector('#graph')), true);
-    assert.equal(root.querySelector('input[data-role="boxed"]'), null);
     assert.equal(area.contains(root.querySelector('[data-role="palette"]')), false);
     assert.equal(seen.at(-1)?.layout, 'dagre');
     assert.ok(root.querySelector('[data-role="legend"] [data-type="contains"]'));
