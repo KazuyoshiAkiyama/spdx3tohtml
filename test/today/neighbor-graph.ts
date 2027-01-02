@@ -27,7 +27,7 @@ interface NeighborGraph {
 
 export const NEIGHBOR_SIDE_LIMIT = 50;
 
-export function neighborGraph(doc: SpdxDocument, center: number): NeighborGraph {
+function neighborGraph(doc: SpdxDocument, center: number): NeighborGraph {
   const index = documentIndex(doc);
   const graph = index.graph;
   const centerObj = graph[center];

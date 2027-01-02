@@ -80,7 +80,7 @@ export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?
   return rows.filter((row) => tests.every((test) => test(row)));
 }
 
-export function searchRows(rows: readonly Row[], query: string): readonly Row[] {
+function searchRows(rows: readonly Row[], query: string): readonly Row[] {
   const needle = needleOf(query);
   if (needle === '') return rows;
   return rows.filter((row) => Object.values(row.cells()).some((cell) => folded(cellText(cell)).includes(needle)));
