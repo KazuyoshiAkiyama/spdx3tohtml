@@ -916,6 +916,8 @@ describe('app source', () => {
       assert.equal(/\binnerHTML\b/.test(text), false, file);
       assert.equal(/\binsertAdjacentHTML\b/.test(text), false, file);
       assert.equal(/\bdocument\.write\b/.test(text), false, file);
+      assert.equal(/\bouterHTML\s*=[^=]/.test(text), false, file);
+      assert.equal(/\bv-html\b/.test(text), false, file);
     }
   });
 });
