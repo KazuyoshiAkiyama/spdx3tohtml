@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { parseHTML } from 'linkedom';
+import { pagePartsIn } from '../src/app/page-parts.ts';
 import { parseDocument } from '../src/model/document.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from './support/mount.ts';
@@ -163,6 +165,11 @@ function present(page: Opened, selectors: readonly string[]): string[] {
   return selectors.filter((selector) => page.root.querySelector(selector) !== null);
 }
 
+function reopened(page: Opened): { edit: boolean | undefined; view: string | undefined } {
+  const { edit, view } = pagePartsIn(parseHTML(page.picks[0] ?? '').document as unknown as Document);
+  return { edit, view };
+}
+
 function shownPage(page: Opened): string | null {
   return page.find('.shell').getAttribute('data-shown-view');
 }
@@ -247,11 +254,11 @@ describe('a page written with --view table', () => {
     const page = open({ view: 'table', edit: false });
     page.click('header button[data-role="export-as"]');
     await page.settle();
-    assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off" data-view="table"><p role="status">/);
+    assert.deepEqual(reopened(page), { edit: false, view: 'table' });
     const editable = open({ view: 'table' });
     editable.click('header button[data-role="export-as"]');
     await editable.settle();
-    assert.match(editable.picks[0] ?? '', /<div id="app" data-view="table"><p role="status">/);
+    assert.deepEqual(reopened(editable), { edit: undefined, view: 'table' });
   });
 });
 
@@ -322,7 +329,7 @@ describe('a page written with --view graph', () => {
     const page = open({ view: 'graph', edit: false });
     page.click('header button[data-role="export-as"]');
     await page.settle();
-    assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off" data-view="graph"><p role="status">/);
+    assert.deepEqual(reopened(page), { edit: false, view: 'graph' });
   });
 });
 
