@@ -62,7 +62,7 @@ const publisher = (url) => {
 // examples/originals.js loads each of these from its publisher, so the site holds no copy.
 const DOCUMENTS_BY_PUBLISHERS = [
   original('zephyr', 'fixtures/external/zephyr/build.jsonld', 'Zephyr firmware build', 475, 'A firmware build of Zephyr, by the command west spdx of the Zephyr Project'),
-  original('zephyr-sources', 'fixtures/external/zephyr/zephyr.jsonld', 'Zephyr sources', 2504, 'The Zephyr source files of the same build, by west spdx'),
+  original('zephyr-sources', 'fixtures/external/zephyr/zephyr.jsonld', 'Zephyr sources', 2504, 'The source files of Zephyr, LVGL and the Espressif HAL in the same build, by west spdx'),
   original('xen', 'fixtures/external/xen/sbom-build.spdx.json', 'Xen hypervisor build', 3554, 'Each compiler step of the hypervisor of Xen 4.23-unstable, by KernelSbom of the Linux kernel. A developer published it in a repository of their own, and not the Xen Project. It has builds and files and no package, and the validation reports its @context, which shortens the identifiers', '#tab=files'),
   original('kubernetes', 'fixtures/external/kubernetes/kubernetes-release.spdx3.json', 'Kubernetes 1.38.0', 5671, 'The release 1.38.0 of Kubernetes, by the tool bom of the Kubernetes project'),
   original('bazel', 'fixtures/external/bazel/examples_app_spdx_jsonld.json', 'Bazel example application', 54, 'An example application, by Bazel Supply Chain Tools'),
