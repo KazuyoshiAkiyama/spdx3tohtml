@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from './support/mount.ts';
+import { text } from '../src/app/i18n.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
 import { openableDialogs, question, finder } from './support/page.ts';
@@ -215,7 +216,7 @@ describe('Add row of the menu of a heading', () => {
     menuOf(page);
     assert.deepEqual(items(page), ['column-menu-sort-asc', 'column-menu-sort-desc', 'column-menu-filter', 'column-menu-copy', 'column-menu-select', 'column-menu-hide', 'column-menu-columns', 'column-menu-add-row']);
     const add = page.find('button[data-role="column-menu-add-row"]');
-    assert.equal(add.textContent, 'Add row');
+    assert.equal(add.textContent, text('en', 'addRow'));
     assert.ok(add.querySelector('svg.icon'));
     page.fire(add, 'click');
     assert.deepEqual(items(page), []);
@@ -253,7 +254,7 @@ describe('Clear values of the menu of a heading', () => {
   it('asks, then clears the shown rows of all pages in one step of Undo', () => {
     const page = open({ source: SOURCE });
     page.fire(menuOf(page, 'version')!, 'click');
-    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /lose a value: 1200/);
+    assert.equal(page.asked(), text('en', 'columnClearAsk', { count: 1200 }));
     page.click('[data-role="confirm-cancel"]');
     assert.equal(having(page, 'software_packageVersion'), 1200);
     page.fire(menuOf(page, 'version')!, 'click');
@@ -276,7 +277,7 @@ describe('Clear values of the menu of a heading', () => {
     const page = open({ source: SOURCE });
     page.tab('relationships');
     page.fire(menuOf(page, 'comment')!, 'click');
-    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /lose a value: 1\./);
+    assert.equal(page.asked(), text('en', 'columnClearAsk', { count: 1 }));
     page.click('[data-role="confirm-yes"]');
     assert.deepEqual(page.objects().filter((element) => 'comment' in element && 'from' in element).map((element) => element['spdxId']), ['urn:r']);
   });
@@ -318,8 +319,9 @@ describe('the Add row icon of the table', () => {
     }
   });
 
-  it('is an icon whose aria-label and title read Add row, in English and in Japanese', () => {
-    for (const [lang, name] of [['en', 'Add row'], ['ja', '行を追加']] as const) {
+  it('is an icon with an accessible name and a tooltip in the language of the page', () => {
+    for (const lang of ['en', 'ja'] as const) {
+      const name = text(lang, 'addRow');
       const page = open({ source: EMPTY, lang });
       const add = button(page);
       assert.ok(add, lang);
@@ -438,8 +440,8 @@ describe('the items of the row menu', () => {
     assert.deepEqual(page.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', 'menu-add-row', 'menu-delete-row']);
     const add = page.find('[data-role="menu-add-row"]');
     const remove = page.find('[data-role="menu-delete-row"]');
-    assert.equal(add.textContent, 'Add row');
-    assert.equal(remove.textContent, 'Delete row');
+    assert.equal(add.textContent, text('en', 'addRow'));
+    assert.equal(remove.textContent, text('en', 'deleteRow'));
     assert.ok(add.querySelector('svg.icon'));
     assert.ok(remove.querySelector('svg.icon'));
     assert.equal(add.getAttribute('role'), 'menuitem');
@@ -449,8 +451,8 @@ describe('the items of the row menu', () => {
   it('are labelled in Japanese on a Japanese page', () => {
     const page = open({ lang: 'ja' });
     page.menu('firmware');
-    assert.equal(page.find('[data-role="menu-add-row"]').textContent, '行を追加');
-    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, '行を削除');
+    assert.equal(page.find('[data-role="menu-add-row"]').textContent, text('ja', 'addRow'));
+    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, text('ja', 'deleteRow'));
   });
 
   it('are absent in View mode and on a page made with --edit off', () => {
@@ -554,9 +556,9 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
     page.tab('relationships');
     assert.equal(page.rows().length, 3);
     page.fire(rowOfR4(page), 'contextmenu');
-    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, 'Delete all 2 rows');
+    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, text('en', 'deleteRows', { count: 2 }));
     page.click('[data-role="menu-delete-row"]');
-    assert.equal(page.asked(), 'These 2 rows are one element. Deleting it deletes all 2 rows.');
+    assert.equal(page.asked(), text('en', 'deleteRowsAsk', { count: 2 }));
     page.click('[data-role="confirm-cancel"]');
     assert.equal(page.rows().length, 3);
     assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r4'), true);
@@ -578,14 +580,14 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
     page.fire(search, 'input');
     assert.equal(page.rows().length, 1);
     page.fire(page.rows()[0] as HTMLElement, 'contextmenu');
-    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, 'Delete all 2 rows');
+    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, text('en', 'deleteRows', { count: 2 }));
   });
 
   it('keeps the single-row case as it was: the label, no question, and one step of Undo', () => {
     const page = open({ source: FANOUT });
     page.tab('relationships');
     page.fire(page.rows()[0] as HTMLElement, 'contextmenu');
-    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, 'Delete row');
+    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, text('en', 'deleteRow'));
     page.click('[data-role="menu-delete-row"]');
     assert.equal(page.asked(), null);
     assert.equal(page.rows().length, 2);
@@ -610,8 +612,8 @@ describe('the Delete key on a relationship that the tab shows in several rows', 
       page.tab('relationships');
       press(page, key);
       assert.equal(confirm(page).open, true, key);
-      assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, 'Delete all 2 rows');
-      assert.equal(page.asked(), 'These 2 rows are one element. Deleting it deletes all 2 rows.');
+      assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, text('en', 'deleteRows', { count: 2 }));
+      assert.equal(page.asked(), text('en', 'deleteRowsAsk', { count: 2 }));
       assert.equal(page.rows().length, 3);
       page.click('[data-role="confirm-cancel"]');
       assert.equal(confirm(page).open, false);
@@ -644,7 +646,7 @@ describe('the Delete key on a relationship that the tab shows in several rows', 
       page.fire(rows[0] as Element, 'click');
       act();
       assert.equal(confirm(page).open, false);
-      assert.match(page.root.textContent ?? '', /assessments of the Security profile are read-only/);
+      assert.ok(page.root.textContent?.includes(text('en', 'read-only')));
       assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:s'), true);
     }
   });
@@ -695,10 +697,10 @@ describe('the confirmation of a delete', () => {
     page.choose('tool', 'menu-delete-row');
     const dialog = page.dialog('confirm-dialog');
     assert.equal(dialog.open, true);
-    assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, 'Delete tool');
+    assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, text('en', 'cascadeTitle', { name: 'tool' }));
     assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /^Deleting this object also deletes 1 relationships/);
-    assert.equal(page.find('[data-role="confirm-cancel"]').textContent, 'Cancel');
-    assert.equal(page.find('[data-role="confirm-yes"]').textContent, 'Delete');
+    assert.equal(page.find('[data-role="confirm-cancel"]').textContent, text('en', 'cancel'));
+    assert.equal(page.find('[data-role="confirm-yes"]').textContent, text('en', 'deleteConfirm'));
     assert.deepEqual(page.typed('software_Package'), ['firmware', 'tool']);
     page.click('[data-role="confirm-yes"]');
     assert.equal(dialog.open, false);
@@ -727,12 +729,12 @@ describe('the confirmation of a delete', () => {
     refusing(page);
     page.tab('relationships');
     page.fire(page.rows()[1] as HTMLElement, 'contextmenu');
-    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, '2 行をすべて削除');
+    assert.equal(page.find('[data-role="menu-delete-row"]').textContent, text('ja', 'deleteRows', { count: 2 }));
     page.click('[data-role="menu-delete-row"]');
-    assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, '2 行をすべて削除');
-    assert.equal(page.find('[data-role="confirm-text"]').textContent, 'この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。');
-    assert.equal(page.find('[data-role="confirm-cancel"]').textContent, 'キャンセル');
-    assert.equal(page.find('[data-role="confirm-yes"]').textContent, '削除');
+    assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, text('ja', 'deleteRows', { count: 2 }));
+    assert.equal(page.find('[data-role="confirm-text"]').textContent, text('ja', 'deleteRowsAsk', { count: 2 }));
+    assert.equal(page.find('[data-role="confirm-cancel"]').textContent, text('ja', 'cancel'));
+    assert.equal(page.find('[data-role="confirm-yes"]').textContent, text('ja', 'deleteConfirm'));
     assert.equal(page.rows().length, 3);
     page.click('[data-role="confirm-yes"]');
     assert.equal(page.rows().length, 1);
