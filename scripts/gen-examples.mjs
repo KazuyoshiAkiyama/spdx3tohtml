@@ -136,7 +136,7 @@ export const SAMPLES = [
   })),
   ...LANGUAGES.map(({ lang }) => ({
     file: `originals.${lang}.html`,
-    options: ['--lang', lang, '--adapter', join('examples', 'originals.js'), '--adapter-connect', 'self', '--adapter-connect', 'https://raw.githubusercontent.com', '--adapter-connect', 'https://dl.k8s.io', '--adapter-connect', 'https://cdn.dl.k8s.io'],
+    options: ['--lang', lang, '--adapter', join('examples', 'originals.js'), '--adapter-connect', 'self', '--adapter-connect', 'https://raw.githubusercontent.com', '--adapter-connect', 'https://dl.k8s.io'],
   })),
   ...LANGUAGES.map(({ lang, name }) => ({
     file: `adapter-sample.${lang}.html`,
