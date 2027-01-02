@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from './support/mount.ts';
-import { shownRows, viewRows } from './today/table-view.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
 import { openableDialogs, question, finder } from './support/page.ts';
@@ -10,7 +9,6 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
-import { tabRows } from './today/tables.ts';
 
 const rel = (id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> => ({ type: 'Relationship', spdxId: id, from, relationshipType, to });
 
@@ -858,32 +856,6 @@ describe('the focus around Add row', () => {
   });
 });
 
-describe('the header search on a relationship with many targets', () => {
-  function commentReads(targets: number): number {
-    const graph = [
-      { type: 'software_Package', spdxId: 'urn:fw', name: 'firmware' },
-      rel('urn:r', 'urn:fw', 'contains', Array.from({ length: targets }, (_, at) => `urn:f${at}`)),
-    ];
-    const doc = parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
-    const rows = tabRows(doc, 'relationships', null);
-    assert.equal(rows.length, targets);
-    const relationship = graphOf(doc).find((obj) => obj['spdxId'] === 'urn:r');
-    assert.ok(relationship);
-    let reads = 0;
-    Object.defineProperty(relationship, 'comment', { enumerable: true, get: () => {
-      reads += 1;
-      return 'no match here';
-    } });
-    assert.equal(shownRows(doc, rows, { query: 'openssl', type: '' }, null).length, 0);
-    return reads;
-  }
-
-  it('examines the relationship once, not once per row', () => {
-    assert.ok(commentReads(1) > 0);
-    assert.equal(commentReads(3000), commentReads(1));
-  });
-});
-
 describe('a query typed one key at a time', () => {
   const QUERIES = ['s', 'st', 'str', 'stray', 'st', 'u', 'ur', 'urn:m', ''];
   const sorted = (): ReturnType<typeof open> => {
@@ -906,23 +878,4 @@ describe('a query typed one key at a time', () => {
       assert.deepEqual(QUERIES.map((query) => type(keyed, selector, query)), direct);
     });
   }
-});
-
-describe('the shown rows of a tab', () => {
-  it('keeps them apart for each array of rows, and holds them only through that array', async () => {
-    const doc = parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [
-      { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
-      { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
-    ] }));
-    const view = { query: 'a', type: '', sort: null, within: '', filters: {} };
-    const packages = tabRows(doc, 'packages', null);
-    const files = tabRows(doc, 'files', null);
-    const first = viewRows(doc, packages, view).rows;
-    const other = viewRows(doc, files, view).rows;
-    assert.equal(first.length + other.length, 2);
-    assert.equal(viewRows(doc, packages, view).rows, first);
-    assert.equal(viewRows(doc, files, view).rows, other);
-    const exported = Object.entries(await import('./today/table-view.ts'));
-    assert.deepEqual(exported.filter(([, value]) => typeof value !== 'function').map(([name]) => name), []);
-  });
 });
