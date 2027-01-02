@@ -10,7 +10,7 @@ import { compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { fakeHistory } from './support/fake-history.ts';
 import { mount, type MountOptions } from './support/mount.ts';
-import { finder, freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { finder, freshRoot, messages, openableDialogs, pageParts } from './support/page.ts';
 import { jsonInPage } from './support/page-json.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
@@ -103,7 +103,7 @@ describe('the judgment of a row in the package tree', () => {
     page.choose('status', 'not_affected');
     assert.deepEqual(page.fields(), ['status', 'justification', 'impact', 'notes']);
     page.save();
-    assert.deepEqual([page.dialog().open, page.find('[data-role="judgment-error"]').textContent], [true, 'The status not_affected needs a justification or an impact statement.']);
+    assert.deepEqual([page.dialog().open, page.find('[data-role="judgment-error"]').textContent], [true, messages('en', ['judgmentNeedsReason'])]);
     page.choose('justification', 'vulnerableCodeNotPresent');
     page.save();
     assert.equal(page.dialog().open, false);
@@ -171,7 +171,7 @@ describe('the judgment of a row in the package tree', () => {
     page.press('Add judgment: lib');
     assert.deepEqual(page.texts('[data-role="judgment-choice"] option'), ['CVE-2026-0002', 'CVE-2026-0003']);
     page.save();
-    assert.equal(page.find('[data-role="judgment-error"]').textContent, 'Choose an entry in the list.');
+    assert.equal(page.find('[data-role="judgment-error"]').textContent, messages('en', ['judgmentNeedsChoice']));
     page.choose('choice', 'CVE-2026-0003');
     page.save();
     assert.deepEqual(page.of('card-vulnerability'), ['CVE-2026-0001 affected', 'CVE-2026-0003 under_investigation']);
@@ -204,7 +204,7 @@ describe('the judgment of a row in the package tree', () => {
     const page = open(SAMPLE, VEX, { lang: 'ja' });
     page.card('lib');
     page.press('判断を編集: lib での CVE-2026-0001');
-    assert.deepEqual(page.texts('dialog[data-role="judgment-dialog"] menu button'), ['キャンセル', '保存']);
+    assert.deepEqual(page.texts('dialog[data-role="judgment-dialog"] menu button'), [messages('ja', ['cancel']), messages('ja', ['judgmentSave'])]);
   });
 
   it('keeps the row shown that the new status moves to the end of the list', () => {

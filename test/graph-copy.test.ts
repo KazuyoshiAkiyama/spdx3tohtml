@@ -3,6 +3,7 @@ import { it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { messages } from './support/page.ts';
 import { open, SAMPLE } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
 
@@ -61,7 +62,7 @@ it('Ctrl+C on the graph copies the one picked node as a fragment that Paste take
   const copied = page.copy();
   assert.equal(copied.taken, true, 'the page did not take the copy event, so the browser copies its own selection');
   assert.deepEqual(fragment(copied.text), { key: { version: 1 }, ids: ['urn:lib'], targets: [] });
-  assert.equal(page.status(), 'Copied 1 elements and 0 relationships.');
+  assert.equal(page.status(), messages('en', ['clipCopied', { elements: 1, relationships: 0 }]));
 });
 
 it('Ctrl+C on the graph copies several picked nodes with the relationships among them', () => {
@@ -74,5 +75,5 @@ it('Ctrl+C on the graph copies several picked nodes with the relationships among
   assert.deepEqual([...ids].sort(), ['urn:fw', 'urn:fw-file', 'urn:lib', 'urn:r1', 'urn:r3']);
   // r3 also points at the tool, which is not picked.
   assert.deepEqual([...targets].sort(), ['urn:fw-file', 'urn:lib']);
-  assert.equal(page.status(), 'Copied 3 elements and 2 relationships.');
+  assert.equal(page.status(), messages('en', ['clipCopied', { elements: 3, relationships: 2 }]));
 });
