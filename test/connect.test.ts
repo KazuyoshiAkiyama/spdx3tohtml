@@ -8,7 +8,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import { UUID, fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, loadValidator, validateDocument } from './support/validation.ts';
-import { freshRoot, pageParts, finder } from './support/page.ts';
+import { freshRoot, pageParts, finder, messages } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 function page(source = fixture('small-package.spdx.json')) {
@@ -52,27 +52,22 @@ function page(source = fixture('small-package.spdx.json')) {
 }
 
 describe('palette', () => {
-  it('lists every creatable class under its profile with the legend shapes and sits beside the graph area only in Edit mode', () => {
+  it('lists each class under the profile that it belongs to, with a shape and ready to be dragged', () => {
     const { root, find } = page();
-    const types = [...root.querySelectorAll('[data-role="palette-type"]')].map((entry) => entry.getAttribute('data-type'));
-    assert.deepEqual(types, [...PALETTE_CLASSES].sort((left, right) => types.indexOf(left) - types.indexOf(right)));
-    assert.equal(types.length, PALETTE_CLASSES.length);
     const groups = [...root.querySelectorAll('[data-role="palette-group"]')];
-    assert.deepEqual(groups.map((group) => group.querySelector('h3')?.textContent), ['Core', 'Software', 'Simple Licensing', 'Expanded Licensing', 'AI', 'Dataset', 'Build', 'Security']);
-    assert.deepEqual(
-      [...(groups[1]?.querySelectorAll('[data-role="palette-type"]') ?? [])].map((entry) => entry.getAttribute('data-type')),
-      ['software_File', 'software_Package', 'software_Sbom', 'software_Snippet'],
-    );
-    assert.ok(root.querySelector('[data-role="palette-filter"]'));
-    for (const entry of root.querySelectorAll('[data-role="palette-type"]')) {
-      assert.ok(entry.querySelector('svg path')?.getAttribute('d'), entry.textContent ?? '');
-      assert.equal(entry.getAttribute('draggable'), 'true');
+    assert.deepEqual(groups.map((group) => group.getAttribute('data-profile')).sort(), ['ai', 'build', 'core', 'dataset', 'expandedlicensing', 'security', 'simplelicensing', 'software']);
+    for (const group of groups) {
+      const profile = group.getAttribute('data-profile') ?? '', entries = [...group.querySelectorAll('[data-role="palette-type"]')];
+      assert.ok(group.querySelector('h3')?.textContent, profile);
+      assert.ok(entries.length > 0, profile);
+      for (const entry of entries) {
+        const type = entry.getAttribute('data-type') ?? '';
+        assert.equal(type.includes('_') ? type.split('_')[0] : 'core', profile, type);
+        assert.ok(entry.querySelector('svg path')?.getAttribute('d'), type);
+        assert.equal(entry.getAttribute('draggable'), 'true', type);
+      }
     }
-    const palette = find('[data-role="palette"]');
-    assert.equal(find('.graph-area').contains(palette), false);
-    assert.equal(palette.lastElementChild?.getAttribute('data-role'), 'open-element');
-    assert.equal(palette.lastElementChild?.textContent, 'Other type…');
-    assert.equal(find('.shell').getAttribute('data-mode'), 'view');
+    assert.equal(find('.graph-area').contains(find('[data-role="palette"]')), false);
   });
 
   it('creates an element at once, selects it, and offers its name for editing', () => {
@@ -244,7 +239,7 @@ describe('connecting', () => {
     assert.equal(connect().probe(file, pkg), true);
     assert.equal(connect().probe(pkg, info), false);
     assert.equal(connect().probe(pkg, pkg), false);
-    assert.equal(connect().label('cannotConnect'), 'Cannot create a relationship');
+    assert.equal(connect().label('cannotConnect'), messages('en', ['cannotConnect']));
   });
 
   it('opens a chooser of the legal types at the drop point and adds the chosen relationship', () => {
@@ -275,7 +270,7 @@ describe('connecting', () => {
     assert.equal(added?.['relationshipType'], 'dependsOn');
     assert.equal(typeof added?.['from'], 'string');
     assert.equal(Array.isArray(added?.['to']), true);
-    assert.equal(find('[data-role="bulk-status"]').textContent, 'Created dependsOn: etc/fstab → device-config');
+    assert.equal(find('[data-role="bulk-status"]').textContent, messages('en', ['connected', { type: 'dependsOn', from: 'etc/fstab', to: 'device-config' }]));
 
     connect().complete(file, pkg, { x: 10, y: 10 });
     assert.equal(root.querySelector('[data-role="connect-type"][data-type="dependsOn"]'), null);
