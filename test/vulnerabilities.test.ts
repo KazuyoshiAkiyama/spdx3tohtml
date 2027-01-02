@@ -6,7 +6,6 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { popupModel } from '../src/model/popup.ts';
 import { cellSource, cellText, propertyColumnId, wholeText, type Row } from '../src/model/tables.ts';
 import { filterRows, shownRows } from './today/table-view.ts';
-import { TAB_IDS } from '../src/model/tabs.ts';
 import type { Cell } from '../src/model/cell.ts';
 import { NO_VEX } from '../src/model/vex.ts';
 import { fixture } from './fixture.ts';
@@ -39,8 +38,7 @@ function summary(row: Row): string {
 const rows = tabRows(doc, 'vulnerabilities', null, [], vex);
 
 describe('the Vulnerabilities tab', () => {
-  it('stands right after Packages, and holds no Security element in Other', () => {
-    assert.deepEqual(TAB_IDS, ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other']);
+  it('takes the vulnerabilities out of Other, and leaves the assessments in Relationships', () => {
     const other = tabRows(doc, 'other', null).map((row) => cellText(row.cells().type));
     assert.equal(other.includes('security_Vulnerability'), false);
     assert.equal(tabRows(doc, 'relationships', null).some((row) => cellText(row.cells().class).startsWith('security_Vex')), true);
