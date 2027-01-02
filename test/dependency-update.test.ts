@@ -73,6 +73,7 @@ describe('the verdict of the model', () => {
 
   it('asks the model with the advisory, the chosen updates and the uses, and says when it cuts a text', () => {
     const request = requestOf(planWith({ findings: [{ ...FINDING, description: 'x'.repeat(5000) }], updates: [FIX] }), () => ['src/a.ts:1:import left']);
+    assert.ok(request.model);
     for (const part of ['CVE-1', 'src/a.ts:1:import left', '"to":"1.1.0"', '[cut, 5000 characters in all]']) assert.ok(request.messages[0]!.content.includes(part), part);
   });
 });
