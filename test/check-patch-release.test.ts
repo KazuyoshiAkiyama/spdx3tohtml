@@ -97,6 +97,16 @@ describe('scripts/check-patch-release.mjs', () => {
   });
 });
 
+it('scripts/check-patch-release.mjs stops a merge, whose second parent nobody compares', () => {
+  const { cwd, git } = repository(bump('1.2.4'));
+  const gitText = (...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' }).stdout.trim();
+  const other = gitText('rev-parse', 'HEAD~2');
+  const merge = gitText('-c', 'user.name=t', '-c', 'user.email=t@localhost', 'commit-tree', 'HEAD^{tree}', '-p', 'HEAD^', '-p', other, '-m', 'x');
+  git('reset', '--quiet', '--hard', merge);
+  const { status, stderr } = spawnSync(process.execPath, [repoPath('scripts/check-patch-release.mjs')], { cwd, encoding: 'utf8' });
+  assert.deepEqual([status, stderr.match(/^- .*/gm)], [1, ['- the commit is a merge']]);
+});
+
 describe('scripts/tag-release.sh', () => {
   function tagRelease(next: Files, version: string, tagged?: string, conclusion = 'success') {
     const { cwd, git } = repository(next);
@@ -138,9 +148,9 @@ describe('.github/workflows/release.yml', () => {
   const steps = (load(readFileSync(repoPath('.github/workflows/release.yml'), 'utf8')) as { jobs: { decide: { steps: { id?: string; run?: string }[] } } }).jobs.decide.steps;
   const mode = steps.find(({ id }) => id === 'mode')!.run!;
 
-  function publishes(event: string, actor: string, ref: string, next = bump('1.2.4')) {
+  function publishes(event: string, actor: string, ref: string, next = bump('1.2.4'), main = 'HEAD') {
     const { cwd, git } = repository(next);
-    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('update-ref', 'refs/remotes/origin/main', main);
     for (const file of ['dependency-update.mjs', 'check-patch-release.mjs']) cpSync(repoPath(`scripts/${file}`), join(cwd, 'scripts', file));
     const output = join(cwd, 'output.txt');
     writeFileSync(output, '');
@@ -160,5 +170,6 @@ describe('.github/workflows/release.yml', () => {
     assert.equal(publishes('workflow_dispatch', 'owner', tag), false, 'a dry run');
     assert.equal(publishes('workflow_dispatch', bot, 'refs/heads/main'), false, 'no tag');
     assert.equal(publishes('push', 'owner', 'refs/tags/v1.2.4-beta.1'), false, 'a prerelease');
+    for (const [event, actor] of [['push', 'owner'], ['workflow_dispatch', bot]] as const) assert.equal(publishes(event, actor, tag, undefined, 'HEAD^'), false, 'a commit that is not on main');
   });
 });
