@@ -82,7 +82,7 @@ describe('run', () => {
     await assert.rejects(stat(join(cwd, 'nested', 'pkg.html')));
   });
 
-  it('writes the program and the style so that parsing the page gives them back escaped, under the policy and the width of the page', async () => {
+  it('writes the program and the style so that parsing the page gives them back escaped, under the policy, the encoding and the width of the page', async () => {
     const io = streams();
     const shell = { ...assets, css: 'body::after{content:"</style>"}', js: 'const end = "</script><!--"; const nul = "\0";' };
     assert.equal(await run(['-o', '-'], { stdin: [JSON.stringify({ '@context': 'c', '@graph': [] })], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: false }, shell), 0);
@@ -91,6 +91,7 @@ describe('run', () => {
     assert.equal(document.getElementById('app-script')?.textContent, 'const end = "<\\/script><\\!--"; const nul = "\\u0000";');
     assert.equal(document.body.lastElementChild?.id, 'page-end');
     assert.equal(document.querySelector('style')?.textContent, 'body::after{content:"<\\/style>"}');
+    assert.equal(document.querySelector('meta[charset]')?.getAttribute('charset'), 'utf-8');
     assert.equal(document.querySelector('meta[name="viewport"]')?.getAttribute('content'), 'width=device-width, initial-scale=1');
     assert.equal(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'), "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'; form-action 'none'");
   });

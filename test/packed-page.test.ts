@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runInThisContext } from 'node:vm';
+import { runInNewContext, runInThisContext } from 'node:vm';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { streamPage } from '../src/convert/stream.ts';
@@ -163,6 +163,18 @@ describe('the page', () => {
     t.mock.method(console, 'error', () => undefined);
     const page = await written(SAMPLE);
     assert.match((await opened(page.slice(0, page.indexOf('<i id="page-end"')), 'cut-off')).textContent, /cut off/);
+  });
+
+  it('says so also when the program itself is cut off, and only then', async () => {
+    const page = await written(SAMPLE);
+    for (const [html, isCut] of [[page.slice(0, page.indexOf('<script id="app-script">') + 30), true], [page, false]] as const) {
+      const cut = parseHTML(html).document, before = cut.body.textContent;
+      let onLoad = (): void => assert.fail('the page waits for no load');
+      runInNewContext(cut.querySelector('head script')?.textContent ?? '', { document: cut, addEventListener: (type: string, listener: () => void) => { if (type === 'load') onLoad = listener; } });
+      onLoad();
+      if (isCut) assert.match(cut.body.textContent, /cut off/);
+      else assert.equal(cut.body.textContent, before);
+    }
   });
 
   it('says that it needs a newer browser in a browser without DecompressionStream or CompressionStream', async () => {
