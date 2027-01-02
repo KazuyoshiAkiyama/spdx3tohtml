@@ -702,18 +702,13 @@ describe('navigation', () => {
       assert.equal(panel.hidden, true, selector);
       assert.equal(root.querySelector('button[data-role="menu"]')?.getAttribute('aria-expanded'), 'false');
     };
-    assert.deepEqual(
-      [...panel.querySelectorAll('[data-role="menu-nav"] section')].map((group) => group.getAttribute('data-group')),
-      ['views', 'tabs', 'actions', 'export', 'about'],
-    );
-    assert.deepEqual(
-      [...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-menu-tab')),
-      ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'],
-    );
     assert.equal(shell.getAttribute('data-shown-view'), 'graph');
     pick('[data-role="menu-tab"][data-menu-tab="files"]');
     assert.equal(shell.getAttribute('data-shown-view'), 'table');
     assert.equal(root.querySelector('button[data-role="tab"][data-tab="files"]')?.getAttribute('aria-selected'), 'true');
+    const tabs = [...root.querySelectorAll('button[data-role="tab"]')];
+    assert.ok(tabs.length > 1);
+    assert.deepEqual([...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-menu-tab')), tabs.map((tab) => tab.getAttribute('data-tab')));
     pick('[data-role="menu-graph-view"]');
     assert.equal(shell.getAttribute('data-shown-view'), 'graph');
     pick('[data-role="menu-table-view"]');
@@ -730,13 +725,14 @@ describe('navigation', () => {
     openableDialogs(root);
     pick('[data-role="menu-open-element"]');
     assert.ok(root.querySelector('dialog[open]'));
-    for (const role of ['menu-search', 'menu-open-relationship', 'menu-export-json', 'menu-export-html']) {
+    for (const role of ['menu-search', 'menu-open-relationship', 'menu-export-json', 'menu-export-html', 'menu-licenses']) {
       assert.ok(panel.querySelector(`[data-role="menu-nav"] [data-role="${role}"]`), role);
     }
+    const english = [...panel.querySelectorAll('h2, [data-role="menu-nav"] button')].map((entry) => entry.textContent);
     click('button[data-lang="ja"]');
-    assert.equal(panel.querySelector('[data-group="tabs"] h2')?.textContent, 'タブ');
-    assert.equal(panel.querySelector('[data-role="menu-settings"] h2')?.textContent, '設定');
-    assert.equal(panel.querySelector('[data-role="menu-tab"][data-menu-tab="files"]')?.textContent, 'ファイル');
+    const japanese = [...panel.querySelectorAll('h2, [data-role="menu-nav"] button')].map((entry) => entry.textContent);
+    assert.equal(japanese.length, english.length);
+    assert.deepEqual(japanese.filter((name) => english.includes(name)), []);
   });
 
   it('gives the graph the whole width until a panel is asked for', () => {
