@@ -476,7 +476,7 @@ describe('the kernel', () => {
     assert.throws(() => refused.add(bytesOf('{]')));
     const ending = encoding(instance);
     ending.add(bytesOf(JSON.stringify({ '@graph': Array(200_000).fill({ type: 'Person' }) })));
-    assert.equal(ending.end().next().value, undefined, 'more than one step');
+    assert.deepEqual(ending.end().next(), { done: false, value: undefined }, 'more than one step');
     const reading = encoding(instance);
     reading.add(bytesOf(PAIR));
     [...reading.end()];
