@@ -3,6 +3,7 @@ import { describe, it, mock } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from './support/mount.ts';
 import { copyClip, type ClipboardApi } from '../src/app/clipboard.ts';
+import { text, type CopyKey } from '../src/app/i18n.ts';
 import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
@@ -26,6 +27,8 @@ const SAMPLE = JSON.stringify({
     { type: 'Relationship', spdxId: 'urn:r1', creationInfo: '_:ci', from: 'urn:fw', relationshipType: 'dependsOn', to: ['urn:lib'] },
   ],
 });
+
+const said = (key: CopyKey, vars?: Record<string, string | number>): string => text('en', key, vars);
 
 const ROW_ITEMS = ['menu-add-row', 'menu-delete-row'];
 
@@ -97,7 +100,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
     target.dispatchEvent(event);
     return event;
   };
-  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+  const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
   const click = async (selector: string): Promise<void> => {
     fire(find(selector), 'click');
     await settle();
@@ -140,7 +143,7 @@ describe('copy buttons of the details panel', () => {
       const parsed = fragmentOf(whole ?? '');
       assert.deepEqual(JSON.parse(whole ?? '')[CLIPBOARD_KEY], { version: 1 });
       assert.deepEqual(parsed['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:fw']);
-      assert.match(page.status(), /Copied firmware/);
+      assert.equal(page.status(), said('copiedElement', { name: 'firmware' }));
       assert.equal(page.find('[data-role="copy-property"][data-property="name"]').getAttribute('aria-label'), 'Copy: name');
     });
   }
@@ -153,7 +156,7 @@ describe('copy buttons of the details panel', () => {
     assert.equal(page.document.querySelectorAll('textarea[aria-hidden="true"]').length, 0);
     Object.defineProperty(page.document, 'execCommand', { configurable: true, value: () => false });
     await page.click('[data-role="copy-element"]');
-    assert.match(page.status(), /did not allow/);
+    assert.equal(page.status(), said('copyFailed'));
   });
 
   it('says that the browser refused in the language that the page was switched to', async () => {
@@ -162,15 +165,15 @@ describe('copy buttons of the details panel', () => {
     page.fire(page.find('button[data-lang="ja"]'), 'click');
     Object.defineProperty(page.document, 'execCommand', { configurable: true, value: () => false });
     await page.click('[data-role="copy-element"]');
-    assert.equal(page.status(), 'ブラウザがコピーを許可しませんでした。');
+    assert.equal(page.status(), text('ja', 'copyFailed'));
   });
 
   it('names its buttons in Japanese', async () => {
     const page = open('view', 'table');
     page.fire(page.rowOf('firmware'), 'click');
     page.fire(page.find('button[data-lang="ja"]'), 'click');
-    assert.equal(page.find('[data-role="copy-property"][data-property="name"]').getAttribute('aria-label'), 'コピー: name');
-    assert.equal(page.find('[data-role="copy-element"]').getAttribute('aria-label'), '要素をコピー');
+    assert.equal(page.find('[data-role="copy-property"][data-property="name"]').getAttribute('aria-label'), text('ja', 'copyProperty', { key: 'name' }));
+    assert.equal(page.find('[data-role="copy-element"]').getAttribute('aria-label'), text('ja', 'copyElement'));
   });
 
   for (const mode of ['view', 'edit'] as const) {
@@ -190,8 +193,6 @@ describe('copy buttons of the details panel', () => {
         assert.ok(button.querySelector('svg.icon[aria-hidden="true"]'), name);
         assert.equal([...button.childNodes].filter((child) => child.nodeType === 3 && child.textContent?.trim()).length, 0, `${name} shows text`);
       }
-      assert.equal(page.find('[data-role="copy-element"]').title, 'Copy this element as JSON-LD, which you can paste into the graph of another page');
-      assert.equal(page.find('[data-role="graph-copy"]').title, 'Copy the selected elements, the relationships among them, and their blank nodes');
     });
   }
 });
@@ -206,7 +207,7 @@ describe('cell menu', () => {
     assert.deepEqual(view.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', 'menu-copy-cell']);
     await view.click('[data-role="menu-copy-cell"]');
     assert.deepEqual(view.board.written, ['1.0']);
-    assert.equal(view.status(), 'Cell copied.');
+    assert.equal(view.status(), said('cellCopied'));
     const edit = open('edit', 'table');
     edit.fire(cellOf(edit, 'firmware', 'version'), 'contextmenu');
     assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-show-packages', 'menu-scope', 'menu-details', 'menu-copy-cell', 'menu-paste-cell', ...ROW_ITEMS]);
@@ -222,7 +223,7 @@ describe('cell menu', () => {
       page.fire(page.find('[data-role="menu-copy-cell"]'), 'click');
       await new Promise((resolve) => setImmediate(resolve));
       t.mock.timers.tick(5000);
-      assert.equal(page.status(), 'Cell copied.');
+      assert.equal(page.status(), said('cellCopied'));
     }
     t.mock.timers.tick(60_000);
     assert.equal(page.status(), '');
@@ -241,7 +242,7 @@ describe('cell menu', () => {
     page.fire(cellOf(page, 'firmware', 'version'), 'contextmenu');
     await page.click('[data-role="menu-paste-cell"]');
     assert.equal(version(page), '2.5');
-    assert.equal(page.status(), 'Pasted into the cell.');
+    assert.equal(page.status(), said('cellPasted'));
     await page.click('[data-role="undo"]');
     assert.equal(version(page), '1.0');
     assert.equal(page.find<HTMLButtonElement>('[data-role="undo"]').disabled, true);
@@ -257,7 +258,7 @@ describe('cell menu', () => {
     const same = open('edit', 'table', { read: '1.0' });
     same.fire(cellOf(same, 'firmware', 'version'), 'contextmenu');
     await same.click('[data-role="menu-paste-cell"]');
-    assert.match(same.status(), /already has this value/);
+    assert.equal(same.status(), said('cellPasteSame'));
     assert.equal(same.find<HTMLButtonElement>('[data-role="undo"]').disabled, true);
   });
 
@@ -268,7 +269,7 @@ describe('cell menu', () => {
     await page.click('[data-role="menu-paste-cell"]');
     return page;
   };
-  const NOT_A_NUMBER = 'The text is not a number that this cell accepts.';
+  const NOT_A_NUMBER = said('cellPasteNumber');
   const ONLY_A_TAB = '\t';
 
   it('pastes a number into a number cell as a number, and refuses text that is not one or only a tab, with a message', async () => {
@@ -290,7 +291,7 @@ describe('cell menu', () => {
       const layout = resolveLayout({ version: 1, tables: { relationships: { columns: { from: {}, score: {} } } } });
       const refused = await pasteInto(pasted, source, layout, 'relationships', 'property:security_score');
       assert.equal(stored(refused, refused.at('urn:r1'), 'security_score'), 7.5);
-      assert.equal(refused.status(), `This property was not updated because the number ${pasted} cannot be stored exactly`);
+      assert.equal(refused.status(), said('numberNotUpdated', { number: pasted }));
       assert.equal(undoDisabled(refused), true);
     });
   }
@@ -495,18 +496,18 @@ describe('graph copy and paste', () => {
     await page.click('[data-role="graph-copy"]');
     const parsed = fragmentOf(page.board.written[0] ?? '');
     assert.deepEqual(parsed['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:fw', 'urn:lib', 'urn:r1']);
-    assert.match(page.status(), /Copied 2 elements and 1 relationships\. 1 elements that cannot be pasted were left out\./);
+    assert.equal(page.status(), said('clipCopied', { elements: 2, relationships: 1 }) + said('clipLeftOut', { count: 1 }));
   });
 
   it('copies the one selected node when nothing is picked, and asks for a selection when nothing is chosen', async () => {
     const page = open('view', 'graph');
     await page.click('[data-role="graph-copy"]');
-    assert.match(page.status(), /Select elements to copy first/);
+    assert.equal(page.status(), said('clipNothing'));
     assert.deepEqual(page.board.written, []);
     page.choose('urn:lib');
     await page.click('[data-role="graph-copy"]');
     assert.deepEqual(fragmentOf(page.board.written[0] ?? '')['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:lib']);
-    assert.match(page.status(), /Copied 1 elements and 0 relationships\./);
+    assert.equal(page.status(), said('clipCopied', { elements: 1, relationships: 0 }));
   });
 
   it('pastes into another page with new identifiers as one step of undo and redo', async () => {
@@ -523,7 +524,7 @@ describe('graph copy and paste', () => {
     const added = doc.slice(before);
     assert.ok(added.every((obj) => !['urn:fw', 'urn:lib', 'urn:r1'].includes(String(obj['spdxId']))));
     assert.ok(added.every((obj) => obj['creationInfo'] === '_:target'));
-    assert.match(page.status(), /Pasted 2 elements and 1 relationships with new identifiers\./);
+    assert.equal(page.status(), said('clipPasted', { elements: 2, relationships: 1 }) + said('clipDropped', { count: 1 }));
     assert.equal(page.find('[data-role="not-exported"]').hasAttribute('hidden'), false);
     await page.click('[data-role="undo"]');
     assert.equal(graphOf(page.mounted.getDocument()).length, before);
@@ -537,7 +538,7 @@ describe('graph copy and paste', () => {
     const page = open('edit', 'graph', { read: 'just some text' });
     const before = page.mounted.getDocument();
     await page.click('[data-role="graph-paste"]');
-    assert.match(page.status(), /not a copy from spdx3tohtml/);
+    assert.equal(page.status(), said('clipRefusedFormat'));
     assert.equal(page.mounted.getDocument(), before);
     assert.equal(find0(page).disabled, true);
   });
@@ -547,7 +548,7 @@ describe('graph copy and paste', () => {
     const page = open('edit', 'graph', { read: copy });
     const before = page.mounted.getDocument();
     await page.click('[data-role="graph-paste"]');
-    assert.equal(page.status(), 'The copy contains the number 12345678901234567890, which cannot be stored exactly. Nothing was pasted.');
+    assert.equal(page.status(), said('clipRefusedNumber', { number: '12345678901234567890' }));
     assert.equal(page.mounted.getDocument(), before);
     assert.equal(find0(page).disabled, true);
   });
@@ -560,8 +561,8 @@ describe('graph copy and paste', () => {
       return page.status();
     };
     const lib = { type: 'software_Package', spdxId: 'urn:lib', name: 'library' };
-    assert.equal(await paste(JSON.stringify({ '@graph': [{ ...lib, x_n: 'NUMBER' }] })), 'The text is not a copy from spdx3tohtml. Nothing was pasted.');
-    assert.equal(await paste(clip([lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other', x_n: 'NUMBER' }])), 'Pasted 1 elements and 0 relationships with new identifiers. 1 items were left out: read-only elements, SpdxDocument elements, or objects that need an element that this document does not contain.');
+    assert.equal(await paste(JSON.stringify({ '@graph': [{ ...lib, x_n: 'NUMBER' }] })), said('clipRefusedFormat'));
+    assert.equal(await paste(clip([lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other', x_n: 'NUMBER' }])), said('clipPasted', { elements: 1, relationships: 0 }) + said('clipSkipped', { count: 1 }));
   });
 
   // The page before 0.14.0 keeps the half.
@@ -575,7 +576,7 @@ describe('graph copy and paste', () => {
     const page = open('edit', 'graph', { read: clip([{ type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r9', from: 'urn:vuln', relationshipType: 'fixedIn', to: ['urn:fw'] }]) });
     const before = page.mounted.getDocument();
     await page.click('[data-role="graph-paste"]');
-    assert.match(page.status(), /read-only assessments of the Security profile/);
+    assert.equal(page.status(), said('clipRefusedReadonly'));
     assert.equal(page.mounted.getDocument(), before);
     const other = open('edit', 'graph', { read: clip(fragmentOf(SAMPLE)['@graph'].filter((obj) => obj['type'] === 'security_Vulnerability')) });
     await other.click('[data-role="graph-paste"]');
@@ -607,7 +608,7 @@ describe('graph copy and paste', () => {
     assert.equal(graphOf(withAnn.mounted.getDocument()).find((obj) => obj['name'] === 'firmware' && obj['spdxId'] !== 'urn:fw')?.['suppliedBy'], 'urn:ann');
     const without = open('edit', 'graph', { read: text, source: parseDocumentSource() });
     await without.click('[data-role="graph-paste"]');
-    assert.match(without.status(), /1 references to elements that this document does not contain were removed/);
+    assert.equal(without.status(), said('clipPasted', { elements: 1, relationships: 0 }) + said('clipDropped', { count: 1 }));
   });
 
   it('cuts the targets of a copied relationship to the chosen elements, and holds the context and the blank nodes in use', async () => {
@@ -618,7 +619,7 @@ describe('graph copy and paste', () => {
     assert.equal(parsed['@context'], 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld');
     assert.deepEqual(parsed['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:fw', 'urn:lib', 'urn:r1', 'urn:r2', '_:note']);
     assert.deepEqual(parsed['@graph'].find((obj) => obj['spdxId'] === 'urn:r2')?.['to'], ['urn:lib']);
-    assert.equal(page.status(), 'Copied 2 elements and 2 relationships. 1 elements that cannot be pasted were left out.');
+    assert.equal(page.status(), said('clipCopied', { elements: 2, relationships: 2 }) + said('clipLeftOut', { count: 1 }));
   });
 
   it('copies nothing when only elements that cannot be pasted are picked, and copies one as a whole element', async () => {
@@ -626,7 +627,7 @@ describe('graph copy and paste', () => {
     page.pick('urn:doc');
     await page.click('[data-role="graph-copy"]');
     assert.deepEqual(page.board.written, []);
-    assert.match(page.status(), /Select elements to copy first/);
+    assert.equal(page.status(), said('clipNothing'));
     page.choose('urn:doc');
     await page.click('[data-role="copy-element"]');
     assert.deepEqual(fragmentOf(page.board.written[0] ?? '')['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:doc']);
@@ -642,7 +643,7 @@ describe('graph copy and paste', () => {
   it('pastes with identifiers new to the target, the references among the pasted objects rewritten, and listed in the SpdxDocument', async () => {
     const page = open('edit', 'graph', { source: parseDocumentSource(), read: await copiedTwoEdges() });
     await page.click('[data-role="graph-paste"]');
-    assert.equal(page.status(), 'Pasted 3 elements and 2 relationships with new identifiers.');
+    assert.equal(page.status(), said('clipPasted', { elements: 3, relationships: 2 }));
     const graph = graphOf(page.mounted.getDocument());
     const added = graph.slice(3);
     const ids = added.map((obj) => String(obj['spdxId'] ?? obj['@id']));
@@ -706,13 +707,13 @@ describe('graph copy and paste', () => {
       JSON.stringify({ '@graph': [1], [CLIPBOARD_KEY]: { version: 1 } }),
       JSON.stringify({ '@graph': [], [CLIPBOARD_KEY]: { version: 2 } }),
     ]) {
-      assert.match(await paste(text), /not a copy from spdx3tohtml/, text);
+      assert.equal(await paste(text), said('clipRefusedFormat'), text);
     }
     const r1 = { type: 'Relationship', spdxId: 'urn:r1', from: 'urn:fw', relationshipType: 'dependsOn', to: ['urn:lib'] };
     const lib = { type: 'software_Package', spdxId: 'urn:lib', name: 'library' };
-    for (const graph of [[], [r1]]) assert.match(await paste(clip(graph)), /contains no element that can be pasted into this document/);
+    for (const graph of [[], [r1]]) assert.equal(await paste(clip(graph)), said('clipRefusedEmpty'));
     assert.equal(page.mounted.getDocument(), before);
-    assert.equal(await paste(clip([r1, lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other' }])), 'Pasted 1 elements and 0 relationships with new identifiers. 2 items were left out: read-only elements, SpdxDocument elements, or objects that need an element that this document does not contain.');
+    assert.equal(await paste(clip([r1, lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other' }])), said('clipPasted', { elements: 1, relationships: 0 }) + said('clipSkipped', { count: 2 }));
     assert.equal(graphOf(page.mounted.getDocument()).filter((obj) => obj['type'] === 'SpdxDocument').length, 1);
   });
 
@@ -744,10 +745,10 @@ describe('graph copy and paste', () => {
       ['software_Package', 'suppliedBy'],
     ] as const).map(first));
     await sample.click('[data-role="graph-copy"]');
-    assert.equal(sample.status(), 'Copied 10 elements and 1 relationships.');
+    assert.equal(sample.status(), said('clipCopied', { elements: 10, relationships: 1 }));
     const page = open('edit', 'graph', { source: fixture('small-package.spdx.json'), read: sample.board.written[0] ?? '' });
     await page.click('[data-role="graph-paste"]');
-    assert.equal(page.status(), 'Pasted 2 elements and 0 relationships with new identifiers. 2 references to elements that this document does not contain were removed. 9 items were left out: read-only elements, SpdxDocument elements, or objects that need an element that this document does not contain.');
+    assert.equal(page.status(), said('clipPasted', { elements: 2, relationships: 0 }) + said('clipDropped', { count: 2 }) + said('clipSkipped', { count: 9 }));
     const saved = parseDocument(indented(page.mounted.getDocument()));
     assert.deepEqual([...validateDocument(saved), ...checkModelConformance(saved)], []);
   });

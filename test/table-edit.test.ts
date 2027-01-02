@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { text } from '../src/app/i18n.ts';
 import { RELATIONSHIP_TYPES } from '../src/model/schema-facts.generated.ts';
 import { resolveLayout } from '../src/config/columns.ts';
 import { cellSelector, docOf, editorIn, open, openEditor, rel, SAMPLE, stored, undoDisabled } from './support/table-page.ts';
@@ -265,10 +266,10 @@ describe('editing a cell in place', () => {
     const firstHundred = Array.from({ length: 107 }, (_, at) => `value-${at}`).sort().slice(0, 100);
     page.fire(input, 'focus');
     assert.deepEqual(offered(page, '.table-floating'), firstHundred);
-    assert.equal(page.find('.table-floating [data-role="combobox-more"]').textContent, '7 more. Type to narrow them.');
+    assert.equal(page.find('.table-floating [data-role="combobox-more"]').textContent, text('en', 'candidatesMore', { count: 7 }));
     typeText(page, input, 'value');
     assert.deepEqual(offered(page, '.table-floating'), firstHundred);
-    assert.equal(page.find('.table-floating [data-role="combobox-more"]').textContent, '7 more. Type to narrow them.');
+    assert.equal(page.find('.table-floating [data-role="combobox-more"]').textContent, text('en', 'candidatesMore', { count: 7 }));
     typeText(page, input, 'value-10');
     assert.deepEqual(offered(page, '.table-floating'), ['value-10', 'value-100', 'value-101', 'value-102', 'value-103', 'value-104', 'value-105', 'value-106']);
     assert.equal(page.root.querySelector('.table-floating [data-role="combobox-more"]'), null);
@@ -659,9 +660,9 @@ describe('editing a cell in place', () => {
     assert.equal(stored(page, 2, 'software_primaryPurpose'), 'firmware');
   });
 
-  const NOT_A_NUMBER = 'The text is not a number that this cell accepts.';
+  const NOT_A_NUMBER = text('en', 'cellPasteNumber');
   for (const [typed, message] of [
-    ...['12345678901234567890', '1e-400', '0.30000000000000001'].map((number) => [number, `This property was not updated because the number ${number} cannot be stored exactly`] as const),
+    ...['12345678901234567890', '1e-400', '0.30000000000000001'].map((number) => [number, text('en', 'numberNotUpdated', { number })] as const),
     ['0x10', NOT_A_NUMBER],
     ['abc', NOT_A_NUMBER],
   ]) {

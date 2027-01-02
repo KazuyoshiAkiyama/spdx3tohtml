@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { graphOf, parseDocument } from '../../src/model/document.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
+import { readFindings, rowsOf, tableView } from '../../src/kernel/index.ts';
+import { openText, runThrough } from '../../src/kernel/node.ts';
+import type { Row } from '../../src/model/tables.ts';
+import type { GridTab } from '../../src/model/tabs.ts';
 import { mount, type MountOptions } from './mount.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { freshRoot, pageParts, finder } from './page.ts';
@@ -38,6 +42,12 @@ export const SAMPLE = JSON.stringify({
     rel('urn:r4', 'urn:lib', 'hasDeclaredLicense', ['urn:mit']),
   ],
 });
+
+// The rows that the page shows in a tab. A scope is the place of an element in the document.
+export function shownRows(source: string, tab: GridTab, scope?: number): Row[] {
+  const side = openText(source), { given } = runThrough(readFindings(side)), view = tableView(side, { tab, ...(scope !== undefined && { scope }) });
+  return rowsOf(side, view, 0, view.count(), given, scope ?? null);
+}
 
 export const PURL_GIVEN_TWICE = 'pkg:generic/model@3';
 

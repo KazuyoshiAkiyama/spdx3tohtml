@@ -217,8 +217,11 @@ describe('the grid of the light tests and the table of the page', () => {
       try {
         holder.scrollTop = 40;
         page.grid.update({ ...MODEL, rows: ROWS.slice(1), keepsPlace });
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        assert.equal(page.host.querySelectorAll('.tabulator-row').length, ROWS.length - 1);
+        const drawn = (): number => page.host.querySelectorAll('.tabulator-row').length;
+        for (let turn = 0; turn < 200 && drawn() !== ROWS.length - 1; turn += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+        // The table takes its place in the turn after its rows.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        assert.equal(drawn(), ROWS.length - 1);
         // Without a layout Tabulator scrolls to no number.
         assert.equal(holder.scrollTop === 40, keepsPlace);
       } finally {

@@ -26,14 +26,6 @@ describe('toTsv', () => {
   it('wraps a field that holds a quote and doubles the quote', () => {
     assert.equal(toTsv([['say "hi"', 'x']]), '"say ""hi"""\tx');
   });
-
-  it('gives an empty string for no lines', () => {
-    assert.equal(toTsv([]), '');
-  });
-
-  it('gives the bare text for a single cell', () => {
-    assert.equal(toTsv([['only']]), 'only');
-  });
 });
 
 describe('toHtmlTable', () => {

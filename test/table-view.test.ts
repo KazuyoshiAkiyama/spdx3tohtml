@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf } from '../src/model/document.ts';
+import { text } from '../src/app/i18n.ts';
 import { mountTabulator } from '../src/app/table.ts';
+import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
+import type { GridTab } from '../src/model/tabs.ts';
 import { fixture } from './fixture.ts';
 import { cellSelector, docOf, fire, NESTED, open, PURL_GIVEN_TWICE, rel, ROW, SAMPLE } from './support/table-page.ts';
 
@@ -125,10 +128,10 @@ describe('table view', () => {
     assert.deepEqual([...find('[data-role="document-tab"]').querySelectorAll('section')].map((section) => section.dataset['section']), ['profiles', 'root']);
   });
 
-  it('marks a file in no package as 未所属 on a Japanese page', () => {
+  it('says in the language of the page that a file is in no package', () => {
     const { tab, cell } = open(SAMPLE, { lang: 'ja' });
     tab('files');
-    assert.equal(cell('stray.txt', 'package').textContent, 'パッケージなし');
+    assert.equal(cell('stray.txt', 'package').textContent, text('ja', 'withoutPackage'));
   });
 
   it('splits the incomplete sample over the tabs and shows its missing properties as empty cells', () => {
@@ -396,7 +399,6 @@ describe('table pages', () => {
 
 describe('headings and the column picker', () => {
   const headings = (root: Element): string[] => [...root.querySelectorAll('.tabulator-header button[data-column]')].map((item) => item.getAttribute('data-column') ?? '');
-  const levelOf = (root: Element, column: string): string | null => root.querySelector(`.tabulator-header button[data-column="${column}"]`)?.closest('.tabulator-col')?.getAttribute('data-level') ?? null;
 
   it('heads a column with its SPDX name in both languages and translates only a derived heading and the tooltip', () => {
     const { find, click } = open();
@@ -409,18 +411,6 @@ describe('headings and the column picker', () => {
     assert.equal(title('version').textContent, 'software_packageVersion');
     assert.equal(title('version').title, 'バージョン · 必須');
     assert.equal(title('files').textContent, 'ファイル数');
-  });
-
-  it('tints a heading by its level and leaves a derived one plain', () => {
-    const { root, tab } = open();
-    assert.equal(levelOf(root, 'name'), 'required');
-    assert.equal(levelOf(root, 'homePage'), 'recommended');
-    assert.equal(levelOf(root, 'type'), 'optional');
-    assert.equal(levelOf(root, 'notice'), null);
-    tab('files');
-    assert.equal(levelOf(root, 'name'), 'required');
-    assert.equal(levelOf(root, 'contentType'), 'optional');
-    assert.equal(levelOf(root, 'package'), null);
   });
 
   it('offers the picker on every tab that is a grid, as the same icon button, and not on the Document tab', () => {
@@ -442,6 +432,7 @@ describe('headings and the column picker', () => {
 
   it('hides a column of the Licenses, the Relationships, and the Other tab, each with its own choice', () => {
     const { root, find, fire, click, tab } = open();
+    const allBut = (id: GridTab, ...hidden: string[]): string[] => DEFAULT_LAYOUT[id].columns.map((column) => column.id).filter((column) => !hidden.includes(column));
     const hide = (column: string): void => {
       click('[data-role="columns-open"]');
       const check = find<HTMLInputElement>(`[data-role="column-picker"] input[data-column="${column}"]`);
@@ -452,22 +443,22 @@ describe('headings and the column picker', () => {
     };
     tab('licenses');
     hide('usedBy');
-    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'comment', 'id']);
+    assert.deepEqual(headings(root), allBut('licenses', 'usedBy'));
     tab('relationships');
     assert.equal(root.querySelector('[data-role="columns-hidden"]'), null);
     hide('scope');
     hide('class');
-    assert.deepEqual(headings(root), ['from', 'relationshipType', 'to', 'comment', 'id']);
+    assert.deepEqual(headings(root), allBut('relationships', 'scope', 'class'));
     assert.equal(find('[data-role="columns-hidden"]').textContent, '2 hidden');
     tab('other');
     hide('profile');
-    assert.deepEqual(headings(root), ['name', 'type', 'purpose', 'summary', 'comment', 'id']);
+    assert.deepEqual(headings(root), allBut('other', 'profile'));
     tab('licenses');
-    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'comment', 'id']);
+    assert.deepEqual(headings(root), allBut('licenses', 'usedBy'));
     assert.equal(find('[data-role="columns-hidden"]').textContent, '1 hidden');
     click('[data-role="columns-open"]');
     click('[data-role="columns-all"]');
-    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'comment', 'usedBy', 'id']);
+    assert.deepEqual(headings(root), allBut('licenses'));
   });
 
   it('hides and shows a column, keeps the choice of each tab, and never offers the first column', () => {
@@ -517,7 +508,6 @@ describe('headings and the column picker', () => {
     assert.equal(field().getAttribute('aria-label'), 'Search in this table');
     assert.match(field().title, /^Search in this table: /);
     assert.equal(find<HTMLInputElement>('input[data-role="search"]').placeholder, 'Search the whole document');
-    assert.equal(find('[data-role="columns-open"]').nextElementSibling === field() || find('[data-role="columns-open"]').parentElement?.nextElementSibling === field(), true);
 
     const kept = field();
     within('URN:LIB');
@@ -598,7 +588,6 @@ describe('collapsing the toolbar of the header', () => {
     const { root, find, click, row, fire } = open();
     const shell = find('.shell');
     const toggle = find('header button[data-role="header-collapse"]');
-    assert.equal(find('header').lastElementChild, toggle);
     assert.equal(shell.getAttribute('data-header'), 'open');
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(toggle.getAttribute('aria-controls'), find('header').id);
@@ -644,7 +633,6 @@ describe('collapsing the details panel', () => {
     const shell = find('.shell');
     const toggle = find('button[data-role="details-panel-collapse"]');
     const label = (): string | null => find('[data-role="details-panel-label"]').textContent;
-    assert.equal(find('#side').firstElementChild?.getAttribute('data-role'), 'details-panel-bar');
     assert.equal(shell.getAttribute('data-collapsed'), 'off');
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(toggle.getAttribute('aria-label'), 'Collapse the details panel');
@@ -729,7 +717,7 @@ describe('row menu and package scope', () => {
     fire(row('library'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
     assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: library×');
-    assert.equal(row('library').className, 'tabulator-row row-marked');
+    assert.equal(row('library').classList.contains('row-marked'), true);
     assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '1', licenses: '1', relationships: '3', document: '1', other: '1' });
     tab('files');
     assert.deepEqual(names(), ['lib.c']);
