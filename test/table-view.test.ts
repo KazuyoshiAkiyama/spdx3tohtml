@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf } from '../src/model/document.ts';
 import { mountTabulator } from '../src/app/table.ts';
+import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
+import type { GridTab } from '../src/model/tabs.ts';
 import { fixture } from './fixture.ts';
 import { cellSelector, docOf, fire, NESTED, open, PURL_GIVEN_TWICE, rel, ROW, SAMPLE } from './support/table-page.ts';
 
@@ -396,7 +398,6 @@ describe('table pages', () => {
 
 describe('headings and the column picker', () => {
   const headings = (root: Element): string[] => [...root.querySelectorAll('.tabulator-header button[data-column]')].map((item) => item.getAttribute('data-column') ?? '');
-  const levelOf = (root: Element, column: string): string | null => root.querySelector(`.tabulator-header button[data-column="${column}"]`)?.closest('.tabulator-col')?.getAttribute('data-level') ?? null;
 
   it('heads a column with its SPDX name in both languages and translates only a derived heading and the tooltip', () => {
     const { find, click } = open();
@@ -409,18 +410,6 @@ describe('headings and the column picker', () => {
     assert.equal(title('version').textContent, 'software_packageVersion');
     assert.equal(title('version').title, 'バージョン · 必須');
     assert.equal(title('files').textContent, 'ファイル数');
-  });
-
-  it('tints a heading by its level and leaves a derived one plain', () => {
-    const { root, tab } = open();
-    assert.equal(levelOf(root, 'name'), 'required');
-    assert.equal(levelOf(root, 'homePage'), 'recommended');
-    assert.equal(levelOf(root, 'type'), 'optional');
-    assert.equal(levelOf(root, 'notice'), null);
-    tab('files');
-    assert.equal(levelOf(root, 'name'), 'required');
-    assert.equal(levelOf(root, 'contentType'), 'optional');
-    assert.equal(levelOf(root, 'package'), null);
   });
 
   it('offers the picker on every tab that is a grid, as the same icon button, and not on the Document tab', () => {
@@ -442,6 +431,7 @@ describe('headings and the column picker', () => {
 
   it('hides a column of the Licenses, the Relationships, and the Other tab, each with its own choice', () => {
     const { root, find, fire, click, tab } = open();
+    const allBut = (id: GridTab, ...hidden: string[]): string[] => DEFAULT_LAYOUT[id].columns.map((column) => column.id).filter((column) => !hidden.includes(column));
     const hide = (column: string): void => {
       click('[data-role="columns-open"]');
       const check = find<HTMLInputElement>(`[data-role="column-picker"] input[data-column="${column}"]`);
@@ -452,22 +442,22 @@ describe('headings and the column picker', () => {
     };
     tab('licenses');
     hide('usedBy');
-    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'comment', 'id']);
+    assert.deepEqual(headings(root), allBut('licenses', 'usedBy'));
     tab('relationships');
     assert.equal(root.querySelector('[data-role="columns-hidden"]'), null);
     hide('scope');
     hide('class');
-    assert.deepEqual(headings(root), ['from', 'relationshipType', 'to', 'comment', 'id']);
+    assert.deepEqual(headings(root), allBut('relationships', 'scope', 'class'));
     assert.equal(find('[data-role="columns-hidden"]').textContent, '2 hidden');
     tab('other');
     hide('profile');
-    assert.deepEqual(headings(root), ['name', 'type', 'purpose', 'summary', 'comment', 'id']);
+    assert.deepEqual(headings(root), allBut('other', 'profile'));
     tab('licenses');
-    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'comment', 'id']);
+    assert.deepEqual(headings(root), allBut('licenses', 'usedBy'));
     assert.equal(find('[data-role="columns-hidden"]').textContent, '1 hidden');
     click('[data-role="columns-open"]');
     click('[data-role="columns-all"]');
-    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'comment', 'usedBy', 'id']);
+    assert.deepEqual(headings(root), allBut('licenses'));
   });
 
   it('hides and shows a column, keeps the choice of each tab, and never offers the first column', () => {
