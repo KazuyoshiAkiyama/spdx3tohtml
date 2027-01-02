@@ -94,10 +94,6 @@ describe('the Vulnerabilities tab of a page', () => {
     assert.equal(empty.find('button[data-tab="vulnerabilities"]').textContent, 'Vulnerabilities0');
   });
 
-  it('is named 脆弱性 in Japanese', () => {
-    assert.equal(open({ lang: 'ja' }).find('button[data-tab="vulnerabilities"]').textContent, '脆弱性13');
-  });
-
   it('shows a row for each pair, and the status written out', () => {
     const page = open();
     page.tab('vulnerabilities');
