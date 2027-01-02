@@ -9,6 +9,8 @@ import { loadValidator } from './support/validation.ts';
 
 function slowPage(t: TestContext, more: Partial<Parameters<typeof open>[1]> = {}) {
   let isSlow = true, shown: GraphElements | null = null, canceled = 0;
+  // A test that fails during a drawing would otherwise never end.
+  t.after(() => { isSlow = false; });
   const turn = (): Promise<void> => new Promise((done) => setTimeout(done));
   // Each step outlasts `TASK_MS`, so the page ends its task after it.
   let now = 0;
