@@ -5,14 +5,15 @@ import { runInNewContext } from 'node:vm';
 import { loadAssets, StartError } from '../src/assets.ts';
 import { StreamError, inputWarnings, type ChunkSource } from '../src/convert/input.ts';
 import { rehash } from '../src/cli/verification-code.ts';
-import { rehash as rehashToday } from '../src/cli/verification-code.ts';
 import { readBase, streamPage } from '../src/convert/stream.ts';
 import { encoding } from '../src/kernel/index.ts';
 import { newInstance } from '../src/kernel/node.ts';
+import { parseDocument } from '../src/model/document.ts';
 import { LICENSES_READ } from '../src/model/license-texts.ts';
 import type { VexStatement } from '../src/model/vex.ts';
-import { embeddedJson, fixture, indentedByJsonParse, repoPath } from './fixture.ts';
+import { embeddedJson, fixture, indented, indentedByJsonParse, repoPath } from './fixture.ts';
 import { REFUSED } from './support/kernel-documents.ts';
+import { recomputeVerificationCodes } from './today/verification-code.ts';
 
 const assets = loadAssets(repoPath('dist')), kernel = assets.kernel();
 const page = { title: 'T', css: '', js: '', graph: '', validator: '', notices: '{}' };
@@ -260,10 +261,8 @@ describe('rehash with the kernel', () => {
     ].map((graph) => JSON.stringify({ '@graph': graph }));
     const recomputed: number[] = [];
     for (const text of documents) {
-      const now = await rehashToday([text], assets), { text: output, result } = await written([text]);
-      let expected = '';
-      await now.write(async (piece) => { expected += Buffer.from(piece as string).toString(); });
-      assert.deepEqual([output, result.recomputed, result.changed, result.skipped], [expected, now.recomputed, now.changed, now.skipped]);
+      const today = recomputeVerificationCodes(parseDocument(text)), { text: output, result } = await written([text]);
+      assert.deepEqual([output, result.recomputed, result.changed, result.skipped], [indented(today.document), today.recomputed, today.changed, today.skipped]);
       recomputed.push(result.recomputed);
     }
     assert.deepEqual(recomputed, [1, 1, 1, 0, 1]);
