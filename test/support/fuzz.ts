@@ -135,10 +135,11 @@ export async function fuzz(from: number, to: number): Promise<{ opened: number; 
         writeFileSync(join(cwd, 'damaged.json'), text);
         const opens = useDocument(text, seed), { code, out, err } = await runCli([...command, '-o', '-'], assets, { cwd });
         assert.ok(code === 0 || code === 2, `exit code ${code}: ${err}`);
-        if (!command.includes('--vex')) assert.equal(code === 0, opens, `exit code ${code}, and the page ${opens ? 'opens' : 'refuses'} it: ${err}`);
+        // The page opens a document with a ring, as an adapter can give it one.
+        if (!command.includes('--vex')) assert.equal(code === 0 || / in a ring: /.test(err), opens, `exit code ${code}, and the page ${opens ? 'opens' : 'refuses'} it: ${err}`);
         assert.equal(out === '', code === 2);
         if (code === 0 && command.includes('--vex')) await usePair(GOOD, { vex: [{ name: 'damaged.json', text }] });
-        if (code === 0 && command.includes('--diff')) await (command[0] === 'good.json' ? usePair(GOOD, { before: text }) : usePair(text, { before: GOOD }));
+        if (opens && command.includes('--diff')) await (command[0] === 'good.json' ? usePair(GOOD, { before: text }) : usePair(text, { before: GOOD }));
         assert.match(err, code === 2 ? /^(Warning: [^\n]+\n)*[^\n]+\n$/ : /^([^\n]+\n)*$/);
         assert.doesNotMatch(err, /^\s+at |RangeError|TypeError|unreachable|spdx3tohtml stopped/m);
         count[opens ? 'opened' : 'refused'] += 1;
