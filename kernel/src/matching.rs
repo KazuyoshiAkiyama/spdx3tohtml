@@ -1,11 +1,12 @@
 //! Which element of the older document is which one of the document that is shown, with the rules of test/today/diff-match.ts. Two texts are equal here if they are equal there, because they are made in the same way. Only their hashes are kept.
 
+use crate::ids::id_of;
 use crate::labels::Names;
 use crate::purl::PurlParts;
 use crate::seeded::Seeded;
-use crate::tabs::{Property, Tabs, distinct};
+use crate::tabs::{Property, Tabs, distinct, items_of};
 use spdx3_rs::schema::is_subclass;
-use spdx3_rs::{Object, Text, TextId, Value, json_string};
+use spdx3_rs::{Document, Node, Object, Text, TextId, Value, json_string};
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -169,6 +170,14 @@ pub fn reference_of(value: Value<'_>) -> Option<Text<'_>> {
 pub fn is_blank(id: Text) -> bool {
     let (start, end) = id.as_parts();
     start.chars().chain(end.chars()).take(2).eq("_:".chars())
+}
+
+/// The collection that is the one root of an SpdxDocument.
+pub fn one_root<'a>(document: &'a Document, of: Node<'a>) -> Option<Node<'a>> {
+    let roots = items_of(of.object().value(document.key("rootElement")?));
+    let mut roots = roots.filter_map(|root| id_of(root)?.nodes().next());
+    let root = roots.next()?;
+    (roots.next().is_none() && root.is("ElementCollection")).then_some(root)
 }
 
 /// Items by the hash of a text, in the order in which the texts first came.
@@ -360,16 +369,10 @@ impl Source {
             && is_identified()
     }
 
-    /// The collection that is the one root of the first SpdxDocument.
     fn root(&self) -> Option<u32> {
-        let document = self
-            .tabs
-            .nodes_where(|kind| kind.is("SpdxDocument"))
-            .next()?;
-        let mut roots = self.tabs.first_named(document, Property::RootElement);
-        let root = roots.next()?;
-        let is_root = roots.next().is_none() && self.tabs.kind(root).is("ElementCollection");
-        is_root.then_some(root)
+        let mut documents = self.tabs.nodes_where(|kind| kind.is("SpdxDocument"));
+        let root = one_root(&self.tabs.document, self.tabs.node(documents.next()?))?;
+        Some(root.at().into())
     }
 }
 

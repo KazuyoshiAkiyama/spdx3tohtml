@@ -140,6 +140,23 @@ describe('the kernel compares two documents as the code of today does', () => {
     assert.ok(lines.some((line) => line.endsWith('same root')), lines.join('\n'));
   });
 
+  it('for a root without a name that lists an annotation and a relationship about itself', () => {
+    const rooted = (side: string, ...added: string[]): string => JSON.stringify({ '@graph': [
+      { type: 'SpdxDocument', spdxId: `urn:${side}:d`, name: 'd', rootElement: [`urn:${side}:s`] },
+      { type: 'software_Sbom', spdxId: `urn:${side}:s`, element: ['a', 'r', 'p', ...added].map((id) => `urn:${side}:${id}`) },
+      { type: 'Annotation', spdxId: `urn:${side}:a`, subject: `urn:${side}:s`, annotationType: 'review', statement: 'checked' },
+      { type: 'Relationship', spdxId: `urn:${side}:r`, from: `urn:${side}:s`, relationshipType: 'describes', to: [`urn:${side}:p`] },
+      ...['p', ...added].map((id) => ({ type: 'software_Package', spdxId: `urn:${side}:${id}`, name: id })),
+    ] });
+    const before = rooted('old'), after = rooted('new', 'q');
+    compare('a ring through the root', { before, after, vex: [] });
+    const kernel = openImage(imageOf(after));
+    openOlder(kernel, imageOf(before));
+    const { before: removed, after: shown } = kernelDiff(kernel);
+    const kinds = (side: typeof shown): string[] => [...side.elements.values()].map(({ kind }) => kind);
+    assert.deepEqual([kinds(removed), kinds(shown).filter((kind) => kind !== 'same')], [[], ['added']]);
+  });
+
   it('for a version that edits lead to, and after they are taken back', () => {
     compareEdited('vex/sbom.spdx.json', fixture('vex/sbom.spdx.json'), [
       (kernel) => change(kernel, [{ do: 'set', node: 5, key: 'name', text: '"another name"' }]),

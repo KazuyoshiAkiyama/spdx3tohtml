@@ -68,12 +68,19 @@ describe('--diff', () => {
     const long = `urn:\u0007${'x'.repeat(300)}`, shown = `"urn:\\u0007${'x'.repeat(195)}..."`;
     assert.equal((await written('ids.json', sbom(long, 'urn:b'), sbom('urn:b', long))).err, refusal(`${shown} to "urn:b" to ${shown}`));
     assert.equal((await written('long.json', ...[0, 1, 2, 3, 4, 5].map((at) => sbom(`urn:${at}`, `urn:${(at + 1) % 6}`)))).err, refusal('"urn:0" to "urn:1" to "urn:2" to "urn:3" to 2 more to "urn:0"'));
+    const spdxDocument = (...roots: string[]): object => ({ type: 'SpdxDocument', spdxId: 'urn:doc', rootElement: roots, element: roots });
+    const note = (id: string, subject: string): object => ({ type: 'Annotation', spdxId: id, subject, annotationType: 'review', statement: 'checked' });
+    assert.equal((await written('roots.json', spdxDocument('urn:a', 'urn:c'), sbom('urn:a', 'urn:b'), note('urn:b', 'urn:a'), sbom('urn:c', 'urn:p'))).err, two);
+    assert.equal((await written('below.json', spdxDocument('urn:r'), sbom('urn:r', 'urn:a'), sbom('urn:a', 'urn:b'), sbom('urn:b', 'urn:a'))).err, two);
+    assert.equal((await written('root.json', spdxDocument('urn:a'), related('urn:a', 'urn:b'), related('urn:b', 'urn:a'))).err, refusal('"urn:a" to "urn:b" to "urn:a"', ''));
     const open: [string, ...object[]][] = [
       ['a name', sbom('urn:a', 'urn:b', { name: 'a' }), sbom('urn:b', 'urn:a')],
       ['an identifier', sbom('urn:a', 'urn:b', { externalIdentifier: [{ type: 'ExternalIdentifier', identifier: 'a' }] }), sbom('urn:b', 'urn:a')],
       ['itself', sbom('urn:a', 'urn:a')],
       ['no way back', sbom('urn:a', 'urn:b'), sbom('urn:c', 'urn:b'), sbom('urn:b', 'urn:p')],
       ['the document', { type: 'SpdxDocument', spdxId: 'urn:doc', rootElement: ['urn:a'], element: ['urn:r'] }, { ...related('urn:r', 'urn:a'), from: 'urn:doc' }, sbom('urn:a', 'urn:p')],
+      ['an annotation of the one root', spdxDocument('urn:a'), sbom('urn:a', 'urn:b'), note('urn:b', 'urn:a')],
+      ['a relationship of the one root', spdxDocument('urn:a'), sbom('urn:a', 'urn:b'), { ...related('urn:b', 'urn:p'), from: 'urn:a' }],
       ['a document with a blank id', { type: 'SpdxDocument', spdxId: '_:doc', element: ['urn:r'] }, { ...related('urn:r', 'urn:p'), from: '_:doc' }],
     ];
     for (const [name, ...elements] of open) assert.equal((await written('open.json', ...elements)).code, 0, name);
