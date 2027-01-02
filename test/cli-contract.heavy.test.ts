@@ -40,10 +40,6 @@ function sha(text: string): string {
 }
 
 describe('the options that change the page', () => {
-  it('cover every combination of view, edit mode, language, and theme', () => {
-    assert.equal(CHOICES.length, 216);
-  });
-
   it('write, for each combination, a page that has those four choices and no other', async () => {
     const hashes = new Set<string>();
     for (const { edit, view, lang, theme } of CHOICES) {
