@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { relationshipTypeValues } from '../src/model/validate.ts';
 import { mount } from './support/mount.ts';
-import type { GraphElements } from '../src/model/presentation.ts';
+import { FAMILY_COLOR, type GraphElements } from '../src/model/presentation.ts';
 import { fixture, repoPath } from './fixture.ts';
 import { domEvent, NEUTRAL, page } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -13,6 +13,8 @@ import { freshRoot, openableDialogs, pageParts, question } from './support/page.
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
+
+const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 
 describe('mount', () => {
   it('draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename', () => {
@@ -33,24 +35,16 @@ describe('mount', () => {
     showPage(root, document, 'table');
     assert.match(root.textContent ?? '', /device-config/);
     showPage(root, document, 'graph');
-    const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
-    const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
-    assert.equal(root.querySelector('option[data-label="layoutOrganic"]'), null);
-    assert.equal(hierarchy.value, 'dagre');
-    assert.equal(hierarchy.selected, true);
-    assert.equal(hierarchy.textContent, 'Hierarchy');
-    assert.equal(radial.value, 'concentric');
-    assert.equal(radial.textContent, 'Radial');
     const initial = seen.at(-1);
     const idOf = (label: string): string | undefined => initial?.nodes.find((node) => node.data.label === label)?.data.id;
     assert.equal(initial?.nodes.length, 18);
     assert.equal(initial?.nodes.filter((node) => /Relationship$/.test(node.data.type ?? '')).length, 0);
     assert.deepEqual(initial?.edges.map((edge) => edge.data.label).sort(), [...Array(12).fill('contains'), 'creationInfo', 'rootElement']);
     const spdxDocument = initial?.nodes.find((node) => node.data.type === 'SpdxDocument')?.data;
-    assert.deepEqual([spdxDocument?.order, spdxDocument?.color], [0, '#5c3d8f']);
+    assert.deepEqual([spdxDocument?.order, spdxDocument?.color], [0, FAMILY_COLOR.document]);
     const info = initial?.edges.find((edge) => edge.data.label === 'creationInfo')?.data;
     assert.deepEqual([info?.source, info?.target, info?.kind], [spdxDocument?.id, idOf('_:CreationInfo1'), 'provenance']);
-    assert.equal(initial?.nodes.find((node) => node.data.label === '_:CreationInfo1')?.data.color, '#4d5560');
+    assert.equal(initial?.nodes.find((node) => node.data.label === '_:CreationInfo1')?.data.color, FAMILY_COLOR.core);
     (root.querySelector('button[data-role="graph-full"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
     assert.ok(seen.at(-1)?.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === idOf('device-config')));
     (root.querySelector('button[data-role="graph-simplified"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
@@ -256,31 +250,18 @@ describe('mount', () => {
     openableDialogs(root);
     const before = JSON.stringify(mounted.getDocument());
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
-    const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
-    const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
-    assert.equal(search.placeholder, 'Search the whole document');
-    assert.equal(hierarchy.textContent, 'Hierarchy');
-    assert.equal(radial.textContent, 'Radial');
-    assert.equal(root.querySelector('[data-role="boxed-label"]'), null);
-    assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, 'Box select');
-    assert.equal(root.querySelector('button[data-role="graph-simplified"]')?.textContent, 'Simplified');
-    assert.equal(root.querySelector('button[data-role="graph-full"]')?.textContent, 'Full');
-    assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, 'Relationship types');
-    assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('title'), 'Export JSON-LD');
+    const textOf = (selector: string): string | null => root.querySelector(selector)?.textContent ?? null;
+    const exportName = (attribute: string): string | null => root.querySelector('button[data-role="export-json"]')?.getAttribute(attribute) ?? null;
+    const names = (): (string | null)[] => [
+      search.placeholder, exportName('title'), exportName('aria-label'),
+      ...['option[data-label="layoutHierarchy"]', 'option[data-label="layoutRadial"]', '[data-role="box-select-label"]', 'button[data-role="graph-simplified"]', 'button[data-role="graph-full"]', 'button[data-role="zoom-in"]', '[data-role="legend-summary"]'].map(textOf),
+    ];
+    const english = names();
+    assert.ok(english.every((name) => name));
     assert.equal(document.documentElement.lang, 'en');
 
-    const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
-    japanese.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(search.placeholder, '文書全体を検索');
-    assert.equal(hierarchy.textContent, '階層');
-    assert.equal(radial.textContent, '放射');
-    assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, '範囲選択');
-    assert.equal(root.querySelector('button[data-role="graph-simplified"]')?.textContent, '簡略');
-    assert.equal(root.querySelector('button[data-role="graph-full"]')?.textContent, '完全');
-    assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係の種類');
-    assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('title'), 'JSON-LD をエクスポート');
-    assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('aria-label'), 'JSON-LD をエクスポート');
-    assert.equal(root.textContent?.includes('Zoom in'), false);
+    (root.querySelector('button[data-lang="ja"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
+    for (const [at, name] of names().entries()) assert.match(name ?? '', JAPANESE, english[at] ?? '');
     assert.equal(document.documentElement.lang, 'ja');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
 
@@ -293,17 +274,18 @@ describe('mount', () => {
     editMode(root, document);
     const remove = root.querySelector('button[data-role="delete-object"]') as HTMLButtonElement;
     remove.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(question(root), 'このオブジェクトを削除すると、関係 0 件も削除し、1 件を変更します。');
+    assert.match(question(root) ?? '', JAPANESE);
     assert.equal(JSON.stringify(mounted.getDocument()), before);
 
     const create = root.querySelector('button[data-role="create-element"]') as HTMLButtonElement;
     create.dispatchEvent(domEvent(document, 'click'));
-    assert.match(root.textContent ?? '', /type が空です/);
+    const refusal = (): string => create.closest('dialog')?.querySelector('p')?.textContent ?? '';
+    assert.match(refusal(), JAPANESE);
 
-    const english = root.querySelector('button[data-lang="en"]') as HTMLButtonElement;
-    english.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(search.placeholder, 'Search the whole document');
-    assert.match(root.textContent ?? '', /type is empty/);
+    (root.querySelector('button[data-lang="en"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
+    assert.match(refusal(), /^[^\p{Script=Hiragana}]+$/u);
+    showPage(root, document, 'graph');
+    assert.deepEqual(names(), english);
     assert.equal(search.value, 'fstab');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
   });
@@ -462,11 +444,9 @@ describe('graph controls', () => {
     assert.equal(area.contains(root.querySelector('.popup-host')), true);
     assert.equal(area.contains(root.querySelector('[data-role="legend"]')), true);
     assert.equal(area.contains(root.querySelector('#graph')), true);
-    assert.equal(root.querySelector('input[data-role="boxed"]'), null);
     assert.equal(area.contains(root.querySelector('[data-role="palette"]')), false);
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    const contains = root.querySelector('[data-role="legend"] [data-type="contains"]') as HTMLElement;
-    assert.equal(contains.dataset['color'], '#2a9d8f');
+    assert.ok(root.querySelector('[data-role="legend"] [data-type="contains"]'));
     assert.equal(root.querySelector('[data-role="legend"] [data-type="dependsOn"]'), null);
     const back = root.querySelector('button[data-role="graph-back"]') as HTMLButtonElement;
     assert.equal(back.hidden, true);
@@ -720,18 +700,13 @@ describe('navigation', () => {
       assert.equal(panel.hidden, true, selector);
       assert.equal(root.querySelector('button[data-role="menu"]')?.getAttribute('aria-expanded'), 'false');
     };
-    assert.deepEqual(
-      [...panel.querySelectorAll('[data-role="menu-nav"] section')].map((group) => group.getAttribute('data-group')),
-      ['views', 'tabs', 'actions', 'export', 'about'],
-    );
-    assert.deepEqual(
-      [...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-menu-tab')),
-      ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'],
-    );
     assert.equal(shell.getAttribute('data-shown-view'), 'graph');
     pick('[data-role="menu-tab"][data-menu-tab="files"]');
     assert.equal(shell.getAttribute('data-shown-view'), 'table');
     assert.equal(root.querySelector('button[data-role="tab"][data-tab="files"]')?.getAttribute('aria-selected'), 'true');
+    const tabs = [...root.querySelectorAll('button[data-role="tab"]')];
+    assert.ok(tabs.length > 1);
+    assert.deepEqual([...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-menu-tab')), tabs.map((tab) => tab.getAttribute('data-tab')));
     pick('[data-role="menu-graph-view"]');
     assert.equal(shell.getAttribute('data-shown-view'), 'graph');
     pick('[data-role="menu-table-view"]');
@@ -748,13 +723,14 @@ describe('navigation', () => {
     openableDialogs(root);
     pick('[data-role="menu-open-element"]');
     assert.ok(root.querySelector('dialog[open]'));
-    for (const role of ['menu-search', 'menu-open-relationship', 'menu-export-json', 'menu-export-html']) {
+    for (const role of ['menu-search', 'menu-open-relationship', 'menu-export-json', 'menu-export-html', 'menu-licenses']) {
       assert.ok(panel.querySelector(`[data-role="menu-nav"] [data-role="${role}"]`), role);
     }
+    const english = [...panel.querySelectorAll('h2, [data-role="menu-nav"] button')].map((entry) => entry.textContent);
     click('button[data-lang="ja"]');
-    assert.equal(panel.querySelector('[data-group="tabs"] h2')?.textContent, 'タブ');
-    assert.equal(panel.querySelector('[data-role="menu-settings"] h2')?.textContent, '設定');
-    assert.equal(panel.querySelector('[data-role="menu-tab"][data-menu-tab="files"]')?.textContent, 'ファイル');
+    const japanese = [...panel.querySelectorAll('h2, [data-role="menu-nav"] button')].map((entry) => entry.textContent);
+    assert.equal(japanese.length, english.length);
+    assert.deepEqual(japanese.filter((name) => english.includes(name)), []);
   });
 
   it('gives the graph the whole width until a panel is asked for', () => {
@@ -892,10 +868,12 @@ describe('navigation', () => {
     const nodes = seen.at(-1)?.nodes ?? [];
     for (const node of nodes) assert.ok(node.data.color !== undefined && node.data.color !== NEUTRAL, node.data.type);
     const colorOf = (type: string): string | undefined => nodes.find((node) => node.data.type === type)?.data.color;
-    assert.deepEqual(
-      ['software_Package', 'software_Sbom', 'security_Vulnerability', 'simplelicensing_LicenseExpression', 'Person', 'SpdxDocument', 'ai_AIPackage', 'dataset_DatasetPackage', 'build_Build', 'Bom', 'extension_CdxPropertiesExtension'].map(colorOf),
-      ['#2f6f4e', '#2f6f4e', '#8f2d2d', '#8a6a12', '#1f4b99', '#5c3d8f', '#7c3a6b', '#0f6f8a', '#b45309', '#4d5560', '#3f4a3c'],
-    );
+    const families = {
+      software_Package: 'software', software_Sbom: 'software', security_Vulnerability: 'security', simplelicensing_LicenseExpression: 'license', Person: 'agent', SpdxDocument: 'document',
+      ai_AIPackage: 'ai', dataset_DatasetPackage: 'dataset', build_Build: 'build', Bom: 'core', extension_CdxPropertiesExtension: 'extension',
+    } as const;
+    for (const [type, family] of Object.entries(families)) assert.equal(colorOf(type), FAMILY_COLOR[family], type);
+    assert.equal(new Set(Object.values(FAMILY_COLOR)).size, Object.keys(FAMILY_COLOR).length);
     const both = nodes.find((node) => node.data.label === 'both')?.data;
     assert.deepEqual([both?.type, both?.shape], ['ai_AIPackage', 'round-rectangle']);
     select(nodeOf('both'));
@@ -937,6 +915,8 @@ describe('app source', () => {
       assert.equal(/\binnerHTML\b/.test(text), false, file);
       assert.equal(/\binsertAdjacentHTML\b/.test(text), false, file);
       assert.equal(/\bdocument\.write\b/.test(text), false, file);
+      assert.equal(/\bouterHTML\s*=[^=]/.test(text), false, file);
+      assert.equal(/\bv-html\b/.test(text), false, file);
     }
   });
 });

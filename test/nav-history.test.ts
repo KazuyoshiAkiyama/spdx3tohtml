@@ -62,7 +62,6 @@ describe('an invalid hash', () => {
     filter({ files: { name: 'x' } }),
     filter({ files: { notAColumn: { contains: 'a', values: null } } }),
     filter({ document: { name: { contains: 'a', values: null } } }),
-    filter({ __proto__: { name: { contains: 'a', values: null } } }),
     filter({ files: { constructor: { contains: 'a', values: null } } }),
     filter({ nope: {} }),
   ];

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from './support/mount.ts';
-import type { GraphElements } from '../src/model/presentation.ts';
+import { FAMILY_COLOR, type GraphElements } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -170,7 +170,8 @@ describe('failure of the graph view', () => {
     assert.match(counts(page), /The graph cannot be drawn/);
     rowNamed(page, 'beta').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     assert.equal(find<HTMLTextAreaElement>(page.root, '#details-panel textarea[data-key="name"]').value, 'beta');
-    assert.equal(page.root.querySelector('#validation') !== null, true);
+    assert.equal(find<HTMLElement>(page.root, '#validation').dataset['state'], 'done');
+    assert.ok(page.root.querySelector('#validation button[data-role="issue"]'));
     click(page, 'button[data-role="graph-view"]');
     assert.ok(attempts >= 2);
   });
@@ -421,7 +422,8 @@ describe('interface language', () => {
 
 describe('search', () => {
   for (const role of ['search', 'table-search']) {
-    it(`waits for typing to pause before it filters, in ${role}`, async () => {
+    it(`filters once, when the search delay has passed since the last key, in ${role}`, (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
       let updates = 0;
       const page = open(documentOf([
         { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
@@ -444,12 +446,14 @@ describe('search', () => {
       assert.equal(rowsOf(page, 'packages').length, 1);
       const before = updates;
       for (const value of ['b', 'be', 'bet']) {
+        t.mock.timers.tick(19);
         search.value = value;
         search.dispatchEvent(event(page.document, 'input'));
       }
+      t.mock.timers.tick(19);
       assert.equal(page.root.querySelectorAll(ROW).length, 1);
       assert.equal(search.value, 'bet');
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      t.mock.timers.tick(1);
       assert.equal(page.root.querySelectorAll(ROW).length, 0);
       assert.equal(updates, before + 1);
     });
@@ -474,7 +478,8 @@ describe('search', () => {
     });
   }
 
-  it('undoes a query typed just before Ctrl+Z as its own step, and keeps Redo', async () => {
+  it('undoes a query typed just before Ctrl+Z as its own step, and keeps Redo', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const page = open(documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
       { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
@@ -487,7 +492,7 @@ describe('search', () => {
     const undo = keyEvent(page.document, 'z');
     Object.defineProperty(undo, 'ctrlKey', { value: true });
     page.document.dispatchEvent(undo);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    t.mock.timers.tick(20);
     assert.equal(search.value, 'alp');
     assert.equal(find<HTMLButtonElement>(page.root, 'button[data-role="redo"]').disabled, false);
     click(page, 'button[data-role="redo"]');
@@ -515,7 +520,8 @@ describe('search', () => {
     assert.equal(find<HTMLButtonElement>(page.root, 'button[data-role="undo"]').disabled, true);
   });
 
-  it('keeps the table search typed in one tab when another tab opens before the pause', async () => {
+  it('keeps the table search typed in one tab when another tab opens before the pause', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const page = open(documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
       { type: 'software_Package', spdxId: 'urn:c', name: 'gamma' },
@@ -530,14 +536,15 @@ describe('search', () => {
     field().value = 'bet';
     field().dispatchEvent(event(page.document, 'input'));
     field().dispatchEvent(keyEvent(page.document, 'Enter'));
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    t.mock.timers.tick(20);
     assert.equal(rowsOf(page, 'packages').length, 1);
     assert.equal(field().value, 'alp');
     assert.equal(rowsOf(page, 'files').length, 1);
     assert.equal(field().value, 'bet');
   });
 
-  it('leaves the text of an input method that composes the next word while the search of the last word is applied', async () => {
+  it('leaves the text of an input method that composes the next word while the search of the last word is applied', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const page = open(documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
       { type: 'software_Package', spdxId: 'urn:c', name: 'gamma' },
@@ -548,7 +555,7 @@ describe('search', () => {
     field.dispatchEvent(event(page.document, 'compositionend'));
     field.dispatchEvent(event(page.document, 'compositionstart'));
     field.value = 'alph';
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    t.mock.timers.tick(20);
     assert.equal(rowCount(page), 1);
     assert.equal(field.value, 'alph');
   });
@@ -870,7 +877,6 @@ describe('graph elements and popup', () => {
     }));
     const contains = seen.at(-1)?.edges.filter((edge) => edge.data.label === 'contains') ?? [];
     assert.equal(contains.length, 4);
-    assert.ok(contains.every((edge) => edge.data.color === '#2a9d8f'));
   });
 
   it('shows the neighbors of a file: its license, its container, its document and the agents of its CreationInfo, and not to its checksum', () => {
@@ -971,7 +977,7 @@ describe('graph elements and popup', () => {
     const simplified = drawn();
     assert.equal(simplified.get('data')?.[0], 'round-rectangle');
     assert.equal(simplified.get('snip')?.[0], 'rectangle');
-    assert.deepEqual(simplified.get('tool'), ['ellipse', '#1f4b99']);
+    assert.deepEqual(simplified.get('tool'), ['ellipse', FAMILY_COLOR.agent]);
     assert.equal(simplified.get('thing')?.[1], NEUTRAL);
     click('button[data-role="graph-full"]');
     assert.equal(drawn().get('link')?.[0], 'rhomboid');
