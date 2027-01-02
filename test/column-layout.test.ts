@@ -93,8 +93,9 @@ describe('a table view with a layout', () => {
   });
 
   it('colors a column by its level, a property column included, and leaves a column without one uncolored', () => {
-    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: { level: 'recommended' }, cpe: {}, builtTime: { level: 'optional' } } } } }));
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: { level: 'recommended' }, packageVersion: { level: 'required' }, cpe: {}, builtTime: { level: 'optional' } } } } }));
     assert.equal(head(root, 'name').closest('.tabulator-col')?.getAttribute('data-level'), 'recommended');
+    assert.equal(head(root, 'version').closest('.tabulator-col')?.getAttribute('data-level'), 'required');
     assert.equal(head(root, 'property:builtTime').closest('.tabulator-col')?.getAttribute('data-level'), 'optional');
     assert.equal(head(root, 'cpe').closest('.tabulator-col')?.hasAttribute('data-level'), false);
   });
