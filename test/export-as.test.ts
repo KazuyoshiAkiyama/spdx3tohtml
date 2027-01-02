@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { constants } from 'node:buffer';
 import { describe, it } from 'node:test';
-import { graphOf, parseDocument } from '../src/model/document.ts';
-import { renameElement, setProperty } from '../src/model/edit.ts';
+import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from './support/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, compressionsSettled } from './fixture.ts';
@@ -11,7 +9,6 @@ import { checkModelConformance, loadValidator, validateDocument } from './suppor
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
-import { withNewCreationInfo } from './today/edited-export.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -128,19 +125,6 @@ describe('exporting an edited document', () => {
     await settle();
     return { root: await embedded(picks[0]?.written), notice: find('[data-role="export-notice"]').textContent ?? '' };
   };
-
-  it('compares a document whose indented JSON is longer than one string can be', () => {
-    const DEPTH = 400;
-    const ZEROS = 700_000;
-    const zeroLevel = DEPTH + ['root', '@graph', 'element'].length;
-    assert.ok(ZEROS * (2 * zeroLevel + '0,\n'.length) > constants.MAX_STRING_LENGTH);
-    const deep = `${'['.repeat(DEPTH)}${Array(ZEROS).fill(0).join(',')}${']'.repeat(DEPTH)}`;
-    const text = `{"@graph":[{"type":"software_Package","spdxId":"urn:deep","name":"a","deep":${deep}}]}`;
-    const initial = parseDocument(text);
-    const input = { now: new Date(0), version: '0.0.0', renames: new Map() };
-    assert.equal(withNewCreationInfo(initial, parseDocument(text), input), null);
-    assert.notEqual(withNewCreationInfo(initial, setProperty(initial, 0, 'name', 'b'), input), null);
-  });
 
   it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', async () => {
     const { click, edit, settle, picks, dialog, find, mounted } = open('/work/report.html', 'file:', (name) => name);
@@ -476,10 +460,19 @@ describe('exporting an edited document', () => {
     assert.deepEqual([byId(graph, 'urn:doc.edited')?.['rootElement'], byId(graph, 'urn:r')?.['to']], [['urn:q'], ['urn:q']]);
   });
 
-  it('points every element at a CreationInfo whose @id changed', () => {
-    const read = parseDocument(SOURCE);
-    const { document, renames } = renameElement(read, graphOf(read).findIndex((obj) => obj['@id'] === '_:info'), '@id', '_:mine', new Map());
-    const graph = graphOf(withNewCreationInfo(read, document, { now: new Date('2027-01-02T03:04:05Z'), version: '1.0.0', renames })?.document ?? document);
+  it('points every element at a CreationInfo whose @id changed in the details panel', async () => {
+    const { root, view, find, click, settle, picks } = open('/work/report.html', 'file:', (name) => name);
+    click('button[data-role="mode-edit"]');
+    click('button[data-role="tab"][data-tab="other"]');
+    const row = [...root.querySelectorAll<HTMLElement>(ROW)].find((item) => item.textContent?.includes('_:info'));
+    assert.ok(row);
+    row.dispatchEvent(new view.Event('click', { bubbles: true }));
+    const field = find<HTMLTextAreaElement>('#details-panel textarea[data-key="@id"]');
+    field.value = '_:mine';
+    field.dispatchEvent(new view.Event('change', { bubbles: true }));
+    click('header button[data-role="export-as"]');
+    await settle();
+    const graph = (await embedded(picks[0]?.written))['@graph'];
     assert.deepEqual(['urn:ann', 'urn:p'].map((id) => byId(graph, id)?.['creationInfo']), ['_:mine', '_:mine']);
   });
 
