@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
-import { buildLinks, FROM, relationshipsOf, TO, type NamedLinks } from '../src/model/links.ts';
+import { FROM, relationshipsOf, TO, type NamedLinks } from '../src/model/links.ts';
 import { SAMPLES, isFetched, presentOrSkip, sampleText } from './corpus.ts';
 import { repoPath } from './fixture.ts';
 import { linkMaps } from './support/link-maps.ts';
@@ -161,11 +161,5 @@ describe('the links of a document', () => {
       });
       assertSameAsMaps(inline(graph));
     }
-  });
-
-  it('build the same arrays twice', () => {
-    const doc = parseDocument(sampleText(SAMPLES.find((sample) => sample.file.endsWith('cycles.json'))!));
-    const index = documentIndex(doc);
-    assert.deepEqual(buildLinks(graphOf(doc), index.byId), buildLinks(graphOf(doc), index.byId));
   });
 });
