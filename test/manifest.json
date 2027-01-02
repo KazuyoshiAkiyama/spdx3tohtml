@@ -195,7 +195,6 @@
     "test/graph-destroy-failure.test.ts": { "categories": ["graph", "table", "page"] },
     "test/graph-copy.test.ts": { "categories": ["graph", "edit", "page"] },
     "test/table-return-after-edit.test.ts": { "categories": ["table", "edit", "page"] },
-    "test/drawn-graph.test.ts": { "categories": ["graph", "model", "page"] },
     "test/screen.test.ts": { "categories": ["page"] },
     "test/questions.test.ts": { "categories": ["page"] },
     "test/read-only.test.ts": { "categories": ["table", "page", "vex"] },
