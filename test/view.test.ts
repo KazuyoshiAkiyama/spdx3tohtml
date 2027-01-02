@@ -12,6 +12,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
+import { text } from '../src/app/i18n.ts';
 import { loadValidator } from './support/validation.ts';
 
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
@@ -257,7 +258,7 @@ describe('mount', () => {
       ...['option[data-label="layoutHierarchy"]', 'option[data-label="layoutRadial"]', '[data-role="box-select-label"]', 'button[data-role="graph-simplified"]', 'button[data-role="graph-full"]', 'button[data-role="zoom-in"]', '[data-role="legend-summary"]'].map(textOf),
     ];
     const english = names();
-    assert.ok(english.every((name) => name));
+    assert.deepEqual(english, (['searchDocument', 'exportJson', 'exportJson', 'layoutHierarchy', 'layoutRadial', 'boxSelect', 'graphSimplified', 'graphFull', 'zoomIn', 'legend'] as const).map((key) => text('en', key)));
     assert.equal(document.documentElement.lang, 'en');
 
     (root.querySelector('button[data-lang="ja"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
@@ -706,7 +707,9 @@ describe('navigation', () => {
     assert.equal(root.querySelector('button[data-role="tab"][data-tab="files"]')?.getAttribute('aria-selected'), 'true');
     const tabs = [...root.querySelectorAll('button[data-role="tab"]')];
     assert.ok(tabs.length > 1);
-    assert.deepEqual([...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-menu-tab')), tabs.map((tab) => tab.getAttribute('data-tab')));
+    const entries = [...panel.querySelectorAll('[data-role="menu-tab"]')];
+    assert.deepEqual(entries.map((entry) => entry.getAttribute('data-menu-tab')), tabs.map((tab) => tab.getAttribute('data-tab')));
+    for (const [at, entry] of entries.entries()) assert.ok(entry.textContent?.trim() && tabs[at]?.textContent?.trim().startsWith(entry.textContent.trim()), `${entry.textContent} opens ${tabs[at]?.textContent}`);
     pick('[data-role="menu-graph-view"]');
     assert.equal(shell.getAttribute('data-shown-view'), 'graph');
     pick('[data-role="menu-table-view"]');
