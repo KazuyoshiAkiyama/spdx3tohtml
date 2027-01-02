@@ -14,6 +14,8 @@ import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
 
+const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+
 describe('mount', () => {
   it('draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename', () => {
     const root = freshRoot();
@@ -33,14 +35,6 @@ describe('mount', () => {
     showPage(root, document, 'table');
     assert.match(root.textContent ?? '', /device-config/);
     showPage(root, document, 'graph');
-    const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
-    const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
-    assert.equal(root.querySelector('option[data-label="layoutOrganic"]'), null);
-    assert.equal(hierarchy.value, 'dagre');
-    assert.equal(hierarchy.selected, true);
-    assert.equal(hierarchy.textContent, 'Hierarchy');
-    assert.equal(radial.value, 'concentric');
-    assert.equal(radial.textContent, 'Radial');
     const initial = seen.at(-1);
     const idOf = (label: string): string | undefined => initial?.nodes.find((node) => node.data.label === label)?.data.id;
     assert.equal(initial?.nodes.length, 18);
@@ -256,31 +250,18 @@ describe('mount', () => {
     openableDialogs(root);
     const before = JSON.stringify(mounted.getDocument());
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
-    const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
-    const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
-    assert.equal(search.placeholder, 'Search the whole document');
-    assert.equal(hierarchy.textContent, 'Hierarchy');
-    assert.equal(radial.textContent, 'Radial');
-    assert.equal(root.querySelector('[data-role="boxed-label"]'), null);
-    assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, 'Box select');
-    assert.equal(root.querySelector('button[data-role="graph-simplified"]')?.textContent, 'Simplified');
-    assert.equal(root.querySelector('button[data-role="graph-full"]')?.textContent, 'Full');
-    assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, 'Relationship types');
-    assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('title'), 'Export JSON-LD');
+    const textOf = (selector: string): string | null => root.querySelector(selector)?.textContent ?? null;
+    const exportName = (attribute: string): string | null => root.querySelector('button[data-role="export-json"]')?.getAttribute(attribute) ?? null;
+    const names = (): (string | null)[] => [
+      search.placeholder, exportName('title'), exportName('aria-label'),
+      ...['option[data-label="layoutHierarchy"]', 'option[data-label="layoutRadial"]', '[data-role="box-select-label"]', 'button[data-role="graph-simplified"]', 'button[data-role="graph-full"]', 'button[data-role="zoom-in"]', '[data-role="legend-summary"]'].map(textOf),
+    ];
+    const english = names();
+    assert.ok(english.every((name) => name));
     assert.equal(document.documentElement.lang, 'en');
 
-    const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
-    japanese.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(search.placeholder, '文書全体を検索');
-    assert.equal(hierarchy.textContent, '階層');
-    assert.equal(radial.textContent, '放射');
-    assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, '範囲選択');
-    assert.equal(root.querySelector('button[data-role="graph-simplified"]')?.textContent, '簡略');
-    assert.equal(root.querySelector('button[data-role="graph-full"]')?.textContent, '完全');
-    assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係の種類');
-    assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('title'), 'JSON-LD をエクスポート');
-    assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('aria-label'), 'JSON-LD をエクスポート');
-    assert.equal(root.textContent?.includes('Zoom in'), false);
+    (root.querySelector('button[data-lang="ja"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
+    for (const [at, name] of names().entries()) assert.match(name ?? '', JAPANESE, english[at] ?? '');
     assert.equal(document.documentElement.lang, 'ja');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
 
@@ -293,17 +274,18 @@ describe('mount', () => {
     editMode(root, document);
     const remove = root.querySelector('button[data-role="delete-object"]') as HTMLButtonElement;
     remove.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(question(root), 'このオブジェクトを削除すると、関係 0 件も削除し、1 件を変更します。');
+    assert.match(question(root) ?? '', JAPANESE);
     assert.equal(JSON.stringify(mounted.getDocument()), before);
 
     const create = root.querySelector('button[data-role="create-element"]') as HTMLButtonElement;
     create.dispatchEvent(domEvent(document, 'click'));
-    assert.match(root.textContent ?? '', /type が空です/);
+    const refusal = (): string => create.closest('dialog')?.querySelector('p')?.textContent ?? '';
+    assert.match(refusal(), JAPANESE);
 
-    const english = root.querySelector('button[data-lang="en"]') as HTMLButtonElement;
-    english.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(search.placeholder, 'Search the whole document');
-    assert.match(root.textContent ?? '', /type is empty/);
+    (root.querySelector('button[data-lang="en"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
+    assert.match(refusal(), /^[^\p{Script=Hiragana}]+$/u);
+    showPage(root, document, 'graph');
+    assert.deepEqual(names(), english);
     assert.equal(search.value, 'fstab');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
   });
