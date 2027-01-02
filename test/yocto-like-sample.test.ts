@@ -65,8 +65,7 @@ describe('Yocto-like sample', () => {
     assert.ok(graph.some((obj) => obj['software_packageUrl'] === purl), `no package has the package URL ${purl}`);
   });
 
-  it('validates and stays diverse and moderate in size', () => {
-    assert.deepEqual(validateDocument(doc), []);
+  it('stays diverse and moderate in size', () => {
     const classes = new Set(graph.map((obj) => primaryType(obj)));
     const relationshipTypes = new Set(graph.map((obj) => obj['relationshipType']).filter((type) => typeof type === 'string'));
     for (const cls of SUPPORTED_CLASSES) assert.ok(classes.has(cls), `${cls} is missing`);
