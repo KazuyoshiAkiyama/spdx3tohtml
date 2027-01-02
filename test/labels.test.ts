@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readFile } from 'node:fs/promises';
 import { chooseLabels, comparePriority, LABEL_GAP, LABEL_SIZE, SHORTEST_LABEL, type LabelBox, type LabelCandidate, type LabelPriority } from '../src/app/labels.ts';
+import { LABEL_DEPTH } from '../src/model/depth.ts';
 import { layoutPositions } from '../src/app/layout.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { repoPath } from './fixture.ts';
+import { FakeSigma } from './support/fake-sigma.ts';
 
 const AREA = { left: 48, right: 386 };
 const PLANE = { left: -Infinity, right: Infinity };
@@ -106,12 +106,26 @@ describe('label selection', () => {
     assert.equal(boxes[0]?.id, 'picked');
     assert.deepEqual(labelsCloserThan(boxes, 0), []);
   });
+});
 
-  it('hands every node label to the page and sets one label size', async () => {
-    const source = await readFile(repoPath('src', 'app', 'graph.ts'), 'utf8');
-    assert.match(source, /labelSize: LABEL_SIZE/);
-    assert.match(source, /labelVisibility: 'visible' as const, labelPosition: shown\.side, label: shown\.text/);
-    assert.doesNotMatch(source, /labelVisibility: 'visible', backdropVisibility/);
+describe('the labels that the graph gives to its renderer', () => {
+  it('are those of the boxes, on the side and in the room of each, in the measured size, and every other label is hidden', async () => {
+    const { attachSigma } = await import('../src/app/graph.ts');
+    const host = globalThis.document.createElement('div');
+    Object.defineProperties(host, { clientWidth: { value: 600 }, clientHeight: { value: 400 } });
+    const long = `start${'x'.repeat(60)}end`, labels = ['short', long, 'too deep for a label'];
+    const nodes = labels.map((label, at): GraphElements['nodes'][number] => ({ data: { id: `n${at}`, key: label, label, color: '#000000', shape: 'rectangle', size: 30, index: at, degree: 1, order: 5, depth: at === 2 ? LABEL_DEPTH + 1 : 1 } }));
+    const graph = attachSigma(host, () => {}, () => {}, () => {}, { probe: () => false, complete() {}, label: () => '' }, () => {});
+    for (const _ of graph.draw({ nodes, edges: [] }, 'dagre', { picked: [], fade: null }, { view: null, grows: false }));
+    const { options } = FakeSigma.last, drawn = FakeSigma.last.drawn(), [short, shortened, deep] = nodes.map(({ data }) => drawn.get(data.id));
+    const boxes = (host as unknown as { labelBoxes(): LabelBox[] }).labelBoxes();
+    assert.deepEqual(boxes.map(({ id, side }) => [id, side]), [['n0', 'below'], ['n1', 'right']]);
+    assert.deepEqual([short, shortened].map((label) => [label?.labelVisibility, label?.labelPosition]), [['visible', 'below'], ['visible', 'right']]);
+    assert.equal(short?.label, 'short');
+    assert.match(shortened!.label!, /^startx+…x+end$/);
+    assert.ok(shortened!.label!.length < long.length);
+    assert.deepEqual([deep?.labelVisibility, deep?.label], ['hidden', '']);
+    assert.deepEqual([options.styles.nodes.labelSize, options.primitives.nodes.label.font.size], [LABEL_SIZE, LABEL_SIZE]);
   });
 });
 
