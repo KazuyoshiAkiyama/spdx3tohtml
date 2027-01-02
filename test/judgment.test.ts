@@ -62,8 +62,9 @@ describe('a judgment', () => {
   });
 
   it('knows the justifications of the schema, also by their names in OpenVEX', () => {
-    assert.equal(JUSTIFICATIONS.length, 5);
-    assert.equal(knownJustification('vulnerable_code_not_in_execute_path'), 'vulnerableCodeNotInExecutePath');
+    const inOpenVex = ['component_not_present', 'inline_mitigations_already_exist', 'vulnerable_code_cannot_be_controlled_by_adversary', 'vulnerable_code_not_in_execute_path', 'vulnerable_code_not_present'];
+    assert.deepEqual(inOpenVex.map(knownJustification), ['componentNotPresent', 'inlineMitigationsAlreadyExist', 'vulnerableCodeCannotBeControlledByAdversary', 'vulnerableCodeNotInExecutePath', 'vulnerableCodeNotPresent']);
+    assert.deepEqual([...JUSTIFICATIONS].sort(), inOpenVex.map(knownJustification));
     assert.equal(knownJustification('because'), '');
   });
 });
