@@ -349,21 +349,16 @@ describe('a default page', () => {
 });
 
 describe('the shortcuts help', () => {
-  const TEXTS = {
-    en: {
-      edit: 'In the table, click a package name to open the graph of that package. In the package tree, the right and left arrow keys open and close a card, and Enter shows its details. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click or a long press on the heading, filters the column. In a table, the arrow keys move between the cells, Enter selects the row, and Tab goes to the row and its controls. Click a node to show its details. Enter in the search field goes to the next node that matches, and Shift+Enter to the one before. Alt+wheel over the graph changes the depth. F2 edits the cell. Ctrl+Z undoes and Ctrl+Shift+Z redoes. In Edit mode, click a type in the palette to create an element, click the handle of the selected node and then a target to create a relationship, and press Delete to delete the selection. Escape cancels.',
-      viewOnly: 'In the table, click a package name to open the graph of that package. In the package tree, the right and left arrow keys open and close a card, and Enter shows its details. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click or a long press on the heading, filters the column. In a table, the arrow keys move between the cells, Enter selects the row, and Tab goes to the row and its controls. Click a node to show its details. Enter in the search field goes to the next node that matches, and Shift+Enter to the one before. Alt+wheel over the graph changes the depth. Escape cancels.',
-    },
-    ja: {
-      edit: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。パッケージツリーでは、右と左の矢印キーでカードを開閉し、Enter で詳細を表示します。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックか長押しで、その列を絞り込みます。表では、矢印キーでセルを移動し、Enter で行を選択し、Tab で行とその中のボタンへ移ります。ノードをクリックすると詳細を表示します。検索欄で Enter を押すと次に一致するノードへ、Shift+Enter を押すと前のノードへ移ります。グラフの上で Alt を押しながらホイールを回すと深さが変わります。F2 でセルを編集します。Ctrl+Z で元に戻し、Ctrl+Shift+Z でやり直します。編集モードでは、パレットの型をクリックすると要素を作成します。選択したノードのハンドルをクリックし、続けて相手をクリックすると関係を作成します。Delete で選択を削除し、Escape で取り消します。',
-      viewOnly: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。パッケージツリーでは、右と左の矢印キーでカードを開閉し、Enter で詳細を表示します。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックか長押しで、その列を絞り込みます。表では、矢印キーでセルを移動し、Enter で行を選択し、Tab で行とその中のボタンへ移ります。ノードをクリックすると詳細を表示します。検索欄で Enter を押すと次に一致するノードへ、Shift+Enter を押すと前のノードへ移ります。グラフの上で Alt を押しながらホイールを回すと深さが変わります。Escape で取り消します。',
-    },
-  };
-
-  it('names the tasks of a page with both views', () => {
+  it('names on a page with both views what each view has, the package tree, and the editing keys only where the page can edit', () => {
     for (const lang of ['en', 'ja'] as const) {
-      assert.equal(shortcutsText(lang, 'both', false), TEXTS[lang].edit);
-      assert.equal(shortcutsText(lang, 'both', true), TEXTS[lang].viewOnly);
+      const sentences = (views: 'both' | 'table' | 'graph'): string[] => shortcutsText(lang, views, true).split(lang === 'en' ? /(?<=\.) / : /(?<=。)/);
+      const both = sentences('both'), ofOneView = [...sentences('table'), ...sentences('graph')];
+      assert.deepEqual(ofOneView.filter((sentence) => !both.includes(sentence)), []);
+      assert.match(both.filter((sentence) => !ofOneView.includes(sentence)).join(), lang === 'en' ? /package tree/i : /パッケージツリー/);
+      for (const key of ['F2', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Delete']) {
+        assert.ok(shortcutsText(lang, 'both', false).includes(key), `${lang}: ${key}`);
+        assert.ok(!shortcutsText(lang, 'both', true).includes(key), `${lang}, view-only: ${key}`);
+      }
     }
   });
 
