@@ -100,7 +100,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
     target.dispatchEvent(event);
     return event;
   };
-  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+  const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
   const click = async (selector: string): Promise<void> => {
     fire(find(selector), 'click');
     await settle();
