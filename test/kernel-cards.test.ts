@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cardFacts, cardOf, cardsAbove, cardsNamed, cardsOf, change, childrenOf, filesOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, nearestBelow, sectionsOf, tableView, topCards, wayDown, type Kernel } from '../src/kernel/index.ts';
-import { openText } from '../src/kernel/node.ts';
+import { cardFacts, cardOf, cardsAbove, cardsNamed, cardsOf, change, childrenOf, filesOf, matchesOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, nearestBelow, sectionsOf, tableView, topCards, wayDown, type Kernel } from '../src/kernel/index.ts';
+import { openText, runThrough } from '../src/kernel/node.ts';
 
 type Item = Record<string, unknown> & { spdxId: string };
 const ALL = 1000;
@@ -469,7 +469,7 @@ describe('the tree', () => {
     for (const [at, graph] of graphs.entries()) {
       const { kernel, node } = opened(root(...ids), installs(...ids, ...parts), ...graph), start = performance.now();
       cardFacts(kernel);
-      assert.equal(tableView(kernel, { tab: 'packages', scope: node('d0') }).count(), [10_000, 20_000, 10_001][at]);
+      assert.equal(runThrough(matchesOf(kernel, { scope: node('d0') })).length, [10_000, 20_000, 20_001][at]);
       // 0.1 s, and 5 to 25 s with a walk from each root.
       assert.ok(performance.now() - start < 2000, `graph ${at}`);
     }
