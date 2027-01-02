@@ -11,9 +11,8 @@ describe('app bundle', () => {
   for (const file of ['app.js', GRAPH_SCRIPT.file, VALIDATOR_SCRIPT.file]) {
     it(`keeps ${file} free of runtime code generation, which the page CSP forbids`, async () => {
       const bundle = await readFile(repoPath('dist', file), 'utf8');
-      assert.equal(bundle.includes('new Function('), false);
-      assert.equal(bundle.includes('compileToFunction'), false);
-      assert.equal(bundle.includes('eval('), false);
+      // The minifier of app.js writes new Function(x) as Function(x).
+      assert.deepEqual(bundle.match(/(?<![\w$])Function\(.{0,40}|(?<![\w$-])eval\b.{0,40}/g), null);
       // The HTML parser rewrites a NUL and a CR, so neither may reach the page.
       const embedded = escapeEmbeddedSource(bundle);
       assert.equal(embedded.includes('\0'), false);
