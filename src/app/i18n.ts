@@ -1,6 +1,6 @@
 import { UNREADABLE, type Lang, type Views } from '../html/page.ts';
 
-const en = {
+export const en = {
   product: 'spdx3tohtml',
   search: 'Search',
   searchDocument: 'Search the whole document',

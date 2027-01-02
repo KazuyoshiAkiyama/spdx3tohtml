@@ -4,7 +4,7 @@ import { request } from 'node:http';
 import { connect } from 'node:net';
 import { describe, it } from 'node:test';
 import { Script } from 'node:vm';
-import { text } from '../src/app/i18n.ts';
+import { en, text, type CopyKey } from '../src/app/i18n.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
 import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
@@ -312,6 +312,13 @@ describe('validation messages', () => {
 });
 
 describe('interface text', () => {
+  it('is Japanese in each message of a Japanese page, and takes the same values in both languages', () => {
+    const SAME = ['product', 'exportJsonShort', 'exportHtmlShort', 'schemaIssues', 'english', 'expandOut', 'expandIn', 'referencedByOption', 'referencesOption', 'columnPurl', 'columnCpe', 'sectionCreation', 'spdx2Field', 'columnVex'];
+    const keys = Object.keys(en) as CopyKey[], values = (message: string) => [...new Set(message.match(/\{\w+\}/g))].sort();
+    assert.deepEqual(keys.filter((key) => !/[\u3040-\u30ff\u4e00-\u9fff]/.test(text('ja', key))), SAME);
+    for (const key of keys) assert.deepEqual(values(text('ja', key)), values(text('en', key)), key);
+  });
+
   it('inserts a value that holds replacement patterns as plain text', () => {
     assert.ok(text('en', 'emptyFilter', { filter: 'a$&b$$c' }).includes('a$&b$$c'));
   });
