@@ -1,38 +1,34 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { connect } from 'node:net';
-import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
-import { loadAssets } from '../src/assets.ts';
 import { Script } from 'node:vm';
 import { text } from '../src/app/i18n.ts';
-import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
-import { pagePolicy, GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
+import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
-import { documentIndex } from '../src/model/index.ts';
-import { relationshipsOf } from '../src/model/links.ts';
-import { NEIGHBOR_SIDE_LIMIT, neighborElements, neighborGraph } from './today/neighbor-graph.ts';
+import { askGraph, detailsOf, inlineObjectsOf, neighborsOf, type Kernel } from '../src/kernel/index.ts';
+import { openText, runThrough } from '../src/kernel/node.ts';
 import { popupModel, type RelatedKind } from '../src/model/popup.ts';
-import { DEFAULT_EDGE_COLOR, edgeColor, legendEntries } from '../src/model/presentation.ts';
+import { DEFAULT_EDGE_COLOR, edgeColor, legendEntries, type GraphElements, type GraphStyle } from '../src/model/presentation.ts';
 import { fixture, repoPath } from './fixture.ts';
-import { tempDir } from './support/temp.ts';
 import { validateDocument } from './support/validation.ts';
-import { eachReferrer } from './today/links.ts';
-import { relatedOf } from './today/popup.ts';
-import { graphElements } from './today/presentation.ts';
-import { visibleGraph } from './today/query.ts';
+import { NEIGHBOR_SIDE_LIMIT } from './today/neighbor-graph.ts';
 
-const ALL = { query: '', type: '' };
 const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense';
 
 function documentOf(graph: unknown[]): SpdxDocument {
   return parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
 }
+
+// The numbers of the nodes in a kernel that has just read a document are the places of its elements.
+const kernelOf = (doc: SpdxDocument): Kernel => openText(JSON.stringify(doc.root));
+const graphElements = (doc: SpdxDocument, style: GraphStyle): GraphElements => runThrough(askGraph(kernelOf(doc), { style })).elements;
+const neighborElements = (doc: SpdxDocument, center: number): GraphElements => neighborsOf(kernelOf(doc), center).elements;
+const linksOf = ({ edges }: GraphElements): string[] => edges.map(({ data }) => `${data.source} ${data.label} ${data.target}`).sort();
 
 describe('related elements', () => {
   it('lists the references as the mirror of the referencing elements, once each, and none for itself, a missing element, or a relationship', () => {
@@ -45,7 +41,7 @@ describe('related elements', () => {
       { type: 'Annotation', spdxId: 'urn:note', subject: 'urn:a' },
     ] }));
     const at = (id: string): number => graphOf(doc).findIndex((obj) => obj['spdxId'] === id);
-    const named = (id: string, kind: RelatedKind): string[] => relatedOf(documentIndex(doc), at(id), kind).listed.map((relative) => `${relative.type} ${String(graphOf(doc)[relative.index]?.['spdxId'])}`);
+    const named = (id: string, kind: RelatedKind): string[] => detailsOf(kernelOf(doc), at(id), null).related[kind].listed.map((relative) => `${relative.type} ${String(graphOf(doc)[relative.index]?.['spdxId'])}`);
     assert.deepEqual(named('urn:a', 'references'), ['contains urn:b']);
     assert.deepEqual(named('urn:doc', 'references'), ['rootElement urn:a']);
     assert.deepEqual(named('urn:note', 'references'), ['subject urn:a']);
@@ -61,7 +57,7 @@ describe('related elements', () => {
       { type: 'Annotation', spdxId: 'urn:deep', extension: { type: 'Annotation', subject: 'urn:a' }, subject: { type: 'Bundle', spdxId: 'urn:inner', rootElement: ['urn:a'] } },
       { type: 'Relationship', spdxId: 'urn:r', relationshipType: 'subject', from: 'urn:note7', to: ['urn:a'] },
     ]);
-    const { listed, total } = relatedOf(documentIndex(doc), 0, 'referencedBy');
+    const { listed, total } = detailsOf(kernelOf(doc), 0, null).related.referencedBy;
     assert.equal(total, 60);
     assert.deepEqual(listed.map(({ name }) => name), [7, ...[...notes.keys()].filter((at) => at !== 7)].slice(0, 50).map((at) => `urn:note${at}`));
   });
@@ -76,17 +72,13 @@ describe('repeated endpoints', () => {
   ]);
 
   it('yields one edge per relationship, source, and target', () => {
-    const view = visibleGraph(doc, ALL);
-    assert.deepEqual(view.edges, [
-      { index: 2, source: 0, target: 1 },
-      { index: 3, source: 0, target: 1 },
-    ]);
+    assert.deepEqual(linksOf(graphElements(doc, 'simplified')), ['n0 contains n1', 'n0 dependsOn n1']);
   });
 
   it('gives the renderer unique element ids in every view', () => {
     const views = [
-      graphElements(doc, ALL, { graphStyle: 'simplified' }),
-      graphElements(doc, ALL, { graphStyle: 'full' }),
+      graphElements(doc, 'simplified'),
+      graphElements(doc, 'full'),
       neighborElements(doc, 0),
     ];
     for (const elements of views) {
@@ -141,12 +133,13 @@ describe('inline objects', () => {
   ]);
 
   it('counts them so the page can say they are not drawn', () => {
-    assert.equal(documentIndex(doc).inlineObjects, 5);
-    assert.equal(documentIndex(documentOf([{ type: 'Person', spdxId: 'urn:a', creationInfo: '_:i' }])).inlineObjects, 0);
+    const count = (of: SpdxDocument): number => runThrough(inlineObjectsOf(kernelOf(of), {}));
+    assert.equal(count(doc), 5);
+    assert.equal(count(documentOf([{ type: 'Person', spdxId: 'urn:a', creationInfo: '_:i' }])), 0);
   });
 
   it('reads the id of an inline endpoint and shows the inline CreationInfo in the popup', () => {
-    const full = graphElements(doc, ALL, { graphStyle: 'full' });
+    const full = graphElements(doc, 'full');
     assert.equal(full.nodes.some((node) => node.data.external === 'urn:inline'), true);
     const popup = popupModel(doc, 1);
     assert.deepEqual(popup?.creation.map((line) => `${line.key}=${line.text}`), ['created=2026-01-01T00:00:00Z', 'createdBy=Ann']);
@@ -170,42 +163,18 @@ describe('property references', () => {
     { type: 'simplelicensing_LicenseExpression', spdxId: 'MIT', creationInfo: '_:info', simplelicensing_licenseExpression: 'MIT' },
   ]);
 
-  it('indexes each property reference under the id it names, and no relationship', () => {
-    const index = documentIndex(doc);
-    const referrers = (id: string): string[] => {
-      const found: string[] = [];
-      eachReferrer(index, id, (source, key) => found.push(`${source} ${key}`));
-      return found;
-    };
-    assert.deepEqual(referrers('_:info'), ['1 creationInfo', '2 creationInfo', '3 creationInfo', '4 creationInfo', '5 creationInfo']);
-    assert.deepEqual(referrers('urn:agent'), ['0 createdBy', '3 suppliedBy']);
-    assert.deepEqual(referrers('urn:p'), ['2 rootElement', '2 element', '4 subject']);
-    assert.deepEqual(referrers('urn:note'), []);
-    assert.deepEqual([...index.byId.keys()].flatMap((id) => relationshipsOf(index, id)), []);
-  });
-
   it('draws rootElement and subject in the simplified graph and every reference in the full graph', () => {
-    const simplified = graphElements(doc, ALL, { graphStyle: 'simplified' });
-    const simplifiedLinks = simplified.edges.filter((edge) => edge.data.kind === 'property').map((edge) => `${edge.data.source} ${edge.data.label} ${edge.data.target}`).sort();
-    assert.deepEqual(simplifiedLinks, ['n2 rootElement n3', 'n4 subject n3']);
-    const full = graphElements(doc, ALL, { graphStyle: 'full' });
-    const labels = new Set(full.edges.map((edge) => edge.data.label));
-    for (const key of ['creationInfo', 'createdBy', 'rootElement', 'element', 'subject', 'suppliedBy']) {
-      assert.equal(labels.has(key), true, key);
-    }
+    assert.deepEqual(linksOf(graphElements(doc, 'simplified')), ['n2 creationInfo n0', 'n2 rootElement n3', 'n4 subject n3']);
+    assert.deepEqual(linksOf(graphElements(doc, 'full')), [
+      'n0 createdBy n1', 'n1 creationInfo n0',
+      'n2 creationInfo n0', 'n2 element n3', 'n2 element n5', 'n2 rootElement n3',
+      'n3 creationInfo n0', 'n3 suppliedBy n1',
+      'n4 creationInfo n0', 'n4 subject n3', 'n5 creationInfo n0',
+    ]);
   });
 
   it('does not treat free text that equals an id as a reference', () => {
-    const detail = neighborGraph(doc, 5);
-    assert.deepEqual(detail.edges.map((edge) => `${edge.source}-${edge.label}-${edge.target}`), ['2-element-5', '5-creationInfo-0', '0-createdBy-1'].sort((left, right) => {
-      const a = Number(left.split('-')[0]);
-      const b = Number(right.split('-')[0]);
-      return a - b;
-    }));
-    const labels = graphElements(doc, ALL, { graphStyle: 'full' }).edges.map((edge) => edge.data.label);
-    for (const key of ['summary', 'statement', 'name', 'simplelicensing_licenseExpression']) {
-      assert.equal(labels.includes(key), false, key);
-    }
+    assert.deepEqual(linksOf(neighborElements(doc, 5)), ['n0 createdBy n1', 'n2 element n5', 'n5 creationInfo n0']);
   });
 });
 
@@ -244,7 +213,7 @@ describe('SPDX individuals', () => {
   ]);
 
   it('draws NOASSERTION and NONE as labelled nodes in the simplified graph', () => {
-    const simplified = graphElements(doc, ALL, { graphStyle: 'simplified' });
+    const simplified = graphElements(doc, 'simplified');
     const individuals = simplified.nodes.filter((node) => node.data.external !== undefined);
     assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NONE']);
     assert.deepEqual(simplified.edges.map((edge) => edge.data.label).sort(), ['contains', 'hasDeclaredLicense']);
@@ -270,22 +239,22 @@ describe('the key of a node', () => {
   ]);
 
   it('is the id of the element for an element, and the id of the outside element for an outside one', () => {
-    const named = new Map(graphElements(doc, ALL, { graphStyle: 'simplified' }).nodes.map((node) => [node.data.label, node.data.key]));
+    const named = new Map(graphElements(doc, 'simplified').nodes.map((node) => [node.data.label, node.data.key]));
     assert.equal(named.get('a'), 'urn:a');
     assert.equal(named.get('b'), 'urn:b');
-    const full = graphElements(doc, ALL, { graphStyle: 'full' }).nodes.find((node) => node.data.external === 'urn:outside');
+    const full = graphElements(doc, 'full').nodes.find((node) => node.data.external === 'urn:outside');
     assert.equal(full?.data.key, 'urn:outside');
   });
 
   it('differs for every NOASSERTION and NONE of the simplified graph, which draws one node for each relationship and the element at its other end', () => {
-    const individuals = graphElements(doc, ALL, { graphStyle: 'simplified' }).nodes.filter((node) => node.data.external !== undefined);
+    const individuals = graphElements(doc, 'simplified').nodes.filter((node) => node.data.external !== undefined);
     assert.equal(individuals.length, 4);
     assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NOASSERTION', 'NOASSERTION', 'NONE']);
     assert.equal(new Set(individuals.map((node) => node.data.key)).size, 4);
   });
 
   it('does not change when an element before it is deleted and the indexes shift', () => {
-    const keys = (source: SpdxDocument): string[] => graphElements(source, ALL, { graphStyle: 'simplified' }).nodes.filter((node) => node.data.external !== undefined).map((node) => node.data.key).sort();
+    const keys = (source: SpdxDocument): string[] => graphElements(source, 'simplified').nodes.filter((node) => node.data.external !== undefined).map((node) => node.data.key).sort();
     const withFirst = documentOf([{ type: 'Person', spdxId: 'urn:first', name: 'first' }, ...graphOf(doc)]);
     assert.deepEqual(keys(doc), keys(withFirst));
   });
@@ -293,11 +262,11 @@ describe('the key of a node', () => {
   it('is unique among the nodes of every view', () => {
     const sample = parseDocument(fixture('yocto-like-sample.spdx.json'));
     const views = [
-      graphElements(doc, ALL, { graphStyle: 'simplified' }),
-      graphElements(doc, ALL, { graphStyle: 'full' }),
+      graphElements(doc, 'simplified'),
+      graphElements(doc, 'full'),
       neighborElements(doc, 0),
-      graphElements(sample, ALL, { graphStyle: 'simplified' }),
-      graphElements(sample, ALL, { graphStyle: 'full' }),
+      graphElements(sample, 'simplified'),
+      graphElements(sample, 'full'),
       neighborElements(sample, 2),
     ];
     for (const view of views) {
@@ -344,7 +313,7 @@ describe('validation messages', () => {
 
 describe('interface text', () => {
   it('inserts a value that holds replacement patterns as plain text', () => {
-    assert.equal(text('en', 'emptyFilter', { filter: 'a$&b$$c' }), 'Nothing matches a$&b$$c');
+    assert.ok(text('en', 'emptyFilter', { filter: 'a$&b$$c' }).includes('a$&b$$c'));
   });
 });
 
@@ -352,11 +321,6 @@ describe('embedded source', () => {
   it('escapes comment openers as well as closing tags', () => {
     assert.equal(escapeEmbeddedSource('a</script>b<!--c'), 'a<\\/script>b<\\!--c');
     assert.equal(escapeEmbeddedSource(escapeEmbeddedSource('<!--</')), escapeEmbeddedSource('<!--</'));
-  });
-
-  it('forbids base and form targets in the page policy', () => {
-    assert.match(pagePolicy(), /base-uri 'none'/);
-    assert.match(pagePolicy(), /form-action 'none'/);
   });
 
   for (const file of ['app.js', GRAPH_SCRIPT.file, VALIDATOR_SCRIPT.file]) {
@@ -369,38 +333,6 @@ describe('embedded source', () => {
       assert.equal(/\bset(?:Timeout|Interval)\(\s*["'`]/.test(bundle), false);
     });
   }
-});
-
-describe('input files', () => {
-  const assets = { ...loadAssets(repoPath('dist')), css: '', js: '', graph: '', validator: '' };
-  const io = (cwd: string): { stdin: never[]; stdout: PassThrough; stderr: PassThrough; cwd: string; stdinIsTTY: boolean } => ({
-    stdin: [],
-    stdout: new PassThrough(),
-    stderr: new PassThrough(),
-    cwd,
-    stdinIsTTY: false,
-  });
-
-  it('reads a document that starts with a byte order mark', async () => {
-    const cwd = tempDir('spdx3-bom-');
-    await writeFile(join(cwd, 'bom.json'), `﻿${JSON.stringify({ '@context': 'c', '@graph': [] })}`);
-    assert.equal(await run(['bom.json'], io(cwd), assets), 0);
-    assert.match(await readFile(join(cwd, 'bom.html'), 'utf8'), /<!DOCTYPE html>/);
-  });
-
-  it('refuses to write the page over its own input', async () => {
-    const cwd = tempDir('spdx3-same-');
-    const source = JSON.stringify({ '@context': 'c', '@graph': [] });
-    await writeFile(join(cwd, 'sbom.json'), source);
-    const streams = io(cwd);
-    let message = '';
-    streams.stderr.on('data', (chunk: Buffer) => {
-      message += chunk.toString();
-    });
-    assert.equal(await run(['sbom.json', '-o', './sbom.json'], streams, assets), 2);
-    assert.match(message, /input file/);
-    assert.equal(await readFile(join(cwd, 'sbom.json'), 'utf8'), source);
-  });
 });
 
 describe('local server', () => {

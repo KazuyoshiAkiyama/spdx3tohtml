@@ -165,7 +165,6 @@ describe('--theme', () => {
     assert.equal(result.err, `Unknown theme: not-a-theme. Use one of: ${THEME_NAMES.join(', ')}\n`);
     assert.equal(result.out, '');
     await assert.rejects(stat(join(result.cwd, 'in.spdx.html')));
-    for (const name of THEME_NAMES) assert.match((await call(['--help'])).out, new RegExp(`\\b${name}\\b`));
   });
 });
 

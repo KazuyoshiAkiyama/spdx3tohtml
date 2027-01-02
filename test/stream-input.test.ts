@@ -72,7 +72,7 @@ describe('a conversion of edge inputs', () => {
 
   it('warns about the invalid UTF-8 and the inexact numbers', async () => {
     assert.equal((await page(EDGES['invalid UTF-8 in a string'], 'file')).err, 'Warning: the input contained invalid UTF-8, and those bytes were replaced with U+FFFD\n');
-    assert.match((await page(EDGES['inexact numbers'], 'file')).err, /^Warning: \d+ numbers in the input cannot be stored exactly, and the page contains a different value\n$/);
+    assert.match((await page(EDGES['inexact numbers'], 'file')).err, /^Warning: 5 numbers in the input cannot be stored exactly/);
     assert.equal((await page(EDGES['the character U+FFFD'], 'file')).err, '');
   });
 });

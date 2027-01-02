@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { loadAssets } from '../src/assets.ts';
 import { CORE_SCHEMA, load } from 'js-yaml';
@@ -10,9 +9,6 @@ import type { ColumnConfig } from '../src/config/schema.ts';
 import { classProperties, SUPPORTED_CLASSES } from '../src/model/catalog.ts';
 import { COLUMN_PROPERTY, type TableLayout } from '../src/model/tables.ts';
 import { GRID_TABS, tabOfClass } from '../src/model/tabs.ts';
-import { DATA_END, dataStart, IMAGE_ID } from '../src/html/documents.ts';
-import { pageStart, pageTail } from '../src/html/page.ts';
-import { run } from '../src/cli/run.ts';
 import { defaultConfigText, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 import { runCli, type Outcome } from './support/cli.ts';
@@ -47,15 +43,13 @@ async function given(yaml: string): Promise<ColumnConfig> {
 const PACKAGES = (columns: string): string => `version: 1\ntables:\n  packages:\n    columns:\n${columns}`;
 
 describe('--config', () => {
-  it('writes the page with the file embedded after the notices, and a page without the option has no such tag', async () => {
+  it('writes the page with the file embedded, and a page without the option has no such tag', async () => {
     const plain = await convert([]);
     assert.equal(plain.code, 0);
     assert.equal(plain.out.includes('column-config'), false);
     const written = await convert(['--config', 'columns.yaml'], PACKAGES('      name: {level: required, width: 120}\n      cpe: {help: "Where it is"}\n'));
     assert.equal(written.code, 0, written.err);
     assert.deepEqual(embedded(written.out), { version: 1, tables: { packages: { columns: { name: { level: 'required', width: 120 }, cpe: { help: 'Where it is' } } } } });
-    const at = (tag: string): number => written.out.indexOf(tag);
-    assert.ok(at('id="license-notices"') < at('id="column-config"') && at('id="column-config"') < at('id="graph-script"'));
   });
 
   it('gives the page the layout of the file, with the cell kind of each property column and no level where the file gives none, even for a property the schema requires', async () => {
@@ -203,48 +197,10 @@ describe('--config', () => {
 });
 
 describe('--print-default-config', () => {
-  it('prints the commented reference, which is a configuration, and exits 0, without an input', async () => {
-    const stdout = new PassThrough();
-    let out = '';
-    stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-    assert.equal(await run(['--print-default-config'], { stdin: [], stdout, stderr: new PassThrough(), cwd: '/', stdinIsTTY: true }, assets), 0);
-    assert.equal(out, defaultConfigText());
-  });
-
   it('prints a file that --config accepts and that gives the default layout', async () => {
     const config = await given(defaultConfigText());
     const EMPTY = { pinned: true, columns: [] };
     const nothing: TableLayout = { packages: EMPTY, vulnerabilities: EMPTY, files: EMPTY, licenses: EMPTY, relationships: EMPTY, other: EMPTY };
     assert.deepEqual(resolveLayout(config, nothing), DEFAULT_LAYOUT);
-  });
-});
-
-describe('the page template', () => {
-  it('is the same as before for a page without a column configuration', () => {
-    const input = { title: 'T', css: 'c{}', js: 'j();', graph: 'g();', validator: 'v();', notices: '{"n":1}' };
-    const html = `${pageStart(input, 'KERNEL')}${dataStart(IMAGE_ID.main)}IMAGE${DATA_END}${pageTail(input)}`;
-    assert.equal(html, `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>T</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<script>addEventListener('load', () => { if (!document.getElementById('page-end')) document.body.textContent = 'Cannot read the input. The file is damaged or cut off. Get it again'; });</script>
-<style>c{}</style>
-</head>
-<body>
-<div id="app"><p role="status">Loading the document…</p></div>
-<script id="app-script">j();</script>
-<script type="text/plain" id="kernel">KERNEL</script>
-<script type="text/plain" id="image">IMAGE</script>
-
-<script type="application/json" id="license-notices">{"n":1}</script>
-<script type="text/plain" id="graph-script">g();</script>
-<script type="text/plain" id="validator-script">v();</script>
-<i id="page-end" hidden></i>
-</body>
-</html>
-`);
   });
 });

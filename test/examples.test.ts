@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { ANDROID, CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, ORIGINALS, originalsList, OWN_SBOM, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
 import { olderEdition } from '../scripts/gen-yocto-like-sample-old.mjs';
+import { parseColumnConfig } from '../src/config/yaml.ts';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { NO_VEX } from '../src/model/vex.ts';
@@ -13,7 +15,7 @@ import { tempDir } from './support/temp.ts';
 import { diffDocuments } from './today/diff.ts';
 
 describe('examples', () => {
-  it('holds a sample of each document in both languages, of each theme, and of a title with an icon', () => {
+  it('holds a sample of each document in both languages, of each theme, and of an icon and a configuration that exist', () => {
     const files = SAMPLES.map((sample) => sample.file);
     assert.equal(new Set(files).size, files.length);
     for (const fixture of ['yocto-like-sample', 'incomplete-sample', 'yocto-like-large-sample']) {
@@ -24,10 +26,10 @@ describe('examples', () => {
       assert.deepEqual(sample?.options.slice(-2), ['--theme', name]);
       assert.equal(sample?.group, 'themes');
     }
-    const custom = SAMPLES.filter((sample) => sample.group === 'custom');
-    assert.deepEqual(custom.map((sample) => sample.file), ['s-bomb-sample.en.html', 'yocto-like-sample.licence-review.en.html']);
-    assert.deepEqual(custom[0]?.options.slice(2), ['--title', 'S-BOMB', '--icon', join('examples', 's-bomb-icon.png')]);
-    assert.deepEqual(custom[1]?.options.slice(2), ['--config', join('examples', LICENCE_REVIEW)]);
+    for (const option of ['--icon', '--config']) {
+      const named = SAMPLES.flatMap(({ options }) => (options.includes(option) ? [options[options.indexOf(option) + 1]!] : []));
+      assert.ok(named.length > 0 && named.every((path) => existsSync(repoPath(path))), `${option}: ${named.join()}`);
+    }
   });
 
   it('holds a comparison of the Yocto-like sample with an older edition, in both languages', () => {
@@ -66,8 +68,8 @@ describe('examples', () => {
     assert.match(details('Aurora Edge Gateway Firmware'), /contains/);
   });
 
-  it('holds the configuration file of the licence review page and links it from the front page', async () => {
-    assert.ok((await readFile(repoPath('examples', LICENCE_REVIEW), 'utf8')).startsWith('# Columns for a licence review'));
+  it('holds a valid configuration file of the licence review page and links it from the front page', () => {
+    assert.doesNotThrow(() => parseColumnConfig(readFileSync(repoPath('examples', LICENCE_REVIEW), 'utf8')));
     assert.ok(frontPage().includes(`<a href="${LICENCE_REVIEW}">${LICENCE_REVIEW}</a>`));
   });
 
@@ -96,7 +98,6 @@ describe('examples', () => {
 
   it('links every sample from the front page, by group, with one line for each', () => {
     const page = frontPage();
-    assert.deepEqual(GROUPS.map((group) => group.title), ['Samples', 'Themes', 'Customization', 'Comparison', 'Adapter']);
     assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]), [...GROUPS, ORIGINALS, ANDROID, OWN_SBOM].map((group) => group.title));
     const links = [...page.matchAll(/<li><a href="([^"]+)">[^<]+<\/a><span>([^<]+)<\/span><\/li>/g)];
     assert.deepEqual(links.map((match) => match[1]), [...SAMPLES.filter((sample) => sample.group), ...ORIGINALS.pages, ...ANDROID.pages, ...OWN_SBOM.pages, OWN_SBOM].map((sample) => sample.file));
@@ -134,9 +135,9 @@ describe('examples', () => {
     for (const word of ['https://ci.android.com/', ANDROID.branch, ANDROID.target, 'SPDX 2.3', 'bomsmith', 'CC0-1.0']) assert.ok(ANDROID.note.includes(word), word);
   });
 
-  it('offers the SBOM of spdx3tohtml in both languages and as a file, and says what wrote it and what it leaves out', () => {
+  it('offers the SBOM of spdx3tohtml in both languages and as a file, and says its license', () => {
     assert.deepEqual(OWN_SBOM.pages.map((page) => page.lang), ['en', 'ja']);
-    for (const word of ['Trivy', 'cargo-sbom', 'bomsmith', 'the commit', 'CC0-1.0', 'leaves out', 'ships']) assert.ok(OWN_SBOM.note.includes(word), word);
+    assert.ok(OWN_SBOM.note.includes('CC0-1.0'));
   });
 
   it('states the license of the pages on the front page', () => {

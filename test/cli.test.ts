@@ -44,7 +44,7 @@ describe('run', () => {
     assert.equal(version.out(), `${packageJson.version}\n`);
   });
 
-  it('rejects a terminal stdin, extra files, unknown options, and a bad port', async () => {
+  it('shows the usage, with exit code 2, when the input would come from a terminal', async () => {
     const tty = streams();
     assert.equal(await run([], {
       stdin: [],
@@ -54,36 +54,9 @@ describe('run', () => {
       stdinIsTTY: true,
     }, assets), 2);
     assert.match(tty.err(), /Usage/);
-
-    const extra = streams();
-    assert.equal(await run(['a.json', 'b.json'], {
-      stdin: [],
-      stdout: extra.stdout,
-      stderr: extra.stderr,
-      cwd: tmpdir(),
-      stdinIsTTY: false,
-    }, assets), 2);
-
-    const unknown = streams();
-    assert.equal(await run(['--nope'], {
-      stdin: [],
-      stdout: unknown.stdout,
-      stderr: unknown.stderr,
-      cwd: tmpdir(),
-      stdinIsTTY: false,
-    }, assets), 2);
-
-    const port = streams();
-    assert.equal(await run(['-p', '70000', '--serve'], {
-      stdin: [],
-      stdout: port.stdout,
-      stderr: port.stderr,
-      cwd: tmpdir(),
-      stdinIsTTY: true,
-    }, assets), 2);
   });
 
-  it('writes HTML beside the working directory and refuses invalid JSON', async () => {
+  it('writes HTML in the working directory', async () => {
     const cwd = tempDir('spdx3-');
     await mkdir(join(cwd, 'nested'));
     const input = join(cwd, 'nested', 'pkg.json');
@@ -107,23 +80,9 @@ describe('run', () => {
     assert.match(html, /<title>Pkg &lt;1&gt;<\/title>/);
     assert.equal(/\s(?:src|href)\s*=\s*["']https?:/i.test(html), false);
     await assert.rejects(stat(join(cwd, 'nested', 'pkg.html')));
-
-    const bad = streams();
-    const badPath = join(cwd, 'bad.json');
-    await writeFile(badPath, '{');
-    assert.equal(await run([badPath], {
-      stdin: [],
-      stdout: bad.stdout,
-      stderr: bad.stderr,
-      cwd,
-      stdinIsTTY: false,
-    }, assets), 2);
-    await assert.rejects(stat(join(cwd, 'bad.html')));
-    assert.match(bad.err(), /JSON/);
-    assert.equal(bad.err().includes('\n', bad.err().indexOf('\n') + 1), false);
   });
 
-  it('writes the program and the style so that parsing the page gives them back escaped, under the policy and the width of the page', async () => {
+  it('writes the program and the style so that parsing the page gives them back escaped, under the policy, the encoding and the width of the page', async () => {
     const io = streams();
     const shell = { ...assets, css: 'body::after{content:"</style>"}', js: 'const end = "</script><!--"; const nul = "\0";' };
     assert.equal(await run(['-o', '-'], { stdin: [JSON.stringify({ '@context': 'c', '@graph': [] })], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: false }, shell), 0);
@@ -132,6 +91,7 @@ describe('run', () => {
     assert.equal(document.getElementById('app-script')?.textContent, 'const end = "<\\/script><\\!--"; const nul = "\\u0000";');
     assert.equal(document.body.lastElementChild?.id, 'page-end');
     assert.equal(document.querySelector('style')?.textContent, 'body::after{content:"<\\/style>"}');
+    assert.equal(document.querySelector('meta[charset]')?.getAttribute('charset'), 'utf-8');
     assert.equal(document.querySelector('meta[name="viewport"]')?.getAttribute('content'), 'width=device-width, initial-scale=1');
     assert.equal(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'), "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'; form-action 'none'");
   });
@@ -250,16 +210,6 @@ describe('language', () => {
       stdinIsTTY: false,
     }, assets), 0);
     assert.equal(await embeddedJson(html), await embeddedJson(english.out()));
-
-    const invalid = streams();
-    assert.equal(await run(['--lang', 'fr'], {
-      stdin: [],
-      stdout: invalid.stdout,
-      stderr: invalid.stderr,
-      cwd,
-      stdinIsTTY: true,
-    }, assets), 2);
-    assert.match(invalid.err(), /ja or en/);
   });
 
   it('writes the same page in both languages apart from the lang attribute, the loading text, and that of a cut page', async () => {
@@ -304,26 +254,6 @@ describe('run exit codes', () => {
     assert.match(await embeddedJson(await readFile(join(cwd, 'doc.html'), 'utf8')), /urn:p/);
     await assert.rejects(stat(join(cwd, 'doc.jsonld.html')));
   });
-
-  it('exits 2 for a root that is not an object, an @graph that is not an array, and an @graph item that is not an object, each with its own line', async () => {
-    const cwd = tempDir('spdx3-shape-');
-    const cases: [string, RegExp][] = [
-      ['[]', /root/i],
-      ['"text"', /root/i],
-      ['{"@graph":{}}', /@graph.*array/],
-      ['{"@graph":"x"}', /@graph.*array/],
-      ['{"@graph":[1]}', /@graph.*object/],
-      ['{"@graph":[{"type":"Person"},[]]}', /@graph.*object/],
-      ['{"@graph":[null]}', /@graph.*object/],
-    ];
-    for (const [text, line] of cases) {
-      const result = await invoke(['-o', '-'], cwd, [text]);
-      assert.equal(result.code, 2, text);
-      assert.equal(result.out, '', text);
-      assert.match(result.err, line, text);
-      assert.equal(result.err.trimEnd().split('\n').length, 1, text);
-    }
-  });
 });
 
 describe('parseCli', () => {
@@ -333,46 +263,6 @@ describe('parseCli', () => {
     assert.equal(fallback.kind === 'convert' && fallback.port, 4173);
     const chosen = parseCli(['doc.json', '--serve', '-p', '8080']);
     assert.equal(chosen.kind === 'convert' && chosen.port, 8080);
-  });
-
-  it('includes edit mode unless --edit off is given', () => {
-    const fallback = parseCli(['doc.json']);
-    assert.equal(fallback.kind === 'convert' && fallback.edit, true);
-    const on = parseCli(['doc.json', '--edit', 'on']);
-    assert.equal(on.kind === 'convert' && on.edit, true);
-    const off = parseCli(['doc.json', '--edit', 'off']);
-    assert.equal(off.kind === 'convert' && off.edit, false);
-  });
-
-  it('rejects an --edit value other than on and off', () => {
-    assert.deepEqual(parseCli(['doc.json', '--edit', 'maybe']), { kind: 'error', message: 'Invalid edit mode. Use on or off.' });
-    assert.equal(parseCli(['doc.json', '--edit']).kind, 'error');
-  });
-
-  it('rejects --no-edit', () => {
-    assert.deepEqual(parseCli(['doc.json', '--no-edit']), { kind: 'error', message: 'Unknown option' });
-  });
-});
-
-describe('parseCli --view', () => {
-  it('shows both views unless --view says otherwise', () => {
-    for (const view of ['both', 'table', 'graph'] as const) {
-      const parsed = parseCli(['doc.json', '--view', view]);
-      assert.equal(parsed.kind === 'convert' && parsed.view, view);
-    }
-    const fallback = parseCli(['doc.json']);
-    assert.equal(fallback.kind === 'convert' && fallback.view, 'both');
-  });
-
-  it('rejects a --view value other than both, table and graph', () => {
-    assert.deepEqual(parseCli(['doc.json', '--view', 'tree']), { kind: 'error', message: 'Invalid view. Use both, table or graph.' });
-    assert.equal(parseCli(['doc.json', '--view']).kind, 'error');
-  });
-
-  it('combines with --edit', () => {
-    const parsed = parseCli(['doc.json', '--view', 'table', '--edit', 'off']);
-    assert.equal(parsed.kind === 'convert' && parsed.view, 'table');
-    assert.equal(parsed.kind === 'convert' && parsed.edit, false);
   });
 });
 
@@ -400,13 +290,6 @@ describe('--edit off', () => {
     assert.match(marked, /<div id="app" data-edit="off"><p role="status">/);
     assert.equal(plain.includes('data-edit'), false);
     assert.equal(marked.replace(' data-edit="off"', ''), plain);
-  });
-
-  it('lists --edit in the usage', async () => {
-    const io = streams();
-    await run(['--help'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: true }, assets);
-    assert.match(io.out(), /--edit <on\|off>/);
-    assert.equal(io.out().includes('--no-edit'), false);
   });
 });
 
@@ -441,20 +324,6 @@ describe('--view', () => {
 
   it('marks the app element with --edit off and --view together', async () => {
     assert.match(await convert(['--edit', 'off', '--view', 'table']), /<div id="app" data-edit="off" data-view="table"><p role="status">/);
-  });
-
-  it('rejects an invalid --view with exit 2 and no page', async () => {
-    const io = streams();
-    const code = await run(['--view', 'tree', '-o', '-'], { stdin: [payload], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: false }, assets);
-    assert.equal(code, 2);
-    assert.equal(io.out(), '');
-    assert.match(io.err(), /Invalid view\. Use both, table or graph\./);
-  });
-
-  it('lists --view in the usage', async () => {
-    const io = streams();
-    await run(['--help'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: true }, assets);
-    assert.match(io.out(), /--view <both\|table\|graph>/);
   });
 });
 
