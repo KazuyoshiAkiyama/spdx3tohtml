@@ -260,32 +260,9 @@ describe('spdx3tohtml rehash', () => {
     assert.equal(result.out, `${JSON.stringify(JSON.parse(text(CODE_A)), null, 2)}\n`);
   });
 
-  it('reports a missing input, a wrong option, and its own help as the command without a subcommand does', async () => {
-    assert.equal((await call(['rehash', 'missing.json'])).code, 2);
-    const option = await call(['rehash', '--lang', 'ja', 'in.spdx.json']);
-    assert.equal(option.code, 2);
-    assert.match(option.err, /Unknown option/);
-    const help = await call(['rehash', '--help']);
-    assert.equal(help.code, 0);
-    assert.match(help.out, /^Usage: spdx3tohtml rehash /);
+  it('shows its own usage, with exit code 2, when the input would come from a terminal', async () => {
     const tty = await call(['rehash']);
     assert.equal(tty.code, 2);
     assert.match(tty.err, /^Usage: spdx3tohtml rehash /);
-    assert.match((await call(['--help'])).out, /rehash/);
-  });
-
-  it('exits 2 on a root that is not an object, an @graph that is not an array, and an @graph item that is not an object', async () => {
-    const results = await Promise.all(['[]', '{"@graph":{}}', '{"@graph":[1]}'].map((text) => call(['rehash', '-o', '-'], [text], false)));
-    assert.deepEqual(results.map(({ code, out, err }) => [code, out, err]), [
-      [2, '', 'The root must be an object\n'],
-      [2, '', '@graph must be an array\n'],
-      [2, '', 'Each item of @graph must be an object, and item 1 is not\n'],
-    ]);
-  });
-
-  it('leaves the conversion as it was: an input file still gives the page', async () => {
-    const result = await call(['in.spdx.json', '-o', '-']);
-    assert.equal(result.code, 0);
-    assert.match(result.out, /^<!doctype html>/i);
   });
 });

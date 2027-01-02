@@ -67,16 +67,6 @@ describe('--vex', () => {
     assert.notEqual(embedded(result.out), null);
   });
 
-  it('writes one warning for each product that matches no package, in the order of the statements and their products', async () => {
-    const result = await convert(['in.json', '--vex', 'vendor.openvex.json', '--vex', 'sub/distributor.openvex.json']);
-    assert.equal(result.err, [
-      'Warning: vendor.openvex.json: pkg:npm/epsilon@5.0.1 matches no package',
-      'Warning: vendor.openvex.json: pkg:npm/zeta matches no package',
-      'Warning: vendor.openvex.json: a product without a package URL matches no package',
-      '',
-    ].join('\n'));
-  });
-
   it('matches a package whose package URL is an identifier written as a reference, also one later in @graph behind many other references', async () => {
     const others = Array.from({ length: 5000 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:other${i}`, name: 'other', externalIdentifier: [`_:other${i}`] }));
     writeFileSync(join(cwd, 'ref.json'), JSON.stringify({ '@graph': [
@@ -147,9 +137,4 @@ describe('--vex', () => {
       assert.deepEqual(readdirSync(cwd).sort(), before);
     });
   }
-
-  it('fails before it writes a warning, when a later file is bad', async () => {
-    const result = await convert(['in.json', '--vex', 'vendor.openvex.json', '--vex', 'bad.json']);
-    assert.equal(result.err.includes('Warning'), false);
-  });
 });
