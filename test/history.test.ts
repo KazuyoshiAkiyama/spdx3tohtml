@@ -88,6 +88,7 @@ describe('undo and redo', () => {
     check('en');
     click('button[data-lang="ja"]');
     check('ja');
+    assert.notEqual(find('button[data-role="undo"] path').getAttribute('d'), find('button[data-role="redo"] path').getAttribute('d'));
   });
 
   it('undoes a search, a view switch, and a neighbor graph, and redoes them', () => {
