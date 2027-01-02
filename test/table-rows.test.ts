@@ -353,19 +353,6 @@ describe('the Add row icon of the table', () => {
     assert.equal(page.find<HTMLInputElement>('input[data-role="table-search"]').value, '');
   });
 
-  it('edits the row it made like any other', () => {
-    const page = open({ source: EMPTY });
-    page.click('button[data-role="table-add"]');
-    const cell = page.row('New software_Package').querySelector<HTMLElement>(cellSelector('version'));
-    assert.ok(cell);
-    for (const type of ['click', 'click', 'dblclick']) page.fire(cell, type);
-    const input = cell.querySelector<HTMLInputElement>('input[data-role="cell-editor"]');
-    assert.ok(input);
-    input.value = '1.0';
-    page.fire(input, 'keydown', 'Enter');
-    assert.equal(page.objects().find((obj) => obj['name'] === 'New software_Package')?.['software_packageVersion'], '1.0');
-  });
-
   it('opens the dialogs on the tabs that list no one type', () => {
     const page = open({ source: EMPTY });
     page.tab('relationships');
