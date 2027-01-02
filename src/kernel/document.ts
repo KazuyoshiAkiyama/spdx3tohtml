@@ -57,7 +57,6 @@ export function encoding(instance: WebAssembly.Instance) {
       const found = words();
       yield { replaced: word(found, 0) === 1, halves: word(found, 1), inexactNumbers: word(found, 2) };
     },
-    // Refuses relationships, and elements without a name, that refer to each other in a ring.
     *refuseRing(): Generator<void> {
       let left;
       while ((left = call('find_ring')) === 2) yield;

@@ -48,10 +48,11 @@ export const OWN_SBOM = {
   note: 'The npm packages and the Rust crates that spdx3tohtml is built from, at the commit of main that this site shows. The name of the document has the version and the commit. Trivy lists the npm packages, cargo-sbom lists the crates, and bomsmith merges the two lists with the notices of the build. The package spdx3tohtml contains the packages whose code the npm package ships. The other npm packages only build or test it. The source, which is on the same card in the package tree, contains the files that git tracks at that commit, each with its SHA-1 and its SHA-256. The license of a file is the one that REUSE.toml or the file itself states, as the tool reuse reads it. A file that reuse does not read, such as a license text, an SPDX document or an empty file, and a file whose source states no license have NOASSERTION. The document leaves out the tools of scripts/browser as packages. The menu entry Licenses of each page lists what the page contains. Trivy also compares the packages with the known vulnerabilities each time the site is built. The title of the page says the day and the number, and the package spdx3tohtml has an annotation with the details, also when the scan finds nothing. A vulnerability that it finds is under investigation until the owner judges it. The data of the document is under CC0-1.0.',
 };
 
-const corpus = JSON.parse(readFileSync(join(ROOT, 'fixtures', 'corpus', 'manifest.json'), 'utf8')).sources;
+const corpus = JSON.parse(readFileSync(join(ROOT, 'fixtures', 'corpus', 'manifest.json'), 'utf8')).sources
+  .flatMap(({ license, samples }) => samples.map((sample) => ({ ...sample, license })));
 const original = (id, file, title, objects, about, place = '') => {
-  const source = corpus.find((one) => one.samples.some((sample) => sample.file === file));
-  return { id, file, url: source.samples.find((sample) => sample.file === file).url, title, objects, license: source.license, about, place };
+  const { url, license } = corpus.find((sample) => sample.file === file);
+  return { id, file, url, title, objects, license, about, place };
 };
 
 const publisher = (url) => {
@@ -59,7 +60,6 @@ const publisher = (url) => {
   return host === 'raw.githubusercontent.com' ? `github.com/${pathname.split('/').slice(1, 3).join('/')}` : host;
 };
 
-// examples/originals.js loads each of these from its publisher, so the site holds no copy.
 const DOCUMENTS_BY_PUBLISHERS = [
   original('zephyr', 'fixtures/external/zephyr/build.jsonld', 'Zephyr firmware build', 475, 'A firmware build of Zephyr, by the command west spdx of the Zephyr Project. It has the build steps of CMake 4.5.1'),
   original('zephyr-sources', 'fixtures/external/zephyr/zephyr.jsonld', 'Zephyr sources', 2504, 'The source files of Zephyr, LVGL and the Espressif HAL in the same build, by west spdx'),

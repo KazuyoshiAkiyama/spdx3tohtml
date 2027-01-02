@@ -170,8 +170,7 @@ describe('the adapter in the page', () => {
   });
 
   it('compares a loaded document with a ring of elements without a name, which the command refuses', async () => {
-    const ring = (...ids: string[]): string => documentOf(element('urn:p'), ...ids.map((id, at) => ({ type: 'software_Sbom', spdxId: id, creationInfo: '_:info', element: [ids[(at + 1) % ids.length]] })));
-    const text = ring('urn:a', 'urn:b');
+    const text = documentOf(element('urn:p'), ...[['urn:a', 'urn:b'], ['urn:b', 'urn:a']].map(([spdxId, other]) => ({ type: 'software_Sbom', spdxId, creationInfo: '_:info', element: [other] })));
     writeFileSync(join(cwd, 'ring.json'), text);
     assert.equal((await command(['ring.json'])).code, 2);
     const page = await opened([...VIEWER, '--diff', 'in.json'], { ...version, load: () => ({ text }) });

@@ -5,7 +5,7 @@ export interface Sample {
   fixture: string;
   options: string[];
   older?: boolean;
-  group: string;
+  group?: string;
   text: string;
 }
 

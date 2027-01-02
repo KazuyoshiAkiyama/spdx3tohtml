@@ -181,7 +181,7 @@ describe('the conversion with the kernel', () => {
   const many = (count: number): string => JSON.stringify({ '@graph': Array.from({ length: count }, (_, i) => ({ type: 'software_File', spdxId: `urn:f/${i}`, name: `file ${i * 7919}` })) });
 
   it('lets other work run after each step that ends late, also while it reads an input in one piece', async (t) => {
-    const text = `${' '.repeat(20 << 20)}${many(20_000)}`, reading = encoding(newInstance());
+    const text = `${' '.repeat(20 << 20)}${many(40_000)}`, reading = encoding(newInstance());
     reading.add(bytesOf(text));
     const steps = [reading.end(), reading.refuseRing(), reading.image()].map((some) => [...some].length);
     let now = 0, turnsOfReading = 0;
@@ -190,7 +190,7 @@ describe('the conversion with the kernel', () => {
     await streamPage({ source: [text], page, assets, licenseTexts: false, vex: [], put: () => { turnsOfReading ||= mock.callCount(); } });
     // The program reads 1 MiB in a step.
     assert.deepEqual([turnsOfReading, mock.callCount() - turnsOfReading], [Math.ceil(text.length / (1 << 20)) + steps[0]! + steps[1]!, steps[2]]);
-    assert.ok(steps.every((count) => count > 0), String(steps));
+    assert.ok(steps.every((count) => count > 1), String(steps));
   });
 
   it('gives the image and the elements in small steps', () => {

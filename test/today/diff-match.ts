@@ -10,6 +10,7 @@ import { purlParts, type PurlParts } from '../../src/model/vex.ts';
 export const NOT_COMPARED = new Set(['spdxId', '@id', 'creationInfo']);
 // Blank nodes and relationships can name each other, so without a limit a text has no end.
 export const MAX_NESTING = 6;
+// The hash of a longer object stands for it, or the texts of a small document fill the memory.
 const MAX_OBJECT = 4096;
 
 export interface ComparedDocument extends NodeLookup {
@@ -46,7 +47,7 @@ function purls(source: ComparedDocument, obj: JsonObject): string[] {
 
 type CanonicalText = (value: Json, levels?: number, within?: string) => string;
 
-// The hash of a long object stands for it, or the texts of a small document fill the memory. `contents` has the texts of the nodes, and holds as long as sameAs gives the same answers.
+// `contents` has the texts of the nodes, and holds as long as sameAs gives the same answers.
 function canonicalTextOf(source: ComparedDocument, sameAs: (id: string) => string | null, contents = new Map<string, string>()): CanonicalText {
   const canonicalText: CanonicalText = (value, levels = MAX_NESTING, within) => {
     const id = referenceOf(value);

@@ -83,7 +83,6 @@ pub struct State {
     pub finishing: Option<FinishSteps>,
     /// The document of `reader`, which is not shown.
     pub read: Document,
-    /// The search for a ring in `read`.
     pub ring_walk: Walk,
     /// The elements of `read` that were asked for and not given yet.
     pub wanted: std::vec::IntoIter<NodeId>,

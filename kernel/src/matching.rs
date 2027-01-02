@@ -418,7 +418,6 @@ pub struct Side {
 /// The hash of an element that looks like others, and the elements that its text names. It holds until one of these gets a partner.
 type Known = (Option<u128>, Vec<u32>);
 
-/// Where a value stands in a text.
 #[derive(Clone, Copy)]
 struct Place {
     /// How deep contents can still nest.
@@ -624,7 +623,6 @@ impl Side {
         true
     }
 
-    /// Puts the hash of an object that is too long in its place.
     fn shorten(&self, out: &mut String, start: usize) -> Option<u128> {
         let object = &out[start..];
         let hash = (object.len() > MAX_OBJECT).then(|| self.hash(object))?;

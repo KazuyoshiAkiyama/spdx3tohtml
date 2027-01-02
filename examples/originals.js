@@ -1,4 +1,3 @@
-// The adapter of the original documents: the browser of the reader loads each document from its publisher.
 // originals.json, which scripts/gen-examples.mjs writes, lists them. The address of the page names one: originals.en.html?sample=xen
 globalThis.spdx3tohtmlAdapter = {
 	apiVersion: 1,

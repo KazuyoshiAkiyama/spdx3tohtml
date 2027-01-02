@@ -56,17 +56,17 @@ fn next_of(document: &Document, node: Node) -> Vec<NodeId> {
         return found;
     }
     let [from, to] = ["from", "to"].map(|name| node.object().value(document.key(name)?));
-    from.into_iter().for_each(|from| targets(from, &mut found));
+    if let Some(from) = from {
+        targets(from, &mut found);
+    }
     let to = items_of(to).filter_map(id_of);
     found.extend(to.filter_map(|id| id.nodes().next().map(Node::at)));
     found
 }
 
-/// A walk in depth through a document.
 #[derive(Default)]
 pub struct Walk {
-    /// The number of the next node to start from.
-    start: u32,
+    next_start: u32,
     /// Whether a node that was met is still on the way.
     is_open: Vec<Option<bool>>,
     /// The nodes on the way, each with those that it leads to and that are left.
@@ -82,8 +82,8 @@ impl Walk {
             self.is_open[u32::from(*at) as usize] = Some(false);
             self.way.pop();
         }
-        let start = document.node(NodeId::from(self.start))?;
-        self.start += 1;
+        let start = document.node(NodeId::from(self.next_start))?;
+        self.next_start += 1;
         Some(start.at())
     }
 
@@ -102,7 +102,7 @@ impl Walk {
                 }
                 Some(_) => {}
                 None => {
-                    let node = document.node(at).expect("a reference led to it");
+                    let node = document.node(at).expect("it is in the document");
                     let is_on_way = is_written_out(document, node);
                     self.is_open[u32::from(at) as usize] = Some(is_on_way);
                     if is_on_way {
@@ -115,14 +115,13 @@ impl Walk {
     }
 }
 
-/// What to tell the user about a ring.
 pub fn refusal(document: &Document, ring: &[NodeId]) -> String {
     let node = |at: &NodeId| document.node(*at).expect("it is in the ring");
     let id = |at: &NodeId| {
         let id = node(at).id().expect("a reference led to it").to_str();
         let shown: String = id.chars().take(ID_SHOWN).collect();
         let rest = if shown.len() < id.len() { "..." } else { "" };
-        json_string(&(shown + rest)).to_string()
+        json_string(&(shown + rest))
     };
     let mut way: Vec<_> = ring.iter().take(SHOWN).map(id).collect();
     if ring.len() > SHOWN {
@@ -133,13 +132,13 @@ pub fn refusal(document: &Document, ring: &[NodeId]) -> String {
         let node = node(at);
         node.relationship().is_none() && !node.id().is_some_and(is_blank)
     };
-    let name = if ring.iter().any(can_have_name) {
+    let advice = if ring.iter().any(can_have_name) {
         ", or give an element of the ring a name"
     } else {
         ""
     };
     format!(
-        "The input is refused: relationships, or elements without a name, refer to each other in a ring: {}. Remove one of these references{name}",
+        "The input is refused: relationships, or elements without a name, refer to each other in a ring: {}. Remove one of these references{advice}",
         way.join(" to ")
     )
 }
