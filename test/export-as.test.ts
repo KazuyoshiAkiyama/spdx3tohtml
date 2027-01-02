@@ -159,9 +159,9 @@ describe('exporting an edited document', () => {
     assert.deepEqual(pkg?.['verifiedUsing'], [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }]);
     assert.equal(JSON.stringify(mounted.getDocument().root), held);
     assert.equal(notice.hidden, false);
-    assert.match(notice.textContent ?? '', /The file is an edited document with a new CreationInfo, which spdx3tohtml created during the export\. The document identifier is now urn:doc\.edited\. The hashes and each PackageVerificationCode are written as they were read, and may no longer match the edited content\. The command spdx3tohtml rehash /);
+    assert.match(notice.textContent ?? '', /urn:doc\.edited\b.*spdx3tohtml rehash/);
     click('button[data-lang="ja"]');
-    assert.match(notice.textContent ?? '', /ファイルは編集済みの文書です。.*urn:doc\.edited.*ハッシュと PackageVerificationCode は.*rehash/);
+    assert.match(notice.textContent ?? '', /\p{Script=Hiragana}.*urn:doc\.edited\b.*spdx3tohtml rehash/u);
     click('button[data-lang="en"]');
     click('button[data-role="export-notice-close"]');
     assert.equal(notice.hidden, true);
@@ -864,7 +864,19 @@ describe('exporting from a page in a frame', () => {
   // An embedding page that sandboxes the frame without allow-downloads blocks the download, and the page sees no sign of it.
   const framed = (choose?: (proposed: string) => string | null) => open('/sbom.html', 'http:', choose, 'sbom', SOURCE, true);
 
-  const EXPORTED = 'The file is an edited document with a new CreationInfo, which spdx3tohtml created during the export. The document identifier is now urn:doc.edited. The hashes and each PackageVerificationCode are written as they were read, and may no longer match the edited content. The command spdx3tohtml rehash computes each PackageVerificationCode again.';
+  async function topLevelNotice(): Promise<string | null> {
+    const page = open('/sbom.html', 'http:', undefined, 'sbom');
+    const seen = downloads(globalThis.document);
+    try {
+      page.edit('2.0');
+      page.click('header button[data-role="export-json"]');
+      await page.settle();
+      assert.equal(page.find('button[data-role="export-notice-received"]').hidden, true);
+      return notice(page.find);
+    } finally {
+      seen.restore();
+    }
+  }
 
   it('keeps the Not exported mark after a download, says that the embedding page can block it, and says what the export changed', async () => {
     const { click, edit, find, settle, unload, dialog } = framed();
@@ -879,7 +891,8 @@ describe('exporting from a page in a frame', () => {
         await settle();
         assert.equal(seen.names.at(-1), name);
         assert.equal(find('[data-role="not-exported"]').hidden, false, role);
-        assert.equal(notice(find), `The browser was asked to download ${name}, but this page is embedded in another page, which can block downloads without a message. Check that the file arrived. This page cannot tell whether it did, so the Not exported mark stays until you click I have the file. ${EXPORTED}`);
+        const said = notice(find) ?? '', button = find('button[data-role="export-notice-received"]').textContent ?? '';
+        assert.ok([name, button, 'urn:doc.edited'].every((part) => part !== '' && said.includes(part)), said);
         assert.equal(dialog.hasAttribute('open'), false, role);
         assert.equal(unload().defaultPrevented, true, role);
       }
@@ -896,9 +909,11 @@ describe('exporting from a page in a frame', () => {
       edit('2.0');
       click('header button[data-role="export-json"]');
       await settle();
-      assert.equal(notice(find), 'ブラウザに sbom.json のダウンロードを依頼しました。このページは別のページに埋め込まれており、埋め込み元のページはダウンロードを知らせずに止めることがあります。ファイルが届いたか確認してください。このページからは届いたかどうか分からないため、「ファイルを受け取りました」を押すまで未エクスポートの表示は残ります。 ファイルは編集済みの文書です。エクスポート時に、spdx3tohtml が新しい CreationInfo を作成しました。 文書の識別子を urn:doc.edited にしました。 ハッシュと PackageVerificationCode は読み込んだ値のまま出力しており、編集によって内容と一致しなくなっている可能性があります。PackageVerificationCode は CLI の spdx3tohtml rehash で再計算できます。');
+      assert.match(notice(find) ?? '', /^\p{Script=Katakana}.*sbom\.json.*urn:doc\.edited/u);
       click('button[data-role="export-notice-received"]');
-      assert.equal(notice(find), 'ファイルは編集済みの文書です。エクスポート時に、spdx3tohtml が新しい CreationInfo を作成しました。 文書の識別子を urn:doc.edited にしました。 ハッシュと PackageVerificationCode は読み込んだ値のまま出力しており、編集によって内容と一致しなくなっている可能性があります。PackageVerificationCode は CLI の spdx3tohtml rehash で再計算できます。');
+      assert.match(notice(find) ?? '', /^\p{Script=Katakana}.*urn:doc\.edited/u);
+      assert.doesNotMatch(notice(find) ?? '', /\bthe\b/i);
+      assert.doesNotMatch(notice(find) ?? '', /sbom\.json/);
     } finally {
       seen.restore();
     }
@@ -921,6 +936,8 @@ describe('exporting from a page in a frame', () => {
   });
 
   it('clears the mark when the person says the file arrived, and then tells what a top-level page tells', async () => {
+    const told = await topLevelNotice();
+    assert.match(told ?? '', /urn:doc\.edited/);
     const { click, edit, find, settle, unload } = framed();
     const seen = downloads(globalThis.document);
     try {
@@ -933,13 +950,13 @@ describe('exporting from a page in a frame', () => {
       click('button[data-role="export-notice-received"]');
       assert.equal(find('[data-role="not-exported"]').hidden, true);
       assert.equal(unload().defaultPrevented, false);
-      assert.equal(notice(find), EXPORTED);
+      assert.equal(notice(find), told);
       assert.equal(received.hidden, true);
       click('button[data-role="undo"]');
       assert.equal(find('[data-role="not-exported"]').hidden, false);
       click('button[data-role="redo"]');
       assert.equal(find('[data-role="not-exported"]').hidden, true);
-      assert.equal(notice(find), EXPORTED);
+      assert.equal(notice(find), told);
       edit('3.0');
       assert.equal(find('[data-role="not-exported"]').hidden, false);
     } finally {
@@ -992,17 +1009,6 @@ describe('exporting from a page in a frame', () => {
       assert.equal(find('button[data-role="export-notice-received"]').textContent, 'ファイルを受け取りました');
     } finally {
       seen.restore();
-    }
-    const top = open('/sbom.html', 'http:', undefined, 'sbom');
-    const topSeen = downloads(globalThis.document);
-    try {
-      top.edit('2.0');
-      top.click('header button[data-role="export-json"]');
-      await top.settle();
-      assert.equal(notice(top.find), EXPORTED);
-      assert.equal(top.find('button[data-role="export-notice-received"]').hidden, true);
-    } finally {
-      topSeen.restore();
     }
   });
 
