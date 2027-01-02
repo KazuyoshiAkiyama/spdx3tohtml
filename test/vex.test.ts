@@ -50,7 +50,10 @@ describe('purlKey', () => {
     ['pkg:npm/@scope/gamma@3.0.0', 'pkg:npm/gamma@3.0.0'],
   ];
   for (const [one, other] of different) {
-    it(`tells ${one} from ${other}`, () => assert.notEqual(purlKey(one), purlKey(other)));
+    it(`tells ${one} from ${other}`, () => {
+      for (const purl of [one, other]) assert.notEqual(purlKey(purl), null, purl);
+      assert.notEqual(purlKey(one), purlKey(other));
+    });
   }
 
   const none = ['', 'https://example.org/alpha@1.0.0', 'cpe:2.3:a:example:theta:8.0.0:*:*:*:*:*:*:*', 'pkg:npm/zeta', 'pkg:npm/@scope/gamma', 'pkg:npm/alpha@', 'pkg:npm@1.0.0', 'pkg:@1.0.0', 'pkg:npm/%zz@1.0.0', 'pkg:npm/alpha@%E0%A4%A'];
