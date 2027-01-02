@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { cardFacts, cardOf, cardsAbove, cardsNamed, cardsOf, change, childrenOf, filesOf, matchesOf, neededBy, needsOf, outsideCards, pathTo, removeNode, searchCards, nearestBelow, sectionsOf, tableView, topCards, wayDown, type Kernel } from '../src/kernel/index.ts';
 import { openText, runThrough } from '../src/kernel/node.ts';
+import { cpuTime } from './support/cpu-time.ts';
 
 type Item = Record<string, unknown> & { spdxId: string };
 const ALL = 1000;
@@ -467,11 +468,11 @@ describe('the tree', () => {
     const chain = (type: string) => ids.slice(1).map((id, at) => joins(ids[at]!, type, id)), own = ids.map((id, at) => joins(id, 'contains', parts[at]!));
     const graphs = [[chain('dependsOn')], [chain('dependsOn'), own], [build('b'), joins('b', 'hasOutput', ...ids), joins('b', 'hasInput', ...parts)]];
     for (const [at, graph] of graphs.entries()) {
-      const { kernel, node } = opened(root(...ids), installs(...ids, ...parts), ...graph), start = performance.now();
+      const { kernel, node } = opened(root(...ids), installs(...ids, ...parts), ...graph), start = cpuTime();
       cardFacts(kernel);
       assert.equal(runThrough(matchesOf(kernel, { scope: node('d0') })).length, [10_000, 20_000, 20_001][at]);
       // 0.1 s, and 5 to 25 s with a walk from each root.
-      assert.ok(performance.now() - start < 2000, `graph ${at}`);
+      assert.ok(cpuTime() - start < 2000, `graph ${at}`);
     }
   });
 
@@ -487,10 +488,10 @@ describe('the tree', () => {
         dependencies === 0 ? [] : parts.map((id, at) => joins(id, 'dependsOn', ...ids(dependencies, '').map((_, by) => parts[(at + by + 1) % count]!))));
     };
     for (const [make, first, inner] of [[() => chain(17_000), 'd0', 'd1'], [() => box(1000, 10_000, true), 't0', 'box'], [() => box(8200, 17_000, false), 't0', 'box'], [() => box(95, 10_000, true, 20), 't0', 'box']] as const) {
-      const doc = make(), start = performance.now();
+      const doc = make(), start = cpuTime();
       assert.equal(cardFacts(doc.kernel).outside, 0);
       // 0.1 to 0.7 s. Without a limit, 4 s to a trap.
-      assert.ok(performance.now() - start < 2500, `${first} ${performance.now() - start}`);
+      assert.ok(cpuTime() - start < 2500, `${first} ${cpuTime() - start}`);
       const card = (id: string) => cardOf(doc.kernel, doc.node(id))!;
       assert.deepEqual(doc.names(childrenOf(doc.kernel, card(first), 0, 5)), [inner]);
       if (inner === 'box') assert.ok(childrenOf(doc.kernel, card('box'), 0, 5).total >= 10_000);
@@ -586,9 +587,9 @@ describe('the files of packages', () => {
     for (const more of [[...many('p').map((id) => joins(id, 'contains', 'f')), ...many('q').map((id) => joins(id, 'contains', 'g')), joins('f', 'hasStaticLink', 'g')],
       [links.map(file), joins('p0', 'contains', 'l0'), ...links.slice(1).map((id, at) => joins(links[at]!, 'contains', id)), ...links.map((id) => joins(id, 'hasStaticLink', 'f'))],
       [joins('b', 'generates', 'f'), ...many('p').map((id) => joins(id, 'contains', 'f')), links.map(file), joins('b', 'generates', ...links), ...links.map((id) => joins(id, 'hasStaticLink', 'f'))]]) {
-      const kernel = openText(JSON.stringify({ '@context': 'c', '@graph': [shared, more].flat(3) })), start = performance.now();
+      const kernel = openText(JSON.stringify({ '@context': 'c', '@graph': [shared, more].flat(3) })), start = cpuTime();
       assert.ok(topCards(kernel, 0, 1).total > 0);
-      assert.ok(performance.now() - start < 3000, `${performance.now() - start} ms`);
+      assert.ok(cpuTime() - start < 3000, `${cpuTime() - start} ms`);
     }
   });
 
@@ -815,9 +816,9 @@ describe('what a card depends on, and what needs it', () => {
 
   it('come soon for a card of 20,000 packages that one relationship names', () => {
     const ids = Array.from({ length: 20_000 }, (_, at) => `p${at}`), doc = opened(packages(...ids, 'app'), build('b'), joins('b', 'hasOutput', ...ids), joins('app', 'dependsOn', ...ids));
-    const card = cardOf(doc.kernel, 0)!, start = performance.now();
+    const card = cardOf(doc.kernel, 0)!, start = cpuTime();
     assert.deepEqual(ties(neededBy(doc.kernel, card)), ['app dependsOn/']);
-    assert.ok(performance.now() - start < 3000);
+    assert.ok(cpuTime() - start < 3000);
   });
 
   it('leave out what is no dependency', () => {

@@ -28,6 +28,7 @@ import { bothEdited, compareEdits, compareRemovals, tangled, tangledVex } from '
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 import { deleteImpact, removeElementCascade } from './today/edit.ts';
 import { relatedOf } from './today/popup.ts';
+import { cpuTime } from './support/cpu-time.ts';
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
 const exported = (side: Kernel): string => Buffer.concat([...exportPieces(side)]).toString();
@@ -87,8 +88,8 @@ describe('the kernel gives what the code of today gives', () => {
 
   it('for a Bom that lists its own 10,000 relationships, in less than half a second', () => {
     const own = Array.from({ length: 10_000 }, (_, i) => `r${i}`), graph = [{ type: 'Bom', spdxId: 'b', element: own }, { type: 'software_File', spdxId: 'f' }, ...own.map((spdxId) => ({ type: 'Relationship', spdxId, from: 'b', to: ['f'], relationshipType: 'contains' }))];
-    const text = JSON.stringify({ '@graph': graph }), side = openText(text), start = performance.now(), impact = impactOf(side, 0);
-    assert.ok(performance.now() - start < 500);
+    const text = JSON.stringify({ '@graph': graph }), side = openText(text), start = cpuTime(), impact = impactOf(side, 0);
+    assert.ok(cpuTime() - start < 500);
     assert.deepEqual(impact, deleteImpact(parseDocument(text), 0));
   });
 
@@ -111,8 +112,8 @@ describe('the kernel gives what the code of today gives', () => {
   it('for lists that name an element 8,000 times, in less than half a second', () => {
     const names = Array<string>(8000).fill('p');
     const text = JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Bom', spdxId: 'b', rootElement: names }, { type: 'Relationship', spdxId: 'r', from: 'b', to: [...names, 'b'], relationshipType: 'contains' }] });
-    const side = openText(text), start = performance.now(), { related } = detailsOf(side, 0, null), impact = impactOf(side, 0);
-    assert.ok(performance.now() - start < 500);
+    const side = openText(text), start = cpuTime(), { related } = detailsOf(side, 0, null), impact = impactOf(side, 0);
+    assert.ok(cpuTime() - start < 500);
     const doc = parseDocument(text);
     assert.deepEqual([related.referencedBy, impact], [relatedOf(documentIndex(doc), 0, 'referencedBy'), deleteImpact(doc, 0)]);
   });
@@ -613,20 +614,19 @@ it('reads a relationship once for a search of its table, however many rows it ha
   const kernel = openText(JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Relationship', spdxId: 'urn:r', from: 'urn:p', relationshipType: 'contains', comment: 'x'.repeat(1_000_000), description: 'openssl', to }] }));
   const ask = (within: string) => tableView(kernel, { tab: 'relationships', scope: null, type: '', sort: null, query: '', within, filters: NO_FILTERS });
   ask('nothing');
-  const start = process.cpuUsage();
+  const start = cpuTime();
   ask('openssl');
-  const { user, system } = process.cpuUsage(start);
-  assert.ok(user + system < 500_000, `${user + system} µs`);
+  assert.ok(cpuTime() - start < 500);
 });
 
 it('shares the cells of properties between the rows of a relationship that names 20,000 elements', () => {
   const to = Array.from({ length: 20_000 }, (_, i) => `f/${i}`);
   const side = openText(JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Relationship', spdxId: 'r', from: 'p', to, relationshipType: 'contains' }] }));
-  const edits = editingOf(side), shown = kernelRows(side, edits.given), start = performance.now();
+  const edits = editingOf(side), shown = kernelRows(side, edits.given), start = cpuTime();
   showProperties(side, { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: ['to'], other: [] });
   const rows = shown({ tab: 'relationships', scope: null, type: '', sort: { column: propertyColumnId('to'), direction: 'asc' }, query: 'f/7', within: '', filters: NO_FILTERS }).rows.slice(0, 1000);
   assert.deepEqual([...new Set(rows.slice(0, 100).map((row) => cellText(row.cells()[propertyColumnId('to')]).split(', ').length))], [20_000]);
-  assert.ok(performance.now() - start < 2000);
+  assert.ok(cpuTime() - start < 2000);
 });
 
 it('finds a word that ends in a sigma, also where the word goes on, in each lower case', () => {

@@ -10,6 +10,7 @@ import { documents } from './support/expected.ts';
 import { HALVES, HEAVY } from './support/kernel-documents.ts';
 import { compareGraphs } from './support/kernel-graphs.ts';
 import { openToday } from './support/today.ts';
+import { cpuTime } from './support/cpu-time.ts';
 
 const element = (type: string, spdxId: string, more: object = {}): object => ({ type, spdxId, name: spdxId, ...more });
 const relation = (spdxId: string, from: string | string[], to: string | string[], relationshipType: string): object => ({ type: 'Relationship', spdxId, from, to, relationshipType });
@@ -117,9 +118,9 @@ describe('an element that is not there', () => {
 });
 
 it('the neighbors take no more time if a relationship names the element 40,000 times', () => {
-  const side = openText(document([...packages(['a', 'b']), relation('r', list(40_000, () => 'a'), 'b', 'contains')])), start = performance.now();
+  const side = openText(document([...packages(['a', 'b']), relation('r', list(40_000, () => 'a'), 'b', 'contains')])), start = cpuTime();
   assert.equal(neighborsOf(side, 0).elements.edges.length, 1);
-  assert.ok(performance.now() - start < 1000);
+  assert.ok(cpuTime() - start < 1000);
 });
 
 it('a fading node is not expanded, and a relationship without from is in no scope', () => {
@@ -195,8 +196,8 @@ it('a scope holds dependencies in a cycle, in a chain of 50,000, and in one rela
     relation('rr', list(20_000, () => 'c0'), list(20_000, () => 'c1'), 'dependsOn'),
   ]));
   runThrough(askGraph(side, { most: 1 }));
-  const start = performance.now();
+  const start = cpuTime();
   const totals = [0, ring.length, ring.length + chain.length].map((scope) => runThrough(askGraph(side, { scope, most: 1 })).total);
-  assert.ok(performance.now() - start < 1500);
+  assert.ok(cpuTime() - start < 1500);
   assert.deepEqual(totals, [ring.length, chain.length, all.length]);
 });

@@ -9,6 +9,7 @@ import { finder, freshRoot, openableDialogs, pageParts } from './support/page.ts
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector, ROW } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
+import { cpuTime } from './support/cpu-time.ts';
 
 // The DOM of the tests has no layout, and its focus() sends an event and never moves the focus.
 const { focus, blur } = globalThis.HTMLElement.prototype;
@@ -431,9 +432,9 @@ describe('the facts of a package', () => {
     assert.equal(shown(`e${'\u0301'.repeat(5000)}`), `e${'\u0301'.repeat(3999)}…`, 'one character that is longer than what is read');
     // An accent for each code point that is read for the cut.
     assert.equal(shown(`ab${'\u0301'.repeat(5000)}c`), 'a…');
-    const start = performance.now();
+    const start = cpuTime();
     assert.equal(shown('b'.repeat(1_000_000)), `${'b'.repeat(200)}…`);
-    assert.ok(performance.now() - start < 3000);
+    assert.ok(cpuTime() - start < 3000);
   });
 
   it('cut a long text also in a browser without Intl.Segmenter', (t) => {

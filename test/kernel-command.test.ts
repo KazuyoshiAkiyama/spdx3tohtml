@@ -14,6 +14,7 @@ import type { VexStatement } from '../src/model/vex.ts';
 import { embeddedJson, fixture, indented, indentedByJsonParse, repoPath } from './fixture.ts';
 import { REFUSED } from './support/kernel-documents.ts';
 import { recomputeVerificationCodes } from './today/verification-code.ts';
+import { cpuTime } from './support/cpu-time.ts';
 
 const assets = loadAssets(repoPath('dist')), kernel = assets.kernel();
 const page = { title: 'T', css: '', js: '', graph: '', validator: '', notices: '{}' };
@@ -292,14 +293,14 @@ describe('rehash with the kernel', () => {
   });
 
   it('walks each relationship once, however often its `from` leads to it', async () => {
-    const count = 5000, many = (name: string): string[] => Array.from({ length: count }, (_, i) => `urn:${name}/${i}`), directories = many('d'), start = performance.now();
+    const count = 5000, many = (name: string): string[] => Array.from({ length: count }, (_, i) => `urn:${name}/${i}`), directories = many('d'), start = cpuTime();
     const { '@graph': graph } = JSON.parse(document(count)) as { '@graph': object[] };
     const text = JSON.stringify({ '@graph': [...graph,
       ...directories.map((spdxId) => ({ type: 'software_File', spdxId, software_fileKind: 'directory' })),
       { type: 'Relationship', spdxId: 'urn:s', relationshipType: 'contains', from: [...Array<string>(count).fill('urn:p'), ...directories], to: [...directories, ...many('f')] },
     ] });
     assert.equal((await rehash([text], assets)).recomputed, 1);
-    assert.ok(performance.now() - start < 1000);
+    assert.ok(cpuTime() - start < 1000);
   });
 
   it('asks once for a node that many files name', async () => {

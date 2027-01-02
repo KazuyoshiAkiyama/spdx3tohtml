@@ -13,6 +13,7 @@ import { compareGraphs } from './support/kernel-graphs.ts';
 import { compareDocument, compareViews } from './support/kernel-views.ts';
 import { openToday } from './support/today.ts';
 import { removeElementCascade } from './today/edit.ts';
+import { cpuTime } from './support/cpu-time.ts';
 
 // The runner goes from case to case in microtasks, and until those end each table behind a WeakRef of test/today/table-cells.ts stays in the memory, with its document.
 afterEach(() => setImmediate());
@@ -64,9 +65,9 @@ describe('the kernel gives what the code of today gives', () => {
     const files = Array.from({ length: 8000 }, (_, i) => `f/${i}`);
     const graph = [{ type: 'software_Package', spdxId: 'p' }, ...files.flatMap((spdxId) => [{ type: 'software_File', spdxId }, { type: 'Relationship', spdxId: `r/${spdxId}`, from: 'p', to: [spdxId], relationshipType: 'contains' }])];
     const text = JSON.stringify({ '@graph': [...graph, { type: 'software_Sbom', spdxId: 's', element: graph.map(({ spdxId }) => spdxId) }] });
-    const side = openText(text), start = performance.now();
+    const side = openText(text), start = cpuTime();
     removeNode(side, 0);
-    assert.ok(performance.now() - start < 500);
+    assert.ok(cpuTime() - start < 500);
     assert.equal(answersOfKernel(side).exported(), indented(removeElementCascade(parseDocument(text), 0).document));
   });
 });

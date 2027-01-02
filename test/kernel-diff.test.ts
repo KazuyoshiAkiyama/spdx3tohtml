@@ -11,6 +11,7 @@ import { documents } from './support/expected.ts';
 import { compareDiffs, compareEdited, imageOf, kernelDiff } from './support/kernel-diff.ts';
 import { openOlder } from './support/kernel-older.ts';
 import { compareDocument } from './support/kernel-views.ts';
+import { cpuTime } from './support/cpu-time.ts';
 
 // For a long run: DIFF_SEEDS=5000-90000 node --test test/kernel-diff.test.ts. The message of a failure has the seed.
 const [FIRST = 0, END = 1000] = (process.env['DIFF_SEEDS'] ?? '').split('-').filter(Boolean).map(Number);
@@ -107,8 +108,8 @@ describe('the kernel compares two documents as the code of today does', () => {
     ] });
     const kernel = openImage(imageOf(related('b')));
     openOlder(kernel, imageOf(related('a')));
-    const start = performance.now(), { elements } = kernelDiff(kernel).after;
-    assert.ok(performance.now() - start < 5000);
+    const start = cpuTime(), { elements } = kernelDiff(kernel).after;
+    assert.ok(cpuTime() - start < 5000);
     assert.ok([...elements.values()].every(({ kind }) => kind === 'same'));
   });
 

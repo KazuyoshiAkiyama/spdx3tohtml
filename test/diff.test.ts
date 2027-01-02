@@ -16,6 +16,7 @@ import type { Answers } from './support/expected.ts';
 import { openKernel } from './support/kernel-answers.ts';
 import { imageOf, kernelDiff } from './support/kernel-diff.ts';
 import { openOlder } from './support/kernel-older.ts';
+import { cpuTime } from './support/cpu-time.ts';
 
 const before = parseDocument(fixture('diff/before.spdx.json'));
 const after = parseDocument(fixture('diff/after.spdx.json'));
@@ -317,9 +318,9 @@ describe('elements that share a name', () => {
 
 describe('a small document with many nested references', () => {
   const inTime = (doc: () => SpdxDocument): void => {
-    const start = performance.now();
+    const start = cpuTime();
     assert.equal(marked(diffDocuments(doc(), doc(), NO_VEX)), 0);
-    assert.ok(performance.now() - start < 5000, 'the diff took more than 5 seconds');
+    assert.ok(cpuTime() - start < 5000, 'the diff took more than 5 seconds');
   };
 
   it('is compared without a doubling for each level', () => {
