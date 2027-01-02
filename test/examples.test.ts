@@ -101,7 +101,7 @@ describe('examples', () => {
     const links = [...page.matchAll(/<li><a href="([^"]+)">[^<]+<\/a><span>([^<]+)<\/span><\/li>/g)];
     assert.deepEqual(links.map((match) => match[1]), [...SAMPLES.filter((sample) => sample.group), ...ORIGINALS.pages, ...ANDROID.pages, ...OWN_SBOM.pages, OWN_SBOM].map((sample) => sample.file));
     for (const match of links) assert.ok((match[2] ?? '').length > 20, match[1]);
-    assert.equal(/<img|<script|<link/.test(page), false);
+    assert.deepEqual([...page.matchAll(/<(?:img|script|link)\b[^>]*?(?:(?:src|href)="([^"]*)"|>)/g)].map((match) => match[1]), ['logo.svg', 'logo.svg']);
   });
 
   it('lets the page of the original documents reach each publisher, and says the license of each document', () => {

@@ -200,6 +200,7 @@ export function frontPage() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>spdx3tohtml examples</title>
+<link rel="icon" href="logo.svg">
 <style>
 :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; line-height: 1.5; }
 body { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
@@ -214,11 +215,12 @@ footer { margin-top: 2rem; }
 </style>
 </head>
 <body>
+<img src="logo.svg" alt="" width="96" height="96">
 <h1>spdx3tohtml examples</h1>
 <p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that contains the document and the viewer, and it loads nothing else. The pages under Adapter and the original documents alone load their document.</p>
 ${sections.join('\n')}
 <footer>
-  <p>The viewer, the synthetic documents, and the icon of the s-bomb-sample page: <a href="../LICENSE">MIT License</a>. The entry Licenses in the menu of each page gives the notices of the bundled libraries.</p>
+  <p>The viewer, the synthetic documents, the logo, and the icon of the s-bomb-sample page: <a href="../LICENSE">MIT License</a>. The entry Licenses in the menu of each page gives the notices of the bundled libraries.</p>
 </footer>
 </body>
 </html>
