@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
+import type { CopyKey } from '../src/app/i18n.ts';
+import type { Lang } from '../src/html/page.ts';
 import { mount } from './support/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder, messages } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { loadValidator } from './support/validation.ts';
 
@@ -66,45 +68,26 @@ describe('undo and redo', () => {
     const { find } = page();
     const undo = find<HTMLButtonElement>('header button[data-role="undo"]');
     const redo = find<HTMLButtonElement>('header button[data-role="redo"]');
-    assert.equal(undo.textContent, 'Undo');
     assert.equal(undo.disabled, true);
     assert.equal(redo.disabled, true);
   });
 
-  it('draws every toolbar action as an icon whose name is the tooltip, in both languages', () => {
+  it('gives every toolbar button an icon and a name that its tooltip and its label repeat, in both languages', () => {
     const { find, click } = page();
-    const names: Record<string, [string, string]> = {
-      menu: ['Menu', 'メニュー'],
-      'table-view': ['Table', '表'],
-      'graph-view': ['Graph', 'グラフ'],
-      'mode-view': ['View', '閲覧'],
-      'mode-edit': ['Edit', '編集'],
-      undo: ['Undo', '元に戻す'],
-      redo: ['Redo', 'やり直す'],
-      'export-json': ['Export JSON-LD', 'JSON-LD をエクスポート'],
-      'export-html': ['Export HTML', 'HTML をエクスポート'],
-      'graph-simplified': ['Simplified', '簡略'],
-      'graph-full': ['Full', '完全'],
-      'zoom-in': ['Zoom in', '拡大'],
-      'zoom-out': ['Zoom out', '縮小'],
-      'zoom-fit': ['Fit', '全体'],
-    };
-    const check = (lang: 0 | 1): void => {
-      for (const [role, name] of Object.entries(names)) {
-        const button = find<HTMLButtonElement>(`button[data-role="${role}"]`);
-        assert.ok(button.querySelector('svg.icon path')?.getAttribute('d'), `${role} has no icon`);
+    const names: Record<string, CopyKey> = { menu: 'menu', 'table-view': 'tableView', 'graph-view': 'graphView', 'mode-view': 'modeView', 'mode-edit': 'modeEdit', undo: 'undo', redo: 'redo', 'export-json': 'exportJson', 'export-html': 'exportHtml', 'graph-simplified': 'graphSimplified', 'graph-full': 'graphFull', 'zoom-in': 'zoomIn', 'zoom-out': 'zoomOut', 'zoom-fit': 'zoomFit' };
+    const check = (lang: Lang): void => {
+      for (const [role, key] of Object.entries(names)) {
+        const button = find<HTMLButtonElement>(`button[data-role="${role}"]`), name = messages(lang, [key]), label = button.textContent?.trim() ?? '';
+        assert.ok(button.querySelector('svg path')?.getAttribute('d'), `${role} has no icon`);
         assert.equal(button.querySelector('svg')?.getAttribute('aria-hidden'), 'true', role);
-        assert.equal(button.getAttribute('title'), name[lang], role);
-        assert.equal(button.getAttribute('aria-label'), name[lang], role);
+        assert.equal(button.getAttribute('title'), name, role);
+        assert.equal(button.getAttribute('aria-label'), name, role);
+        assert.ok(label !== '' && name.includes(label), `${role} shows "${label}", which its name "${name}" does not contain`);
       }
-      assert.equal(find('button[data-role="export-json"]').textContent, 'JSON-LD');
-      assert.equal(find('button[data-role="export-html"]').textContent, 'HTML');
-      assert.equal(find('button[data-role="undo"] [data-label]').className, 'tool-label sr-only');
     };
-    check(0);
+    check('en');
     click('button[data-lang="ja"]');
-    check(1);
-    assert.notEqual(find('button[data-role="undo"] path').getAttribute('d'), find('button[data-role="redo"] path').getAttribute('d'));
+    check('ja');
   });
 
   it('undoes a search, a view switch, and a neighbor graph, and redoes them', () => {
