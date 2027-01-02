@@ -291,7 +291,7 @@ describe('graph of a package', () => {
     fire(link, 'click');
     const drawn = seen.at(-1);
     assert.equal(drawn?.nodes.find((node) => node.data.label === 'device-config')?.data.depth, 0);
-    assert.equal(drawn?.nodes.filter((node) => node.data.type === 'software_File').every((node) => node.data.depth === 1), true);
+    assert.deepEqual([...new Set(drawn?.nodes.filter((node) => node.data.type === 'software_File').map((node) => node.data.depth))], [1]);
     assert.equal(drawn?.nodes.some((node) => node.data.type === 'SpdxDocument'), false);
     assert.match(find('[data-role="counts"]').textContent ?? '', /^Nodes 1[34] /);
   });
