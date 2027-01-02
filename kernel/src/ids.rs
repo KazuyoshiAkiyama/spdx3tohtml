@@ -70,3 +70,17 @@ pub fn individual(id: &str) -> Option<&'static str> {
         && profile.bytes().all(|byte| byte.is_ascii_alphabetic());
     is_profile.then_some(label)
 }
+
+/// referenceOf of src/model/index.ts.
+pub fn reference_of(value: Value<'_>) -> Option<Text<'_>> {
+    match value {
+        Value::Text(id) => Some(id),
+        Value::Object(object) if object.iter().len() == 1 => object.text("@id"),
+        _ => None,
+    }
+}
+
+pub fn is_blank(id: Text) -> bool {
+    let (start, end) = id.as_parts();
+    start.chars().chain(end.chars()).take(2).eq("_:".chars())
+}

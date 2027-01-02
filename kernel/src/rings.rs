@@ -1,7 +1,7 @@
 //! Elements that refer to each other in a ring. The comparison writes what such an element refers to in its place, so a ring has no content of its own.
 
-use crate::ids::id_of;
-use crate::matching::{NOT_COMPARED, has_class, is_blank, one_root, reference_of};
+use crate::ids::{id_of, is_blank, reference_of};
+use crate::source::{NOT_COMPARED, has_class, one_root};
 use crate::tabs::items_of;
 use spdx3_rs::{Document, Node, NodeId, Object, Value, json_string};
 

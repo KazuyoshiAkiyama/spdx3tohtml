@@ -1,10 +1,13 @@
 //! What changed from the older document to the one that is shown, with the rules of test/today/diff.ts. The findings about vulnerabilities are compared in TypeScript, which gives the changes of their statuses back.
 
-use crate::matching::{
-    Basis, Edge, Groups, MAX_NESTING, Matching, NOT_COMPARED, Pace, Side, Source, members,
-    reference_of, utf16_order, write_json,
-};
+use crate::groups::Groups;
+use crate::ids::reference_of;
+use crate::json_text::{members, utf16_order, write_json};
+use crate::matching::{Basis, Matching};
+use crate::pace::Pace;
 use crate::seeded::Seeded;
+use crate::side::{Edge, MAX_NESTING, Side};
+use crate::source::{NOT_COMPARED, Source};
 use crate::tabs::{Property, Tabs, items_of};
 use spdx3_rs::{Object, Text, TextId, Value, json_string};
 use std::collections::{HashMap, HashSet};
