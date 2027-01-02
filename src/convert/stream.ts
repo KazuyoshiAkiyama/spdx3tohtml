@@ -79,6 +79,13 @@ export async function read(source: ChunkSource, instance: WebAssembly.Instance):
   return { reading, problems: report! };
 }
 
+// A page whose adapter loads the document opens one with a ring too.
+async function readForPage(source: ChunkSource, instance: WebAssembly.Instance): ReturnType<typeof read> {
+  const found = await read(source, instance);
+  found.reading.refuseRing();
+  return found;
+}
+
 // The header of gzip names the operating system in its byte 9, and a page has the same bytes on all of them: 3, which is Unix.
 const withUnix = (gzip: Buffer): Buffer => { gzip[9] = 3; return gzip; };
 
@@ -96,7 +103,7 @@ async function* packed(reading: Reading): AsyncGenerator<string> {
 export async function readBase(name: string, source: ChunkSource, assets: StreamAssets): Promise<{ base: Base; warnings: string[] }> {
   const prefix = `${oneLine(name)}: `, instance = assets.kernel().start();
   return refusing(prefix, async () => {
-    const { reading, problems } = await read(source, instance);
+    const { reading, problems } = await readForPage(source, instance);
     let text = '';
     for await (const piece of packed(reading)) text += piece;
     return { base: { name, packed: text }, warnings: inputWarnings(problems, 'the page', prefix) };
@@ -113,7 +120,7 @@ export async function streamPage({ source, page, diff, assets, licenseTexts, vex
   }
   const instance = kernel.start();
   return refusing('', async () => {
-    const { reading, problems } = await read(source, instance);
+    const { reading, problems } = await readForPage(source, instance);
     const unmatched = unmatchedProducts(vex);
     if (vex.length > 0) for (const name of PACKAGES_READ.classes) for await (const { elements } of paced(reading.elements(name, PACKAGES_READ.properties))) elements.forEach(unmatched.add);
     const texts = licenseTexts && !every ? await usedTexts((name, properties) => paced(reading.elements(name, properties)), assets.licenseTexts) : null;

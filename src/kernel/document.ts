@@ -57,6 +57,8 @@ export function encoding(instance: WebAssembly.Instance) {
       const found = words();
       yield { replaced: word(found, 0) === 1, halves: word(found, 1), inexactNumbers: word(found, 2) };
     },
+    // Refuses relationships, and elements without a name, that refer to each other in a ring.
+    refuseRing(): void { accepted(call('refuse_ring')); },
     *elements(type: string, properties: readonly string[]): Generator<{ nodes: Uint32Array; elements: JsonObject[] }> {
       put(new TextEncoder().encode([type, ...properties].join('\n')));
       call('elements_of');

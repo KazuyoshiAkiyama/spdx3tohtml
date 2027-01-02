@@ -53,6 +53,8 @@ globalThis.spdx3tohtmlAdapter = {
 | `load({ signal })` | Optional. Gives `{ text, title }`, or a promise of it. `text` is the SPDX 3 JSON-LD as a string, and a parsed object is refused. `title` is optional. It is the title of the page and the start of the names of exported files. `signal` is aborted when the reader cancels or leaves. |
 | `save({ text, title })` | Optional. Stores the document. Its promise resolves to nothing when the document is stored, and rejects when it is not. A promise that resolves to a value, such as the `Response` of `fetch`, counts as a failure, because the server can have refused the document. `text` is the whole document as **Export JSON-LD** writes it. |
 
+The page accepts a loaded document in which elements without a name refer to each other in a ring, which [the command refuses](../command/cli.md#convert-a-large-input). With `--diff`, the comparison can then match such an element with one of a ring of another length.
+
 An adapter needs `load` or `save`. Without `load`, the page opens the input file of the command. With `load`, the page never opens that file, but it contains the file if you give one.
 
 The page ignores a member that it does not know. A later version can give a meaning to any name that does not start with `_`, so start the names of your own members with `_`. The options and this interface are part of [the compatibility promise](../project/roadmap-v1.md#the-compatibility-promise-of-10).

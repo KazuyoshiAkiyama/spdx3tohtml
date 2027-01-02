@@ -289,6 +289,7 @@ The conversion has these limits:
 - It writes its warnings after the page. When a check or the write fails, it writes no warning.
 - A document beyond a limit is an error with exit code 2, and so is a second byte order mark. The error says which limit and at which byte, as in `The input is refused: more than 64 objects and arrays inside each other, at byte 80`.
 - Text that is not JSON is an error with exit code 2 and the byte where it stops being JSON.
+- A ring of references is an error with exit code 2 if each member of the ring is a relationship, an element without a name and without an external identifier, or a node whose id starts with `_:`. An example is an `Sbom` without a name that lists a second one, which lists the first. SPDX allows such a ring, but no member says what it is without the others, so a comparison of two documents cannot identify them. The error lists the ids of the ring. An element that refers only to itself is no ring, and neither is one through the `SpdxDocument`. `rehash` accepts a ring, and so does [a page whose adapter loads the document](../integration/adapter.md#the-interface).
 - Half of a character that JSON writes as two escapes, such as `\ud800` alone, becomes U+FFFD, with a warning.
 - When more than one thing is wrong, it reports the first error that it meets. The order of the checks can change between versions.
 
@@ -353,7 +354,7 @@ A code covers every file that the package contains, including a file inside a di
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. |
-| 2 | The arguments are wrong. The input is wrong: it cannot be read, it is not JSON, a key repeats in an object, `@graph` is not an array of objects, or a value is over a limit, such as 64 levels of nesting. The file of `--config` is wrong: it cannot be read or it is not valid. The file of `--adapter` is wrong: it cannot be read, or HTML cannot contain it. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
+| 2 | The arguments are wrong. The input is wrong: it cannot be read, it is not JSON, a key repeats in an object, `@graph` is not an array of objects, relationships or elements without a name refer to each other in a ring, or a value is over a limit, such as 64 levels of nesting. The file of `--config` is wrong: it cannot be read or it is not valid. The file of `--adapter` is wrong: it cannot be read, or HTML cannot contain it. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
 | 3 | Writing or serving failed. For example, the output path is a folder or a loop of symbolic links, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full, or WebAssembly cannot start in Node.js. See [Convert a large input](#convert-a-large-input). |
 | 130 | SIGINT stopped the command before it wrote the output. |
 | 134 | Node.js ran out of memory and aborted. |

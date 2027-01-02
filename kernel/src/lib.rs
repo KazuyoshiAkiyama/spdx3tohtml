@@ -29,6 +29,7 @@ mod packages;
 mod pairs;
 mod purl;
 mod questions;
+mod rings;
 mod scope;
 mod security;
 mod seeded;

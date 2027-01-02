@@ -166,7 +166,7 @@ pub fn reference_of(value: Value<'_>) -> Option<Text<'_>> {
     }
 }
 
-fn is_blank(id: Text) -> bool {
+pub fn is_blank(id: Text) -> bool {
     let (start, end) = id.as_parts();
     start.chars().chain(end.chars()).take(2).eq("_:".chars())
 }

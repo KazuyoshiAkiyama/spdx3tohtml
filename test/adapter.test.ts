@@ -169,6 +169,16 @@ describe('the adapter in the page', () => {
     assert.ok(page.find('export-json'));
   });
 
+  it('compares a loaded document with a ring of elements without a name, which the command refuses', async () => {
+    const ring = (...ids: string[]): string => documentOf(element('urn:p'), ...ids.map((id, at) => ({ type: 'software_Sbom', spdxId: id, creationInfo: '_:info', element: [ids[(at + 1) % ids.length]] })));
+    const text = ring('urn:a', 'urn:b');
+    writeFileSync(join(cwd, 'ring.json'), text);
+    assert.equal((await command(['ring.json'])).code, 2);
+    const page = await opened([...VIEWER, '--diff', 'in.json'], { ...version, load: () => ({ text }) });
+    await until(page.isOpen);
+    assert.match(page.find('change-switch')?.textContent ?? '', /Added \d/);
+  });
+
   it('ignores an adapter that the page was not written for', async () => {
     let calls = 0;
     const page = await opened(['in.json'], { ...version, load: () => { calls += 1; } });

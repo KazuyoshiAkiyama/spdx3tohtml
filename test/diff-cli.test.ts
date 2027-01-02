@@ -51,6 +51,29 @@ describe('--diff', () => {
     assert.match(readFileSync(join(cwd, 'number.json'), 'utf8'), /^\{/);
   });
 
+  it('is refused, like the input, if elements without a name or relationships refer to each other in a ring', async () => {
+    const sbom = (id: string, element: string, more: object = {}): object => ({ type: 'software_Sbom', spdxId: id, element: [element], ...more });
+    const related = (id: string, to: string): object => ({ type: 'Relationship', spdxId: id, relationshipType: 'other', from: 'urn:p', to: [to] });
+    const written = async (name: string, ...elements: object[]): Promise<Outcome> => {
+      writeFileSync(join(cwd, name), JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'urn:p', name: 'p' }, ...elements] }));
+      return convert([name, '-o', '-']);
+    };
+    const refusal = (way: string, advice = ', or give an element of the ring a name'): string => `The input is refused: relationships, or elements without a name, refer to each other in a ring: ${way}. Remove one of these references${advice}\n`;
+    const two = refusal('"urn:a" to "urn:b" to "urn:a"');
+    assert.deepEqual(await written('ring.json', sbom('urn:a', 'urn:b'), sbom('urn:b', 'urn:a')), { code: 2, out: '', err: two });
+    assert.deepEqual(await convert(['new.json', '--diff', 'ring.json', '-o', '-']), { code: 2, out: '', err: `ring.json: ${two}` });
+    assert.equal((await written('relationships.json', related('urn:a', 'urn:b'), related('urn:b', 'urn:a'))).err, refusal('"urn:a" to "urn:b" to "urn:a"', ''));
+    assert.equal((await written('long.json', ...[0, 1, 2, 3, 4, 5].map((at) => sbom(`urn:${at}`, `urn:${(at + 1) % 6}`)))).err, refusal('"urn:0" to "urn:1" to "urn:2" to "urn:3" to 2 more to "urn:0"'));
+    const open: [string, ...object[]][] = [
+      ['a name', sbom('urn:a', 'urn:b', { name: 'a' }), sbom('urn:b', 'urn:a')],
+      ['an identifier', sbom('urn:a', 'urn:b', { externalIdentifier: [{ type: 'ExternalIdentifier', identifier: 'a' }] }), sbom('urn:b', 'urn:a')],
+      ['itself', sbom('urn:a', 'urn:a')],
+      ['no way back', sbom('urn:a', 'urn:b'), sbom('urn:c', 'urn:b'), sbom('urn:b', 'urn:p')],
+      ['the document', { type: 'SpdxDocument', spdxId: 'urn:doc', rootElement: ['urn:a'], element: ['urn:r'] }, { ...related('urn:r', 'urn:a'), from: 'urn:doc' }, sbom('urn:a', 'urn:p')],
+    ];
+    for (const [name, ...elements] of open) assert.equal((await written('open.json', ...elements)).code, 0, name);
+  });
+
   it('adds nothing to a page that is written without it', async () => {
     const { out } = await convert(['new.json', '-o', '-']);
     assert.equal(parseHTML(out).document.querySelector('#diff-base'), null);
