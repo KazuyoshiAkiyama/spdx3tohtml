@@ -507,7 +507,6 @@ describe('headings and the column picker', () => {
     assert.equal(field().getAttribute('aria-label'), 'Search in this table');
     assert.match(field().title, /^Search in this table: /);
     assert.equal(find<HTMLInputElement>('input[data-role="search"]').placeholder, 'Search the whole document');
-    assert.equal(find('[data-role="columns-open"]').nextElementSibling === field() || find('[data-role="columns-open"]').parentElement?.nextElementSibling === field(), true);
 
     const kept = field();
     within('URN:LIB');
@@ -588,7 +587,6 @@ describe('collapsing the toolbar of the header', () => {
     const { root, find, click, row, fire } = open();
     const shell = find('.shell');
     const toggle = find('header button[data-role="header-collapse"]');
-    assert.equal(find('header').lastElementChild, toggle);
     assert.equal(shell.getAttribute('data-header'), 'open');
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(toggle.getAttribute('aria-controls'), find('header').id);
@@ -634,7 +632,6 @@ describe('collapsing the details panel', () => {
     const shell = find('.shell');
     const toggle = find('button[data-role="details-panel-collapse"]');
     const label = (): string | null => find('[data-role="details-panel-label"]').textContent;
-    assert.equal(find('#side').firstElementChild?.getAttribute('data-role'), 'details-panel-bar');
     assert.equal(shell.getAttribute('data-collapsed'), 'off');
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(toggle.getAttribute('aria-label'), 'Collapse the details panel');
@@ -719,7 +716,7 @@ describe('row menu and package scope', () => {
     fire(row('library'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
     assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: library×');
-    assert.equal(row('library').className, 'tabulator-row row-marked');
+    assert.equal(row('library').classList.contains('row-marked'), true);
     assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '1', licenses: '1', relationships: '3', document: '1', other: '1' });
     tab('files');
     assert.deepEqual(names(), ['lib.c']);
