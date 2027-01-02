@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { olderEdition } from '../scripts/gen-yocto-like-sample-old.mjs';
 import { change, removeNode } from '../src/kernel/index.ts';
+import { openImage } from '../src/kernel/node.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { parseOpenVex } from '../src/model/openvex.ts';
 import { fixture } from './fixture.ts';
 import { editedPair, nastyPair, type Pair } from './support/diff-cases.ts';
 import { documents } from './support/expected.ts';
-import { compareDiffs, compareEdited } from './support/kernel-diff.ts';
+import { compareDiffs, compareEdited, imageOf, kernelDiff } from './support/kernel-diff.ts';
+import { openOlder } from './support/kernel-older.ts';
 import { compareDocument } from './support/kernel-views.ts';
 
 // For a long run: DIFF_SEEDS=5000-90000 node --test test/kernel-diff.test.ts. The message of a failure has the seed.
@@ -94,6 +96,20 @@ describe('the kernel compares two documents as the code of today does', () => {
     })] });
     const lines = compareDiffs('levels', related('a'), related('b'));
     assert.ok(lines.every((line) => / same | partner |^partner/.test(line)), lines.join('\n'));
+  });
+
+  it('in under 5 seconds for many unnamed elements that lead to the same relationships', () => {
+    const levels = 7, width = 20, last = (levels - 1) * width;
+    const related = (side: string): string => JSON.stringify({ '@graph': [
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+      ...Array.from({ length: 400 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:${side}:u${i}`, verifiedUsing: [`urn:${side}:0`] })),
+      ...Array.from({ length: levels * width }, (_, at) => ({ type: 'Relationship', spdxId: `urn:${side}:${at}`, relationshipType: 'other', from: 'urn:p', to: at < last ? Array.from({ length: width }, (_, i) => `urn:${side}:${(Math.floor(at / width) + 1) * width + i}`) : ['urn:p'] })),
+    ] });
+    const kernel = openImage(imageOf(related('b')));
+    openOlder(kernel, imageOf(related('a')));
+    const start = performance.now(), { elements } = kernelDiff(kernel).after;
+    assert.ok(performance.now() - start < 5000);
+    assert.ok([...elements.values()].every(({ kind }) => kind === 'same'));
   });
 
   it('for package URLs that differ in the case of a letter outside ASCII', () => {

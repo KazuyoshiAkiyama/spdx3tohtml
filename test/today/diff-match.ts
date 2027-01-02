@@ -11,7 +11,7 @@ export const NOT_COMPARED = new Set(['spdxId', '@id', 'creationInfo']);
 // Blank nodes and relationships can name each other, so without a limit a text has no end.
 export const MAX_NESTING = 6;
 // The hash of a longer object stands for it, or the texts of a small document fill the memory.
-const MAX_OBJECT = 4096;
+const MAX_OBJECT = 256;
 
 export interface ComparedDocument extends NodeLookup {
   doc: SpdxDocument;

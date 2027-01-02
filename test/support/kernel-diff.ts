@@ -66,7 +66,7 @@ function linesOf(diff: () => DocumentDiff): string[] {
 }
 
 const todayLines = (before: string, after: string, statements?: readonly VexStatement[]): string[] => linesOf(() => diffDocuments(parseDocument(asRead(before)), parseDocument(asRead(after)), statements ?? NO_VEX));
-const imageOf = (text: string): Uint8Array => encode([new TextEncoder().encode(text)]).image;
+export const imageOf = (text: string): Uint8Array => encode([new TextEncoder().encode(text)]).image;
 
 export function compareDiffs(name: string, before: string, after: string, statements?: readonly VexStatement[]): readonly string[] {
   const kernel = openImage(imageOf(after));

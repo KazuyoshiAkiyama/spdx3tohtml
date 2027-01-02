@@ -28,7 +28,7 @@ pub const NOT_COMPARED: [&str; 3] = ["spdxId", "@id", "creationInfo"];
 /// Blank nodes and relationships can name each other, so without a limit a text has no end.
 pub const MAX_NESTING: usize = 6;
 /// The bytes of an object in a text. The hash of a longer one stands for it, or the texts of a small document fill the memory.
-const MAX_OBJECT: usize = 1 << 12;
+const MAX_OBJECT: usize = 1 << 8;
 
 /// The work of a step, about in bytes of text.
 const STEP: usize = 1 << 21;
@@ -411,8 +411,14 @@ pub struct Side {
     is_matched: bool,
     /// The elements without a partner that the text of `known_whole` names. None while no such text is made.
     named: RefCell<Option<Vec<u32>>>,
-    /// The hashes of the long contents of nodes, by the levels that they can nest. They hold until an element gets a partner.
-    contents: RefCell<HashMap<(u32, usize), u128, Seeded>>,
+    contents: RefCell<Contents>,
+}
+
+/// The hashes of the long contents of nodes, by the levels that they can nest. They hold until an element that they name gets a partner.
+#[derive(Default)]
+struct Contents {
+    hashes: HashMap<(u32, usize), u128, Seeded>,
+    named: HashSet<u32, Seeded>,
 }
 
 /// The hash of an element that looks like others, and the elements that its text names. It holds until one of these gets a partner.
@@ -598,6 +604,7 @@ impl Side {
 
     /// Appends what stands for an element in the text of another one. False if its content does, because it has no partner and no name.
     fn write_element(&self, out: &mut String, id: Text, node: u32) -> bool {
+        self.contents.borrow_mut().named.insert(node);
         let is_unpaired = self.is_unpaired[node as usize];
         if is_unpaired && !self.is_matched {
             if let Some(named) = &mut *self.named.borrow_mut() {
@@ -649,7 +656,7 @@ impl Side {
             return out.push_str("\"_:\"");
         }
         let key = (node, place.levels);
-        let known = self.contents.borrow().get(&key).copied();
+        let known = self.contents.borrow().hashes.get(&key).copied();
         if let Some(hash) = known {
             return write_hash(out, hash);
         }
@@ -677,7 +684,7 @@ impl Side {
             self.write_object(out, object, inner);
         }
         if let Some(hash) = self.shorten(out, start) {
-            self.contents.borrow_mut().insert(key, hash);
+            self.contents.borrow_mut().hashes.insert(key, hash);
         }
     }
 
@@ -944,7 +951,14 @@ impl Matching {
         for (side, node) in [(&mut self.old, was), (&mut self.now, is)] {
             let was_unpaired = std::mem::take(&mut side.is_unpaired[node as usize]);
             side.unpaired -= was_unpaired as usize;
-            side.contents.take();
+            let id = side.source.tabs.node(node).id();
+            let first = id.and_then(|id| id.nodes().next());
+            if first.is_some_and(|first| {
+                let named = &side.contents.get_mut().named;
+                named.contains(&u32::from(first.at()))
+            }) {
+                side.contents.take();
+            }
         }
         let old_id = self.old.source.tabs.node(was).id();
         let new_id = self.now.source.tabs.node(is).id();
