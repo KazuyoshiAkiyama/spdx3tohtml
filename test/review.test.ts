@@ -319,6 +319,23 @@ describe('interface text', () => {
     for (const key of keys) assert.deepEqual(values(text('ja', key)), values(text('en', key)), key);
   });
 
+  it('puts each value of a sentence in its place', () => {
+    const sentences: [CopyKey, Record<string, string | number>, RegExp, RegExp][] = [
+      ['clipCopied', { elements: 3, relationships: 2 }, /3 elements.*2 relationships/, /要素 3 件.*関係 2 件/],
+      ['clipPasted', { elements: 3, relationships: 2 }, /3 elements.*2 relationships/, /要素 3 件.*関係 2 件/],
+      ['connected', { type: 'T', from: 'A', to: 'B' }, /T: A → B/, /A → B/],
+      ['deletedCascade', { removed: 3, changed: 2 }, /deleted 3 .*changed 2/, /3 件も?削除.*2 件を変更/],
+      ['cascadeAsk', { count: 3, name: 'N' }, /^3 .*only N,/, /3 件.*N だけ/],
+      ['rootAsk', { name: 'N', count: 3 }, /left N .*the 3 elements/, /N のルート要素.*要素 3 件/],
+      ['rooted', { name: 'N', count: 3 }, /of N to 3 elements/, /N の rootElement に 3 件/],
+      ['cardsUnused', { recipes: 3, sources: 2 }, /3 recipes.*2 unused sources/, /レシピ 3 件.*ソース 2 件/],
+    ];
+    for (const [key, values, en, ja] of sentences) {
+      assert.match(text('en', key, values), en, key);
+      assert.match(text('ja', key, values), ja, key);
+    }
+  });
+
   it('inserts a value that holds replacement patterns as plain text', () => {
     assert.ok(text('en', 'emptyFilter', { filter: 'a$&b$$c' }).includes('a$&b$$c'));
   });
