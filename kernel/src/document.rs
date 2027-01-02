@@ -3,6 +3,7 @@
 use crate::argument::Argument;
 use crate::columns::TABS;
 use crate::edits::change_of;
+use crate::rings::{self, Walk};
 use crate::state::{State, with};
 use crate::tabs::{Property, Tabs};
 use spdx3_rs::{
@@ -138,6 +139,7 @@ extern "C" fn end_reading() -> u32 {
                 ];
                 state.answer([noticed], []);
                 state.read = document;
+                state.ring_walk = Walk::default();
                 0
             }
             Err(error) => {
@@ -145,6 +147,22 @@ extern "C" fn end_reading() -> u32 {
                 1
             }
         }
+    })
+}
+
+/// Looks for a ring in a part of the document that was read. 2 if more is left, and 1 if there is a ring, and the answer is what to tell the user.
+#[unsafe(no_mangle)]
+extern "C" fn find_ring() -> u32 {
+    with(|state| {
+        let Some(ring) = state.ring_walk.step(&state.read) else {
+            return 2;
+        };
+        if ring.is_empty() {
+            return 0;
+        }
+        let refusal = rings::refusal(&state.read, &ring);
+        state.answer([], refusal);
+        1
     })
 }
 

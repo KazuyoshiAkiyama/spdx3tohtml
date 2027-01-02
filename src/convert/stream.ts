@@ -79,10 +79,9 @@ export async function read(source: ChunkSource, instance: WebAssembly.Instance):
   return { reading, problems: report! };
 }
 
-// A page whose adapter loads the document opens one with a ring too.
 async function readForPage(source: ChunkSource, instance: WebAssembly.Instance): ReturnType<typeof read> {
   const found = await read(source, instance);
-  found.reading.refuseRing();
+  for await (const _ of paced(found.reading.refuseRing()));
   return found;
 }
 

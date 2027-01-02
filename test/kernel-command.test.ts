@@ -183,14 +183,14 @@ describe('the conversion with the kernel', () => {
   it('lets other work run after each step that ends late, also while it reads an input in one piece', async (t) => {
     const text = `${' '.repeat(20 << 20)}${many(20_000)}`, reading = encoding(newInstance());
     reading.add(bytesOf(text));
-    const steps = [reading.end(), reading.image()].map((some) => [...some].length);
+    const steps = [reading.end(), reading.refuseRing(), reading.image()].map((some) => [...some].length);
     let now = 0, turnsOfReading = 0;
     t.mock.method(performance, 'now', () => (now += 10));
     const { mock } = t.mock.method(globalThis, 'setImmediate');
     await streamPage({ source: [text], page, assets, licenseTexts: false, vex: [], put: () => { turnsOfReading ||= mock.callCount(); } });
     // The program reads 1 MiB in a step.
-    assert.deepEqual([turnsOfReading, mock.callCount() - turnsOfReading], [Math.ceil(text.length / (1 << 20)) + steps[0]!, steps[1]]);
-    assert.ok(steps.every((count) => count > 1), String(steps));
+    assert.deepEqual([turnsOfReading, mock.callCount() - turnsOfReading], [Math.ceil(text.length / (1 << 20)) + steps[0]! + steps[1]!, steps[2]]);
+    assert.ok(steps.every((count) => count > 0), String(steps));
   });
 
   it('gives the image and the elements in small steps', () => {

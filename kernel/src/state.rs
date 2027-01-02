@@ -5,6 +5,7 @@ use crate::cells::Given;
 use crate::columns::Reads;
 use crate::difference::{Comparing, Difference};
 use crate::drawing::Graphs;
+use crate::rings::Walk;
 use crate::tabs::{Tabs, VULNERABILITIES};
 use crate::view::{Older, Properties, View};
 use spdx3_rs::{
@@ -82,6 +83,8 @@ pub struct State {
     pub finishing: Option<FinishSteps>,
     /// The document of `reader`, which is not shown.
     pub read: Document,
+    /// The search for a ring in `read`.
+    pub ring_walk: Walk,
     /// The elements of `read` that were asked for and not given yet.
     pub wanted: std::vec::IntoIter<NodeId>,
     /// The properties that they are given with.
