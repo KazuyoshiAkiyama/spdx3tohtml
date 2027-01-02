@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { text } from '../src/app/i18n.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { open } from './support/table-page.ts';
 import { loadValidator } from './support/validation.ts';
@@ -22,17 +23,18 @@ it('a graph that fails to update and then fails to close is replaced by a new on
       });
     },
   });
+  const failed = text('en', 'graphFailed');
   const counts = (): string => find('[data-role="counts"]').textContent ?? '';
-  assert.doesNotMatch(counts(), /The graph cannot be drawn/);
+  assert.ok(!counts().includes(failed));
 
   lost = true;
   search('firmware');
-  assert.match(counts(), /The graph cannot be drawn/);
+  assert.ok(counts().includes(failed));
   click('button[data-role="table-view"]');
   fire(row('firmware'), 'click');
   assert.equal(inspected(), 'firmware');
 
   click('button[data-role="graph-view"]');
   assert.equal(attached, 2);
-  assert.doesNotMatch(counts(), /The graph cannot be drawn/);
+  assert.ok(!counts().includes(failed));
 });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
+import { text } from '../src/app/i18n.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from './support/mount.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -104,8 +105,8 @@ describe('the package tree', () => {
     page.toggle('ssl');
     assert.deepEqual(page.tree(), ['image', '>app', '>>ssl', '>>>app', '>>>tests', '>ssl', 'Packages not in the tree 1']);
     assert.equal(page.row('app', 1).getAttribute('aria-expanded'), null);
-    assert.match(page.row('app', 1).textContent!, /cycle back to app above/);
-    assert.match(page.row('tests').textContent!, /through ssl-ptest/);
+    assert.ok(page.row('app', 1).textContent!.includes(text('en', 'cardBack', { name: 'app' })));
+    assert.ok(page.row('tests').textContent!.includes(text('en', 'cardVia', { name: 'ssl-ptest' })));
     page.toggle('app');
     assert.deepEqual(page.tree(), ['image', '>app', '>ssl', 'Packages not in the tree 1']);
   });
@@ -113,7 +114,7 @@ describe('the package tree', () => {
   it('lists the packages that no root leads to, and the package that contains one', () => {
     const page = open(documentOf([packaged('a'), packaged('b'), packaged('inner'), joins('a', 'dependsOn', 'b'), joins('b', 'contains', 'inner')], 'a'));
     page.choose('Packages not in the tree 1');
-    assert.match(page.row('inner').textContent!, /inside b/);
+    assert.ok(page.row('inner').textContent!.includes(text('en', 'cardInside', { name: 'b' })));
   });
 
   it('gives 100 cards at a time, and says how many remain', () => {
@@ -139,14 +140,14 @@ describe('the package tree', () => {
 
   it('counts the recipes and the sources that are on no card, and leads to their table', () => {
     const page = open();
-    assert.match(page.find('[data-role="cards-unused"]').textContent!, /1 recipes that install nothing, 0 unused sources/);
+    assert.ok(page.find('[data-role="cards-unused"]').textContent!.includes(text('en', 'cardsUnused', { recipes: 1, sources: 0 })));
     page.click('button[data-role="cards-to-table"]');
     assert.equal(page.shown(), 'table');
     assert.ok(page.root.querySelector('[data-role="tab"][data-tab="packages"][aria-selected="true"]'));
   });
 
   it('says that a document has no packages', () => {
-    assert.equal(open(documentOf([])).find('[data-role="cards-empty"]').textContent, 'This document has no packages');
+    assert.equal(open(documentOf([])).find('[data-role="cards-empty"]').textContent, text('en', 'cardsNone'));
   });
 
   it('has no place on a page with one view', () => {
@@ -163,19 +164,21 @@ describe('the package tree', () => {
   });
 
   it('is in Japanese too', () => {
+    const headings = (lang: 'en' | 'ja'): string[] => ([['sectionNeeds', 2], ['sectionNeededBy', 2], ['sectionInstalled', 3], ['sectionBuild', 1], ['sectionOtherSources', 1]] as const).map(([key, count]) => `${text(lang, key)} ${count}`);
+    assert.ok(headings('ja').every((heading) => !headings('en').includes(heading)));
     const page = open(SAMPLE, '#page=packages', { lang: 'ja' });
     page.choose('ssl');
-    assert.equal(page.find('[data-role="packages-view"]').getAttribute('aria-label'), 'パッケージツリー');
-    assert.deepEqual(Object.keys(page.details()), ['依存先 2', '依存元 2', 'インストール 3', 'ビルド 1', 'ソース: その他 1']);
+    assert.equal(page.find('[data-role="packages-view"]').getAttribute('aria-label'), text('ja', 'packagesView'));
+    assert.deepEqual(Object.keys(page.details()), headings('ja'));
     page.click('button[data-lang="en"]');
-    assert.deepEqual([Object.keys(page.details()), page.tree().at(-1)], [['Depends on 2', 'Needed by 2', 'Installed 3', 'Build 1', 'Sources: other 1'], 'Packages not in the tree 1']);
+    assert.deepEqual([Object.keys(page.details()), page.tree().at(-1)], [headings('en'), 'Packages not in the tree 1']);
   });
 });
 
 describe('the details of a card', () => {
   it('have the sections that are not empty', () => {
     const page = open();
-    assert.match(page.find('[data-role="card-none"]').textContent!, /^Choose a card/);
+    assert.equal(page.find('[data-role="card-none"]').textContent, text('en', 'cardChoose'));
     page.choose('ssl');
     assert.deepEqual(page.details(), { 'Depends on 2': ['app', 'tests'], 'Needed by 2': ['app', 'image'], 'Installed 3': ['libssl3', 'ssl 3.5', 'ssl-ptest'], 'Build 1': ['ssl:do'], 'Sources: other 1': ['ssl.tar'] });
   });
@@ -279,7 +282,7 @@ describe('the details of a card', () => {
       const field = search(' BIN/app ');
       assert.deepEqual([files('app'), field.isConnected], [['usr/bin/App'], true]);
       search('nothing');
-      assert.match(listAt('app').textContent!, /No file matches the search$/);
+      assert.ok(listAt('app').textContent!.endsWith(text('en', 'filesNoMatch')));
     });
 
     it('have the order of the numbers in their names', () => {
@@ -521,7 +524,7 @@ describe('the search in the package tree', () => {
     assert.deepEqual(page.tree(), ['image', '>app', '>ssl', 'Packages not in the tree 1']);
     assert.deepEqual([page.chosen(), page.focused()], [['ssl'], 'ssl']);
     page.search('nowhere');
-    assert.equal(page.find('[data-role="cards-empty"]').textContent, 'No card matches the search');
+    assert.equal(page.find('[data-role="cards-empty"]').textContent, text('en', 'cardsNoMatch'));
   });
 });
 
@@ -566,7 +569,7 @@ describe('the address of the package tree', () => {
   });
 
   it('says that an element is on no card', () => {
-    assert.equal(open(SAMPLE, '#page=packages&el=urn%3Aidle').find('[data-role="card-none"]').textContent, 'idle is on no card');
+    assert.equal(open(SAMPLE, '#page=packages&el=urn%3Aidle').find('[data-role="card-none"]').textContent, text('en', 'cardAbsent', { name: 'idle' }));
   });
 });
 
@@ -887,7 +890,7 @@ describe('the colors of the vulnerabilities', () => {
 
   it('say how many vulnerabilities are on no card, and lead to their table', () => {
     const page = open(documentOf([...GRAPH, flaw('CVE-1'), says('Affected', 'CVE-1', 'affects', 'idle'), flaw('CVE-2')], 'image'));
-    assert.equal(page.find('[data-role="impacts-outside"]').textContent, 'Vulnerabilities on no card: 2');
+    assert.equal(page.find('[data-role="impacts-outside"]').textContent, text('en', 'impactOutside', { count: 2 }));
     assert.equal(page.find('.impact-field').hidden, true);
     page.click('button[data-role="impacts-to-table"]');
     assert.equal(page.shown(), 'table');
@@ -932,11 +935,11 @@ describe('the package tree after an edit', () => {
       const page = open(documentOf(graph, 'r'), '#page=packages', { parts: { ...pageParts(), edit: false } });
       page.toggle('a');
       assert.deepEqual(page.tree(), ['r', '>a', '>>urn:pkg/zlib']);
-      assert.match(notes(page.row('urn:pkg/zlib')), /not in this document/);
-      assert.doesNotMatch(notes(page.row('a')), /not in this document/);
+      assert.ok(notes(page.row('urn:pkg/zlib')).includes(text('en', 'cardExternal')));
+      assert.ok(!notes(page.row('a')).includes(text('en', 'cardExternal')));
       page.choose('urn:pkg/zlib');
       assert.deepEqual([page.chosen(), page.details()], [['urn:pkg/zlib'], { 'Needed by 1': ['a'] }]);
-      assert.match(page.find('[data-role="card-external"]').textContent!, /no element with it/);
+      assert.ok(page.find('[data-role="card-external"]').textContent!.includes(text('en', 'cardExternalHint')));
       assert.equal(page.root.querySelector('[data-role="card-create"]'), null);
       page.choose('a');
       assert.equal(page.root.querySelector('[data-role="card-external"]'), null);
