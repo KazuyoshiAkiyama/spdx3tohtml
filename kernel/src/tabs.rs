@@ -666,7 +666,17 @@ pub fn items_of(value: Option<Value<'_>>) -> std::vec::IntoIter<Value<'_>> {
 /// The items without repeats, in the order of their first places.
 pub fn distinct<T: Copy + Eq + Hash>(items: impl Iterator<Item = T>) -> Vec<T> {
     let mut found: Vec<T> = items.collect();
-    if found.len() > 1 {
+    // To compare a few items takes less time than to hash them.
+    if found.len() < 16 {
+        let mut kept = 0;
+        for at in 0..found.len() {
+            if !found[..kept].contains(&found[at]) {
+                found[kept] = found[at];
+                kept += 1;
+            }
+        }
+        found.truncate(kept);
+    } else {
         let mut seen: HashSet<T, Seeded> = HashSet::default();
         found.retain(|&item| seen.insert(item));
     }

@@ -1,6 +1,7 @@
 //! The tree of the cards of packages.
 
-use crate::links::{Links, outside_scope};
+use crate::dependency::outside_scope;
+use crate::links::Links;
 use crate::pairs::{NONE, Pairs, joined_to, walk};
 use crate::tabs::{Fact, Tabs, nodes_of};
 use std::cell::Cell;
@@ -26,7 +27,7 @@ pub struct Tree {
     /// The card above each one on the shortest way from a root, the card itself for a root, or NONE outside the tree. A way that leaves the product is there if no other one is.
     pub above: Vec<u32>,
     /// Those of `children` that only a root contains.
-    contents: Pairs,
+    pub contents: Pairs,
 }
 
 /// Those that no other one leads to, and the first one of each cycle that no other one leads to. The cards are in their order.
@@ -148,60 +149,6 @@ impl Roots<'_> {
 }
 
 impl Tree {
-    /// By place, those that it needs or contains: first those in the product, and then those outside it.
-    ///
-    /// The places are the cards and the nodes, and then all of them again. In its second place a package is reached through one of its files, which does not lead to what its other files need.
-    pub fn places_below(&self, tabs: &Tabs, links: &Links, card_of: &[u32]) -> [Vec<Vec<u32>>; 2] {
-        let cards = self.above.len();
-        let again = (cards + card_of.len()) as u32;
-        let has_card = |node: u32| card_of[node as usize] != NONE;
-        let place = |node: u32| match card_of[node as usize] {
-            NONE => cards as u32 + node,
-            card => card,
-        };
-        let places = |&(from, to): &(u32, u32)| (place(from), place(to));
-        let whole = links.whole.iter();
-        let whole = whole.filter(|&&(from, to, _)| has_card(from) && has_card(to));
-        let mut steps = [Pairs::new(), Pairs::new()];
-        let mut of_owners = Pairs::new();
-        for &(from, to, relationship) in whole.chain(&links.in_files) {
-            // Those of a file are the needs of its packages.
-            let mut needing = joined_to(&links.owners, from);
-            if needing.is_empty() {
-                needing.push(from);
-            }
-            let is_outside = |&it: &u32| outside_scope(tabs, &(it, to, relationship)).is_some();
-            let (outside, inside): (Vec<u32>, Vec<u32>) = needing.into_iter().partition(is_outside);
-            steps[usize::from(!outside.is_empty())].push(places(&(from, to)));
-            if !outside.is_empty() {
-                of_owners.extend(inside.into_iter().map(|owner| places(&(owner, to))));
-            }
-        }
-        let holders = links.holders.iter();
-        steps[0].extend(holders.map(|&(inner, holder)| (place(holder), place(inner))));
-        steps[0].extend(&self.contents);
-        if !links.files.is_empty() {
-            for steps in &mut steps {
-                let twice = Pairs::from_iter(steps.iter().map(|&(from, to)| (again + from, to)));
-                steps.extend(twice);
-            }
-            steps[0].extend(links.files.iter().map(places));
-            let owners = links.owners.iter().map(places);
-            steps[0].extend(owners.map(|(file, owner)| (file, again + owner)));
-        }
-        steps[0].extend(of_owners);
-        steps.map(|mut steps| {
-            steps.retain(|&(from, to)| from != to);
-            steps.sort_unstable();
-            steps.dedup();
-            let mut down = vec![Vec::new(); 2 * again as usize];
-            for (place, below) in steps {
-                down[place as usize].push(below);
-            }
-            down
-        })
-    }
-
     /// `roots` are packages.
     pub fn new(
         tabs: &Tabs,

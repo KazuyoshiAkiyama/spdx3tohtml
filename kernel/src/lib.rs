@@ -4,12 +4,14 @@
 mod argument;
 mod card_questions;
 mod card_tree;
+mod card_ways;
 mod cards;
 mod cell_making;
 mod cells;
 mod collate;
 mod columns;
 mod contents;
+mod dependency;
 mod depth;
 mod details;
 mod difference;

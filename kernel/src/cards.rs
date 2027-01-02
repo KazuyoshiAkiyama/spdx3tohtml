@@ -1,13 +1,16 @@
 //! The cards of packages: the packages that one maker produced are one card, with the makers and their sources.
 
 use crate::card_tree::{Card, Tree};
+use crate::card_ways::Ways;
 use crate::cells::string;
 use crate::collate::{Item, Weights, in_ascii, ranks};
-use crate::links::{Links, Need, has_purpose, is_build_or_recipe};
+use crate::dependency::{has_purpose, is_build_or_recipe};
+use crate::links::Links;
 use crate::pairs::{NONE, Pairs, joined_to, seconds};
 use crate::seeded::Seeded;
 use crate::tabs::{CardNeeds, Property, Tabs, distinct};
 use std::borrow::Cow;
+use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap};
 
 /// What a package is to the cards.
@@ -46,10 +49,9 @@ pub struct Cards {
     /// Node -> the card whose dependencies it has, or NONE.
     pub card_of: Vec<u32>,
     pub tree: Tree,
-    pub holders: Pairs,
-    pub needs: Vec<Need>,
-    /// `Tree::places_below`. The tree has only what the roots contain.
-    pub down: [Vec<Vec<u32>>; 2],
+    pub links: Links,
+    /// Made for the first question about them, which a document without vulnerabilities does not lead to.
+    ways: OnceCell<Ways>,
     pub idle_recipes: usize,
     pub unused_sources: usize,
 }
@@ -652,15 +654,20 @@ impl Cards {
         };
         let tree = Tree::new(tabs, &links, &roots, makers, &cards, &card_of);
         Ok(Cards {
-            down: tree.places_below(tabs, &links, &card_of),
             tree,
-            holders: links.holders,
-            needs: links.needs,
+            links,
+            ways: OnceCell::new(),
             idle_recipes: unused(Role::Idle),
             unused_sources: unused(Role::Source),
             cards,
             members,
             card_of,
         })
+    }
+
+    pub fn ways(&self, tabs: &Tabs) -> &Ways {
+        let cards = self.cards.len() as u32;
+        self.ways
+            .get_or_init(|| Ways::new(tabs, &self.links, &self.tree.contents, &self.card_of, cards))
     }
 }

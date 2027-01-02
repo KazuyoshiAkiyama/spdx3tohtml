@@ -4,7 +4,7 @@ use crate::argument::words_of;
 use crate::card_questions::files_of_package;
 use crate::cards::{Cards, ranked};
 use crate::collate::weights_of;
-use crate::links::OUTSIDE;
+use crate::dependency::OUTSIDE;
 use crate::pairs::joined_to;
 use crate::state::with;
 use crate::tabs::{Tabs, join};
@@ -116,19 +116,19 @@ extern "C" fn cards_with() {
 /// The input is cards, and the answer has them and all that lead to them.
 #[unsafe(no_mangle)]
 extern "C" fn cards_above() {
-    answer_input(|cards, _, input| cards.cards_above(input))
+    answer_input(|cards, tabs, input| cards.ways(tabs).cards_above(input))
 }
 
 /// The input is cards to look for. The answer has those that the card leads to, the nearest first, without itself.
 #[unsafe(no_mangle)]
 extern "C" fn cards_below(card: u32) {
-    answer_input(|cards, _, input| cards.cards_below(card, input))
+    answer_input(|cards, tabs, input| cards.ways(tabs).cards_below(card, input))
 }
 
 /// The input is `count` cards, and then flaws: a card, a group, and a severity, of which 0 is the worst. The answer is for each of the first cards the `ImpactBelow` of the flaws below it whose group it does not have itself, or null.
 #[unsafe(no_mangle)]
 extern "C" fn impacts_below(count: usize) {
-    answer_input(|cards, _, input| cards.impacts_below(count, input))
+    answer_input(|cards, tabs, input| cards.ways(tabs).impacts_below(count, input))
 }
 
 #[unsafe(no_mangle)]

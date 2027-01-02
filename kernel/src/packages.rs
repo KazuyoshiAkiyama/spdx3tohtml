@@ -1,8 +1,8 @@
 //! What a package contains and which packages a file belongs to, with the rules of test/today/table-index.ts.
 
 use crate::contents::Contents;
+use crate::dependency::dependency_test;
 use crate::ids::referrers;
-use crate::links::dependency_test;
 use crate::pairs::seconds;
 use crate::tabs::nodes_of;
 use crate::tabs::*;

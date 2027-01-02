@@ -1,50 +1,13 @@
 //! What relationships join packages, Builds, recipes and sources.
 
 use crate::cells::string;
+use crate::dependency::{IsNeed, Need, dependency_test, has_purpose};
 use crate::ids::individual;
 use crate::pairs::{Pairs, joined_to, seconds, walk};
 use crate::seeded::Seeded;
 use crate::tabs::{End, Property, Tabs, distinct, nodes_of};
-use spdx3_rs::TextId;
+use spdx3_rs::{LinkKey, Node, TextId};
 use std::collections::{BTreeSet, HashMap};
-
-/// The types of the relationships by which an element depends on another one, whatever the two are.
-const DEPENDENCIES: [&str; 9] = [
-    "dependsOn",
-    "DEPENDS_ON",
-    "hasPrerequisite",
-    "hasStaticLink",
-    "hasDynamicLink",
-    "hasOptionalDependency",
-    "hasProvidedDependency",
-    "hasOptionalComponent",
-    "trainedOn",
-];
-
-/// Whether `from` depends on `to`.
-pub type IsNeed = fn(&Tabs, u32, End) -> bool;
-
-/// The test for the ends of a relationship type, or None if the type is no dependency.
-pub fn dependency_test(kind: &str) -> Option<IsNeed> {
-    fn is(tabs: &Tabs, end: End, classes: &[&str]) -> bool {
-        matches!(end, End::Node(node) if classes.iter().any(|class| tabs.kind(node).is(class)))
-    }
-    const DATASET: &str = "dataset_DatasetPackage";
-    match kind {
-        // What a Build takes in is a source. What a dataset was made from is a dependency.
-        "hasInput" => {
-            Some(|tabs, from, to| is(tabs, End::Node(from), &[DATASET]) && is(tabs, to, &[DATASET]))
-        }
-        // The type also names logs and temporary files.
-        "hasDataFile" => Some(|tabs, _, to| is(tabs, to, &["ai_AIPackage", DATASET])),
-        // A tool can also be no package.
-        "usesTool" => Some(|tabs, _, to| is(tabs, to, &["software_Package"])),
-        _ => DEPENDENCIES.contains(&kind).then_some(|_, _, _| true),
-    }
-}
-
-/// A package, one that it needs, and the relationship that says so.
-pub type Need = (u32, u32, u32);
 
 /// How many needs the links of files can give.
 /// shortcut: with more, the tree lacks edges, and a source or a recipe that only files need has no card of its own. Raise it if a real document has files that thousands of packages share.
@@ -58,6 +21,70 @@ struct Files {
     generated: Vec<Need>,
     /// An element that is no package, and what contains it.
     holders: Pairs,
+}
+
+/// What a relationship joins: each of its nodes and of the ids without one once.
+struct Ends {
+    from: Vec<u32>,
+    to: Vec<End>,
+}
+
+impl Ends {
+    fn of(relationship: Node) -> Ends {
+        let (mut from, mut to) = (Vec::new(), Vec::new());
+        for link in relationship.links() {
+            match link.key {
+                LinkKey::From => from.push(End::from(link.to)),
+                LinkKey::To => to.push(End::from(link.to)),
+                _ => {}
+            }
+        }
+        Ends {
+            from: distinct(nodes_of(from)),
+            to: distinct(to.into_iter()),
+        }
+    }
+
+    /// Without the pair of a node with itself.
+    fn pairs(&self) -> impl Iterator<Item = (u32, u32)> {
+        let to = || nodes_of(self.to.iter().copied());
+        let pairs = self
+            .from
+            .iter()
+            .flat_map(move |&from| to().map(move |to| (from, to)));
+        pairs.filter(|(from, to)| from != to)
+    }
+}
+
+/// The ids without an element that something depends on, in the order in which they came.
+#[derive(Default)]
+struct External {
+    ids: Vec<TextId>,
+    places: HashMap<TextId, u32, Seeded>,
+}
+
+impl External {
+    /// What needs something, and what it needs, as in `Links::needs`.
+    fn pairs(&mut self, tabs: &Tabs, ends: &Ends, is_need: IsNeed) -> Pairs {
+        let inside = ends.pairs();
+        let mut pairs =
+            Pairs::from_iter(inside.filter(|&(from, to)| is_need(tabs, from, End::Node(to))));
+        for &end in &ends.to {
+            let End::Unknown(id) = end else { continue };
+            let name = string(tabs, id);
+            if name.is_empty() || individual(&name).is_some() {
+                continue;
+            }
+            for &from in ends.from.iter().filter(|&&it| is_need(tabs, it, end)) {
+                let place = *self.places.entry(id).or_insert_with(|| {
+                    self.ids.push(id);
+                    (tabs.node_end() + self.ids.len() - 1) as u32
+                });
+                pairs.push((from, place));
+            }
+        }
+        pairs
+    }
 }
 
 /// What relationships join, without the pairs of a node with itself. A node is the first one with its id.
@@ -97,95 +124,57 @@ pub struct Links {
 
 impl Links {
     pub fn new(tabs: &Tabs, is_package: &[bool]) -> Links {
-        type Test<'a> = &'a dyn Fn(u32) -> bool;
-        let any: Test = &|_| true;
-        let build: Test = &|node| tabs.kind(node).is("build_Build");
+        let is_build = Vec::from_iter(tabs.kinds().iter().map(|kind| kind.is("build_Build")));
+        let build = |node: u32| tabs.has_node(node) && is_build[tabs.kind_at(node) as usize];
         // Whatever is not in the document counts as a package.
-        let package: Test = &|node| is_package.get(node as usize).is_none_or(|&is| is);
+        let package = |node: u32| is_package.get(node as usize).is_none_or(|&is| is);
+        let has_needs = |node: u32| package(node) || build(node);
         let mut links = Links::default();
         let mut files = Files::default();
-        let mut external: HashMap<TextId, u32, Seeded> = HashMap::default();
+        let mut external = External::default();
         for relationship in tabs.nodes_where(|kind| kind.is_relationship) {
             let node = tabs.node(relationship);
             let Some(kind) = tabs.text(node.object(), Property::RelationshipType) else {
                 continue;
             };
-            let ends = node.relationship().expect("its kind says so");
-            // An end can name a node many times.
-            let pairs_of = |is_reversed: bool| {
-                let [from, to] = [
-                    distinct(nodes_of(ends.from().map(Into::into))),
-                    distinct(nodes_of(ends.to().map(Into::into))),
-                ];
-                from.into_iter().flat_map(move |from| {
-                    let to = to.clone().into_iter().filter(move |&to| to != from);
-                    to.map(move |to| if is_reversed { (to, from) } else { (from, to) })
-                })
-            };
             let kind = kind.to_str();
-            let is_generation = kind == "generates";
-            let test: Option<IsNeed> = match is_generation {
-                true => Some(|_, _, _| true),
-                false => dependency_test(&kind),
-            };
-            if let Some(is_need) = test {
-                let mut outside = Pairs::new();
-                let needing = distinct(nodes_of(ends.from().map(Into::into)));
-                for end in distinct(ends.to().map(End::from)) {
-                    let End::Unknown(id) = end else { continue };
-                    let name = string(tabs, id);
-                    if is_generation || name.is_empty() || individual(&name).is_some() {
-                        continue;
-                    }
-                    for &from in needing.iter().filter(|&&it| is_need(tabs, it, end)) {
-                        let next = (tabs.node_end() + external.len()) as u32;
-                        outside.push((from, *external.entry(id).or_insert(next)));
-                    }
-                }
-                let pairs = pairs_of(is_generation)
-                    .filter(|&(from, to)| is_need(tabs, from, End::Node(to)));
-                for (from, to) in pairs.chain(outside) {
+            let ends = Ends::of(node);
+            if let Some(is_need) = dependency_test(&kind) {
+                for (from, to) in external.pairs(tabs, &ends, is_need) {
                     let need = (from, to, relationship);
-                    if [from, to].iter().all(|&end| package(end) || build(end)) {
-                        if !is_generation {
-                            links.whole.push(need);
-                            links.needs.push(need);
-                        }
-                    } else if is_generation && package(to) {
-                        files.generated.push(need);
-                    } else if is_generation && build(to) {
-                        links.in_files.push(need);
+                    if has_needs(from) && has_needs(to) {
+                        links.whole.push(need);
+                        links.needs.push(need);
                     } else {
                         files.links.push(need);
                     }
                 }
             }
-            // What `from` and `to` have to be, and whether the pairs start with `to`.
-            let (pairs, is_from, is_to, is_reversed) = match &*kind {
-                "hasOutput" => (&mut links.outputs, build, any, true),
-                "generates" => (&mut links.recipes, package, package, true),
-                "hasDistributionArtifact" => {
-                    let artifacts = pairs_of(true)
-                        .filter(|&(inner, holder)| !package(inner) && package(holder));
-                    files.holders.extend(artifacts);
-                    (&mut links.artifacts, package, any, false)
+            for (from, to) in ends.pairs() {
+                match &*kind {
+                    "generates" if package(from) && package(to) => links.recipes.push((to, from)),
+                    "generates" if has_needs(from) && has_needs(to) => {}
+                    "generates" if package(from) => files.generated.push((to, from, relationship)),
+                    "generates" if build(from) => links.in_files.push((to, from, relationship)),
+                    "generates" => files.links.push((to, from, relationship)),
+                    "contains" if package(from) && package(to) => links.holders.push((to, from)),
+                    "contains" if !package(to) => files.holders.push((to, from)),
+                    "hasDistributionArtifact" if package(from) => {
+                        links.artifacts.push((from, to));
+                        if !package(to) {
+                            files.holders.push((to, from));
+                        }
+                    }
+                    "hasOutput" if build(from) => links.outputs.push((to, from)),
+                    "hasInput" if build(from) => links.inputs.push((from, to)),
+                    "packagedBy" if package(to) => links.packaged.push((to, from)),
+                    "hasVariant" if package(from) && package(to) => {
+                        links.variants.push((from, to));
+                        links.bases.push((to, from));
+                    }
+                    _ => {}
                 }
-                "hasInput" => (&mut links.inputs, build, any, false),
-                "packagedBy" => (&mut links.packaged, any, package, true),
-                "contains" => {
-                    let inside = pairs_of(true).filter(|&(inner, _)| !package(inner));
-                    files.holders.extend(inside);
-                    (&mut links.holders, package, package, true)
-                }
-                "hasVariant" => {
-                    let others = pairs_of(true).filter(|&(a, b)| package(a) && package(b));
-                    links.bases.extend(others);
-                    (&mut links.variants, package, package, false)
-                }
-                _ => continue,
-            };
-            let found = pairs_of(false).filter(|&(from, to)| is_from(from) && is_to(to));
-            pairs.extend(found.map(|(from, to)| if is_reversed { (to, from) } else { (from, to) }));
+            }
         }
         for pairs in [
             &mut links.outputs,
@@ -200,15 +189,14 @@ impl Links {
             pairs.sort_unstable();
             pairs.dedup();
         }
-        links.add_files(files, package, build);
+        links.add_files(files, &package, &build);
         for pairs in [&mut links.owners, &mut links.files] {
             pairs.sort_unstable();
             pairs.dedup();
         }
         links.needs.sort_unstable();
         links.needs.dedup();
-        links.external = external.keys().copied().collect();
-        links.external.sort_unstable_by_key(|id| external[id]);
+        links.external = external.ids;
         links
     }
 
@@ -344,39 +332,22 @@ impl Links {
     }
 }
 
-/// What is not in the product itself is needed only with one of these scopes.
-pub const OUTSIDE: [&str; 4] = ["build", "development", "test", "design"];
-
-/// The place in `OUTSIDE` of the scope of a need, or None if what is needed is in the product. Without a scope, a tool and what a Build or a recipe needs are for the build. Linked code and the source of a product are in it, whatever the scope says.
-pub fn outside_scope(tabs: &Tabs, &(from, _, relationship): &Need) -> Option<usize> {
-    let object = tabs.node(relationship).object();
-    let kind = tabs.text(object, Property::RelationshipType)?;
-    if ["hasStaticLink", "hasDynamicLink", "generates"].contains(&&*kind.to_str()) {
-        return None;
-    }
-    match tabs.text(object, Property::Scope) {
-        Some(scope) => OUTSIDE.iter().position(|outside| scope == *outside),
-        None => (kind == "usesTool" || is_build_or_recipe(tabs, from)).then_some(0),
-    }
-}
-
-pub fn is_build_or_recipe(tabs: &Tabs, node: u32) -> bool {
-    tabs.kind(node).is("build_Build") || has_purpose(tabs, node, "specification")
-}
-
-pub fn has_purpose(tabs: &Tabs, node: u32, purpose: &str) -> bool {
-    let own = tabs.text(tabs.node(node).object(), Property::Purpose);
-    own.is_some_and(|own| own == purpose)
-}
-
 /// The wanted files and the packages that contain them, also through other files, but not through a package. `holders` have an element and what contains it.
 fn packages_around(
     holders: &Pairs,
     wanted: &BTreeSet<u32>,
     is_package: &dyn Fn(u32) -> bool,
 ) -> Pairs {
-    let mut contents: Pairs = holders
+    let mut above = holders.clone();
+    above.sort_unstable();
+    // The wanted files and what contains them. The rest of the contents, which can be most of the document, is not walked through.
+    let mut in_way = BTreeSet::new();
+    for &file in wanted {
+        walk(file, &mut in_way, &|node| joined_to(&above, node));
+    }
+    let mut contents: Pairs = above
         .iter()
+        .filter(|(inner, _)| in_way.contains(inner))
         .map(|&(inner, holder)| (holder, inner))
         .collect();
     contents.sort_unstable();
