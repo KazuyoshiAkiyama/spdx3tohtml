@@ -23,7 +23,7 @@ The tests run the command and the page on a corpus of SPDX documents. [fixtures/
 | Syft, Ubuntu 24.04 image | 1 | spdx3_viz commit `a651dc51b204` | CC0-1.0 | Fetched |
 | Microsoft sbom-tool, Windows 11 media | 1 | spdx3_viz commit `a651dc51b204` | CC0-1.0 | Fetched |
 | Pitloom, [sentimentdemo](https://github.com/bact/sentimentdemo) | 1 | commit `4a06af6e5359` | CC0-1.0 | Fetched |
-| [Microsoft sbom-tool](https://github.com/microsoft/sbom-tool), its own sample | 1 | commit `b4b88061abbb` | MIT | Fetched |
+| [Microsoft sbom-tool](https://github.com/microsoft/sbom-tool), its own sample | 1 | commit `b4b88061abbb` | CC0-1.0 | Fetched |
 | [Yocto Project](https://downloads.yoctoproject.org/releases/yocto/), core-image-minimal | 2 | releases 5.2 and 6.1.1 | None stated | Fetched |
 | Trivy, cdxgen, spdx-maven-plugin, and Linux kernel documents | 4 | spdx3_viz commit `a651dc51b204` | None stated | Fetched |
 | Xen 4.23-unstable, KernelSbom with [parsers for Xen](https://github.com/harunobukurokawa/sbom-generate-workspace), not by the Xen Project | 1 | commit `eb88427583ae` | None stated | Fetched |

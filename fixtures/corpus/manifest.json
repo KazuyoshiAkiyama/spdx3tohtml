@@ -103,8 +103,8 @@
       "id": "sbom-tool",
       "origin": "Sample of Microsoft sbom-tool, https://github.com/microsoft/sbom-tool",
       "revision": "b4b88061abbb03dbf751b70bce29d60aa14c56ad",
-      "license": "MIT",
-      "licenseBasis": "LICENSE of the repository at this revision",
+      "license": "CC0-1.0",
+      "licenseBasis": "The document states it: dataLicense of its SpdxDocument is an AnyLicenseInfo with the name CC0-1.0. The repository is MIT",
       "samples": [
         {"file":"fixtures/external/sbom-tool/manifest.spdx.json","url":"https://raw.githubusercontent.com/microsoft/sbom-tool/b4b88061abbb03dbf751b70bce29d60aa14c56ad/samples/spdx_3.0/manifest.spdx.json","sha256":"7c8fe955c7b343ce66e6ed87d0c0c0eda8a13e8919dc81cf1f24bbf3d9a6fe52","about":"Written by a preview of the tool, with identifiers that are no IRI","expect":{"exit":0,"schema":25503,"model":0}}
       ]
