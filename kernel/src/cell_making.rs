@@ -136,7 +136,7 @@ impl Cells {
             }
             Reads::FileCount => return Cell::Number(tabs.files(row, seen).len() as u32),
             Reads::DependencyCount => {
-                let needs = tabs.card_needs.get_or_init(|| card_needs(tabs));
+                let needs = card_needs(tabs);
                 return Cell::Number(needs.counts[row as usize]);
             }
             Reads::Given | Reads::Product | Reads::Change => {

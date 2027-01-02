@@ -467,8 +467,9 @@ describe('the tree', () => {
     const chain = (type: string) => ids.slice(1).map((id, at) => joins(ids[at]!, type, id)), own = ids.map((id, at) => joins(id, 'contains', parts[at]!));
     const graphs = [[chain('dependsOn')], [chain('dependsOn'), own], [build('b'), joins('b', 'hasOutput', ...ids), joins('b', 'hasInput', ...parts)]];
     for (const [at, graph] of graphs.entries()) {
-      const { kernel } = opened(root(...ids), installs(...ids, ...parts), ...graph), start = performance.now();
+      const { kernel, node } = opened(root(...ids), installs(...ids, ...parts), ...graph), start = performance.now();
       cardFacts(kernel);
+      assert.equal(tableView(kernel, { tab: 'packages', scope: node('d0') }).count(), [10_000, 20_000, 10_001][at]);
       // 0.1 s, and 5 to 25 s with a walk from each root.
       assert.ok(performance.now() - start < 2000, `graph ${at}`);
     }

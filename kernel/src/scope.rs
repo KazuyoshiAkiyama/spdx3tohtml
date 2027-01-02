@@ -3,6 +3,7 @@
 use crate::cards::{card_needs, card_or_node};
 use crate::ids::referrers;
 use crate::packages::Seen;
+use crate::pairs::seconds;
 use crate::tabs::{CardNeeds, End, Property, Tabs, nodes_of};
 use spdx3_rs::LinkKey;
 use std::collections::BTreeSet;
@@ -15,14 +16,17 @@ impl Tabs {
             card_of,
             steps,
             files,
+            made,
+            products,
             ..
-        } = self.card_needs.get_or_init(|| card_needs(self));
+        } = card_needs(self);
         let place = |node: u32| card_or_node(card_of, node);
         is_member[scope as usize] = true;
         let mut seen = BTreeSet::from([place(scope)]);
         let mut open = vec![place(scope)];
         // Each relationship, and a package at its end of `LinkKey::From`, or with true at the other one.
         let mut causes = BTreeSet::new();
+        let mut used = BTreeSet::new();
         while let Some(at) = open.pop() {
             // A file without a card can need something too.
             let alone = at.checked_sub(card_of.len() as u32).into_iter();
@@ -40,8 +44,16 @@ impl Tabs {
                 );
                 to
             });
+            let mut needed = Vec::from_iter(own.chain(needed));
+            let start = made.partition_point(|made| made.0 < at);
+            for &(_, root, build) in made[start..].iter().take_while(|made| made.0 == at) {
+                is_member[root as usize] = true;
+                if used.insert(build) {
+                    needed.extend(seconds(products, build));
+                }
+            }
             // The graph shows what is not in the document beside the relationship.
-            for to in Vec::from_iter(own.chain(needed).filter(|&to| self.has_node(to))) {
+            for to in needed.into_iter().filter(|&to| self.has_node(to)) {
                 is_member[to as usize] = true;
                 if seen.insert(place(to)) {
                     open.push(place(to));

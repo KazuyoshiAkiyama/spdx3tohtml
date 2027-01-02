@@ -111,9 +111,13 @@ pub struct CardNeeds {
     pub steps: Vec<(u32, CardStep)>,
     /// As `Links::files`.
     pub files: Pairs,
+    /// The place of a root, the root, and a Build that made it from products.
+    pub made: Vec<(u32, u32, u32)>,
+    /// Each Build with the products among its inputs. Many roots can come from one Build.
+    pub products: Pairs,
 }
 
-/// A package, and one that it needs, with the relationship that says so, or one that it contains or that its Build takes in, with None.
+/// A package, and one that it needs, with the relationship that says so, or one that it contains, with None.
 pub type CardStep = (u32, u32, Option<u32>);
 
 /// What a reference names: a node, or an id that no node has.

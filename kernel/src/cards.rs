@@ -510,17 +510,28 @@ impl<'a> Groups<'a> {
     }
 }
 
-pub fn card_needs(tabs: &Tabs) -> CardNeeds {
-    let groups = Groups::new(tabs);
-    let card_of = groups.card_of(tabs);
-    let counts = dependency_counts(tabs, &groups, &card_of);
-    let links = groups.links;
+pub fn card_needs(tabs: &Tabs) -> &CardNeeds {
+    tabs.card_needs.get_or_init(|| {
+        let groups = Groups::new(tabs);
+        needs_of(tabs, &groups, groups.card_of(tabs))
+    })
+}
+
+fn needs_of(tabs: &Tabs, groups: &Groups, card_of: Vec<u32>) -> CardNeeds {
+    let counts = dependency_counts(tabs, groups, &card_of);
+    let links = &groups.links;
     let holders = links.holders.iter().map(|&(inner, holder)| (holder, inner));
-    let products = groups.roots.iter().flat_map(|&root| {
-        let products = links.products(tabs, &[root]);
-        products.into_iter().map(move |product| (root, product))
+    let contents = holders.map(|(from, to)| (from, to, None));
+    let mut products = links.inputs.clone();
+    products.retain(|&(_, input)| links.is_product(tabs, input));
+    let made = groups.roots.iter().flat_map(|&root| {
+        let place = card_or_node(&card_of, root);
+        let builds = links.builds(root).into_iter();
+        builds.map(move |build| (place, root, build))
     });
-    let contents = holders.chain(products).map(|(from, to)| (from, to, None));
+    let mut made = Vec::from_iter(made);
+    made.retain(|&(_, _, build)| seconds(&products, build).next().is_some());
+    made.sort_unstable();
     let needs = links.needs.iter();
     let needs = needs.map(|&(from, to, relationship)| (from, to, Some(relationship)));
     let steps = needs
@@ -532,7 +543,9 @@ pub fn card_needs(tabs: &Tabs) -> CardNeeds {
         counts,
         card_of,
         steps,
-        files: links.files,
+        files: links.files.clone(),
+        made,
+        products,
     }
 }
 
@@ -583,6 +596,9 @@ impl Cards {
     ) -> Result<Cards, Vec<Cow<'a, str>>> {
         let groups = Groups::new(tabs);
         let mut card_of = groups.card_of(tabs);
+        // The table asks for them too, and to group the packages takes most of the time.
+        tabs.card_needs
+            .get_or_init(|| needs_of(tabs, &groups, card_of.clone()));
         let Groups {
             links,
             roles,
