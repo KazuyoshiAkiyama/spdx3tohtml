@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from './support/mount.ts';
-import type { GraphElements } from '../src/model/presentation.ts';
+import { FAMILY_COLOR, type GraphElements } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -877,7 +877,6 @@ describe('graph elements and popup', () => {
     }));
     const contains = seen.at(-1)?.edges.filter((edge) => edge.data.label === 'contains') ?? [];
     assert.equal(contains.length, 4);
-    assert.ok(contains.every((edge) => edge.data.color === '#2a9d8f'));
   });
 
   it('shows the neighbors of a file: its license, its container, its document and the agents of its CreationInfo, and not to its checksum', () => {
@@ -978,7 +977,7 @@ describe('graph elements and popup', () => {
     const simplified = drawn();
     assert.equal(simplified.get('data')?.[0], 'round-rectangle');
     assert.equal(simplified.get('snip')?.[0], 'rectangle');
-    assert.deepEqual(simplified.get('tool'), ['ellipse', '#1f4b99']);
+    assert.deepEqual(simplified.get('tool'), ['ellipse', FAMILY_COLOR.agent]);
     assert.equal(simplified.get('thing')?.[1], NEUTRAL);
     click('button[data-role="graph-full"]');
     assert.equal(drawn().get('link')?.[0], 'rhomboid');

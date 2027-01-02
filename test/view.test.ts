@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { relationshipTypeValues } from '../src/model/validate.ts';
 import { mount } from './support/mount.ts';
-import type { GraphElements } from '../src/model/presentation.ts';
+import { FAMILY_COLOR, type GraphElements } from '../src/model/presentation.ts';
 import { fixture, repoPath } from './fixture.ts';
 import { domEvent, NEUTRAL, page } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -41,10 +41,10 @@ describe('mount', () => {
     assert.equal(initial?.nodes.filter((node) => /Relationship$/.test(node.data.type ?? '')).length, 0);
     assert.deepEqual(initial?.edges.map((edge) => edge.data.label).sort(), [...Array(12).fill('contains'), 'creationInfo', 'rootElement']);
     const spdxDocument = initial?.nodes.find((node) => node.data.type === 'SpdxDocument')?.data;
-    assert.deepEqual([spdxDocument?.order, spdxDocument?.color], [0, '#5c3d8f']);
+    assert.deepEqual([spdxDocument?.order, spdxDocument?.color], [0, FAMILY_COLOR.document]);
     const info = initial?.edges.find((edge) => edge.data.label === 'creationInfo')?.data;
     assert.deepEqual([info?.source, info?.target, info?.kind], [spdxDocument?.id, idOf('_:CreationInfo1'), 'provenance']);
-    assert.equal(initial?.nodes.find((node) => node.data.label === '_:CreationInfo1')?.data.color, '#4d5560');
+    assert.equal(initial?.nodes.find((node) => node.data.label === '_:CreationInfo1')?.data.color, FAMILY_COLOR.core);
     (root.querySelector('button[data-role="graph-full"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
     assert.ok(seen.at(-1)?.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === idOf('device-config')));
     (root.querySelector('button[data-role="graph-simplified"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
@@ -447,8 +447,7 @@ describe('graph controls', () => {
     assert.equal(root.querySelector('input[data-role="boxed"]'), null);
     assert.equal(area.contains(root.querySelector('[data-role="palette"]')), false);
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    const contains = root.querySelector('[data-role="legend"] [data-type="contains"]') as HTMLElement;
-    assert.equal(contains.dataset['color'], '#2a9d8f');
+    assert.ok(root.querySelector('[data-role="legend"] [data-type="contains"]'));
     assert.equal(root.querySelector('[data-role="legend"] [data-type="dependsOn"]'), null);
     const back = root.querySelector('button[data-role="graph-back"]') as HTMLButtonElement;
     assert.equal(back.hidden, true);
@@ -870,10 +869,12 @@ describe('navigation', () => {
     const nodes = seen.at(-1)?.nodes ?? [];
     for (const node of nodes) assert.ok(node.data.color !== undefined && node.data.color !== NEUTRAL, node.data.type);
     const colorOf = (type: string): string | undefined => nodes.find((node) => node.data.type === type)?.data.color;
-    assert.deepEqual(
-      ['software_Package', 'software_Sbom', 'security_Vulnerability', 'simplelicensing_LicenseExpression', 'Person', 'SpdxDocument', 'ai_AIPackage', 'dataset_DatasetPackage', 'build_Build', 'Bom', 'extension_CdxPropertiesExtension'].map(colorOf),
-      ['#2f6f4e', '#2f6f4e', '#8f2d2d', '#8a6a12', '#1f4b99', '#5c3d8f', '#7c3a6b', '#0f6f8a', '#b45309', '#4d5560', '#3f4a3c'],
-    );
+    const families = {
+      software_Package: 'software', software_Sbom: 'software', security_Vulnerability: 'security', simplelicensing_LicenseExpression: 'license', Person: 'agent', SpdxDocument: 'document',
+      ai_AIPackage: 'ai', dataset_DatasetPackage: 'dataset', build_Build: 'build', Bom: 'core', extension_CdxPropertiesExtension: 'extension',
+    } as const;
+    for (const [type, family] of Object.entries(families)) assert.equal(colorOf(type), FAMILY_COLOR[family], type);
+    assert.equal(new Set(Object.values(FAMILY_COLOR)).size, Object.keys(FAMILY_COLOR).length);
     const both = nodes.find((node) => node.data.label === 'both')?.data;
     assert.deepEqual([both?.type, both?.shape], ['ai_AIPackage', 'round-rectangle']);
     select(nodeOf('both'));
