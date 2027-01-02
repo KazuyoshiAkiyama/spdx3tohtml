@@ -170,7 +170,8 @@ describe('failure of the graph view', () => {
     assert.match(counts(page), /The graph cannot be drawn/);
     rowNamed(page, 'beta').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     assert.equal(find<HTMLTextAreaElement>(page.root, '#details-panel textarea[data-key="name"]').value, 'beta');
-    assert.equal(page.root.querySelector('#validation') !== null, true);
+    assert.equal(find<HTMLElement>(page.root, '#validation').dataset['state'], 'done');
+    assert.ok(page.root.querySelector('#validation button[data-role="issue"]'));
     click(page, 'button[data-role="graph-view"]');
     assert.ok(attempts >= 2);
   });
