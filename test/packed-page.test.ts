@@ -6,7 +6,7 @@ import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { streamPage } from '../src/convert/stream.ts';
 import { mount } from './support/mount.ts';
-import { GRAPH_SCRIPT, VALIDATOR_SCRIPT } from '../src/html/page.ts';
+import { GRAPH_SCRIPT, pageStart, VALIDATOR_SCRIPT } from '../src/html/page.ts';
 import { dataStart, IMAGE_ID, KERNEL_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, setProperty } from '../src/model/edit.ts';
@@ -264,4 +264,10 @@ describe('Export HTML', () => {
     await until(() => page.picks.length > 0);
     assert.equal(await embeddedJson(page.picks[0] ?? ''), indented(parseDocument(SAMPLE)));
   });
+});
+
+it('puts the policy in the head, before every script and style', () => {
+  const head = parseHTML(pageStart({ title: 'T', css: 'c', js: 'j', graph: '', validator: '', notices: '{}' }, '')).document.head;
+  const at = (selector: string): number => [...head.children].findIndex((child) => child.matches(selector));
+  assert.ok(at('meta[http-equiv="Content-Security-Policy"]') !== -1 && at('meta[http-equiv="Content-Security-Policy"]') < at('script, style'));
 });
