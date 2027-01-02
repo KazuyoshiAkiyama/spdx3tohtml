@@ -608,6 +608,17 @@ it('gives cells that are read late to the right rows, and none to the rows of a 
   assert.equal(name(60), 'p60');
 });
 
+it('reads a relationship once for a search of its table, however many rows it has', () => {
+  const to = Array.from({ length: 6000 }, (_, at) => `urn:f${at}`);
+  const kernel = openText(JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Relationship', spdxId: 'urn:r', from: 'urn:p', relationshipType: 'contains', comment: 'x'.repeat(1_000_000), description: 'openssl', to }] }));
+  const ask = (within: string) => tableView(kernel, { tab: 'relationships', scope: null, type: '', sort: null, query: '', within, filters: NO_FILTERS });
+  ask('nothing');
+  const start = process.cpuUsage();
+  ask('openssl');
+  const { user, system } = process.cpuUsage(start);
+  assert.ok(user + system < 500_000, `${user + system} µs`);
+});
+
 it('shares the cells of properties between the rows of a relationship that names 20,000 elements', () => {
   const to = Array.from({ length: 20_000 }, (_, i) => `f/${i}`);
   const side = openText(JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: 'p' }, { type: 'Relationship', spdxId: 'r', from: 'p', to, relationshipType: 'contains' }] }));
