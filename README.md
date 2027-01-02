@@ -52,7 +52,9 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 
 ## Input
 
-The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown properties and extension-profile keys as they are. It does not read SPDX 2.x. It refuses input that no real SBOM has, such as more than 64 levels of nesting or a property that an object has twice. See [the limits](docs/command/cli.md#convert-a-large-input).
+The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown properties and extension-profile keys as they are. It does not read SPDX 2.x. The command refuses input that no real SBOM has, such as more than 64 levels of nesting or a property that an object has twice. See [the limits](docs/command/cli.md#convert-a-large-input).
+
+Each element must be an object of `@graph`. The page does not show elements that are written inside another element, as in the SBOM that CMake 4.5 writes. See [the form of the elements](docs/command/cli.md#the-form-of-the-elements).
 
 ## The page
 

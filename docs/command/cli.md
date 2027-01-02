@@ -41,6 +41,39 @@ An option that takes a value needs the value in the next argument. Without it, t
 
 The output path cannot be the input file or a file that `--diff`, `--config`, `--vex`, `--icon`, or `--adapter` names. A symbolic link or a hard link to such a file counts as the file. The command then ends with exit code 2 and writes nothing.
 
+## The form of the elements
+
+Write each element as an object of `@graph`, and name it from other elements by its `spdxId`:
+
+```json
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    { "type": "SpdxDocument", "spdxId": "urn:example:document", "rootElement": ["urn:example:app"] },
+    { "type": "software_Package", "spdxId": "urn:example:app", "name": "app" }
+  ]
+}
+```
+
+**spdx3tohtml does not read an element that is written inside another element**, such as a package inside `element` or `rootElement` of the `SpdxDocument`:
+
+```json
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:example:document",
+      "rootElement": [{ "type": "software_Package", "spdxId": "urn:example:app", "name": "app" }]
+    }
+  ]
+}
+```
+
+The JSON Schema of SPDX 3.0.1 permits this form, but spdx3tohtml does not support it. The command gives no error. The page does not list the package in the tables, the package tree, or the graph, and a relationship that names it points to an id that is not in the document. The inner object stays in the details of the `SpdxDocument` and in each export.
+
+CMake writes its SBOM in this form with `install(SBOM)` and `export(SBOM)`, at least in version 4.5.2. The page of such a document shows no packages, so **the SBOM of CMake is not supported as CMake writes it**. The program that writes the SBOM has to put the packages into `@graph`.
+
 ## Configure the columns of the tables
 
 ```sh
