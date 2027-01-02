@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { text, type CopyKey } from '../../src/app/i18n.ts';
 import type { Lang, PageInput } from '../../src/html/page.ts';
 import { noticesJson } from '../fixture.ts';
 
@@ -43,4 +44,16 @@ export function finder(root: ParentNode) {
     assert.ok(found, selector);
     return found;
   };
+}
+
+export type Part = [key: CopyKey, values?: Readonly<Record<string, string | number>>];
+
+// The text that the page shows for these messages, each of which shows all of its values.
+export function messages(lang: Lang, ...parts: Part[]): string {
+  return parts.map(([key, values = {}]) => {
+    const shown = text(lang, key, values);
+    assert.doesNotMatch(shown, /\{\w+\}/, key);
+    for (const value of Object.values(values)) assert.ok(shown.includes(String(value)), `${key} does not show ${value}`);
+    return shown;
+  }).join(' ');
 }

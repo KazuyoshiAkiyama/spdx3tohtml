@@ -6,7 +6,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, loadValidator } from './support/validation.ts';
-import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder, messages, type Part } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 import { removeElementCascade } from './today/edit.ts';
 
@@ -29,6 +29,8 @@ function sample(more: Obj[] = []): SpdxDocument {
     ...more,
   ]);
 }
+
+const told = (...parts: Part[]): string => messages('en', ...parts);
 
 function open(source: SpdxDocument) {
   const document = globalThis.document;
@@ -94,16 +96,16 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     page.remove('urn:a');
     assert.equal(page.written(), indented(removeElementCascade(source, 3).document));
     assert.equal(page.dialog.open, true);
-    assert.equal(page.find('dialog[data-role="root-dialog"] h2').textContent, 'Choose the root elements');
+    assert.equal(page.find('dialog[data-role="root-dialog"] h2').textContent, told(['rootTitle']));
     assert.equal(
       page.find('[data-role="root-text"]').textContent,
-      'The delete left sbom without a root element. Choose its root elements from the 3 elements that it contains. If you close this dialog, rootElement stays empty and the validation reports it under Model conformance.',
+      told(['rootAsk', { name: 'sbom', count: 3 }]),
     );
     assert.deepEqual(page.listed(), ['software_File beta', 'software_File gamma', 'urn:elsewhere']);
     assert.equal(page.set.disabled, true);
     assert.equal(
       page.status(),
-      'Deleted alpha. Removed it from the element and rootElement lists of 3 collections. The rootElement of 2 collections is empty now.',
+      told(['deleted', { name: 'alpha' }], ['listsTrimmed', { listed: 3 }], ['deletedWithoutRootElement', { withoutRootElement: 2 }]),
     );
   });
 
@@ -117,9 +119,9 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     page.click('button[data-role="root-set"]');
     assert.deepEqual(page.roots('urn:sbom'), ['urn:b', 'urn:c']);
     assert.deepEqual(Object.keys(graphOf(page.document())[1] ?? {}), ['type', 'spdxId', 'name', 'element', 'rootElement']);
-    assert.equal(page.status(), 'Set the rootElement of sbom to 2 elements.');
+    assert.equal(page.status(), told(['rooted', { name: 'sbom', count: 2 }]));
     assert.equal(page.dialog.open, true);
-    assert.match(page.find('[data-role="root-text"]').textContent ?? '', /^The delete left bundle without a root element\. Choose its root elements from the 1 elements that it contains\./);
+    assert.equal(page.find('[data-role="root-text"]').textContent, told(['rootAsk', { name: 'bundle', count: 1 }]));
     assert.deepEqual(page.listed(), ['software_File gamma']);
     assert.equal(page.set.disabled, true);
     page.choose('urn:c');
@@ -146,7 +148,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     page.choose('urn:b');
     page.click('button[data-role="root-later"]');
     assert.equal(page.dialog.open, true);
-    assert.match(page.find('[data-role="root-text"]').textContent ?? '', /^The delete left bundle /);
+    assert.equal(page.find('[data-role="root-text"]').textContent, told(['rootAsk', { name: 'bundle', count: 1 }]));
     assert.equal(page.set.disabled, true);
     page.dialog.close();
     assert.equal(page.dialog.open, false);
@@ -154,8 +156,8 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.deepEqual(page.roots('urn:sbom'), []);
     assert.deepEqual(page.roots('urn:bundle'), []);
     assert.deepEqual(page.modelIssues(), [
-      'software_Sbom urn:sbom: rootElement is missing (the model requires at least 1)',
-      'Bundle urn:bundle: rootElement is missing (the model requires at least 1)',
+      told(['modelMissing', { cls: 'software_Sbom', id: 'urn:sbom', key: 'rootElement', min: 1 }]),
+      told(['modelMissing', { cls: 'Bundle', id: 'urn:bundle', key: 'rootElement', min: 1 }]),
     ]);
     page.click('button[data-role="undo"]');
     assert.equal(page.written(), indented(source));
@@ -173,7 +175,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     page.click('button[data-role="root-set"]');
     assert.equal(page.written(), deleted);
     assert.deepEqual(page.roots('urn:bundle'), [inline]);
-    assert.equal(page.status(), 'The assessments of the Security profile are read-only here. Change a VEX status in the package tree or in the details of its vulnerability');
+    assert.equal(page.status(), told(['read-only']));
     assert.equal(page.dialog.open, false);
     page.click('button[data-role="undo"]');
     assert.equal(page.written(), source);
@@ -187,14 +189,14 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     page.click('[data-role="table-view"]');
     page.choose('urn:b');
     page.click('button[data-role="root-set"]');
-    assert.equal(page.find('[data-role="clip-status"]').textContent, 'The assessments of the Security profile are read-only here. Change a VEX status in the package tree or in the details of its vulnerability');
+    assert.equal(page.find('[data-role="clip-status"]').textContent, told(['read-only']));
   });
 
   it('stays closed when the collection keeps a root, or keeps no member', () => {
     const page = open(sample());
     page.remove('urn:b');
     assert.equal(page.dialog.open, false);
-    assert.equal(page.status(), 'Deleted beta. Removed it from the element and rootElement lists of 2 collections.');
+    assert.equal(page.status(), told(['deleted', { name: 'beta' }], ['listsTrimmed', { listed: 2 }]));
     page.remove('urn:sbom');
     assert.equal(page.dialog.open, true);
     assert.deepEqual(page.listed(), ['software_Package alpha']);
@@ -211,19 +213,19 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     const page = open(sample(many));
     page.remove('urn:a');
     assert.equal(page.listed().length, ROOT_LIST_LIMIT + 1);
-    assert.equal(page.listed().at(-1), 'and 8 more');
+    assert.equal(page.listed().at(-1), told(['cascadeMore', { more: 8 }]));
     page.choose('urn:b');
     page.search(`file ${ROOT_LIST_LIMIT + 4}`);
     assert.deepEqual(page.listed(), ['software_File beta', `software_File file ${ROOT_LIST_LIMIT + 4}`]);
     assert.equal(page.set.disabled, false);
     page.click('button[data-lang="ja"]');
-    assert.equal(page.find('dialog[data-role="root-dialog"] h2').textContent, 'ルート要素を選ぶ');
-    assert.match(page.find('[data-role="root-text"]').textContent ?? '', /^削除によって、sbom のルート要素がなくなりました。sbom に含まれる要素 308 件から、新しいルート要素を選んでください。/);
-    assert.equal(page.set.textContent, 'rootElement に設定');
-    assert.equal(page.find('button[data-role="root-later"]').textContent, '空のままにする');
+    assert.equal(page.find('dialog[data-role="root-dialog"] h2').textContent, messages('ja', ['rootTitle']));
+    assert.equal(page.find('[data-role="root-text"]').textContent, messages('ja', ['rootAsk', { name: 'sbom', count: ROOT_LIST_LIMIT + 8 }]));
+    assert.equal(page.set.textContent, messages('ja', ['rootSet']));
+    assert.equal(page.find('button[data-role="root-later"]').textContent, messages('ja', ['rootLater']));
     assert.deepEqual(page.listed(), ['software_File beta', `software_File file ${ROOT_LIST_LIMIT + 4}`]);
     page.click('button[data-role="root-set"]');
     assert.deepEqual(page.roots('urn:sbom'), ['urn:b']);
-    assert.equal(page.status(), 'sbom の rootElement に 1 件の要素を設定しました。');
+    assert.equal(page.status(), messages('ja', ['rooted', { name: 'sbom', count: 1 }]));
   });
 });
