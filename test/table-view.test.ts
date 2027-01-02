@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf } from '../src/model/document.ts';
+import { text } from '../src/app/i18n.ts';
 import { mountTabulator } from '../src/app/table.ts';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
 import type { GridTab } from '../src/model/tabs.ts';
@@ -127,10 +128,10 @@ describe('table view', () => {
     assert.deepEqual([...find('[data-role="document-tab"]').querySelectorAll('section')].map((section) => section.dataset['section']), ['profiles', 'root']);
   });
 
-  it('marks a file in no package as 未所属 on a Japanese page', () => {
+  it('says in the language of the page that a file is in no package', () => {
     const { tab, cell } = open(SAMPLE, { lang: 'ja' });
     tab('files');
-    assert.equal(cell('stray.txt', 'package').textContent, 'パッケージなし');
+    assert.equal(cell('stray.txt', 'package').textContent, text('ja', 'withoutPackage'));
   });
 
   it('splits the incomplete sample over the tabs and shows its missing properties as empty cells', () => {
