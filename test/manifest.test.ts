@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { matchesGlob, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
-import { categoriesOf, isHeavy, literalReads, localImports, MANIFEST_TEST, overlaps, readManifest, READS_BUILD, select, testFileArgs, testFiles, testSources, WALKS } from '../scripts/tests.mjs';
+import { categoriesOf, literalReads, localImports, MANIFEST_TEST, overlaps, readManifest, READS_BUILD, select, testFileArgs, testFiles, testSources, WALKS } from '../scripts/tests.mjs';
 import { repoPath } from './fixture.ts';
 
 const manifest = readManifest();
@@ -84,23 +84,8 @@ describe('test/manifest.json', () => {
     assert.deepEqual(walkers, [], `these tests list a folder, so give each "reads": the globs of the files that it can see, or [] for a temporary folder:${lines(walkers)}`);
   });
 
-  it('selects the tests of a category, every test for the category all, a changed test itself, the readers of a file, the tests of docs for a gone file, and always the manifest test', () => {
-    const light = Object.keys(manifest.tests).filter((test) => !isHeavy(test)).sort();
-    const docs = light.filter((test) => manifest.tests[test]?.categories.includes('docs'));
-    const exists = () => true;
-    assert.deepEqual(select(manifest, ['docs/command/cli.md'], false, exists).tests, [...new Set([...docs, MANIFEST_TEST])].sort());
-    assert.deepEqual(select(manifest, ['package.json'], false, exists).tests, light);
-    assert.deepEqual(select(manifest, ['package.json'], true, exists).tests, Object.keys(manifest.tests).sort());
-    assert.deepEqual(select(manifest, ['test/tsv.test.ts'], false, exists), {
-      reasons: [{ file: 'test/tsv.test.ts', category: 'reads', test: 'test/bundle.test.ts' }, { file: 'test/tsv.test.ts', category: 'itself', test: 'test/tsv.test.ts' }, { file: 'any change', category: 'drift', test: MANIFEST_TEST }],
-      unmapped: [],
-      tests: ['test/bundle.test.ts', MANIFEST_TEST, 'test/tsv.test.ts'],
-    });
-    assert.ok(select(manifest, ['src/convert/input.ts'], false, exists).tests.includes('test/view.test.ts'), 'view.test.ts reads every file of src');
-    assert.ok(select(manifest, ['src/cli/args.ts'], false, exists).tests.includes('test/examples.test.ts'), 'examples.test.ts runs the command');
-    assert.deepEqual(select(manifest, ['scripts/gone.mjs'], false, () => false).reasons.filter(({ category }) => category === 'gone').map(({ test }) => test).sort(), Object.keys(manifest.tests).filter((test) => manifest.tests[test]?.categories.includes('docs')).sort());
-    assert.deepEqual(select(manifest, ['notes.txt'], false, exists).unmapped, ['notes.txt']);
-    assert.deepEqual(select(manifest, ['notes.txt'], false, () => false).unmapped, []);
+  it('selects every test that reads src for a file of src', () => {
+    assert.ok(select(manifest, ['src/convert/input.ts'], false, () => true).tests.includes('test/view.test.ts'), 'view.test.ts reads every file of src');
   });
 
   it('tells a named test file from a flag and a pattern, and refuses a missing one', () => {
@@ -119,5 +104,60 @@ describe('test/manifest.json', () => {
     const listed = Object.keys(manifest.smoke);
     assert.deepEqual(steps.filter((step) => !listed.includes(step)), [], 'add these steps of the job browser-smoke to "smoke"');
     assert.deepEqual(listed.filter((step) => !steps.includes(step)), [], 'remove these entries of "smoke", whose steps are gone');
+  });
+});
+
+describe('the selection of tests for changed files', () => {
+  const small: typeof manifest = {
+    categories: {},
+    sources: [{ match: 'package.json', categories: ['all'] }, { match: 'src/table.ts', categories: ['table'] }, { match: 'src/**', categories: ['page'] }],
+    tests: {
+      'test/table.test.ts': { categories: ['table'] },
+      'test/table.heavy.test.ts': { categories: ['table'] },
+      'test/page.test.ts': { categories: ['page'] },
+      'test/docs.test.ts': { categories: ['docs'] },
+      'test/reader.test.ts': { categories: ['config'], reads: ['src/*.ts', 'test/page*'] },
+      [MANIFEST_TEST]: { categories: ['release'] },
+    },
+    smoke: {},
+  };
+  const selected = (file: string, { heavy = false, gone = false } = {}) => select(small, [file], heavy, () => !gone).tests;
+  const LIGHT = ['test/docs.test.ts', MANIFEST_TEST, 'test/page.test.ts', 'test/reader.test.ts', 'test/table.test.ts'];
+
+  it('takes the tests of the category of the first rule that matches, the readers of the file, and the manifest test', () => {
+    assert.deepEqual(selected('src/table.ts'), [MANIFEST_TEST, 'test/reader.test.ts', 'test/table.test.ts']);
+    assert.deepEqual(selected('src/app/page.ts'), [MANIFEST_TEST, 'test/page.test.ts']);
+  });
+
+  it('takes the heavy tests only when asked', () => {
+    assert.deepEqual(selected('src/table.ts', { heavy: true }), [MANIFEST_TEST, 'test/reader.test.ts', 'test/table.heavy.test.ts', 'test/table.test.ts']);
+  });
+
+  it('takes every test for a file of the category all', () => {
+    assert.deepEqual(selected('package.json'), LIGHT);
+    assert.deepEqual(selected('package.json', { heavy: true }), Object.keys(small.tests).sort());
+  });
+
+  it('takes a changed test itself and its readers, not the other tests of its category', () => {
+    assert.deepEqual(selected('test/table.test.ts', { heavy: true }), [MANIFEST_TEST, 'test/table.test.ts']);
+    assert.deepEqual(selected('test/page.test.ts'), [MANIFEST_TEST, 'test/page.test.ts', 'test/reader.test.ts']);
+  });
+
+  it('adds the tests of docs for a file that is gone, and reports only an unmapped file that is there', () => {
+    assert.deepEqual(selected('src/app/page.ts', { gone: true }), ['test/docs.test.ts', MANIFEST_TEST, 'test/page.test.ts']);
+    assert.deepEqual(select(small, ['notes.txt'], false, () => true).unmapped, ['notes.txt']);
+    assert.deepEqual(select(small, ['notes.txt'], false, () => false).unmapped, []);
+  });
+
+  it('gives the reason for each test that it takes', () => {
+    assert.deepEqual(select(small, ['test/page.test.ts'], false, () => true).reasons, [
+      { file: 'test/page.test.ts', category: 'itself', test: 'test/page.test.ts' },
+      { file: 'test/page.test.ts', category: 'reads', test: 'test/reader.test.ts' },
+      { file: 'any change', category: 'drift', test: MANIFEST_TEST },
+    ]);
+  });
+
+  it('takes nothing when no file changed', () => {
+    assert.deepEqual(select(small, [], false).tests, []);
   });
 });
