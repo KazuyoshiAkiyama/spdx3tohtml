@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto';
 import { isKindOf, primaryType } from '../../src/model/classify.ts';
 import { groupBy } from '../../src/model/diff-findings.ts';
 import type { MatchKey } from '../../src/model/diff.ts';
@@ -7,8 +8,9 @@ import { isNode, str, type Json, type JsonObject } from '../../src/model/json.ts
 import { purlParts, type PurlParts } from '../../src/model/vex.ts';
 
 export const NOT_COMPARED = new Set(['spdxId', '@id', 'creationInfo']);
-// Blank nodes and relationships can name each other, and without a limit a small document takes minutes.
+// Blank nodes and relationships can name each other, so without a limit a text has no end.
 export const MAX_NESTING = 6;
+const MAX_OBJECT = 4096;
 
 export interface ComparedDocument extends NodeLookup {
   doc: SpdxDocument;
@@ -42,11 +44,11 @@ function purls(source: ComparedDocument, obj: JsonObject): string[] {
   return [str(obj, 'software_packageUrl'), ...identifiersOf(source, obj['externalIdentifier'], PACKAGE_URL_TYPES)].filter((purl) => purl !== '');
 }
 
-type CanonicalText = (value: Json) => string;
+type CanonicalText = (value: Json, levels?: number, within?: string) => string;
 
-function canonicalTextOf(source: ComparedDocument, sameAs: (id: string) => string | null): CanonicalText {
-  const open = new Set<string>();
-  const canonicalText: CanonicalText = (value) => {
+// The hash of a long object stands for it, or the texts of a small document fill the memory. `contents` has the texts of the nodes, and holds as long as sameAs gives the same answers.
+function canonicalTextOf(source: ComparedDocument, sameAs: (id: string) => string | null, contents = new Map<string, string>()): CanonicalText {
+  const canonicalText: CanonicalText = (value, levels = MAX_NESTING, within) => {
     const id = referenceOf(value);
     if (id !== undefined) {
       const node = source.graph[source.byId.get(id)?.[0] ?? -1];
@@ -54,19 +56,21 @@ function canonicalTextOf(source: ComparedDocument, sameAs: (id: string) => strin
       const link = node !== undefined && isRelationship(node);
       const same = node === undefined || (!link && !valueNode(source, id)) ? sameAs(id) : null;
       if (node === undefined || same !== null) return JSON.stringify(same ?? id);
-      if (open.has(id) || open.size >= MAX_NESTING) return '"_:"';
-      open.add(id);
+      if (levels === 0 || id === within) return '"_:"';
+      const key = `${levels} ${id}`;
       const { from, relationshipType } = node;
-      const text = canonicalText(link ? { from: from ?? null, relationshipType: relationshipType ?? null, to: endpoints(node).to } : node);
-      open.delete(id);
+      const text = contents.get(key) ?? canonicalText(link ? { from: from ?? null, relationshipType: relationshipType ?? null, to: endpoints(node).to } : node, levels - 1, id);
+      contents.set(key, text);
       return text;
     }
+    const textOf = (item: Json): string => canonicalText(item, levels, within);
     // JSON-LD arrays have no order.
-    if (Array.isArray(value)) return value.length === 1 && value[0] !== undefined ? canonicalText(value[0]) : `[${value.map(canonicalText).sort().join(',')}]`;
+    if (Array.isArray(value)) return value.length === 1 && value[0] !== undefined ? textOf(value[0]) : `[${value.map(textOf).sort().join(',')}]`;
     if (!isNode(value)) return JSON.stringify(value);
     const isElement = isKindOf(primaryType(value), 'Element');
     const keys = Object.keys(value).filter((key) => !NOT_COMPARED.has(key) || (isElement && key !== 'creationInfo' && !str(value, key).startsWith('_:'))).sort();
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalText(value[key] ?? null)}`).join(',')}}`;
+    const text = `{${keys.map((key) => `${JSON.stringify(key)}:${textOf(value[key] ?? null)}`).join(',')}}`;
+    return text.length > MAX_OBJECT ? `{${hash('sha256', text)}}` : text;
   };
   return canonicalText;
 }
@@ -139,11 +143,13 @@ interface MatchSide {
   edges: readonly ComparedRelationship[];
   links: ReadonlyMap<number, readonly ComparedReference[]>;
   unpaired: Set<number>;
+  contents: Map<string, string>;
 }
 
 function matchSideOf(source: ComparedDocument, newId: (id: string) => string): MatchSide {
   const edges = comparedRelationships(source);
   const unpaired = new Set(source.graph.flatMap((obj, at) => (compared(source, obj) ? [at] : [])));
+  const contents = new Map<string, string>();
   // The id of an element without a partner may differ between the documents, so its type and name stand for it, or its content when it has no name.
   const canonicalText = canonicalTextOf(source, (id) => {
     const at = source.byId.get(id)?.[0];
@@ -151,8 +157,8 @@ function matchSideOf(source: ComparedDocument, newId: (id: string) => string): M
     if (!obj) return newId(id);
     const name = nameOf(source, obj);
     return name === '' ? null : `${primaryType(obj)} ${name}`;
-  });
-  return { source, canonicalText, edges, links: incident(source, edges), unpaired };
+  }, contents);
+  return { source, canonicalText, edges, links: incident(source, edges), unpaired, contents };
 }
 
 type Fingerprint = (side: MatchSide, at: number) => string;
@@ -190,6 +196,8 @@ export function matchElements(before: ComparedDocument, after: ComparedDocument)
     matchedBy.set(is, by);
     old.unpaired.delete(was);
     now.unpaired.delete(is);
+    old.contents.clear();
+    now.contents.clear();
     const oldId = elementId(before.graph[was] ?? {});
     const newId = elementId(after.graph[is] ?? {});
     if (oldId !== undefined && newId !== undefined) newIdOf.set(oldId, newId);

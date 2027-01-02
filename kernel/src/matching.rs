@@ -25,8 +25,10 @@ pub enum Basis {
 }
 
 pub const NOT_COMPARED: [&str; 3] = ["spdxId", "@id", "creationInfo"];
-/// Blank nodes and relationships can name each other, and without a limit a small document takes minutes.
+/// Blank nodes and relationships can name each other, so without a limit a text has no end.
 pub const MAX_NESTING: usize = 6;
+/// The bytes of an object in a text. The hash of a longer one stands for it, or the texts of a small document fill the memory.
+const MAX_OBJECT: usize = 1 << 12;
 
 /// The work of a step, about in bytes of text.
 const STEP: usize = 1 << 21;
@@ -120,6 +122,10 @@ pub fn write_json(out: &mut String, value: Value) {
         }
         other => write!(out, "{other}").expect("a String takes all"),
     }
+}
+
+fn write_hash(out: &mut String, hash: u128) {
+    write!(out, "{{{hash:x}}}").expect("a String takes all");
 }
 
 /// Appends the text of each item, in the order of the texts and with `between` between them.
@@ -405,10 +411,26 @@ pub struct Side {
     is_matched: bool,
     /// The elements without a partner that the text of `known_whole` names. None while no such text is made.
     named: RefCell<Option<Vec<u32>>>,
+    /// The hashes of the long contents of nodes, by the levels that they can nest. They hold until an element gets a partner.
+    contents: RefCell<HashMap<(u32, usize), u128, Seeded>>,
 }
 
 /// The hash of an element that looks like others, and the elements that its text names. It holds until one of these gets a partner.
 type Known = (Option<u128>, Vec<u32>);
+
+/// Where a value stands in a text.
+#[derive(Clone, Copy)]
+struct Place {
+    /// How deep contents can still nest.
+    levels: usize,
+    /// The node whose content is being written.
+    node: Option<u32>,
+}
+
+const TOP: Place = Place {
+    levels: MAX_NESTING,
+    node: None,
+};
 
 #[derive(Clone, Copy)]
 enum Fingerprint {
@@ -432,6 +454,7 @@ impl Side {
             newer: newer.map(|tabs| (tabs, vec![None; end])),
             is_matched: false,
             named: RefCell::default(),
+            contents: RefCell::default(),
             source,
             pace,
         };
@@ -552,6 +575,7 @@ impl Side {
     fn forget_references(&mut self) {
         self.references = Vec::new();
         self.is_matched = true;
+        self.contents.take();
     }
 
     fn unpaired(&self) -> Vec<u32> {
@@ -600,8 +624,17 @@ impl Side {
         true
     }
 
-    /// Appends canonicalText of an id. `open` are the nodes whose content is being written.
-    fn write_id(&self, out: &mut String, id: Text, open: &mut Vec<u32>) {
+    /// Puts the hash of an object that is too long in its place.
+    fn shorten(&self, out: &mut String, start: usize) -> Option<u128> {
+        let object = &out[start..];
+        let hash = (object.len() > MAX_OBJECT).then(|| self.hash(object))?;
+        out.truncate(start);
+        write_hash(out, hash);
+        Some(hash)
+    }
+
+    /// Appends canonicalText of an id.
+    fn write_id(&self, out: &mut String, id: Text, place: Place) {
         let source = &self.source;
         let Some(node) = id.nodes().next().map(|node| u32::from(node.at())) else {
             return write_string(out, "", id);
@@ -614,16 +647,25 @@ impl Side {
         if !is_value && self.write_element(out, id, node) {
             return;
         }
-        if open.contains(&node) || open.len() >= MAX_NESTING {
+        if place.levels == 0 || place.node == Some(node) {
             return out.push_str("\"_:\"");
         }
-        open.push(node);
+        let key = (node, place.levels);
+        let known = self.contents.borrow().get(&key).copied();
+        if let Some(hash) = known {
+            return write_hash(out, hash);
+        }
+        let inner = Place {
+            levels: place.levels - 1,
+            node: Some(node),
+        };
+        let start = out.len();
         let object = source.object(node);
         if is_relationship {
-            let mut write = |out: &mut String, name: &str, property| {
+            let write = |out: &mut String, name: &str, property| {
                 out.push_str(name);
                 match source.tabs.value(object, property) {
-                    Some(value) => self.write_canonical(out, value, open),
+                    Some(value) => self.write_canonical(out, value, inner),
                     None => out.push_str("null"),
                 }
             };
@@ -631,12 +673,14 @@ impl Side {
             write(out, ",\"relationshipType\":", Property::RelationshipType);
             out.push_str(",\"to\":");
             let to = source.tabs.ids(node, Property::To);
-            self.write_list(out, to.into_iter().map(Value::Text), open);
+            self.write_list(out, to.into_iter().map(Value::Text), inner);
             out.push('}');
         } else {
-            self.write_canonical(out, Value::Object(object), open);
+            self.write_object(out, object, inner);
         }
-        open.pop();
+        if let Some(hash) = self.shorten(out, start) {
+            self.contents.borrow_mut().insert(key, hash);
+        }
     }
 
     /// JSON-LD arrays have no order.
@@ -644,25 +688,30 @@ impl Side {
         &self,
         out: &mut String,
         items: impl ExactSizeIterator<Item = Value<'a>>,
-        open: &mut Vec<u32>,
+        place: Place,
     ) {
         let is_one = items.len() == 1;
         out.push_str(if is_one { "" } else { "[" });
         write_sorted(out, ",", items, |out, item| {
-            self.write_canonical(out, item, open);
+            self.write_canonical(out, item, place);
         });
         out.push_str(if is_one { "" } else { "]" });
     }
 
-    fn write_canonical(&self, out: &mut String, value: Value, open: &mut Vec<u32>) {
-        if let Some(id) = reference_of(value) {
-            return self.write_id(out, id, open);
+    fn write_canonical(&self, out: &mut String, value: Value, place: Place) {
+        match (reference_of(value), value) {
+            (Some(id), _) => self.write_id(out, id, place),
+            (None, Value::Object(object)) => {
+                let start = out.len();
+                self.write_object(out, object, place);
+                self.shorten(out, start);
+            }
+            (None, Value::Array(list)) => self.write_list(out, list.iter(), place),
+            (None, other) => write_json(out, other),
         }
-        let object = match value {
-            Value::Object(object) => object,
-            Value::Array(list) => return self.write_list(out, list.iter(), open),
-            other => return write_json(out, other),
-        };
+    }
+
+    fn write_object(&self, out: &mut String, object: Object, place: Place) {
         let is_element = self.source.has_element_type(object);
         let mut members: Vec<_> = object.iter().collect();
         members.retain(|(key, value)| {
@@ -675,14 +724,14 @@ impl Side {
             out.push_str(if at > 0 { "," } else { "" });
             out.push_str(&json_string(key));
             out.push(':');
-            self.write_canonical(out, value, open);
+            self.write_canonical(out, value, place);
         }
         out.push('}');
     }
 
     pub fn canonical_hash(&self, value: Value) -> u128 {
         let mut text = String::new();
-        self.write_canonical(&mut text, value, &mut Vec::new());
+        self.write_canonical(&mut text, value, TOP);
         self.hash(&text)
     }
 
@@ -691,7 +740,7 @@ impl Side {
         let text = self.source.text(id);
         let text = text.or_else(|| self.source.tabs.document.get("")?.id());
         match text {
-            Some(id) => self.write_id(out, id, &mut Vec::new()),
+            Some(id) => self.write_id(out, id, TOP),
             None => out.push_str("\"\""),
         }
     }
@@ -705,7 +754,7 @@ impl Side {
             out.push_str(if at > 0 { "\n" } else { "" });
             out.push_str(key);
             out.push(':');
-            self.write_canonical(out, value, &mut Vec::new());
+            self.write_canonical(out, value, TOP);
         }
     }
 
@@ -746,6 +795,8 @@ impl Side {
         {
             return *hash;
         }
+        // A known content does not tell the elements that it names.
+        self.contents.take();
         self.named.replace(Some(Vec::new()));
         let hash = self.whole(node);
         let named = self.named.take().unwrap_or_default();
@@ -895,6 +946,7 @@ impl Matching {
         for (side, node) in [(&mut self.old, was), (&mut self.now, is)] {
             let was_unpaired = std::mem::take(&mut side.is_unpaired[node as usize]);
             side.unpaired -= was_unpaired as usize;
+            side.contents.take();
         }
         let old_id = self.old.source.tabs.node(was).id();
         let new_id = self.now.source.tabs.node(is).id();

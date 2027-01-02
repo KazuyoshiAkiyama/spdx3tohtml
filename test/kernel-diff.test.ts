@@ -86,6 +86,16 @@ describe('the kernel compares two documents as the code of today does', () => {
     for (const kind of ['before elements removed -', 'after elements added -', 'before edges removed -', 'after edges added -', 'after edges changed null', 'before findings removed -', 'after findings added -', 'after findings changed null', 'property', 'relationship', 'vex']) assert.ok(kinds.has(kind), kind);
   });
 
+  it('for relationships that lead to many others, level after level', () => {
+    const levels = 7, width = 20;
+    const related = (side: string): string => JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: `urn:${side}`, name: 'p' }, ...Array.from({ length: levels * width }, (_, at) => {
+      const next = (Math.floor(at / width) + 1) * width;
+      return { type: 'Relationship', spdxId: `urn:${side}:${at}`, relationshipType: 'other', from: `urn:${side}`, to: next < levels * width ? Array.from({ length: width }, (_, i) => `urn:${side}:${next + i}`) : [`urn:${side}`] };
+    })] });
+    const lines = compareDiffs('levels', related('a'), related('b'));
+    assert.ok(lines.every((line) => / same | partner |^partner/.test(line)), lines.join('\n'));
+  });
+
   it('for package URLs that differ in the case of a letter outside ASCII', () => {
     const packaged = (name: string, purl: string): string => JSON.stringify({ '@graph': [{ type: 'software_Package', spdxId: `urn:${name}`, name, software_packageUrl: purl }] });
     const lines = compareDiffs('É and é', packaged('old', 'pkg:npm/É@1'), packaged('new', 'pkg:npm/%C3%A9@1'));

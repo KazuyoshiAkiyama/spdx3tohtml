@@ -27,6 +27,7 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 
 ### Fixed
 
+- The comparison with an older document ends in seconds also if many relationships or unnamed elements lead to each other. Before, it could run for minutes and then stop because the memory was full. In return, unnamed elements that refer to each other in a ring can now match a ring of another length.
 - The details of a card in the package tree list a package with the purpose `source` under **Sources: source code**, also if a `generates` relationship joins it to the product. It was under **Build** before.
 - When you connect a vulnerability to a package in the graph, the page no longer offers `affects`, `doesNotAffect`, `fixedIn`, `underInvestigationFor`, and `hasAssessmentFor`. SPDX allows them only in the classes of assessments, and a plain relationship with them gave the package no status. **Add judgment** in the details of the package writes the right class.
 - In the graph you can connect a package to any element with `usesTool`, such as to a file that is the compiler. The page offered this type only for a `Tool` element before, which SPDX does not demand.
