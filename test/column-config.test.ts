@@ -197,7 +197,7 @@ describe('--config', () => {
 });
 
 describe('--print-default-config', () => {
-  it('prints a file that --config accepts and that gives the default layout', async () => {
+  it('is a file that --config accepts and that gives the default layout', async () => {
     const config = await given(defaultConfigText());
     const EMPTY = { pinned: true, columns: [] };
     const nothing: TableLayout = { packages: EMPTY, vulnerabilities: EMPTY, files: EMPTY, licenses: EMPTY, relationships: EMPTY, other: EMPTY };
