@@ -86,6 +86,8 @@ export const ORIGINALS = {
   note: `These pages load a document from its publisher when you open them, through the option --adapter. This site holds no copy of the documents, and your browser asks raw.githubusercontent.com or dl.k8s.io for them. The MIT License of spdx3tohtml does not cover them. ${DOCS}/project/sample-sources.md gives the address, the revision, and the license of each one.`,
 };
 
+export const originalsList = () => JSON.stringify(ORIGINALS.documents.map(({ id, title, url }) => ({ id, title, url })), null, 2);
+
 const DOCUMENTS = [
   { fixture: 'yocto-like-sample', text: 'A synthetic firmware product of about 1,000 objects, with an element of every class that the page creates' },
   { fixture: 'incomplete-sample', text: 'A synthetic document of 22 objects that fails validation, to show how the page reports problems' },
@@ -233,6 +235,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   writeFileSync(CHECKSUMS, `${checksumLine(CHECKED.file, readFileSync(join(ROOT, 'examples', CHECKED.file)))}\n`);
   writeFileSync(join(ROOT, 'examples', FRONT_PAGE), frontPage());
-  writeFileSync(join(ROOT, 'examples', 'originals.json'), JSON.stringify(ORIGINALS.documents.map(({ id, title, url }) => ({ id, title, url })), null, 2));
+  writeFileSync(join(ROOT, 'examples', 'originals.json'), originalsList());
   console.log(`wrote ${SAMPLES.length} samples and ${FRONT_PAGE} to examples/`);
 }

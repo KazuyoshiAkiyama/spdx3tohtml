@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { ANDROID, CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, ORIGINALS, OWN_SBOM, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
+import { runInNewContext } from 'node:vm';
+import { ANDROID, CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, ORIGINALS, originalsList, OWN_SBOM, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
 import { olderEdition } from '../scripts/gen-yocto-like-sample-old.mjs';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
@@ -112,6 +113,20 @@ describe('examples', () => {
       assert.match(text, /Published at (github\.com\/[\w.-]+\/[\w.-]+|dl\.k8s\.io)\. /, id);
       assert.match(text, license === 'NOASSERTION' ? /states no license/ : new RegExp(`License of the data: ${license}`), id);
     }
+  });
+
+  it('loads the original document that the address names, and lists the names for an address without one', async () => {
+    const [first, second] = ORIGINALS.documents;
+    assert.ok(first && second);
+    const source = await readFile(repoPath('examples', 'originals.js'), 'utf8');
+    const load = async (search: string) => {
+      const page: { spdx3tohtmlAdapter?: { load(given: object): Promise<unknown> } } = {};
+      const fetched = async (url: string) => ({ ok: true, url, json: async () => JSON.parse(originalsList()), text: async () => `the text of ${url}` });
+      runInNewContext(source, Object.assign(page, { fetch: fetched, location: { search }, URL, URLSearchParams }));
+      return { ...await page.spdx3tohtmlAdapter!.load({}) as object };
+    };
+    assert.deepEqual(await load(`?sample=${second.id}`), { text: `the text of ${second.url}`, title: second.title });
+    for (const search of ['', '?sample=constructor']) await assert.rejects(load(search), (error: Error) => error.message.includes(`${first.id}, ${second.id}`));
   });
 
   it('offers the Android sample in both languages, and says where it comes from and under which license', () => {
