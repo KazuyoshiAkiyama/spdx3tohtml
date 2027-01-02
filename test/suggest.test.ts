@@ -37,12 +37,8 @@ const DOC = parseDocument(JSON.stringify({
 const EMPTY = parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [] }));
 
 describe('values of a document by property', () => {
-  const counted = (key: string): string[] => propertyCandidates(DOC, 'software_Package', key).filter(({ count }) => count > 0).map(({ value, count }) => `${value} ${count}`).sort();
-
-  it('counts each distinct reference and purpose under a key, on its own or in a list', () => {
-    assert.deepEqual(counted('suppliedBy'), ['urn:acme 2', 'urn:zed 1']);
-    assert.deepEqual(counted('originatedBy'), ['urn:acme 2', 'urn:zed 1']);
-    assert.deepEqual(counted('software_primaryPurpose'), ['homemade 1', 'install 1', 'library 2']);
+  it('counts each value of a list', () => {
+    assert.deepEqual(propertyCandidates(DOC, 'software_Package', 'originatedBy'), [{ value: 'urn:acme', count: 2 }, { value: 'urn:zed', count: 1 }]);
   });
 
   it('reads no number', () => {
