@@ -157,7 +157,8 @@ describe('a view-only page', () => {
   it('builds no dialog that edits, and keeps the dialog of Export as', () => {
     const page = open({ edit: false });
     assert.deepEqual([...page.root.querySelectorAll('dialog')].map((dialog) => dialog.getAttribute('data-role')), ['exported-dialog', 'license-dialog']);
-    assert.equal(open({ edit: true }).root.querySelectorAll('dialog').length > 1, true);
+    const editing = ['cascade-dialog', 'confirm-dialog', 'judgment-dialog', 'root-dialog'], full = open({ edit: true }).root;
+    for (const role of editing) assert.notEqual(full.querySelector(`dialog[data-role="${role}"]`), null, role);
   });
 
   it('shows no text that mentions Edit, Undo or the palette, in either language', () => {
@@ -296,11 +297,12 @@ describe('a view-only page', () => {
 });
 
 describe('a default page', () => {
-  it('still has the way into Edit, and edits', () => {
-    const page = open({ edit: true });
-    for (const selector of ['button[data-role="mode-edit"]', 'button[data-role="mode-view"]', 'button[data-role="undo"]', 'button[data-role="redo"]', '[data-role="not-exported"]', '[data-role="palette"]', 'button[data-role="open-element"]', 'button[data-role="menu-open-element"]', 'button[data-role="notice-edit"]']) {
-      assert.notEqual(page.root.querySelector(selector), null, selector);
-    }
+  it('has every control that a view-only page leaves out, and edits', () => {
+    const page = open({ edit: true, page: 'graph' });
+    assert.deepEqual(EDIT_ONLY.filter((selector) => page.root.querySelector(selector) === null), []);
+    page.select(3, 'node');
+    page.find('.popup-host button[data-role="popup-edit"]');
+    page.click('button[data-role="table-view"]');
     page.click('button[data-role="mode-edit"]');
     choose(page, 'pkg');
     const field = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="software_packageVersion"]');
