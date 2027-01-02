@@ -304,8 +304,7 @@ impl Difference {
         let notes = found.compare_edges().await;
         found.compare_elements(notes).await;
         for side in [&mut found.matching.old, &mut found.matching.now] {
-            side.edges = Vec::new();
-            side.repeated = Vec::new();
+            side.forget_edges();
         }
         found
     }

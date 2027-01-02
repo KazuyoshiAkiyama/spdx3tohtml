@@ -1,16 +1,10 @@
 //! The files of a package, for `rehash`.
 
 use crate::seeded::Seeded;
+use crate::source::has_class;
 use crate::state::with;
-use spdx3_rs::schema::is_subclass;
 use spdx3_rs::{LinkKey, Node, NodeId, Target};
 use std::collections::HashSet;
-
-/// Whether the class of a node inherits from another one. `Node::is` looks at each of its types.
-fn is_kind_of(node: &Node, class: &str) -> bool {
-    node.class()
-        .is_some_and(|name| is_subclass(&name.to_str(), class))
-}
 
 /// The files that a package contains, itself or through directories, but not through other files, packages or collections.
 fn files(package: Node) -> Vec<u32> {
@@ -33,7 +27,7 @@ fn files(package: Node) -> Vec<u32> {
             .filter(|relationship| relationship.kind().is_some_and(|kind| kind == "contains"));
         for target in relationships.flat_map(|relationship| relationship.to()) {
             if let Target::Node(file) = target
-                && is_kind_of(&file, "software_File")
+                && has_class(file, "software_File")
                 && seen.insert(file.at())
             {
                 let kind = file.object().text("software_fileKind");

@@ -40,6 +40,7 @@ The package tree follows each type of dependency, also between files and for the
 - One version of the command writes the same bytes for a page on Linux, Windows, and macOS. Before, the pages of the three differed in the bytes that name the operating system in the compressed parts.
 - A page opens when the `security_percentile` of an EPSS assessment is an object. With some property names in that object, such as `toString`, the page did not open before.
 - The validation reports a property that SPDX does not define when its name is `toString`, `constructor`, or another method that every JavaScript object has. It missed these names before.
+- The search of the table **Relationships** no longer reads a relationship again for each of its rows. With one relationship to 6,000 elements and a comment of 1 MB, it took about 2 s.
 
 ## 0.17.0 - 2026-12-31
 

@@ -446,9 +446,14 @@ impl View {
             });
         }
         let mut seen = Seen::new(tabs);
+        let mut last = (NO_NODE, false);
         for at in 0..hit.len() {
             if hit[at] && !found[at] {
                 let row = self.open().rows[at];
+                if row.node == last.0 {
+                    found[at] = last.1;
+                    continue;
+                }
                 let object = row.object(tabs);
                 found[at] = own.iter().any(|&column| {
                     let reads = self.columns[self.tab as usize][column];
@@ -462,6 +467,7 @@ impl View {
                     );
                     self.cells.holds(tabs, cell, needle)
                 });
+                last = (row.node, found[at]);
             }
         }
         found

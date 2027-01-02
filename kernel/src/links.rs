@@ -23,7 +23,7 @@ struct Files {
     holders: Pairs,
 }
 
-/// What a relationship joins: each of its nodes and of the ids without one once.
+/// The ends of a relationship, each once. `to` also has the ids that no node has.
 struct Ends {
     from: Vec<u32>,
     to: Vec<End>,
@@ -64,7 +64,7 @@ struct External {
 }
 
 impl External {
-    /// What needs something, and what it needs, as in `Links::needs`.
+    /// What needs something, and what it needs. An id without an element has its number in `Links::external`.
     fn pairs(&mut self, tabs: &Tabs, ends: &Ends, is_need: IsNeed) -> Pairs {
         let inside = ends.pairs();
         let mut pairs =
@@ -122,6 +122,17 @@ pub struct Links {
     pub external: Vec<TextId>,
 }
 
+/// The types that join elements to a card or a file to its packages.
+const JOINING: [&str; 7] = [
+    "generates",
+    "contains",
+    "hasDistributionArtifact",
+    "hasOutput",
+    "hasInput",
+    "packagedBy",
+    "hasVariant",
+];
+
 impl Links {
     pub fn new(tabs: &Tabs, is_package: &[bool]) -> Links {
         let is_build = Vec::from_iter(tabs.kinds().iter().map(|kind| kind.is("build_Build")));
@@ -149,6 +160,10 @@ impl Links {
                         files.links.push(need);
                     }
                 }
+            }
+            // To pair the ends of every other type takes long if it has many of both.
+            if !JOINING.contains(&&*kind) {
+                continue;
             }
             for (from, to) in ends.pairs() {
                 match &*kind {
