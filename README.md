@@ -1,9 +1,10 @@
 # spdx3tohtml
 
-[![npm version](https://img.shields.io/npm/v/spdx3tohtml.svg)](https://www.npmjs.com/package/spdx3tohtml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Node.js >= 22](https://img.shields.io/badge/Node.js-%3E%3D22-green.svg)](package.json)
-[![Live demo](https://img.shields.io/badge/Live_demo-GitHub_Pages-brightgreen.svg)](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/)
+[![CI](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/ci.yml?query=branch%3Amain)
+[![GitHub Pages](https://github.com/KazuyoshiAkiyama/spdx3tohtml/actions/workflows/pages.yml/badge.svg?branch=main)](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/)
+[![npm version](https://img.shields.io/npm/v/spdx3tohtml)](https://www.npmjs.com/package/spdx3tohtml)
+[![License](https://img.shields.io/npm/l/spdx3tohtml)](LICENSE)
+[![Node.js version](https://img.shields.io/node/v/spdx3tohtml)](package.json)
 
 spdx3tohtml turns an SPDX 3 JSON-LD document into one self-contained HTML file. Anyone who receives the file opens it in a browser and reads the SBOM as a table, as a graph, and as a tree of packages, edits it, and exports it again. The file needs no server, no installation, and no network connection.
 
