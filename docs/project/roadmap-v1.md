@@ -22,11 +22,12 @@ A point that the owner did not decide is listed under [Open questions](#open-que
 | [0.15.0](#0150-the-package-tree) | The package tree, and fixes of the browser history and of the menus on a touch screen. |
 | [0.16.0](#0160-the-impact-of-vulnerabilities) | The package tree shows which packages the vulnerabilities affect, and where the impact comes from. |
 | [0.17.0](#0170-judgments-and-the-adapter) | Judgments about vulnerabilities can be edited, and an adapter loads and saves the document. |
+| [0.18.0](#0180-the-dependencies-of-the-package-tree) | The package tree follows every type of dependency, also between files and for the build, and the conversion refuses a ring. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
 Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. 0.11.0 is released with no part complete. Each of its parts also keeps its plan and starts with its status.
 
-0.12.0 to 0.17.0 have no parts. Each section says what the release delivers and what remains.
+0.12.0 to 0.18.0 have no parts. Each section says what the release delivers and what remains.
 
 Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
@@ -674,6 +675,16 @@ The section of 0.12.0 lists more work on the page in parts. 0.14.0 replaced that
 
 - The page edits and makes judgments about vulnerabilities, and saves them as elements of the document.
 - An adapter, which the operator of a server writes, loads the document of a page and saves it. [adapter-design.md](adapter-design.md) is its design. The owner decided on 2026-12-30 that it is part of the compatibility promise and is not experimental.
+
+## 0.18.0: The dependencies of the package tree
+
+**Status.** Prepared on 2027-01-03. [CHANGELOG.md](../../CHANGELOG.md) lists what 0.18.0 contains.
+
+0.18.0 delivers these parts:
+
+- The package tree, the graph of a package, and the impact of a vulnerability follow the same dependencies: each type of dependency, between packages and between files, in the product and for the build.
+- The conversion refuses a document in which relationships or unnamed elements form a ring, because a comparison cannot always tell them apart.
+- The rules of the kernel are in modules that depend on each other in one direction.
 
 ## 1.0.0: the compatibility declaration
 

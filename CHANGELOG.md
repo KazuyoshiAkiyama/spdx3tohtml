@@ -2,12 +2,20 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
-## Unreleased
+## 0.18.0 - 2027-01-03
+
+The package tree follows each type of dependency, also between files and for the build. The graph of a package and the impact of a vulnerability follow the same dependencies. The command has two breaking changes: another exit code for wrong arguments, and a ring in a document is an error.
+
+### Added
+
+- The package tree shows a dependency on an id that is not in the document, as a card with a dotted border and the note "not in this document". It counts as a dependency, and the saved document does not have it. In Edit mode, **Create a package with this id** makes it a package of the document.
+- The validation has a third list, **Hints**, for relationships that the schema and the model allow but that probably do not say what is meant: a VEX class with the relationship type of another status, a license that `hasDeclaredLicense` or `hasConcludedLicense` a package, a relationship from an element to itself, and `NoneElement` beside other elements. A document with hints is still valid.
+- **Create relationship** has a field for the scope, such as build or test, and says if the chosen ends are unusual for the relationship type.
+- The package tree shows an AI model with what it depends on: the datasets of `trainedOn`, and for a dataset those of `hasInput`, which it was made from. An application depends on the AI model or the dataset that it loads with `hasDataFile`; a log or another data file is no dependency. A dataset of `testedOn` is no dependency.
 
 ### Changed
 
 - **Break:** the command ends with exit code 2, and no longer with 1, for wrong arguments. Examples are an unknown option, an option with a missing or wrong value, and an output path that is the input file. An error in the input document already gave exit code 2. A script that checks for 1 must check for 2.
-
 - **Break:** the command refuses a document in which relationships, or elements without a name, refer to each other in a ring, with exit code 2 and the ids of the ring. SPDX allows such a ring, but a comparison cannot always tell its elements apart. A ring through the root is accepted if the document has only one and that is a collection, such as an SBOM without a name that lists an annotation about itself. None of the real SBOMs that we tested has one. This applies to the input, to the older document of `--diff`, and to `convert` of the library. A page whose adapter loads the document accepts it.
 - The documents are in folders now: `docs/command`, `docs/integration`, `docs/page`, and `docs/project`. [docs/README.md](docs/README.md) lists them. A new one explains with diagrams [what a card of the package tree bundles](docs/page/package-tree/cards.md), also in Japanese. The links in older READMEs still work: each old path has a file that names the new path.
 - The package tree follows the dependencies between files. If a file statically or dynamically links another file, or depends on it in another way, the package of the first file depends on the package of the second. A file belongs to the package that generates it, or else to the packages that contain it, and a package depends on the packages that generate its files. The SBOM of Android, which has such relationships only, is a tree now. The impact of a vulnerability goes only to the packages whose files need the affected one.
@@ -17,12 +25,8 @@ Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTIN
 - If you delete an element that a relationship lists as a target, and the relationship has `completeness: complete`, the page sets that to `incomplete`. Undo brings back both.
 - **The graph of a package follows the same dependencies as the package tree**: each type of dependency, also through files, recipes, and builds. The graph of an image shows the packages that it contains and what they need. Before, it followed only `dependsOn`, so an image of Yocto or Android showed only its files.
 - The column **Depends on** lists what the relationships of the package itself name, by each type of dependency, also an id that is not in the document. Before, it listed only `dependsOn`.
-- The package tree shows a dependency on an id that is not in the document, as a card with a dotted border and the note "not in this document". It counts as a dependency, and the saved document does not have it. In Edit mode, **Create a package with this id** makes it a package of the document.
 - A file belongs to the package that generates it and then to the packages that contain it, in the tables as in the package tree. The column **Package** of the Files table lists them in this order, and the files of a package include those that it generates: in the column **Files**, in the details of a card, and when the package is the scope. Before, the tables followed only `contains`.
 - A vulnerability of a file or a snippet shows on the card of the packages that generate the file, or else of those that contain it, with the name of the file in the details. Before, it was on no card.
-- The validation has a third list, **Hints**, for relationships that the schema and the model allow but that probably do not say what is meant: a VEX class with the relationship type of another status, a license that `hasDeclaredLicense` or `hasConcludedLicense` a package, a relationship from an element to itself, and `NoneElement` beside other elements. A document with hints is still valid.
-- **Create relationship** has a field for the scope, such as build or test, and says if the chosen ends are unusual for the relationship type.
-- The package tree shows an AI model with what it depends on: the datasets of `trainedOn`, and for a dataset those of `hasInput`, which it was made from. An application depends on the AI model or the dataset that it loads with `hasDataFile`; a log or another data file is no dependency. A dataset of `testedOn` is no dependency.
 - The column **Dependencies** of the Packages table counts what the package tree shows: the other cards that the package depends on, with every type of dependency, and also through its files, its recipe, and its build. It counted only `dependsOn` relationships of the package itself before. Several packages from one recipe or build are one card, so a number can also be smaller than before.
 - The package tree shows a product and the source that it was generated from as one card, also if both are root elements of the document. The card has the contents and the dependencies of both. A vulnerability of a package that only the source needs, such as a tool for the tests, therefore shows on the card as an impact from the build or tests.
 
