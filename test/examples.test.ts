@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { ANDROID, CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, OWN_SBOM, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
+import { ANDROID, CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, ORIGINALS, OWN_SBOM, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
 import { olderEdition } from '../scripts/gen-yocto-like-sample-old.mjs';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
@@ -96,11 +96,22 @@ describe('examples', () => {
   it('links every sample from the front page, by group, with one line for each', () => {
     const page = frontPage();
     assert.deepEqual(GROUPS.map((group) => group.title), ['Samples', 'Themes', 'Customization', 'Comparison', 'Adapter']);
-    assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]), [...GROUPS, ANDROID, OWN_SBOM].map((group) => group.title));
+    assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]), [...GROUPS, ORIGINALS, ANDROID, OWN_SBOM].map((group) => group.title));
     const links = [...page.matchAll(/<li><a href="([^"]+)">[^<]+<\/a><span>([^<]+)<\/span><\/li>/g)];
-    assert.deepEqual(links.map((match) => match[1]), [...SAMPLES, ...ANDROID.pages, ...OWN_SBOM.pages, OWN_SBOM].map((sample) => sample.file));
+    assert.deepEqual(links.map((match) => match[1]), [...SAMPLES.filter((sample) => sample.group), ...ORIGINALS.pages, ...ANDROID.pages, ...OWN_SBOM.pages, OWN_SBOM].map((sample) => sample.file));
     for (const match of links) assert.ok((match[2] ?? '').length > 20, match[1]);
     assert.equal(/<img|<script|<link/.test(page), false);
+  });
+
+  it('lets the page of the original documents reach each publisher, and says the license of each document', () => {
+    const pages = SAMPLES.filter((sample) => sample.file.startsWith('originals.'));
+    assert.deepEqual(pages.map((page) => page.file), ['originals.en.html', 'originals.ja.html']);
+    for (const { id, url, license } of ORIGINALS.documents) {
+      for (const page of pages) assert.ok(page.options.includes(new URL(url).origin), id);
+      const text = ORIGINALS.pages.find((page) => page.file.split('#')[0] === `originals.en.html?sample=${id}`)?.text ?? '';
+      assert.match(text, /Published at (github\.com\/[\w.-]+\/[\w.-]+|dl\.k8s\.io)\. /, id);
+      assert.match(text, license === 'NOASSERTION' ? /states no license/ : new RegExp(`License of the data: ${license}`), id);
+    }
   });
 
   it('offers the Android sample in both languages, and says where it comes from and under which license', () => {

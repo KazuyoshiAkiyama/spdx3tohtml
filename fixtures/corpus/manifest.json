@@ -160,6 +160,46 @@
       ]
     },
     {
+      "id": "xen",
+      "origin": "KernelSbom of the Linux kernel with parsers for Xen, hypervisor of Xen 4.23-unstable for x86_64, published in https://github.com/harunobukurokawa/sbom-generate-workspace. The Xen Project did not publish it",
+      "revision": "eb88427583aefa99ec8e4a3567b45b4c3d63890f",
+      "license": "NOASSERTION",
+      "licenseBasis": "Neither the document nor the repository states a license",
+      "samples": [
+        {"file":"fixtures/external/xen/sbom-build.spdx.json","url":"https://raw.githubusercontent.com/harunobukurokawa/sbom-generate-workspace/eb88427583aefa99ec8e4a3567b45b4c3d63890f/analysis/xen-full/sbom-build.spdx.json","sha256":"2e0f1d85b5719fc3dc6f8faaee74975f2464c91a7152047ce03db64ffa953930","expect":{"exit":0,"schema":1,"model":0}}
+      ]
+    },
+    {
+      "id": "kubernetes",
+      "origin": "Kubernetes Release Engineering, tool bom 0.24.1, release 1.38.0, https://dl.k8s.io/release/v1.38.0/kubernetes-release.spdx3.json",
+      "revision": "v1.38.0",
+      "license": "NOASSERTION",
+      "licenseBasis": "The SPDX 3 document states no data license. The SPDX 2.3 document of the same release, https://dl.k8s.io/release/v1.38.0/kubernetes-release.spdx, states CC0-1.0",
+      "samples": [
+        {"file":"fixtures/external/kubernetes/kubernetes-release.spdx3.json","url":"https://dl.k8s.io/release/v1.38.0/kubernetes-release.spdx3.json","sha256":"424783372f6ee406fb040459c3886f94c48f963a1b982d0f3ae69b319761d8aa","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "bazel",
+      "origin": "Bazel Supply Chain Tools, expected output for an example application, https://github.com/bazel-contrib/supply-chain",
+      "revision": "5fbeda7e2768aa2048682dfd4664ce1e92682466",
+      "license": "CC0-1.0",
+      "licenseBasis": "The document states it: dataLicense of its SpdxDocument is https://spdx.org/licenses/CC0-1.0. The repository is Apache-2.0",
+      "samples": [
+        {"file":"fixtures/external/bazel/examples_app_spdx_jsonld.json","url":"https://raw.githubusercontent.com/bazel-contrib/supply-chain/5fbeda7e2768aa2048682dfd4664ce1e92682466/tests/sbom/testdata/examples_app_spdx_jsonld.json","sha256":"a2cc500f5c6cfc69cd1b80164e475bb467be301a8d1a46fb99b478a9aea7e372","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "aswf",
+      "origin": "License scan of MaterialX by the Linux Foundation with FOSSology 4.3.0 and Trivy, https://github.com/lfscanning/spdx-aswf",
+      "revision": "f00623da4af7f06dc9198221475882be3b2736e7",
+      "license": "CC0-1.0",
+      "licenseBasis": "The document states it: dataLicense of its SpdxDocument is http://spdx.org/licenses/CC0-1.0. The repository is CC0-1.0 too",
+      "samples": [
+        {"file":"fixtures/external/aswf/materialx-2026-09-17-merged.spdx3.json","url":"https://raw.githubusercontent.com/lfscanning/spdx-aswf/f00623da4af7f06dc9198221475882be3b2736e7/materialx/2026-09/materialx-2026-09-17-merged.spdx3.json","sha256":"a8f46106164efaed16ec5a483789246d99fb7a2057b01353e147932c1176c93d","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
       "id": "spdx3tohtml",
       "origin": "Synthetic, written for this project",
       "license": "MIT",

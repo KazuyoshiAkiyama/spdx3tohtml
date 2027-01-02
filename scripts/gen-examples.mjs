@@ -48,6 +48,44 @@ export const OWN_SBOM = {
   note: 'The npm packages and the Rust crates that spdx3tohtml is built from, at the commit of main that this site shows. The name of the document has the version and the commit. Trivy lists the npm packages, cargo-sbom lists the crates, and bomsmith merges the two lists with the notices of the build. The package spdx3tohtml contains the packages whose code the npm package ships. The other npm packages only build or test it. The source, which is on the same card in the package tree, contains the files that git tracks at that commit, each with its SHA-1 and its SHA-256. The license of a file is the one that REUSE.toml or the file itself states, as the tool reuse reads it. A file that reuse does not read, such as a license text, an SPDX document or an empty file, and a file whose source states no license have NOASSERTION. The document leaves out the tools of scripts/browser as packages. The menu entry Licenses of each page lists what the page contains. Trivy also compares the packages with the known vulnerabilities each time the site is built. The title of the page says the day and the number, and the package spdx3tohtml has an annotation with the details, also when the scan finds nothing. A vulnerability that it finds is under investigation until the owner judges it. The data of the document is under CC0-1.0.',
 };
 
+const corpus = JSON.parse(readFileSync(join(ROOT, 'fixtures', 'corpus', 'manifest.json'), 'utf8')).sources;
+const original = (id, file, title, objects, about, place = '') => {
+  const source = corpus.find((one) => one.samples.some((sample) => sample.file === file));
+  return { id, file, url: source.samples.find((sample) => sample.file === file).url, title, objects, license: source.license, about, place };
+};
+
+const publisher = (url) => {
+  const { host, pathname } = new URL(url);
+  return host === 'raw.githubusercontent.com' ? `github.com/${pathname.split('/').slice(1, 3).join('/')}` : host;
+};
+
+// examples/originals.js loads each of these from its publisher, so the site holds no copy.
+const DOCUMENTS_BY_PUBLISHERS = [
+  original('zephyr', 'fixtures/external/zephyr/build.jsonld', 'Zephyr firmware build', 475, 'A firmware build of Zephyr, by the command west spdx of the Zephyr Project'),
+  original('zephyr-sources', 'fixtures/external/zephyr/zephyr.jsonld', 'Zephyr sources', 2504, 'The Zephyr source files of the same build, by west spdx'),
+  original('xen', 'fixtures/external/xen/sbom-build.spdx.json', 'Xen hypervisor build', 3554, 'Each compiler step of the hypervisor of Xen 4.23-unstable, by KernelSbom of the Linux kernel. A developer published it in a repository of their own, and not the Xen Project. It has builds and files and no package, and the validation reports its @context, which shortens the identifiers', '#tab=files'),
+  original('kubernetes', 'fixtures/external/kubernetes/kubernetes-release.spdx3.json', 'Kubernetes 1.38.0', 5671, 'The release 1.38.0 of Kubernetes, by the tool bom of the Kubernetes project'),
+  original('bazel', 'fixtures/external/bazel/examples_app_spdx_jsonld.json', 'Bazel example application', 54, 'An example application, by Bazel Supply Chain Tools'),
+  original('syft', 'fixtures/external/syft/ubuntu-24.04-linux-amd64.spdx3.jsonld', 'Ubuntu 24.04, by Syft', 9992, 'The scanner Syft on the container image ubuntu:24.04'),
+  original('trivy', 'fixtures/external/trivy/trivy-ubuntu-26-bom.spdx3.json', 'Ubuntu 26.04, by Trivy', 553, 'The scanner Trivy on the container image ubuntu:26.04, with the vulnerabilities that it found. Its publisher converted it from CycloneDX'),
+  original('fossology', 'fixtures/external/aswf/materialx-2026-09-17-merged.spdx3.json', 'MaterialX, by FOSSology and Trivy', 11762, 'The license scan of the source of MaterialX by the Linux Foundation, with the license scanner FOSSology and with Trivy'),
+  original('cdxgen', 'fixtures/external/cdxgen/vuej-demo-sbom.spdx3.jsonld', 'Vue.js application, by cdxgen', 665, 'The generator cdxgen on a Vue.js demo application'),
+  original('sbom-tool', 'fixtures/external/sbom-tool/manifest.spdx.json', 'Microsoft sbom-tool', 1346, 'The sample of the generator Microsoft sbom-tool'),
+  original('maven', 'fixtures/external/jenkins/jenkins-parent-2.572-SNAPSHOT.spdx3.json', 'Jenkins, by spdx-maven-plugin', 487, 'The plugin spdx-maven-plugin on the parent project of Jenkins'),
+  original('ai', 'fixtures/external/sentimentdemo/bom-generated.spdx3.json', 'Sentiment Demo, by Pitloom', 204, 'The generator Pitloom on an application with an AI model and datasets'),
+];
+export const ORIGINALS = {
+  title: 'Original documents of other projects and tools',
+  documents: DOCUMENTS_BY_PUBLISHERS,
+  pages: DOCUMENTS_BY_PUBLISHERS.flatMap(({ id, url, objects, license, about, place }) => ['en', 'ja'].map((lang) => ({
+    file: `originals.${lang}.html?sample=${id}${place}`,
+    text: lang === 'en'
+      ? `${about}. Published at ${publisher(url)}. ${objects.toLocaleString('en')} objects. ${license === 'NOASSERTION' ? 'The document states no license for its data' : `License of the data: ${license}`}. English interface.`
+      : 'The same document. Japanese interface.',
+  }))),
+  note: `These pages load a document from its publisher when you open them, through the option --adapter. This site holds no copy of the documents, and your browser asks raw.githubusercontent.com or dl.k8s.io for them. The MIT License of spdx3tohtml does not cover them. ${DOCS}/project/sample-sources.md gives the address, the revision, and the license of each one.`,
+};
+
 const DOCUMENTS = [
   { fixture: 'yocto-like-sample', text: 'A synthetic firmware product of about 1,000 objects, with an element of every class that the page creates' },
   { fixture: 'incomplete-sample', text: 'A synthetic document of 22 objects that fails validation, to show how the page reports problems' },
@@ -95,6 +133,10 @@ export const SAMPLES = [
     older: true,
     group: 'diff',
     text: `The firmware sample compared with an older version of it, in which one package is missing, one is extra, one has an older version, and one has another license. ${name} interface.`,
+  })),
+  ...LANGUAGES.map(({ lang }) => ({
+    file: `originals.${lang}.html`,
+    options: ['--lang', lang, '--adapter', join('examples', 'originals.js'), '--adapter-connect', 'self', '--adapter-connect', 'https://raw.githubusercontent.com', '--adapter-connect', 'https://dl.k8s.io', '--adapter-connect', 'https://cdn.dl.k8s.io'],
   })),
   ...LANGUAGES.map(({ lang, name }) => ({
     file: `adapter-sample.${lang}.html`,
@@ -145,7 +187,7 @@ function linked(text) {
 
 export function frontPage() {
   const groups = GROUPS.map((group) => ({ ...group, items: SAMPLES.filter((sample) => sample.group === group.id) }));
-  const sections = [...groups, { ...ANDROID, items: ANDROID.pages }, { ...OWN_SBOM, items: [...OWN_SBOM.pages, OWN_SBOM] }].map((group) => {
+  const sections = [...groups, { ...ORIGINALS, items: ORIGINALS.pages }, { ...ANDROID, items: ANDROID.pages }, { ...OWN_SBOM, items: [...OWN_SBOM.pages, OWN_SBOM] }].map((group) => {
     const items = group.items
       .map((sample) => `    <li><a href="${escapeHtmlText(sample.file)}">${escapeHtmlText(sample.file)}</a><span>${escapeHtmlText(sample.text)}</span></li>`);
     return `<section>\n  <h2>${escapeHtmlText(group.title)}</h2>\n  <p>${linked(group.note)}</p>\n  <ul>\n${items.join('\n')}\n  </ul>\n</section>`;
@@ -171,7 +213,7 @@ footer { margin-top: 2rem; }
 </head>
 <body>
 <h1>spdx3tohtml examples</h1>
-<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that contains the document and the viewer, and it loads nothing else. The pages under Adapter alone load their document.</p>
+<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that contains the document and the viewer, and it loads nothing else. The pages under Adapter and the original documents alone load their document.</p>
 ${sections.join('\n')}
 <footer>
   <p>The viewer, the synthetic documents, and the icon of the s-bomb-sample page: <a href="../LICENSE">MIT License</a>. The entry Licenses in the menu of each page gives the notices of the bundled libraries.</p>
@@ -191,5 +233,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   writeFileSync(CHECKSUMS, `${checksumLine(CHECKED.file, readFileSync(join(ROOT, 'examples', CHECKED.file)))}\n`);
   writeFileSync(join(ROOT, 'examples', FRONT_PAGE), frontPage());
+  writeFileSync(join(ROOT, 'examples', 'originals.json'), JSON.stringify(ORIGINALS.documents.map(({ id, title, url }) => ({ id, title, url })), null, 2));
   console.log(`wrote ${SAMPLES.length} samples and ${FRONT_PAGE} to examples/`);
 }

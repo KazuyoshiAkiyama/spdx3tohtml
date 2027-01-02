@@ -26,11 +26,17 @@ The tests run the command and the page on a corpus of SPDX documents. [fixtures/
 | [Microsoft sbom-tool](https://github.com/microsoft/sbom-tool), its own sample | 1 | commit `b4b88061abbb` | MIT | Fetched |
 | [Yocto Project](https://downloads.yoctoproject.org/releases/yocto/), core-image-minimal | 2 | releases 5.2 and 6.1.1 | None stated | Fetched |
 | Trivy, cdxgen, spdx-maven-plugin, and Linux kernel documents | 4 | spdx3_viz commit `a651dc51b204` | None stated | Fetched |
+| Xen 4.23-unstable, KernelSbom with [parsers for Xen](https://github.com/harunobukurokawa/sbom-generate-workspace), not by the Xen Project | 1 | commit `eb88427583ae` | None stated | Fetched |
+| [Kubernetes](https://dl.k8s.io/release/v1.38.0/kubernetes-release.spdx3.json), its tool bom | 1 | release `v1.38.0` | None stated. The SPDX 2.3 document of the release states CC0-1.0 | Fetched |
+| [Bazel Supply Chain Tools](https://github.com/bazel-contrib/supply-chain), an example application | 1 | commit `5fbeda7e2768` | CC0-1.0 | Fetched |
+| FOSSology and Trivy, [license scans of the Linux Foundation](https://github.com/lfscanning/spdx-aswf), MaterialX | 1 | commit `f00623da4af7` | CC0-1.0 | Fetched |
 | Synthetic, written for this project | 30 | | MIT | In this repository |
 
 Only a small document whose license permits redistribution is committed.
 
 `node scripts/fetch-samples.mjs` fetches the other documents into `fixtures/external/`, which git ignores, and checks each one against its SHA-256. Only the heavy tests, `npm run test:heavy`, read them. Without them, it skips the tests that need them. With the environment variable `CORPUS=all`, a missing document is a failure.
+
+The demo has a page for twelve of the fetched documents. The browser of the reader loads each one from the address in the manifest, through [examples/originals.js](../../examples/originals.js), and the site holds no copy. The address has a commit or a release in it, so the document stays the same. If its publisher removes it, the page shows the error of the server.
 
 The sample pages of [the adapter](../integration/adapter.md) show the SBOM of the image `agl-ivi-demo-flutter` for `qemux86-64`, from release 22.0.1 (Vibrant Vimba) of Automotive Grade Linux. The project publishes it at [this address](https://download.automotivelinux.org/AGL/release/vimba/22.0.1/qemux86-64/deploy/images/qemux86-64/agl-ivi-demo-flutter-qemux86-64.spdx.json). Neither the document nor the download server states a license for it, and the rights stay with their owners. The owner of spdx3tohtml decided on 2026-12-30 to publish a copy as a demo sample all the same. The decision is for this sample alone.
 
